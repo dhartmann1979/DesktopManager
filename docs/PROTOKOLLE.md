@@ -15,7 +15,13 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [openrazer/openrazer](https://github.com/openrazer/openrazer) | GPL-2.0 oder neuer | Befehle und Modellliste der Razer-Geräte |
 | [silverrrsurferrr/TM-025-Control-Center](https://github.com/silverrrsurferrr/TM-025-Control-Center) | MIT, Copyright (c) 2026 Trevor D | Befehle der Saiggi TM-025 |
 | [seerge/g-helper](https://github.com/seerge/g-helper) | GPL-3.0 | Befehle und Modellliste der ASUS-Mäuse |
+| [eruption-project/eruption](https://github.com/eruption-project/eruption) | GPL-3.0 | Mäuse und Tastaturen von Roccat |
+| [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) | GPL-2.0 oder neuer | Lage der Leuchten, Profile und Vulcan-Tastaturen |
+| [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) | GPL-2.0-or-later | Netzwerkprotokoll des OpenRGB-Servers, kein Quelltext übernommen |
 | [flozz/rivalcfg](https://github.com/flozz/rivalcfg) | WTFPL | SteelSeries, Quelltext in `desktopmanager/vendor/rivalcfg` |
+| [Sapd/HeadsetControl](https://github.com/Sapd/HeadsetControl) | GPL-3.0 | Headsets, als eigenes Programm aufgerufen, dazu die Produkt-IDs |
+| [ckb-next/ckb-next](https://github.com/ckb-next/ckb-next) | GPL-2.0 | Bragi-Protokoll von Corsair |
+| [jurkovic-nikola/OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) | GPL-3.0 | Modellliste und Gegenprobe für Corsair |
 | [MoridaDE/mmx200-battery-tray](https://github.com/MoridaDE/mmx200-battery-tray) | MIT | Meldungen des Funk-Adapters von beyerdynamic |
 
 Bis auf rivalcfg wurden Fakten über die Protokolle übernommen, kein Quelltext. Von rivalcfg stammen die Modelldaten und die Umrechnung der Werte (Stand `189ff05`, unverändert), das Senden übernimmt DesktopManager.
@@ -108,6 +114,61 @@ Die Mäuse nehmen Befehle an und lassen sich nicht auslesen. Nur Akku und Firmwa
 ## ASUS
 
 Rahmen von 64 Byte. `12 xx` liest, `51 xx` ändert, `50 03` speichert, `FF AA` heißt abgelehnt. `asus_models.json` entstand aus den Modellklassen von G-Helper (Stand `ddece35`), Abweichungen älterer Modelle stehen dort als `quirks`. Meldet die Maus mit `12 xx` von selbst etwas, liest die App neu. Am Omni-Empfänger `1ACE` nennt der Report `01 A0` die gekoppelte Maus. In den Tests nimmt jedes Modell jeden Wert an und liefert ihn beim Auslesen wieder.
+
+## Roccat und Turtle Beach
+
+Quellen sind Eruption (Stand `4884ace`) und OpenRGB (Stand `a4d6ce2`). Eingestellt wird über Feature-Reports.
+
+| Report | Bedeutung |
+| --- | --- |
+| `04` | Byte 1 ist `01`, sobald das Gerät bereit ist |
+| `06` | Profil der Maus, die letzten zwei Bytes sind die Summe aller anderen |
+| `09`, erste Vulcan-Reihe `0F` | Firmware, bei Tastaturen in Byte 6 das Layout |
+| `0D` | Farben der Maus, werden nicht gespeichert |
+| `0E`, erste Vulcan-Reihe `15` | eigenes Licht oder Farben vom Rechner |
+| `11`, erste Vulcan-Reihe `0D` | gespeicherter Effekt der Tastatur |
+
+- **Tastaturen:** Die Farben je Taste gehen in Paketen zu 64 Byte mit `A1` an einen zweiten Knoten. Welche Leuchte zu welcher Taste gehört, steht in `roccat_keys.json`. Die Tastatur verrät ihren Effekt nicht, die App merkt ihn sich.
+- **Profil der Mäuse:** Die App liest es, ersetzt nur die betroffenen Bytes und prüft danach, ob die Maus sie übernommen hat. Hat es eine andere Länge als erwartet, schreibt die App nichts.
+- **Kone Pro Air:** `90 0A` liefert den Akku in Byte 10, `90 70` den Funk. **Kain 200:** `08 03 40` liefert ihn in Fünfteln.
+- **Licht der Funkmäuse:** Es ist kein Befehl bekannt, der ihnen ihr eigenes Licht zurückgibt. Deshalb bleibt es unverändert.
+- **Kova:** Farben gehen nur über das gespeicherte Profil. Die Modelle werden deshalb nur angezeigt.
+- **Kone EMP, Pure und XTD** übernimmt libratbag.
+
+Nicht an echter Hardware geprüft:
+
+- **DPI der Kone XP:** Einheit 50 DPI, abgeleitet aus den Werten ab Werk.
+- **Zurückgeben des Lichts** mit `0E` bei Kone AIMO, Kone Pure Ultra und Kain 100: belegt ist es nur für Burst, Kone Pro und Kone XP.
+- **Kone Pure Ultra:** Eruption schreibt ohne Prüfsumme. Die App rechnet sie nur nach, wenn die Maus eine benutzt.
+- **Tempo der Burst und Kone Pro:** Die Quelle nennt 11 als schnellsten Wert, bei der Kone XP ist es 1.
+
+## Corsair
+
+Kabellose Mäuse und Tastaturen am Slipstream-Empfänger oder am Kabel, Interface 1, Rahmen von 64 Byte ohne Report-ID.
+
+- Anfrage: `08 | Platz`, `02`, Wert. Antwort: Platz, `02`, Fehler (`00` heißt gut), ab Byte 3 der Wert, niedriges Byte zuerst. Platz 0 ist der Empfänger selbst oder das Gerät am Kabel.
+- Gelesen werden Akku in Zehntelprozent (`0F`), Laden (`10`, 1 heißt ja), Kennung (`11`, `12`), Firmware (`13`) und am Empfänger die belegten Plätze als Bits (`36`).
+- Die App schreibt nichts. Einstellungen nimmt ein Gerät erst an, wenn ein Programm es ganz übernimmt (Wert `03` auf 2). Dann müsste es auch Tasten und Licht selbst bedienen.
+- Offen: ckb-next und OpenLinkHub übernehmen das Gerät, bevor sie den Akku lesen. Für die Virtuoso-Headsets ist belegt, dass es auch ohne geht. Für Mäuse und Tastaturen fehlt der Nachweis an echter Hardware.
+- Antworten nennen den gefragten Wert nicht. Läuft gleichzeitig ckb-next oder OpenLinkHub, können sich die Programme stören.
+
+## Headsets über HeadsetControl
+
+Die App ruft `headsetcontrol -o json` auf, höchstens einmal je Minute, und baut aus `capabilities` die Regler. Geprüft gegen den Stand `580e62d` mit dem eingebauten Testgerät. Ändern geht einzeln, zum Beispiel mit `--sidetone 64`, bei mehreren Headsets mit `-d VID:PID`.
+
+- Nur Mithörton, Klangbild, Rauschfilter und Lautstärke lassen sich bei manchen Modellen auslesen. Alles andere merkt sich DesktopManager.
+- Meldet das Programm keinen Akkustand, gilt das Headset als ausgeschaltet. Dann fragt die App alle 20 Sekunden nach.
+- Logitech-Headsets mit HID++ bedient DesktopManager selbst.
+- Der parametrische Equalizer, der Benachrichtigungston und die Belegung der ANC-Taste sind nicht eingebaut.
+
+## OpenRGB
+
+Licht, das die App nicht selbst steuern kann, kommt vom OpenRGB-Server auf `127.0.0.1:6742`. Jedes Paket beginnt mit `ORGB`, Gerät, Befehl und Länge. Beide Seiten nennen ihre Fassung, die App spricht höchstens Fassung 5. Der Server antwortet auch in neueren Versionen in der gewünschten Fassung.
+
+- Zugeordnet wird über den hidraw-Knoten, den OpenRGB nennt. Beleuchtet die App ein Gerät selbst, übergeht sie den Eintrag von OpenRGB. Dasselbe gilt für alles an einem Empfänger mit mehreren Geräten und für Geräte, die gerade ein Firmware-Update bekommen.
+- Nach jeder Änderung liest die App nach, ob OpenRGB sie übernommen hat. Der Befehl zum dauerhaften Speichern (`1102`) kommt nicht vor. Manche Effekte speichert ein Gerät trotzdem von selbst.
+- Einzeln gefärbt wird nur in Modi, die nicht jedes Bild im Gerät speichern. Danach stellt die App den vorigen Effekt wieder her.
+- Die Tests laufen gegen einen Server, der nach dem Quelltext (Stand `a4d6ce2`) nachgebaut ist, in den Fassungen 1, 3, 4, 5 und 6.
 
 ## Ton
 

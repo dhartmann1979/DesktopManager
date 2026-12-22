@@ -175,7 +175,7 @@ class Lighting:
             self._effect(zone, "off", "#000000", DEFAULTS)
         self._control(watch_idle=False)
 
-    def _effect(self, zone: Zone, name: str, color: str, config: dict) -> None:
+    def _effect(self, zone: Zone, name: str, color: str, config: dict, *, keep: bool = True) -> None:
         effect = next((i for i in EFFECTS.get(name, ()) if i in zone.effects), None)
         if effect is None:
             if name != "off":
@@ -186,7 +186,7 @@ class Lighting:
         params = effect_params(effect, color, int(config["speed"]), int(config["direction"]))
         message = bytes([zone.index, zone.effects[effect]]) + params
         if self.modern:
-            self.device.call(RGB_EFFECTS, 1, message + b"\x01")
+            self.device.call(RGB_EFFECTS, 1, message + bytes([keep]))
         else:
             self.device.call(LED_EFFECTS, 3, message)
 
@@ -210,7 +210,7 @@ class Lighting:
             return
         for zone in self.zones:
             if 0x00 in zone.effects or 0x01 in zone.effects:
-                self._effect(zone, "off", "#000000", DEFAULTS)
+                self._effect(zone, "off", "#000000", DEFAULTS, keep=False)
 
     def frame(self, colors: dict[int, tuple[int, int, int]]) -> None:
         """Schickt nur, was sich sichtbar geändert hat. Bricht die Verbindung ab, gilt nichts als gemalt."""

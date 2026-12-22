@@ -68,7 +68,7 @@ ApplicationWindow {
         }
     }
     function send(key, value) {
-        backend.set(deviceId, key, JSON.stringify(value))
+        backend.set(deviceId, key, JSON.stringify(value), Theme.live)
     }
     function status(device) {
         if (!device.access) return "Zugriff fehlt"

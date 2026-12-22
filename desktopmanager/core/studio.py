@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import logging
 import math
+import re
 import threading
 import time
 from dataclasses import dataclass
@@ -61,6 +62,51 @@ def scenes() -> list[dict]:
     ]
 
 
+def _number(value, low: float, high: float, fallback: float) -> float:
+    return max(low, min(high, value)) if isinstance(value, (int, float)) and math.isfinite(value) else fallback
+
+
+def _is_color(value) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"#(..)?[0-9a-fA-F]{6}", value) is not None
+
+
+def _clean_layer(raw) -> dict | None:
+    if not isinstance(raw, dict) or raw.get("effect") not in EFFECTS:
+        return None
+    found = {**copy.deepcopy(LAYER), **{k: v for k, v in raw.items() if k in LAYER}, "effect": raw["effect"]}
+    colors = raw.get("colors")
+    found["colors"] = [c for c in colors if _is_color(c)][:8] if isinstance(colors, list) else []
+    found["colors"] = found["colors"] or list(EFFECTS[found["effect"]][3])
+    for key, high in (("speed", 100), ("size", 100), ("density", 100), ("opacity", 100), ("angle", 360)):
+        found[key] = _number(found[key], 0, high, LAYER[key])
+    found["on"], found["source"] = bool(found["on"]), str(found["source"] or "")
+    found["blend"] = found["blend"] if found["blend"] in BLENDS else "normal"
+    if not isinstance(found["targets"], dict) or not all(v is None or isinstance(v, list) for v in found["targets"].values()):
+        found["targets"] = None
+    keys = found["keys"] if isinstance(found["keys"], dict) else {}
+    found["keys"] = {device: {str(led): color for led, color in leds.items() if str(led).isdigit() and _is_color(color)}
+                     for device, leds in keys.items() if isinstance(leds, dict)}
+    return found
+
+
+def clean(raw) -> dict:
+    """Macht aus gespeicherten Einstellungen welche, mit denen sich rechnen lässt, auch wenn etwas fehlt oder beschädigt ist."""
+    raw, usual = raw if isinstance(raw, dict) else {}, defaults()
+    found = {**usual, **{k: v for k, v in raw.items() if k in usual}}
+    listed = found["scenes"] if isinstance(found["scenes"], list) else []
+    found["scenes"] = [
+        {"name": str(s.get("name") or "Szene"), "layers": [layer for raw_layer in s["layers"] if (layer := _clean_layer(raw_layer))]}
+        for s in listed if isinstance(s, dict) and isinstance(s.get("layers"), list)] or usual["scenes"][:1]
+    found["on"] = bool(found["on"])
+    found["fps"] = int(_number(found["fps"], 5, 30, usual["fps"]))
+    found["current"] = int(_number(found["current"], 0, len(found["scenes"]) - 1, 0))
+    found["skip"] = [d for d in found["skip"] if isinstance(d, str)] if isinstance(found["skip"], list) else []
+    places = found["places"] if isinstance(found["places"], dict) else {}
+    found["places"] = {d: [float(v) for v in at] for d, at in places.items()
+                       if isinstance(at, (list, tuple)) and len(at) == 2 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in at)}
+    return found
+
+
 def defaults() -> dict:
     return {"on": False, "fps": 20, "current": 0, "scenes": scenes(), "places": {}, "skip": []}
 
@@ -89,6 +135,22 @@ def public(leds: list[Led], kind: str, fps: int = 20) -> dict:
 
 
 SIZES = {"mouse": (6.2, 9.2), "mousemat": (17.0, 11.0), "headset": (7.0, 7.0)}
+
+
+def settle(leds: dict, kind: str, form: str) -> dict:
+    """Bringt Angaben anderer Geräteklassen auf die Zeichnung: ``size`` und Orte, die zu ihr passen."""
+    if "size" in leds:
+        return leds
+    found = [tuple(led) for led in leds["list"]]
+    if leds["kind"] == "keys":
+        known = {led: (x, y) for led, x, y in key_leds(form)}
+        return public([(led, *known.get(led, (x, y))) for led, x, y in found], "keys", leds["fps"])
+    if kind == "mouse" and all(0 <= x <= 1 and 0 <= y <= 4.4 for _, x, y in found):
+        width, height = SIZES["mouse"]
+        placed = [(led, 0.5 + x * (width - 1), 0.8 + y * (height - 1.6) / 4) for led, x, y in found]
+        return {**public(placed, "mouse", leds["fps"]), "size": [width, height]}
+    left, top = min(x for _, x, _ in found), min(y for _, _, y in found)
+    return public([(led, x - left + 0.5, y - top + 0.5) for led, x, y in found], "matrix", leds["fps"])
 
 
 def around(device: str, leds: list[int], fps: int = 20) -> dict:
@@ -184,9 +246,12 @@ class Painter:
         self.cx = sum(s.x for s in inside) / len(inside) if inside else 0
         self.cy = sum(s.y for s in inside) / len(inside) if inside else 0
         self.span = max((math.hypot(s.x - self.cx, s.y - self.cy) for s in inside), default=1) or 1
-        self.left = min((s.x for s in inside), default=0)
-        self.width = max((s.x for s in inside), default=1) - self.left or 1
-        self.level = batteries.get(config["source"])
+        self.levels: dict[str, tuple[int, float, float]] = {}  # Akkustand, linker Rand und Breite je Gerät
+        if self.effect == "battery":
+            for device in {s.device for s in inside}:
+                across = [s.x for s in inside if config["source"] or s.device == device]
+                if (level := batteries.get(config["source"] or device)) is not None:
+                    self.levels[device] = level, min(across), max(across) - min(across) or 1
 
     @property
     def moving(self) -> bool:
@@ -246,10 +311,10 @@ class Painter:
                 heat = _smooth(low, high, part) * 0.75 + spot.v * 0.65 * min(1.4, 0.4 + self.size) - 0.12
                 return _mix(stops, heat), max(0.0, min(1.0, heat * 1.8))
             case "battery":
-                if self.level is None:
+                if spot.device not in self.levels:
                     return stops[0], 0.0
-                filled = (spot.x - self.left) / self.width * 100 <= max(1, self.level)
-                return _mix(stops, self.level / 100), 1.0 if filled else 0.06
+                level, left, width = self.levels[spot.device]
+                return _mix(stops, level / 100), 1.0 if (spot.x - left) / width * 100 <= max(1, level) else 0.06
         return stops[0], 1.0
 
 
@@ -340,10 +405,9 @@ class Studio(threading.Thread):
     def __init__(self, manager):
         super().__init__(name="lichtstudio", daemon=True)
         self.manager = manager
-        stored = manager.config.data.setdefault("studio", {})
-        for key, value in defaults().items():
-            stored.setdefault(key, value)
-        self.config = stored
+        self.config = manager.config.data["studio"] = clean(manager.config.data.get("studio"))
+        self.changed = lambda: None  # für die Oberfläche, kommt auch aus anderen Threads
+        self._covered: set[str] = set()
         self.started_at = time.monotonic()
         self._lock = threading.RLock()
         self._wake = threading.Event()
@@ -357,14 +421,11 @@ class Studio(threading.Thread):
 
     def change(self, values: dict, *, save: bool = True) -> None:
         with self._lock:
-            self.config.update({k: v for k, v in values.items() if k in defaults()})
-            if not self.config["scenes"]:
-                self.config["scenes"] = scenes()[:1]
-            self.config["current"] = max(0, min(len(self.config["scenes"]) - 1, int(self.config["current"])))
-            self.config["fps"] = max(5, min(30, int(self.config["fps"])))
+            self.config.update(clean({**self.config, **values}))
             self._version += 1
         if save:
             self.manager.save()
+            self.changed()
         self._wake.set()
 
     def covers(self, device_id: str) -> bool:
@@ -412,9 +473,12 @@ class Studio(threading.Thread):
         """Ein Bild an alle Geräte. Gibt zurück, wie lange bis zum nächsten Zeit ist."""
         begin = time.monotonic()
         on = {s["id"]: s for s in self._lit() if s["online"] and self.covers(s["id"])} if self.config["on"] else {}
-        for device_id in [d for d in self._shown if d not in on]:
-            del self._shown[device_id]
+        covered = {s["id"] for s in self._lit() if self.covers(s["id"])}
+        for device_id in self._covered - covered:
             self.manager.show_frame(device_id, None)
+        self._covered = covered
+        for device_id in [d for d in self._shown if d not in on]:  # aus oder eingeschlafen: danach von vorn
+            del self._shown[device_id]
         if not on:
             return 1
         scene = self.scene()

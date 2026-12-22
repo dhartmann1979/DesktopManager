@@ -3,6 +3,8 @@ import QtQuick
 
 // Farben und Schriften des N8 Designs, abgeleitet vom gewählten Farbprofil
 QtObject {
+    property bool live: false // Der gemeldete Wert stammt aus einer Bewegung, die noch läuft
+
     readonly property var statics: JSON.parse(backend.staticJson)
     readonly property var settings: JSON.parse(backend.appJson)
     readonly property var preset: statics.themes[settings.theme] || statics.themes.n8

@@ -14,7 +14,6 @@ from dataclasses import dataclass
 from functools import cache
 from importlib import resources
 
-from . import studio
 from .controls import Control
 from .hidpp import Battery
 from .panel import Asleep, Panel
@@ -109,6 +108,7 @@ def paired(port, sleep=time.sleep) -> Model:
 
 
 class AsusMouse(Panel):
+    gap = 0  # gespeichert wird erst beim Loslassen
     note = ""
 
     def __init__(self, port, memory: dict, model: Model | None, sleep=time.sleep):
@@ -153,7 +153,11 @@ class AsusMouse(Panel):
 
     def write(self, *command: int) -> None:
         self.ask(*command)
-        self.ask(0x50, 0x03)
+        self.save()
+
+    def save(self) -> None:
+        if not self.live:
+            self.ask(0x50, 0x03)
 
     # ---- Lesen ----
 
@@ -264,7 +268,7 @@ class AsusMouse(Panel):
         if active != self.active:
             self.ask(0x51, 0x31, 0x09, 0x00, active + (0 if "stage0" in self.model.quirks else 1))
             self.active = active
-        self.ask(0x50, 0x03)
+        self.save()
 
     # ---- Regler ----
 
@@ -373,13 +377,13 @@ class AsusMouse(Panel):
     def _set_mode(self, mode: int) -> None:
         new = {zone: [mode, *light[1:]] for zone, light in self.lights.items()}
         self._show(new)
-        self.ask(0x50, 0x03)
+        self.save()
         self.lights.update(new)
 
     def _set_brightness(self, bright: int) -> None:
         new = {zone: [light[0], bright, light[2]] for zone, light in self.lights.items()}
         self._show(new)
-        self.ask(0x50, 0x03)
+        self.save()
         self.lights.update(new)
 
     def _set_color(self, zone: int, value: str) -> None:
@@ -390,16 +394,15 @@ class AsusMouse(Panel):
             for light in new.values():
                 light[0] = STATIC
         self._show(new)
-        self.ask(0x50, 0x03)
+        self.save()
         self.lights.update(new)
 
-    def leds(self) -> dict | None:
+    def leds(self) -> list | None:
         if STATIC not in (self.model.modes if self.model.zones else ()):
             return None
-        spots = {0: 6.2, 1: 2.4, 2: 8.2}  # Logo, Mausrad, Unterseite
-        return {**studio.around("mouse", list(self.model.zones), 10), "list": [[zone, 3.1, spots[zone]] for zone in self.model.zones]}
+        return [[zone, 0.5, {0: 3, 1: 0.5, 2: 4}[zone]] for zone in self.model.zones]
 
-    def frame(self, colors: dict | None) -> None:
+    def draw(self, colors: dict | None) -> None:
         """Bild für das Lichtstudio, ohne es zu speichern. ``None`` stellt das eigene Licht wieder her."""
         if colors is None:
             self._show(self.lights)

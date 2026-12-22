@@ -12,11 +12,13 @@
 8. [Saiggi TM-025](#saiggi-tm-025)
 9. [SteelSeries](#steelseries)
 10. [ASUS](#asus)
-11. [Headsets](#headsets)
-12. [Updates](#updates)
-13. [Einstellungen](#einstellungen)
-14. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
-15. [Entfernen](#entfernen)
+11. [Roccat, Turtle Beach und Corsair](#roccat-turtle-beach-und-corsair)
+12. [Headsets](#headsets)
+13. [Zusatzprogramme](#zusatzprogramme)
+14. [Updates](#updates)
+15. [Einstellungen](#einstellungen)
+16. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
+17. [Entfernen](#entfernen)
 
 Die Bilder zeigen die App mit nachgebauten Geräten. So kannst du sie auch selbst ansehen: `desktopmanager --demo`
 
@@ -76,6 +78,10 @@ Ein Klick auf das Icon öffnet die App. Im Menü stehen alle Geräte mit Akkusta
 „Nur Anzeige“ heißt: Die App kennt das Gerät, darf es aber nicht einstellen, weil sein Protokoll nicht bekannt ist.
 
 Stellst du etwas am Gerät um, zum Beispiel mit der DPI-Taste, ändert sich die Anzeige von selbst.
+
+### Regler
+
+Schieberegler und Farbfelder wirken schon beim Ziehen. Geräte, die jeden Wert dauerhaft speichern, bekommen dabei höchstens alle 0,4 Sekunden einen neuen. Das schont ihren Speicher. Beim Loslassen gilt immer der letzte Wert.
 
 ## Rapoo-Maus
 
@@ -188,6 +194,21 @@ Mäuse der Reihen ROG, TUF, Strix und ProArt zeigen, was in ihnen gespeichert is
 - **Tasten:** Eine Taste muss Linksklick bleiben. Bei Chakram, Chakram X und Spatha X lassen sich die Tasten noch nicht belegen.
 - **Omni-Empfänger:** Die App fragt ihn, welche Maus gekoppelt ist.
 
+## Roccat, Turtle Beach und Corsair
+
+| Modell | Was geht |
+| --- | --- |
+| **Kone XP** | DPI-Stufen, Abtastrate, Linien begradigen, Effekt, Farben |
+| **Kone Pro, Burst Core, Burst Pro** | Effekt, Tempo, Helligkeit und Farben |
+| **Kone Pure Ultra** | DPI-Stufe, Abtastrate, Linien begradigen |
+| **Kone EMP, Kone Pure, Kone XTD** | DPI, Tasten, Abtastrate und Licht, je nach Modell, mit ratbagd |
+| **Kone Pro Air, Kain 200** | Akku |
+| **Vulcan (alle Reihen), Pyro, Magma**, auch von Turtle Beach | Effekt, Farbe, Tempo und Helligkeit |
+| **Corsair, kabellose Mäuse und Tastaturen** | Akku und Firmware-Stand |
+
+- **Effekte der Tastaturen** speichert die Tastatur. Welcher gerade läuft, verrät sie nicht. Die App zeigt deine letzte Wahl.
+- **Corsair:** Lass ckb-next oder OpenLinkHub nicht gleichzeitig laufen, sonst stören sich die Programme.
+
 ## Headsets
 
 ![Regler eines Headsets](bilder/mmx.webp)
@@ -204,9 +225,22 @@ Lautstärke, Mikrofon und Stummschalten gehen bei jedem Headset der unterstützt
 
 ¹ Das Headset muss den Akkustand an Linux melden.
 
-- **Akku am Funk-Adapter:** Der Adapter des MMX 200 sendet ihn nicht. Verbinde das Headset zusätzlich mit Bluetooth, dann steht er beim selben Gerät.
+- **Akku am Funk-Adapter:** Die Adapter des MMX 100 wireless und des MMX 200 wireless bieten dem Rechner keinen Akkustand an. Über Bluetooth erscheint er beim selben Gerät.
 - **Klinkenstecker:** Der Rechner kann ein solches Headset nicht erkennen. Wähle es unter „Einstellungen“, „Headset mit Klinkenstecker“ aus.
 - **Equalizer, Tastenbelegung und Geräuschunterdrückung** gehen nur in der App von beyerdynamic auf dem Handy. Das Protokoll dafür ist nicht bekannt.
+
+## Zusatzprogramme
+
+Manche Geräte bedient DesktopManager über ein anderes freies Programm. Es erkennt sie von selbst, sobald sie installiert sind.
+
+| Programm | Wofür | Installieren unter Arch und CachyOS |
+| --- | --- | --- |
+| **HeadsetControl** | Akku, Mithörton, Klangbild und Licht der Headsets von SteelSeries, Corsair und Roccat | Paket `headsetcontrol` aus dem AUR |
+| **ratbagd** | Kone EMP, Pure und XTD, Mäuse mit SinoWealth-Chip | `sudo pacman -S libratbag`, danach DesktopManager neu starten |
+| **OpenRGB** | Licht von Geräten, die DesktopManager nicht selbst beleuchtet, zum Beispiel von Corsair und Redragon | `sudo pacman -S openrgb` |
+
+- **OpenRGB** muss mit seinem Server laufen: `openrgb --server`. Welche Modelle gehen, bestimmt OpenRGB.
+- **Headsets** verraten die meisten Werte nicht. Die App zeigt dann deine letzte Wahl. Nach dem Einschalten kann es bis zu einer Minute dauern, bis das Headset erscheint.
 
 ## Updates
 

@@ -42,7 +42,12 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 **ASUS** (ROG, TUF, Strix und ProArt)
 - Akku, DPI-Stufen, Abtastrate, Tasten, Sensor, Schlafzeit und Licht je Zone, je nach Modell
 
+**Roccat, Turtle Beach und Corsair**
+- Vulcan-Tastaturen mit Effekten, Roccat-Mäuse je nach Modell mit DPI, Abtastrate und Licht
+- Akku der kabellosen Mäuse und Tastaturen von Corsair
+
 **Headsets**
+- Akku, Mithörton, Klangbild und Licht bei Modellen von SteelSeries, Corsair und Roccat, mit HeadsetControl
 - Lautstärke, Mikrofon, Stummschalten und Bluetooth-Klang, zum Beispiel für alle MMX von beyerdynamic
 
 **Saiggi TM-025** (auch als MiniLuxis, avakot, TSQQST und SIBEITU)
@@ -62,7 +67,9 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 | **SteelSeries** | 76 Einträge der Serien Aerox, Prime, Rival, Sensei, Kana und Kinzu | Tastaturen und andere Mäuse | Headsets einstellen |
 | **Saiggi** | TM-025 am Funk-Empfänger | andere Modelle, wenn sie sich mit ihrem Namen melden | andere Modelle einstellen, dafür ist kein Protokoll bekannt |
 | **beyerdynamic** | Lautstärke, Mikrofon und Bluetooth-Klang | Akku über Bluetooth. Der Funk-Adapter des MMX 200 meldet, ob es an ist | Equalizer und Geräuschunterdrückung, dafür ist kein Protokoll bekannt |
-| **Corsair, Redragon, HXSJ, Sharkoon, Roccat, Turtle Beach** | noch nicht | Mäuse und Tastaturen, die sich mit Kennung oder Namen zu erkennen geben | |
+| **Roccat, Turtle Beach** | Tastaturen Vulcan und Magma, Mäuse Kone XP, Kone Pro, Burst, Kone Pure Ultra. Kone EMP, Pure und XTD mit [ratbagd](docs/HANDBUCH.md#zusatzprogramme) | Akku von Kone Pro Air und Kain 200, andere Modelle | Makros, Tastenbelegung der neueren Mäuse |
+| **Corsair** | Headsets VOID, HS70, HS80 MAX und Virtuoso mit [HeadsetControl](docs/HANDBUCH.md#zusatzprogramme), Licht mit OpenRGB | Akku der kabellosen Mäuse und Tastaturen | Tasten und DPI |
+| **Redragon, HXSJ, Sharkoon** | Mäuse mit SinoWealth-Chip, die ratbagd kennt, Licht mit OpenRGB | Mäuse und Tastaturen, die sich mit Kennung oder Namen zu erkennen geben | eigenes Protokoll folgt |
 
 Über Bluetooth lassen sich nur Logitech-Geräte einstellen. Bei Rapoo und Razer zeigt die App dann den Akkustand, wenn das Gerät ihn an das System meldet.
 

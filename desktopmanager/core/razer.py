@@ -287,7 +287,9 @@ class RazerDevice:
         names = {name for zone in self.model.zones for name in zone["effects"]}
         return [name for name, key in EFFECTS.items() if key in names or (name == "static" and "on" in names)]
 
-    def show(self, light: dict) -> None:
+    def show(self, light: dict, *, keep: bool = True) -> None:
+        """``keep``: auch im Gerät speichern, damit der Effekt das Ausschalten übersteht"""
+        store = STORE if keep else 0
         for zone in self.model.zones:
             effect = EFFECTS[light["effect"]]
             color = light["logo"] if zone["zone"] == "logo" else light["color"]
@@ -295,9 +297,9 @@ class RazerDevice:
                 # Zonen, die den Effekt nicht kennen, zeigen die Farbe oder leuchten einfach
                 effect = next((e for e in ("static", "on") if e in zone["effects"] and effect != "none"), "")
             if effect:
-                self._effect(zone, effect, rgb(color), light)
+                self._effect(zone, effect, rgb(color), light, store)
 
-    def _effect(self, zone: dict, effect: str, color: bytes, light: dict) -> None:
+    def _effect(self, zone: dict, effect: str, color: bytes, light: dict, store: int) -> None:
         transaction, led = zone["effects"][effect], zone["led"]
         speed = max(1, min(100, int(light["speed"])))
         fast = 4 - min(3, speed * 4 // 101)  # 1 schnell … 4 langsam
@@ -309,13 +311,13 @@ class RazerDevice:
                 "reactive": (0x05, bytes([0, fast, 1]) + color, 9),
                 "starlight": (0x07, bytes([0, min(3, fast), 1]) + color, 9),
             }[effect]
-            self.ask(transaction, 0x0F, 0x02, size, bytes([STORE, led, code]) + args)
+            self.ask(transaction, 0x0F, 0x02, size, bytes([store, led, code]) + args)
         elif zone["proto"] == "mouse":
             code, args, size = {
                 "none": (0x00, b"", 3), "static": (0x06, color, 6), "breath": (0x03, b"\1" + color, 10),
                 "spectrum": (0x04, b"", 3), "reactive": (0x02, bytes([fast]) + color, 7),
             }[effect]
-            self.ask(transaction, 0x03, 0x0D, size, bytes([STORE, led, code]) + args)
+            self.ask(transaction, 0x03, 0x0D, size, bytes([store, led, code]) + args)
         elif zone["proto"] == "std":
             code, args, size = {
                 "none": (0x00, b"", 1), "wave": (0x01, bytes([direction]), 2),
@@ -325,15 +327,15 @@ class RazerDevice:
             }[effect]
             self.ask(transaction, 0x03, 0x0A, size, bytes([code]) + args)
         else:
-            self._classic(transaction, led, effect, color)
+            self._classic(transaction, led, effect, color, store)
 
-    def _classic(self, transaction: int, led: int, effect: str, color: bytes) -> None:
-        self.ask(transaction, 0x03, 0x00, 3, bytes([STORE, led, effect != "none"]))
+    def _classic(self, transaction: int, led: int, effect: str, color: bytes, store: int) -> None:
+        self.ask(transaction, 0x03, 0x00, 3, bytes([store, led, effect != "none"]))
         if effect in ("static", "breath"):
-            self.ask(transaction, 0x03, 0x01, 5, bytes([STORE, led]) + color)
+            self.ask(transaction, 0x03, 0x01, 5, bytes([store, led]) + color)
         code = {"static": 0x00, "breath": 0x02, "spectrum": 0x04}.get(effect)
         if code is not None:
-            self.ask(transaction, 0x03, 0x02, 3, bytes([STORE, led, code]))
+            self.ask(transaction, 0x03, 0x02, 3, bytes([store, led, code]))
 
     # ---- Regler ----
 

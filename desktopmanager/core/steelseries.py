@@ -184,7 +184,7 @@ class SteelSeriesMouse(Panel):
         self._write(info, helpers.merge_bytes(info["command"], payload, info.get("command_suffix", [])))
         if info.get("readback_length"):
             self.port.read(0.2)
-        if keep and (save := self.profile.get("save_command")):
+        if keep and not self.live and (save := self.profile.get("save_command")):
             self._write(save, save["command"])
             if save.get("readback_length"):
                 self.port.read(0.2)
@@ -193,9 +193,12 @@ class SteelSeriesMouse(Panel):
         self.colors = [c for c in self.controls if c.type == "color" and not c.key.startswith("reactive")]
         self.painted: dict[int, tuple[int, int, int]] = {}
         spots = [studio.EXTRA + i for i in range(len(self.colors))]
-        return studio.around("mouse", spots, max(2, min(10, 14 // len(spots)))) if spots else None
+        return studio.around("mouse", spots, max(1, min(10, 14 // len(spots)))) if spots else None
 
-    def frame(self, colors: dict[int, tuple[int, int, int]] | None) -> None:
+    def forget(self) -> None:
+        self.painted = {}
+
+    def draw(self, colors: dict[int, tuple[int, int, int]] | None) -> None:
         for i, control in enumerate(self.colors):
             info = self.profile["settings"][control.key]
             if colors is None:

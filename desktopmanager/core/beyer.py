@@ -13,7 +13,14 @@ from .workers import Worker
 ADAPTERS = {0x002F: "MMX 200 wireless"}
 CABLES = {0x002D: "MMX 200 wireless"}
 NOTE = "Der Funk-Adapter meldet keinen Akkustand. Verbinde das Headset zusätzlich mit Bluetooth, dann erscheint er hier."
+DONGLE = ("Der Funk-Adapter dieses Headsets sendet keinen Akkustand an den Rechner. Er meldet nur Medientasten und Ton. "
+          "Den Akkustand gibt es über Bluetooth.")
 PLAIN = "Über diese Verbindung lässt sich nichts einstellen. Den Akkustand meldet das Headset nur über Bluetooth."
+
+
+def adapter(name: str) -> bool:
+    """Funk-Adapter nennen sich zum Beispiel „Dongle MMX 100 wireless“."""
+    return "dongle" in name.lower()
 
 
 def linked(data: bytes) -> bool | None:

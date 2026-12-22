@@ -18,6 +18,12 @@ ColumnLayout {
         sat = c.hsvSaturation
         val = c.hsvValue
     }
+    onLiveChanged: if (plane.pressed || rail.pressed) pace.start()
+    Timer {
+        id: pace
+        interval: 40
+        onTriggered: if (plane.pressed || rail.pressed) { Theme.live = true; root.picked(root.live); Theme.live = false }
+    }
     onValueChanged: if (!plane.pressed && !rail.pressed) load()
     Component.onCompleted: load()
 

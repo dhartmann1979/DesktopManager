@@ -15,7 +15,7 @@ import subprocess
 import threading
 from dataclasses import dataclass, field
 
-from . import brands
+from . import beyer, brands
 from .controls import Control
 from .workers import PanelError
 
@@ -101,7 +101,7 @@ def find(sinks: list[dict], sources: list[dict], cards: list[dict], default: str
         if bus == "bluetooth" or "api.bluez5.address" in info:
             link, name = "bluetooth", info.get("device.alias") or info.get("device.description") or name
         elif bus == "usb":
-            link = "cable"
+            link = "radio" if beyer.adapter(name) else "cable"
         else:
             continue
         vendor = brands.of(vid, pid, name)

@@ -82,3 +82,17 @@ def test_nur_headsets_zaehlen():
     found = audio.find([sink("USB Audio", "0x0b05"), sink("ROG Delta S", "0x0b05"), sink("Bose QC", "0x05a7"), sink("Z407", "0x046d"),
                         sink("Corsair VOID Elite", "0x1b1c")], [], [], "")
     assert [h.name for h in found] == ["ASUS ROG Delta S", "Corsair VOID Elite"]
+
+
+def test_mmx_100_am_funk_adapter(ton):
+    """Namen und Kennung stammen von einem echten Adapter."""
+    manager, nodes, state, send = ton
+    nodes.append(demo.SimNode("/dev/hidraw13", 3, 0x2E50, 0x003C, "Jieli Technology Dongle MMX 100 wireless", "usb-1/input3",
+                              port=demo.SimPort()))
+    usb = {"device.vendor.id": "0x2e50", "device.product.id": "0x003c", "device.product.name": "Dongle MMX 100 wireless"}
+    manager.audio.sound["sinks"] = [demo._sound("alsa_output.usb", "alsa_card.usb", "usb", **usb)]
+    manager.audio.jobs.put(None)
+    manager.rescan()
+    found = wait(lambda: (s := state("beyerdynamic-003c")) and s["settings"] and s)
+    assert found["name"] == "beyerdynamic MMX 100 wireless" and found["link"] == "radio" and len(manager.devices()) == 1
+    assert "Akkustand" in found["caps"]["note"] and send("beyerdynamic-003c", "audio_volume", 15) == 15
