@@ -127,6 +127,31 @@ def test_nie_zwei_threads_an_einem_empfaenger(rig):
     assert rig.keyboard.host_mode and rig.keyboard.controlled
 
 
+def test_firmware_update_beginnt_waehrend_ein_geraet_dazukommt(rig, monkeypatch):
+    """Der frisch gefundene Knoten darf dem Update nicht mehr dazwischenfunken."""
+    rig.ready(KEYBOARD)
+    create, holding = manager_module.create_worker, []
+
+    def slow(manager, node, nodes):
+        worker = create(manager, node, nodes)
+        if node.path == "/dev/demo3":
+            thread = threading.Thread(target=manager.hold, args=(node.vid,))
+            thread.start()
+            holding.append(thread)
+            wait(lambda: manager._held)
+        return worker
+
+    monkeypatch.setattr(manager_module, "create_worker", slow)
+    office = mx_master()
+    rig.nodes.append(hidpp_node(office, hidpp.BOLT, "/dev/demo3", "Logitech USB Receiver"))
+    rig.manager.rescan()
+    wait(lambda: holding)
+    holding[0].join(5)
+    time.sleep(0.3)
+    assert not [w for w in rig.manager.workers.values() if w.node.vid == 0x046D]
+    assert office.calls == []
+
+
 # ---- Oberfläche, Start und Ende ----
 
 def test_dpi_einer_logitech_maus_in_der_oberflaeche():

@@ -107,13 +107,13 @@ class Manager:
         for worker in old:  # gibt erst noch das Licht ab, sonst träfe das den Nachfolger am selben Knoten
             worker.join(timeout=3)
         for key, node in fresh:
-            if node.vid == self._held:  # während der Suche begann ein Firmware-Update
-                continue
             if worker := create_worker(self, node, nodes):
                 with self._lock:
+                    if node.vid == self._held:  # während der Suche begann ein Firmware-Update
+                        continue
                     self.workers[key] = worker
                     self.states[worker] = {}
-                worker.start()
+                    worker.start()
         self.passive = passive_states(nodes, self._served(current))
         if self.use_system and time.monotonic() >= self._next_system:
             self._next_system = time.monotonic() + SYSTEM_INTERVAL
