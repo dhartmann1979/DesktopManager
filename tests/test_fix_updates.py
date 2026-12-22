@@ -1,0 +1,254 @@
+"""Installation, App-Updates, Firmware und Tray: Fälle, die im Alltag schiefgingen."""
+
+import http.client
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+
+import pytest
+
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_QUICK_BACKEND"] = "software"
+qt = pytest.importorskip("desktopmanager.qt")
+
+from desktopmanager import tray as tray_module
+from desktopmanager.core import actions, firmware, update
+from desktopmanager.core.demo import DemoFwupd, DemoSource
+from desktopmanager.tray import Tray
+from desktopmanager.updates import Updates
+
+QtCore, QtGui, QtWidgets = qt.QtCore, qt.QtGui, qt.QtWidgets
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def wait(check, seconds=8):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if application := QtCore.QCoreApplication.instance():
+            application.processEvents()
+        if check():
+            return True
+        time.sleep(0.02)
+    return False
+
+
+# ---- Installation ----
+
+@pytest.fixture
+def home(tmp_path):
+    """Benutzer mit Leerzeichen im Pfad. install.sh lehnt root ab, in Containern sind Tests oft root."""
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    tool(tools, "id", "echo 1000")
+    base = tmp_path / "Mein Zuhause"
+    base.mkdir()
+    env = {k: v for k, v in os.environ.items() if not k.startswith("XDG_") and k != "PYTHONPATH"}
+    env |= {"HOME": str(base), "PATH": f"{tools}:{Path(sys.executable).parent}:{os.environ['PATH']}"}
+    return base, env, tools
+
+
+def tool(folder, name, script):
+    (folder / name).write_text(f"#!/bin/sh\n{script}\n")
+    (folder / name).chmod(0o755)
+
+
+def install(env, *args, source=ROOT):
+    return subprocess.run(["sh", str(source / "install.sh"), *args], env=env, capture_output=True, text=True, check=False)
+
+
+def test_start_aus_dem_entpackten_ordner_nimmt_die_installierte_app(home, tmp_path):
+    base, env, _ = home
+    assert install(env).returncode == 0
+    package = tmp_path / "entpackt/desktopmanager"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("")
+    (package / "__main__.py").write_text("print('falsche App')")
+    run = subprocess.run([str(base / ".local/bin/desktopmanager"), "--version"], cwd=package.parent, env=env,
+                         capture_output=True, text=True, check=False)
+    assert run.stdout.startswith("DesktopManager "), run.stdout + run.stderr
+
+
+def test_programme_der_g_tasten_starten_im_eigenen_ordner(monkeypatch, tmp_path):
+    seen = {}
+    monkeypatch.setattr(actions.subprocess, "Popen", lambda command, **options: seen.update(options))
+    actions.run_command("true")
+    assert seen["cwd"] == tmp_path
+
+
+def test_abgebrochene_installation_laesst_die_alte_app_stehen(home):
+    base, env, tools = home
+    assert install(env).returncode == 0
+    installed = base / ".local/share/desktopmanager/desktopmanager"
+    # Der letzte Schritt des Tauschs misslingt, etwa weil die Platte voll ist
+    real = shutil.which("mv")
+    tool(tools, "mv", f'case "$1" in */alt) ;; */neu*/desktopmanager) exit 1;; esac\nexec {real} "$@"')
+    assert install(env).returncode != 0
+    assert (installed / "__main__.py").exists()
+    assert [p.name for p in installed.parent.iterdir()] == ["desktopmanager"]
+
+
+def test_fremde_dateien_in_der_app_zerstoeren_sie_nicht(home):
+    """Nach einem Start mit sudo gehört __pycache__ root und lässt sich nicht löschen"""
+    base, env, tools = home
+    assert install(env).returncode == 0
+    installed = base / ".local/share/desktopmanager/desktopmanager"
+    (installed / "app.py").write_text("alt")
+    real = shutil.which("rm")
+    tool(tools, "rm", 'for last; do :; done\ncase "$last" in\n  */desktopmanager/desktopmanager) '
+                      f'{real} "$last/__main__.py"; exit 1;;\n  */neu.??????) exit 1;;\nesac\nexec {real} "$@"')
+    install(env)
+    assert (installed / "__main__.py").exists() and (installed / "app.py").read_text() != "alt"
+
+
+def test_umstieg_von_rapoodesktop_erst_nach_erfolg(home):
+    base, env, tools = home
+    old = base / ".local/share/rapoodesktop/rapoodesktop"
+    old.mkdir(parents=True)
+    tool(tools, "cp", "exit 1")
+    assert install(env).returncode != 0 and old.exists()
+    (tools / "cp").unlink()
+    assert install(env).returncode == 0 and not old.exists()
+
+
+def test_entfernen_raeumt_auch_den_alten_autostart_auf(home):
+    base, env, _ = home
+    env["XDG_CONFIG_HOME"] = str(base / "Meine Konfig")
+    start = base / "Meine Konfig/autostart/rapoodesktop.desktop"
+    start.parent.mkdir(parents=True)
+    start.write_text("alt")
+    assert install(env).returncode == 0 and start.exists()  # die App übernimmt ihn beim ersten Start
+    run = install(env, "--uninstall")
+    assert run.returncode == 0 and not start.exists() and "Meine Konfig/desktopmanager" in run.stdout
+    assert not [p for p in base.rglob("*desktopmanager*")]
+
+
+def test_entfernen_trotz_fremder_dateien(home):
+    base, env, tools = home
+    assert install(env).returncode == 0
+    tool(tools, "rm", f'case "$*" in *share/desktopmanager/desktopmanager*) exit 1;; esac\nexec {shutil.which("rm")} "$@"')
+    run = install(env, "--uninstall")
+    assert not (base / ".local/bin/desktopmanager").exists() and "sudo rm -rf" in run.stderr
+
+
+def test_installation_nennt_den_weg_ohne_path(home):
+    base, env, _ = home
+    assert f"{base}/.local/bin/desktopmanager" in install(env).stdout
+    env["PATH"] += f":{base}/.local/bin"
+    assert f"{base}/.local/bin/desktopmanager" not in install(env).stdout
+
+
+class FakeManager:
+    def receivers(self):
+        return []
+
+
+class FakeBackend(QtCore.QObject):
+    devicesChanged = qt.Signal()
+    appChanged = qt.Signal()
+    openRequested = qt.Signal(str)
+    quitRequested = qt.Signal()
+
+    def __init__(self, devices=()):
+        super().__init__()
+        self.manager, self.devices, self.calls = FakeManager(), list(devices), []
+        self.app = {"updates": "auto", "tray": {"style": "number", "per_device": True}, "warn": {"enabled": True, "percent": 15}}
+
+    def submit(self, *call):
+        self.calls.append(call)
+
+    def toggleLight(self, device_id):
+        self.calls.append(device_id)
+
+
+class Source(DemoSource):
+    """GitHub mit einer neuen Version"""
+
+    problem = ""
+
+    def latest(self):
+        if self.problem:
+            raise update.UpdateError(self.problem)
+        return update.Release("99.0", "Neu", "", "")
+
+    def fetch(self, release):
+        raise update.UpdateError("Die neue Version startet nicht. Sie wurde verworfen.")
+
+
+@pytest.fixture(scope="module")
+def application():
+    yield QtWidgets.QApplication.instance() or QtWidgets.QApplication(["test"])
+
+
+@pytest.fixture
+def updates(application):
+    service = Updates(FakeBackend(), fwupd=DemoFwupd(), app=Source())
+    service.seen = []
+    service.toast.connect(lambda text, failed: service.seen.append(text))
+    return service
+
+
+def daily(service):
+    service._daily()
+    assert wait(lambda: not service.state)
+
+
+# ---- Tray ----
+
+def device(**changes):
+    return {"id": "maus", "name": "Maus", "kind": "mouse", "vendor": "rapoo", "access": True, "online": True, "link": "radio",
+            "configurable": True, "hours_left": None, "battery": {"percent": 50, "charging": False},
+            "caps": {"effects": ["off", "static"]},
+            "settings": {"stages": [400, 800], "stage": 0, "stage_count": 2, "lighting": {"source": "app", "effect": "static"}},
+            **changes}
+
+
+@pytest.fixture
+def tray(application):
+    return Tray(FakeBackend([device()]), QtGui.QIcon())
+
+
+def change(tray, *devices):
+    tray.backend.devices = list(devices)
+    tray.backend.devicesChanged.emit()
+
+
+def stages(tray):
+    submenu = next(a.menu() for a in tray.menus["maus"].actions() if a.menu())
+    return submenu.actions()
+
+
+# ---- Der ganze Start ----
+
+DRIVER = """
+import sys, os
+sys.argv = ["desktopmanager", *{options!r}]
+from desktopmanager import app, tray, updates
+from desktopmanager.qt import QtCore, QtGui
+{code}
+sys.exit(app.main())
+"""
+
+
+def start(tmp_path, code="", options=("--demo",)):
+    # Der Pfad eines Sockets darf nur 108 Zeichen lang sein
+    folder = tmp_path / "t"
+    folder.mkdir(exist_ok=True, mode=0o700)
+    env = {**os.environ, "TMPDIR": str(folder), "XDG_RUNTIME_DIR": str(folder), "PYTHONPATH": str(ROOT)}
+    return subprocess.Popen([sys.executable, "-c", DRIVER.format(options=list(options), code=code)], env=env, cwd=tmp_path,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+
+def finish(process, seconds=15):
+    try:
+        out, err = process.communicate(timeout=seconds)
+        return process.returncode, out, err
+    except subprocess.TimeoutExpired:
+        process.kill()
+        return None, *process.communicate()

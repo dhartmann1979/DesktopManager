@@ -8,6 +8,7 @@ import shlex
 import struct
 import subprocess
 import time
+from pathlib import Path
 
 from .keys import KEYS, MEDIA, MODIFIERS
 
@@ -65,6 +66,6 @@ def key_codes(modifiers: int, usage: int) -> list[int]:
 def run_command(command: str) -> None:
     """Startet ein Programm ohne Shell und unabhängig von der App."""
     subprocess.Popen(
-        shlex.split(command), start_new_session=True,
+        shlex.split(command), start_new_session=True, cwd=Path.home(),
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
