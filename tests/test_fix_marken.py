@@ -5,7 +5,7 @@ import time
 import pytest
 from test_devices import start, wait  # noqa: F401
 
-from desktopmanager.core import beyer, demo, razer, saiggi, steelseries
+from desktopmanager.core import beyer, demo, razer
 
 
 def device(pid):
