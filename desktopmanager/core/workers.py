@@ -274,8 +274,14 @@ class RapooWorker(Worker):
             else:
                 self.mouse.apply(key, value)
         finally:
-            settings = self.mouse.read_settings()
-            self.devices[self.id]["settings"] = settings
+            self.ready, self.next_read = False, time.monotonic() + 15  # bis das Auslesen klappt
+            try:
+                settings = self.mouse.read_settings()
+            except rapoo.Asleep:
+                self.devices[self.id]["online"] = False
+                raise
+            self.ready = True
+            self.devices[self.id].update(settings=settings, error="")
             self.performance = self.mouse.seen
         self.publish(self.id, online=True)
 

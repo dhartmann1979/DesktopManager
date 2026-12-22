@@ -120,6 +120,26 @@ def test_dpi_taste_kurz_nach_dem_lesen_faellt_auf(after_write):
     assert state(it)["settings"]["stage"] == 3
 
 
+def test_schlaeft_nach_dem_schreiben_ein_und_zeigt_danach_den_neuen_wert():
+    it, port = worker()
+    it.tick()
+    original = port._frame
+
+    def frame(data):
+        original(data)
+        if data[2] == 0xB5:
+            frame.written = True
+        elif getattr(frame, "written", False) and data[4:6] == b"\xc0\x08" and data[3] == 24:
+            port.asleep, port.busy = True, 10**9  # der Wert steht schon, beim Auslesen danach schläft sie
+    port._frame = frame
+    assert "schläft" in send(it, "sleep", 20)
+    assert not state(it)["online"]
+    port._frame, port.asleep, port.busy = original, False, 0
+    port.inbox.append(bytes([0xBB, 0, 0, 1, 0, 1, 80]))
+    it.tick()
+    assert state(it)["settings"]["sleep"] == 20 and state(it)["online"]
+
+
 # ---- Vorlagen ----
 
 
