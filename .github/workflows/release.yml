@@ -43,4 +43,8 @@ jobs:
           name="desktopmanager-$VERSION"
           git archive --format=tar.gz --prefix="$name/" -o "$name.tar.gz" HEAD
           cp "$name.tar.gz" desktopmanager.tar.gz  # fester Name für die Installationsanleitung
-          gh release create "v$VERSION" "$name.tar.gz" desktopmanager.tar.gz --target "$GITHUB_SHA" --title "DesktopManager $VERSION" --generate-notes
+          {
+            echo "![DesktopManager](https://raw.githubusercontent.com/$GITHUB_REPOSITORY/v$VERSION/docs/marke/banner.png)"
+            awk -v v="## $VERSION" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" "$name.tar.gz" desktopmanager.tar.gz --target "$GITHUB_SHA" --title "DesktopManager $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

@@ -17,7 +17,7 @@ PageArea {
             y: 20
             width: parent.width - 40
             height: implicitHeight
-            tkl: page.dev.caps.tkl
+            board: page.dev.art
             light: ({ source: "keyboard" })
             mode: "pick"
             marked: page.blocked

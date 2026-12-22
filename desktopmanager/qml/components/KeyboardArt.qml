@@ -3,7 +3,7 @@ import QtQuick
 // Tastaturplan mit Vorschau der Beleuchtung. Im Malmodus färbt Ziehen über die Tasten sie ein.
 Item {
     id: root
-    property bool tkl: false
+    property string board: "g915"
     property var light: ({ source: "keyboard", effect: "static", color: "#5ac8fa", speed: 50, direction: 1, keys: {}, logo: "#5ac8fa" })
     property string mode: "view" // view, paint, pick
     property var marked: []       // HID-Codes, die hervorgehoben werden (mode pick)
@@ -11,12 +11,14 @@ Item {
     signal painted(var zones)
     signal picked(int usage)
 
-    readonly property var keys: tkl ? Theme.statics.layout_tkl : Theme.statics.layout
+    readonly property var plan: Theme.statics.boards[board] || Theme.statics.boards.full
+    readonly property var keys: plan.keys
     readonly property real cols: keys.reduce((m, k) => Math.max(m, k.x + k.w), 0)
     readonly property real unit: (width - 28) / cols
     property real phase: 0
     property var stroke: ({})
-    implicitHeight: unit * 6.25 + 28
+    readonly property real rows: keys.reduce((m, k) => Math.max(m, k.y + k.h), 0)
+    implicitHeight: unit * (plan.head + rows) + 28
 
     readonly property bool moving: animate && visible && light.source === "app"
                                    && ["breathe", "cycle", "wave", "ripple"].indexOf(light.effect) >= 0
@@ -57,12 +59,48 @@ Item {
         }
         border.color: Qt.rgba(1, 1, 1, 0.22)
     }
+    // Logo, runde Tasten und Lautstärkerolle über den Tasten
+    Repeater {
+        model: root.plan.extras
+        Rectangle {
+            id: extra
+            required property var modelData
+            readonly property color led: modelData.kind === "logo" && root.light.source === "app" && root.light.effect !== "off"
+                                         ? root.light.logo || Theme.accent2 : Theme.accent2
+            x: 14 + modelData.x * root.unit
+            y: 14 + modelData.y * root.unit
+            width: modelData.w * root.unit
+            height: modelData.h * root.unit
+            radius: modelData.kind === "roller" ? root.unit * 0.12 : height / 2
+            color: modelData.kind === "logo" ? "transparent" : "#1b2338"
+            border.width: modelData.kind === "logo" ? 0 : 1
+            border.color: Qt.rgba(1, 1, 1, 0.22)
+            Row {
+                visible: extra.modelData.kind === "roller"
+                anchors.centerIn: parent
+                spacing: Math.max(1, root.unit * 0.06)
+                Repeater {
+                    model: extra.modelData.kind === "roller" ? Math.floor(extra.modelData.w * 7) : 0
+                    Rectangle { width: Math.max(1, root.unit * 0.05); height: extra.height * 0.72; color: Qt.rgba(1, 1, 1, 0.25) }
+                }
+            }
+            Text {
+                anchors.centerIn: parent
+                visible: root.unit > 20 || extra.modelData.kind === "logo"
+                text: extra.modelData.label
+                color: extra.modelData.kind === "logo" ? extra.led : Qt.rgba(1, 1, 1, 0.7)
+                font.family: Theme.sans
+                font.weight: 700
+                font.pixelSize: root.unit * (extra.modelData.kind === "logo" ? 0.62 : 0.24)
+            }
+        }
+    }
     Item {
         id: field
         x: 14
-        y: 14
+        y: 14 + root.plan.head * root.unit
         width: parent.width - 28
-        height: parent.height - 28
+        height: root.rows * root.unit
 
         Repeater {
             model: root.keys

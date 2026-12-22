@@ -36,7 +36,7 @@ PageArea {
             y: 20
             width: parent.width - 40
             height: implicitHeight
-            tkl: page.dev.caps.tkl
+            board: page.dev.art
             light: page.light
             mode: page.mine && page.light.effect === "keys" ? "paint" : "view"
             brushColor: page.brush
@@ -98,8 +98,8 @@ PageArea {
                 Pill { text: "WASD"; onClicked: art.painted([23, 1, 19, 4]) }
                 Pill { text: "F-Tasten"; onClicked: art.painted([55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66]) }
                 Pill { text: "Pfeiltasten"; onClicked: art.painted([76, 77, 78, 79]) }
-                Pill { visible: !page.dev.caps.tkl; text: "Ziffernblock"; onClicked: art.painted(Array.from({ length: 17 }, (_, i) => 80 + i)) }
-                Pill { visible: !page.dev.caps.tkl; text: "G-Tasten"; onClicked: art.painted([180, 181, 182, 183, 184]) }
+                Pill { visible: ["g915", "full"].indexOf(page.dev.art) >= 0; text: "Ziffernblock"; onClicked: art.painted(Array.from({ length: 17 }, (_, i) => 80 + i)) }
+                Pill { visible: page.dev.art === "g915"; text: "G-Tasten"; onClicked: art.painted([180, 181, 182, 183, 184]) }
             }
         }
         Card {

@@ -27,7 +27,7 @@ PageArea {
             Pill { visible: !page.own.ready && !!page.own.new && page.own.kind === "installed"; primary: true; icon: "download"; text: "Laden"; enabled: !page.own.state; onClicked: updates.loadApp() },
             Pill { visible: !page.own.ready; icon: "refresh"; text: "Suchen"; enabled: !page.own.state; onClicked: updates.checkApp() }
         ]
-        Txt { visible: !!page.own.notes; Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: Theme.dim; font.pixelSize: 13; text: page.own.notes }
+        Txt { visible: !!page.own.notes; Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.MarkdownText; color: Theme.dim; font.pixelSize: 13; text: page.own.notes }
         RowLayout {
             Layout.fillWidth: true
             Txt { Layout.fillWidth: true; text: "Neue Versionen"; font.weight: 600 }

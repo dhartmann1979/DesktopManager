@@ -50,6 +50,7 @@ PageArea {
             implicitHeight: 520
             clip: true
             MouseArt {
+                shape: page.dev.art
                 anchors.centerIn: parent
                 width: 264
                 height: 440

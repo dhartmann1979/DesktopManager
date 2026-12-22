@@ -127,7 +127,10 @@ def main() -> int:
     for font in sorted((PACKAGE / "assets/fonts").glob("*.ttf")):
         QtGui.QFontDatabase.addApplicationFont(str(font))
     app.setFont(QtGui.QFont("IBM Plex Sans", 10))
-    icon = QtGui.QIcon(str(PACKAGE / "assets/desktopmanager.svg"))
+    icon = QtGui.QIcon()
+    for size in (16, 22, 24, 32, 48, 64, 128, 256):
+        drawing = "desktopmanager-klein.svg" if size <= 24 else "desktopmanager.svg"
+        icon.addPixmap(QtGui.QIcon(str(PACKAGE / "assets" / drawing)).pixmap(size, size))
     app.setWindowIcon(icon)
 
     backend = Backend(_manager(options.demo), demo=options.demo)

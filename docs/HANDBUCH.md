@@ -1,0 +1,195 @@
+<p align="center"><img src="marke/banner.png" alt="DesktopManager"></p>
+
+# Handbuch
+
+1. [Installieren](#installieren)
+2. [Tray](#tray)
+3. [Übersicht](#übersicht)
+4. [Rapoo-Maus](#rapoo-maus)
+5. [Logitech G915](#logitech-g915)
+6. [Andere Logitech-Geräte](#andere-logitech-geräte)
+7. [Razer](#razer)
+8. [Updates](#updates)
+9. [Einstellungen](#einstellungen)
+10. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
+11. [Entfernen](#entfernen)
+
+Die Bilder zeigen die App mit nachgebauten Geräten. So kannst du sie auch selbst ansehen: `desktopmanager --demo`
+
+## Installieren
+
+**1. Qt installieren**
+
+```sh
+# Arch, CachyOS
+sudo pacman -S --needed python-pyqt6 qt6-declarative qt6-svg
+# Fedora
+sudo dnf install python3-pyqt6 qt6-qtdeclarative qt6-qtsvg
+```
+
+**2. App laden und installieren**
+
+```sh
+mkdir -p /tmp/desktopmanager && cd /tmp/desktopmanager
+curl -L https://github.com/dhartmann1979/DesktopManager/releases/latest/download/desktopmanager.tar.gz | tar xz --strip-components=1
+./install.sh
+```
+
+Die App landet in deinem Benutzerkonto, `sudo` ist dafür nicht nötig. Danach steht sie im Anwendungsmenü.
+
+**3. Nur bei GNOME: Tray sichtbar machen**
+
+GNOME zeigt Tray-Icons mit der Erweiterung [AppIndicator](https://extensions.gnome.org/extension/615/appindicator-support/). KDE Plasma braucht nichts weiter.
+
+**4. Zugriff auf die Geräte erlauben**
+
+Linux sperrt den direkten Zugriff auf Mäuse und Tastaturen zunächst. Die App zeigt dann „Zugriff einrichten“. Ein Klick, dein Kennwort, fertig. Das ist nur einmal nötig.
+
+## Tray
+
+![Drei Arten, den Akku im Tray zu zeigen](bilder/tray.webp)
+
+Jedes Gerät bekommt sein eigenes Icon. Unter „Einstellungen“ wählst du, ob es den Akku als **Zahl**, **Füllstand** oder **Ring** zeigt.
+
+- **Grün:** genug Akku
+- **Orange:** bald laden
+- **Rot:** fast leer
+- **Blau:** lädt gerade
+- **Blass:** das Gerät schläft oder ist aus, der Wert ist der letzte bekannte
+
+Ein Klick auf das Icon öffnet die App. Im Menü stehen alle Geräte mit Akkustand, dazu die DPI-Stufen der Maus und ein Schalter für das Licht.
+
+## Übersicht
+
+![Übersicht](bilder/uebersicht.webp)
+
+- **Links** stehen alle gefundenen Geräte. Ein Klick klappt ihre Seiten auf.
+- **Die Leiste oben** zeigt die Akkustände auf jeder Seite.
+- **Die Kurve** zeigt, wie sich der Akku in den letzten Tagen geleert hat.
+- **Der Ring rechts** zeigt den Stand und, sobald genug Werte da sind, die geschätzte Restzeit.
+- **Die DPI-Knöpfe** schalten die Maus sofort um.
+
+„Nur Anzeige“ heißt: Die App kennt das Gerät, darf es aber nicht einstellen, weil sein Protokoll nicht bekannt ist.
+
+Stellst du etwas am Gerät um, zum Beispiel mit der DPI-Taste, ändert sich die Anzeige von selbst.
+
+## Rapoo-Maus
+
+Alle Änderungen landen im Speicher der Maus und gelten auch an anderen Rechnern. Vor der ersten Änderung sichert die App den Ausgangszustand als Vorlage „Vor DesktopManager“.
+
+### Leistung
+
+![Leistung](bilder/leistung.webp)
+
+- **DPI-Stufen:** Ein Klick auf eine Stufe benutzt sie und öffnet den Regler darunter. Mit − und + änderst du die Anzahl, bis zu sieben sind möglich.
+- **Abtastrate:** So oft meldet die Maus ihre Position. Hohe Werte reagieren schneller und leeren den Akku früher. Es erscheinen nur Raten, die deine Maus an diesem Empfänger kann.
+
+### Tasten
+
+![Tasten](bilder/tasten.webp)
+
+Klicke in der Zeichnung oder in der Liste auf eine Taste und wähle rechts ihre neue Aufgabe: Klicks, DPI, Medientasten oder ein Tastenkürzel.
+
+### Sensor und Energie
+
+![Sensor und Energie](bilder/sensor.webp)
+
+- **Abhebehöhe:** Ab dieser Höhe reagiert die Maus beim Anheben nicht mehr.
+- **Sensorwinkel:** gleicht aus, wenn du die Maus schräg hältst.
+- **Motion Sync:** gleichmäßigere Bewegung bei minimal mehr Verzögerung.
+- **Glasmodus:** für Glas und spiegelnde Flächen.
+- **Entprellen:** Klickt die Maus manchmal doppelt, erhöhe den Wert.
+- **Schlafen nach:** kürzere Zeiten sparen Akku.
+
+Was dein Modell nicht kann, wird nicht angezeigt.
+
+### Vorlagen
+
+![Vorlagen](bilder/vorlagen.webp)
+
+Speichere die komplette Einstellung unter einem Namen, zum Beispiel „Büro“ und „Shooter“, und hole sie mit einem Klick zurück.
+
+## Logitech G915
+
+### Beleuchtung
+
+![Beleuchtung der G915](bilder/licht.webp)
+
+- **Je Taste:** Wähle eine Pinselfarbe und ziehe über die Tasten. Logo und Pause-Licht haben eine eigene Farbe.
+- **Eine Farbe, Atmen, Farbkreis, Welle, Echo:** fertige Effekte mit Tempo und Helligkeit.
+- **Geräteprofil nutzen:** gibt das Licht an die Tastatur zurück.
+
+### G-Tasten
+
+![G-Tasten](bilder/gtasten.webp)
+
+G1 bis G5 lösen Tastenkürzel, Medientasten, Programme oder einen DPI-Wechsel aus. M1 bis M3 schalten zwischen drei Ebenen um. Das gilt, solange DesktopManager läuft.
+
+Für Kürzel und Medientasten muss die App Tastendrücke senden dürfen. Der Knopf „Freigeben“ richtet das ein. Danach dürfen das alle Programme deines Benutzers, deshalb fragt die App vorher.
+
+### Spielmodus
+
+![Spielmodus](bilder/spielmodus.webp)
+
+Klicke auf Tasten, die im Spiel nichts tun sollen, zum Beispiel die Super-Taste. Den Spielmodus selbst schaltest du an der Tastatur mit der Gamepad-Taste ein.
+
+### Verbindung
+
+![Verbindung](bilder/verbindung.webp)
+
+Hier stehen Firmware und Abtastrate, das Profil im Gerät und der Wechsel zu einem anderen gekoppelten Rechner. Nach dem Wechsel holst du die Tastatur nur mit ihren eigenen Tasten zurück.
+
+## Andere Logitech-Geräte
+
+![Funktionen einer Logitech-Maus](bilder/logitech.webp)
+
+Logitech-Geräte sagen selbst, was sie können. Deshalb sieht die Seite „Funktionen“ bei jedem Modell anders aus. Bei Headsets stehen dort zum Beispiel der Equalizer und das Mithören der eigenen Stimme.
+
+![Funktionen eines Headsets](bilder/headset.webp)
+
+## Razer
+
+![Funktionen einer Razer-Maus](bilder/razer.webp)
+
+Einstellbar sind DPI, DPI-Stufen, Abtastrate, Mausrad, Schlafzeit, Akkuwarnung und Licht, je nach Modell. Tastenbelegung und Makros gehen nicht.
+
+![Beleuchtung einer Razer-Maus](bilder/razerlicht.webp)
+
+## Updates
+
+![Updates](bilder/updates.webp)
+
+**Die App** sieht einmal am Tag auf GitHub nach, lädt eine neue Version, prüft ihre Prüfsumme und startet beim nächsten Mal mit ihr. Mit „Nur melden“ entscheidest du jedes Mal selbst.
+
+**Die Firmware** von Geräten und Empfängern zeigt die App mit Version an. Das Einspielen geht nur, wenn der Hersteller die Datei für Linux bereitstellt. Dann erscheint „Aktualisieren“, und der Dienst fwupd prüft die Signatur des Herstellers. Lass den Empfänger dabei stecken und das Gerät an. Bei „Beim Hersteller“ öffnet der Knopf dessen Seite, dort brauchst du meist Windows.
+
+## Einstellungen
+
+![Einstellungen](bilder/einstellungen.webp)
+
+- **Farbprofil:** sieben Farbwelten, „Daylight“ ist hell.
+- **Tray:** Art der Anzeige, ein Icon je Gerät oder nur eines für das Gerät mit dem niedrigsten Akku.
+- **Beim Anmelden starten:** startet still im Tray.
+- **Warnung bei schwachem Akku:** ab welchem Stand du eine Nachricht bekommst.
+- **Beim Beenden freigeben:** Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du die App beendest.
+- **Gerätezugriff:** erneuert die Zugriffsregel, zum Beispiel wenn neue Marken dazukommen.
+
+## Wenn etwas nicht klappt
+
+| Was du siehst | Was hilft |
+| --- | --- |
+| Kein Icon im Tray bei GNOME | Erweiterung AppIndicator einschalten |
+| „Zugriff fehlt“ | „Zugriff einrichten“ klicken, danach das Gerät oder den Empfänger einmal neu einstecken |
+| „Schläft oder ist aus“ | Maus bewegen oder eine Taste drücken |
+| Gerät fehlt | Empfänger prüfen, dann unter „Info“ auf „Geräte neu suchen“ |
+| Einstellungen springen zurück | Solaar, OpenRGB oder OpenRazer beenden. Je Gerät darf nur ein Programm steuern |
+| Über Bluetooth nur der Akkustand | Bei Rapoo und Razer geht Einstellen nur mit Empfänger oder Kabel |
+| Rapoo-Maus verhält sich seltsam | Vorlage „Vor DesktopManager“ laden |
+
+Eine Rapoo-Maus prüft `desktopmanager pruefen`. Beende vorher die App. Der Test verstellt kurz einige Werte und stellt sie zurück.
+
+Mehr Meldungen zeigt `desktopmanager --verbose` im Terminal.
+
+## Entfernen
+
+Lade das Paket wie bei der Installation und starte `./install.sh --uninstall`. Deine Einstellungen bleiben in `~/.config/desktopmanager`, bis du den Ordner löschst.

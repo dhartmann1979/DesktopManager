@@ -4,6 +4,16 @@ import "../components"
 
 PageArea {
     title: "Info"
+    Image {
+        Layout.fillWidth: true
+        Layout.maximumWidth: 640
+        Layout.preferredHeight: Math.min(width, 640) * 0.3
+        source: "../../assets/logo-breit.svg"
+        sourceSize: Qt.size(1280, 384)
+        fillMode: Image.PreserveAspectFit
+        horizontalAlignment: Image.AlignLeft
+        Accessible.name: "DesktopManager"
+    }
     Card {
         icon: "info"
         title: "DesktopManager " + Theme.statics.version

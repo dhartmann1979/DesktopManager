@@ -19,6 +19,7 @@ Item {
     Component {
         id: mouseArt
         MouseArt {
+            shape: root.dev.art || "slim"
             buttons: root.dev.caps.buttons ? root.dev.caps.buttons.map(b => b[0]) : [0, 1, 2, 7, 8]
             lettering: ({ rapoo: "rapoo", logitech: "logi", razer: "RAZER" })[root.dev.vendor] || ""
             glow: root.glow
@@ -26,7 +27,7 @@ Item {
     }
     Component {
         id: keyboardArt
-        KeyboardArt { tkl: !!root.dev.caps.tkl; light: root.light }
+        KeyboardArt { board: root.dev.art || "full"; light: root.light }
     }
     Component {
         id: badge

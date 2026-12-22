@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 from collections.abc import Callable
 
@@ -16,6 +17,11 @@ log = logging.getLogger(__name__)
 
 FIRST_CHECK, DAILY = 20_000, 24 * 3600 * 1000  # Millisekunden
 VIDS = {"logitech": VID_LOGITECH, "rapoo": VID_RAPOO, "razer": VID_RAZER}
+
+
+def readable(notes: str) -> str:
+    """Die Neuigkeiten ohne Bilder und HTML: die App soll dafür nichts nachladen"""
+    return re.sub(r"!\[[^\]]*\]\([^)]*\)|<[^>]*>", "", notes).strip()[:4000]
 
 
 class Updates(QtCore.QObject):
@@ -169,7 +175,7 @@ class Updates(QtCore.QObject):
         return json.dumps({
             "app": {"version": __version__, "kind": self.source.kind(), "state": self.state, "ready": self.ready,
                     "checked": self.checked, "new": self.release.version if self.release else "",
-                    "notes": self.release.notes[:4000] if self.release else ""},
+                    "notes": readable(self.release.notes) if self.release else ""},
             "firmware": {
                 "available": self.fwupd.available(), "searching": self.searching, "flashing": self.flashing, "result": self.result,
                 "rows": firmware.rows(self.backend.devices, self.manager.receivers(), self.known, usable=self.usable),

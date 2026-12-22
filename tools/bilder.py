@@ -1,0 +1,86 @@
+"""Macht die Bildschirmfotos für Handbuch und README mit den nachgebauten Geräten.
+
+Aufruf: QT_SCALE_FACTOR=2 python tools/bilder.py [Name ...]
+Ohne Bildschirm davor: dbus-run-session -- xvfb-run -a -s "-screen 0 2700x1800x24"
+"""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+from os import environ
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "docs/bilder"
+sys.path.insert(0, str(ROOT))
+for name in ("XDG_CONFIG_HOME", "XDG_STATE_HOME"):  # die eigenen Einstellungen bleiben unberührt
+    environ[name] = tempfile.mkdtemp()
+
+from desktopmanager.qt import QtCore, QtGui, QtQuick, QtWidgets
+
+MOUSE, KEYBOARD, MASTER = "rapoo-vt0-pro-4k-b", "logitech-g915", "logitech-b034"
+HEADSET, RAZER = "logitech-0ab5", "razer-basilisk-v3-pro"
+PAGES = {
+    "uebersicht": ("Overview", ""), "leistung": ("MousePower", MOUSE), "tasten": ("MouseButtons", MOUSE),
+    "sensor": ("MouseSensor", MOUSE), "vorlagen": ("MousePresets", MOUSE), "licht": ("KeyLight", KEYBOARD),
+    "gtasten": ("KeyMacros", KEYBOARD), "spielmodus": ("KeyGame", KEYBOARD), "verbindung": ("KeyLink", KEYBOARD),
+    "logitech": ("Controls", MASTER), "headset": ("Controls", HEADSET), "razer": ("Controls", RAZER),
+    "razerlicht": ("KeyLight", RAZER), "updates": ("Updates", ""), "einstellungen": ("Settings", ""), "info": ("About", ""),
+}
+
+
+def tray_sheet() -> None:
+    """Die drei Arten, den Akku im Tray zu zeigen"""
+    from desktopmanager.tray import STYLES, draw
+
+    states = [("mouse", 73, False), ("mouse", 22, False), ("mouse", 8, False), ("mouse", 40, True), ("keyboard", 99, False), ("headset", 54, False)]
+    sheet = QtGui.QImage(1200, 440, QtGui.QImage.Format.Format_ARGB32)
+    sheet.fill(QtGui.QColor("#12162a"))
+    painter = QtGui.QPainter(sheet)
+    painter.setFont(QtGui.QFont("IBM Plex Sans", 18))
+    for row, (style, label) in enumerate(STYLES.items()):
+        painter.setPen(QtGui.QColor("#e8eefc"))
+        painter.drawText(QtCore.QRect(40, 20 + row * 135, 220, 120), QtCore.Qt.AlignmentFlag.AlignVCenter, label)
+        for column, (kind, percent, charging) in enumerate(states):
+            painter.drawPixmap(270 + column * 150, 32 + row * 135, draw(96, style, kind, percent, charging, True))
+    painter.end()
+    sheet.save(str(OUT / "tray.webp"), "WEBP", 90)
+
+
+def main() -> None:
+    from desktopmanager.app import main as start
+
+    wanted = sys.argv[1:] or [*PAGES, "tray"]
+    steps = [name for name in wanted if name in PAGES]
+
+    def run(*_: object) -> int:
+        app = QtWidgets.QApplication.instance()
+        window = next(w for w in QtGui.QGuiApplication.topLevelWindows() if isinstance(w, QtQuick.QQuickWindow))
+        if "tray" in wanted:
+            tray_sheet()
+
+        def show() -> None:
+            if not steps:
+                app.quit()
+                return
+            page, device = PAGES[steps[0]]
+            QtCore.QMetaObject.invokeMethod(window, "open", QtCore.Q_ARG("QVariant", page), QtCore.Q_ARG("QVariant", device))
+            QtCore.QTimer.singleShot(1500, snap)
+
+        def snap() -> None:
+            window.grabWindow().save(str(OUT / f"{steps.pop(0)}.webp"), "WEBP", 88)
+            show()
+
+        QtCore.QTimer.singleShot(3500, show)
+        return original()
+
+    original = QtWidgets.QApplication.exec
+    QtWidgets.QApplication.exec = run
+    sys.argv = [sys.argv[0], "--demo"]
+    OUT.mkdir(parents=True, exist_ok=True)
+    start()
+
+
+if __name__ == "__main__":
+    main()

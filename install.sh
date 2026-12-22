@@ -7,7 +7,7 @@ data=${XDG_DATA_HOME:-$HOME/.local/share}
 app=$data/desktopmanager
 launcher=$HOME/.local/bin/desktopmanager
 desktop=$data/applications/desktopmanager.desktop
-icon=$data/icons/hicolor/scalable/apps/desktopmanager.svg
+icons=$data/icons/hicolor
 
 # Bis Dezember 2026 hieß die App RapooDesktop
 remove_old() {
@@ -21,7 +21,8 @@ if [ "${1:-}" = "--uninstall" ]; then
     remove_old
     rm -rf "$app/desktopmanager" "$app/update"
     rmdir "$app" 2>/dev/null || true
-    rm -f "$launcher" "$desktop" "$icon" "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/desktopmanager.desktop"
+    rm -f "$launcher" "$desktop" "$icons"/*/apps/desktopmanager.png "$icons/scalable/apps/desktopmanager.svg" \
+        "$icons/symbolic/apps/desktopmanager-symbolic.svg" "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/desktopmanager.desktop"
     echo "DesktopManager ist entfernt. Deine Einstellungen liegen noch in ~/.config/desktopmanager."
     echo "Die udev-Regeln entfernst du mit: sudo rm -f /etc/udev/rules.d/70-desktopmanager*.rules"
     exit 0
@@ -45,7 +46,7 @@ if ! (cd "$here" && python3 -c 'import desktopmanager.qt') 2>/dev/null; then
 fi
 
 remove_old
-mkdir -p "$app" "$(dirname "$launcher")" "$(dirname "$desktop")" "$(dirname "$icon")"
+mkdir -p "$app" "$(dirname "$launcher")" "$(dirname "$desktop")" "$icons"
 # Erst vollständig kopieren, dann tauschen, damit nie eine halbe App dasteht
 rm -rf "$app/neu"
 mkdir "$app/neu"
@@ -60,7 +61,8 @@ PYTHONPATH="$app\${PYTHONPATH:+:\$PYTHONPATH}" exec python3 -m desktopmanager "\
 EOF
 chmod 755 "$launcher"
 sed "s|^Exec=.*|Exec=\"$launcher\"|" "$here/packaging/desktopmanager.desktop" >"$desktop"
-cp "$here/desktopmanager/assets/desktopmanager.svg" "$icon"
+cp -r "$here/packaging/icons/hicolor/." "$icons/"
+touch "$icons"  # sonst zeigt der Desktop noch das alte Icon aus seinem Zwischenspeicher
 command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null || true
 
 echo "Fertig. DesktopManager steht im Anwendungsmenü."

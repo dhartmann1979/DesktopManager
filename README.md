@@ -1,10 +1,16 @@
-<p align="center"><img src="desktopmanager/assets/desktopmanager.svg" width="120" alt="DesktopManager"></p>
+<p align="center"><img src="docs/marke/banner.png" alt="DesktopManager"></p>
+
+<p align="center">
+  <a href="https://github.com/dhartmann1979/DesktopManager/releases/latest">Download</a> ·
+  <a href="docs/HANDBUCH.md">Handbuch</a> ·
+  <a href="CHANGELOG.md">Änderungen</a>
+</p>
 
 # DesktopManager
 
 Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Rapoo-, Logitech- und Razer-Geräte im Tray und stellt sie ein.
 
-![Übersicht](docs/bilder/uebersicht.png)
+![Übersicht](docs/bilder/uebersicht.webp)
 
 ## Was geht
 
@@ -12,6 +18,7 @@ Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Rapoo-, Logit
 - Ein Icon je Gerät mit Akkustand als Zahl, Füllstand oder Ring
 - Menü mit Restlaufzeit, DPI-Stufen und Lichtschalter
 - Warnung, wenn ein Akku schwach wird
+- Was du am Gerät umstellst, steht sofort in der App
 
 **Rapoo-Gaming-Mäuse** (VT- und V-Serie, 115 einstellbare Modelle, darunter alle VT0)
 - Bis zu sieben DPI-Stufen, Abtastrate, Abhebehöhe, Motion Sync, Glasmodus, Sensorwinkel
@@ -44,10 +51,10 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 
 An einer echten Rapoo VT0 Pro 4K am Funk-Empfänger sind Akku und Auslesen bestätigt, dazu das Schreiben von DPI-Stufen, Abtastrate, Tastenbelegung, Schlafzeit und Abhebehöhe. Alles andere ist bisher nur mit nachgebauten Geräten auf Byte-Ebene getestet. Was an echter Hardware noch offen ist, steht in [docs/PROTOKOLLE.md](docs/PROTOKOLLE.md).
 
-![Beleuchtung](docs/bilder/licht.png)
-![Tasten](docs/bilder/tasten.png)
-![Funktionen einer Logitech-Maus](docs/bilder/logitech.png)
-![Funktionen einer Razer-Maus](docs/bilder/razer.png)
+![Beleuchtung](docs/bilder/licht.webp)
+![Tasten](docs/bilder/tasten.webp)
+
+Alle Seiten mit Bildern erklärt das [Handbuch](docs/HANDBUCH.md).
 
 ## Installieren
 
@@ -115,6 +122,7 @@ pytest
 - `desktopmanager/core`: Geräteschicht ohne Qt, mit Simulatoren in `demo.py`
 - `desktopmanager/qml`: Oberfläche
 - `desktopmanager/tray.py`: Tray
+- `tools/brand.py` zeichnet Logo, Banner und Icons neu, `tools/bilder.py` macht die Bildschirmfotos
 
 ## Lizenz
 

@@ -1,0 +1,3 @@
+# Nicht in das Installationspaket: die App braucht diese Bilder nicht
+docs/bilder export-ignore
+docs/marke export-ignore

@@ -95,5 +95,57 @@ def layout(tkl: bool) -> list[dict]:
     return keys
 
 
+def _compact(form: str) -> list[tuple[int, str, float, float, float, float]]:
+    """Kleine Tastaturen ohne eigenen Navigationsblock"""
+    first = 0.0 if form in ("60", "65") else 1.25
+    keys = [(u, label, x, y - 1.25 + first, w, h) for u, label, x, y, w, h in _plan() if x < 15 and 1.25 <= y <= 4.25 and u != 0xE5]
+    low = first + 4
+    if first:
+        keys += [(u, KEYS[u][0], float(i), 0.0, 1.0, 1.0)
+                 for i, u in enumerate((0x29, *range(0x3A, 0x46), 0x46, 0x4C))]
+    keys += [(0xE0, "Strg", 0.0, low, 1.25, 1.0), (0xE3, "❖", 1.25, low, 1.25, 1.0), (0xE2, "Alt", 2.5, low, 1.25, 1.0),
+             (0x2C, "", 3.75, low, 6.25, 1.0)]
+    if form == "60":
+        return keys + [(0xE5, "⇧", 12.25, low - 1, 2.75, 1.0), (0xE6, "AltGr", 10.0, low, 1.25, 1.0), (0xE7, "❖", 11.25, low, 1.25, 1.0),
+                       (0x65, "☰", 12.5, low, 1.25, 1.0), (0xE4, "Strg", 13.75, low, 1.25, 1.0)]
+    keys += [(0xE5, "⇧", 12.25, low - 1, 1.75, 1.0), (0xE6, "AltGr", 10.0, low, 1.0, 1.0), (0xE4, "Strg", 11.0, low, 1.0, 1.0),
+             (0x52, "↑", 14.0, low - 1, 1.0, 1.0), (0x50, "←", 13.0, low, 1.0, 1.0), (0x51, "↓", 14.0, low, 1.0, 1.0)]
+    if form == "laptop":
+        arrows = ((0x50, "←", 12.75), (0x51, "↓", 13.5), (0x4F, "→", 14.25))
+        return [k for k in keys if k[0] not in (0x50, 0x51)] + [(u, label, x, low, 0.75, 1.0) for u, label, x in arrows]
+    column = (0x4C, 0x4B, 0x4E) if form == "65" else (0x4A, 0x4B, 0x4E)
+    keys += [(u, KEYS[u][0], 15.0, first + i, 1.0, 1.0) for i, u in enumerate(column)]
+    return keys + [(0x4F, "→", 15.0, low, 1.0, 1.0)]
+
+
+def _g915_extras(tkl: bool) -> list[dict]:
+    """Was die G915 außer Tasten hat: Logo, M-Tasten, runde Medientasten und die Lautstärkerolle"""
+    shift, right = (0, 15.25) if tkl else (1.4, 19.9)
+
+    def part(kind: str, x: float, w: float, label: str = "") -> dict:
+        return {"kind": kind, "label": label, "x": x, "y": 0.1, "w": w, "h": 0.6}
+
+    names = ([] if tkl else [("round", shift + 1.1 + i * 0.75, label) for i, label in enumerate(("M1", "M2", "M3", "MR"))])
+    names += [("round", shift + 5.2 + i * 0.75, label) for i, label in enumerate(("⌁", "ᛒ", "◎", "☀"))]
+    names += [("round", (right - 3.3 if tkl else right - 1.4) + i * 0.75, label) for i, label in enumerate(("⏮", "⏯", "⏭", "🔇"))]
+    parts = [part("logo", 0.1 if not tkl else 0, 0.8, "G")] + [part(kind, x, 0.6, label) for kind, x, label in names]
+    return parts + [part("roller", right if tkl else right + 1.7, 0.85 if not tkl else 2.9)]
+
+
+def boards() -> dict[str, dict]:
+    """Zeichnungen der Tastaturgrößen: Tasten, weitere Teile und Platz darüber"""
+
+    def board(plan, extras=(), head=0.0) -> dict:
+        keys = plan if plan and isinstance(plan[0], dict) else [
+            {"zone": zone_of(u), "usage": u, "label": label, "x": x, "y": y, "w": w, "h": h} for u, label, x, y, w, h in plan]
+        return {"keys": keys, "extras": list(extras), "head": head}
+
+    return {
+        "g915": board(layout(False), _g915_extras(False), 0.95), "g915-tkl": board(layout(True), _g915_extras(True), 0.95),
+        "full": board(_plan() + _numpad()), "tkl": board(_plan()),
+        **{form: board(_compact(form)) for form in ("75", "65", "60", "laptop")},
+    }
+
+
 def key_zones(tkl: bool) -> list[int]:
     return [key["zone"] for key in layout(tkl)]

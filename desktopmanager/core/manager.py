@@ -9,7 +9,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from . import power
+from . import art, power
 from .actions import VirtualKeyboard, key_codes, run_command
 from .config import FIRST_PRESET, Config, History
 from .hid import HidNode, enumerate_nodes
@@ -196,6 +196,8 @@ class Manager:
             for state in merged.values():
                 if state["battery"] and state["online"]:
                     self.history.add(state["id"], state["battery"]["percent"], state["battery"]["charging"])
+                form = art.of(state["vendor"], state["kind"], state["name"])
+                state["art"] = "tkl" if form == "full" and state["caps"].get("tkl") else form
                 state["hours_left"] = self.history.hours_left(state["id"])
         return sorted(merged.values(), key=lambda s: (not s["configurable"] and s["access"], s["vendor"] != "rapoo", s["name"]))
 
