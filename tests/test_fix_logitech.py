@@ -189,3 +189,46 @@ def test_kaputter_nachbar_macht_aus_erfolg_keinen_fehler(start):
     port.table[hidpp.DPI, 3](bytes([0, 0x07, 0xD0]))
     port.inbox.append(bytes([0x11, 2, port.order.index(hidpp.DPI) + 1, 0]).ljust(20, b"\0"))
     wait(lambda: rig.state(MOUSE)["settings"]["dpi"] == 2000)
+
+
+# ---- Aufwachen ----
+
+def lit(config):
+    config.device(KEYBOARD)["lighting"] = {"source": "app", "effect": "static", "color": "#00ff00", "idle_minutes": 1}
+
+
+def test_aufwachen_stellt_nur_einmal_wieder_her(start):
+    """Empfänger (0x41) und Tastatur (0x1D4B) melden dasselbe Aufwachen kurz nacheinander."""
+    port = demo.G915Sim()
+    rig = start(*demo.g915_nodes(port), prepare=lit)
+    rig.ready(KEYBOARD)
+    wait(lambda: port.zones)
+    time.sleep(0.2)
+    port.calls.clear()
+    index = port.ORDER.index(hidpp.WIRELESS_STATUS) + 1
+    port.foreign.append(bytes([0x11, 1, index, 0, 1, 1, 1]).ljust(20, b"\0"))  # kommt mitten im Laden
+    port.inbox.append(bytes([0x10, 1, 0x41, 0x0D, 0x01, 0x7C, 0x40]))
+    wait(lambda: sent(port, hidpp.RGB_EFFECTS, 1))
+    time.sleep(0.5)
+    assert len(sent(port, hidpp.ONBOARD, 5)) == 4 and len(sent(port, hidpp.FIRMWARE, 0)) == 1
+
+
+def test_aufwachen_vergisst_dunkel_und_gedrueckte_tasten(start):
+    port = demo.G915Sim()
+    rig = start(*demo.g915_nodes(port), prepare=lit)
+    rig.ready(KEYBOARD)
+    unit = rig.unit()
+    port.push(hidpp.RGB_EFFECTS, 1, b"\0")
+    wait(lambda: unit.dim_at)
+    unit.pressed = 2  # G2 war gedrückt, als die Tastatur wegging
+    port.push(hidpp.WIRELESS_STATUS, 0, b"\1\1\1")
+    wait(lambda: unit.dim_at is None)  # sonst geht das Licht mitten im Tippen aus
+    assert unit.pressed == 0
+    port.push(hidpp.RGB_EFFECTS, 1, b"\0")
+    wait(lambda: unit.dim_at)
+    unit.dim_at = time.monotonic()
+    wait(lambda: unit.dimmed and port.zones[0][0] == 0)
+    port.push(hidpp.WIRELESS_STATUS, 0, b"\1\1\1")
+    wait(lambda: port.zones[0][0] == 1)
+    port.push(hidpp.RGB_EFFECTS, 1, b"\0")
+    wait(lambda: unit.dim_at)  # sonst bleibt das Licht in der nächsten Pause an

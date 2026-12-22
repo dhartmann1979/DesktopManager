@@ -592,7 +592,7 @@ class LogitechWorker(Worker):
         unit.controls = {control.key: control for control in found}
         caps["direct"] = hidpp.ONBOARD in features and any(control.direct for control in found)
         caps["controls"] = [control.public() for control in found]
-        unit.ready = True
+        unit.ready, unit.pressed, unit.dim_at, unit.dimmed = True, 0, None, False
         # Kopfhörer mit Akku hängen über einen Funkstecker am USB-Anschluss, auch wenn er wie das Gerät selbst aussieht
         link = "radio" if kind == "headset" and battery and state["link"] == "cable" else state["link"]
         self.publish(
@@ -600,7 +600,18 @@ class LogitechWorker(Worker):
             settings={**settings, **self._app_settings(unit)}, firmware=self._part(unit, device.firmware, default=""),
             battery=self._battery(unit, battery) if battery else None,
         )
+        # Dasselbe Aufwachen melden Empfänger und Gerät: Was bis hier kam, ist mit diesem Laden erledigt
+        self.channel.pump(0)
+        self.channel.events = [e for e in self.channel.events if not self._woke(unit, e)]
         self._restore(unit)
+
+    @staticmethod
+    def _woke(unit: Unit, event: hidpp.Event) -> bool:
+        if event.device not in (unit.device.number, unit.device.number ^ 0xFF):
+            return False
+        if event.index == hidpp.CONNECTION:
+            return not event.data[0] & 0x40  # 0x40: Verbindung verloren
+        return unit.device.feature_of(event) == hidpp.WIRELESS_STATUS
 
     def _look_again(self, unit: Unit) -> None:
         """Übernimmt, was am Gerät selbst umgestellt wurde."""
