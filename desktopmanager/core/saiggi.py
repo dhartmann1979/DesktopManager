@@ -105,8 +105,12 @@ class Tm025(Panel):
             self.sleep(0.06)
         raise Asleep()
 
-    def poll(self) -> dict:
-        data = self.status.read(0.1)
+    @property
+    def source(self):
+        return self.status
+
+    def poll(self, timeout: float = 0.1) -> dict:
+        data = self.status.read(timeout)
         if not data or len(data) < 10 or data[0] != 0x04:
             return {}
         self.awake = data[1] == 1

@@ -6,6 +6,7 @@ Gerät danach nicht gefragt werden kann. ``PanelWorker`` macht daraus ein Gerät
 
 from __future__ import annotations
 
+import math
 import time
 
 from .controls import Control
@@ -35,9 +36,14 @@ class Panel:
     def start(self) -> None:
         """Prüft das Gerät, bevor etwas geschrieben wird. ``Asleep``: später noch einmal."""
 
-    def poll(self) -> dict:
-        """Wartet kurz auf Meldungen und liefert, was sich geändert hat."""
-        self.port.read(0.1)
+    @property
+    def source(self):
+        """Der Knoten, über den ``poll`` die Meldungen liest"""
+        return self.port
+
+    def poll(self, timeout: float = 0.1) -> dict:
+        """Wartet auf Meldungen und liefert, was sich geändert hat."""
+        self.port.read(timeout)
         return {}
 
     def battery(self):
@@ -76,7 +82,7 @@ class PanelWorker(Worker):
         self.publish(self.id)
 
     def tick(self) -> None:
-        changes = self.panel.poll()
+        changes = self.panel.poll(self.pause(port=self.panel.source))
         now = time.monotonic()
         if changes and self.ready:
             self._apply(changes)
@@ -90,6 +96,9 @@ class PanelWorker(Worker):
         except PanelError as error:
             self.refused = True
             self.publish(self.id, error=str(error))
+
+    def due(self) -> float:
+        return math.inf if self.refused else self.next_check
 
     def _apply(self, changes: dict) -> None:
         state = self.devices[self.id]
