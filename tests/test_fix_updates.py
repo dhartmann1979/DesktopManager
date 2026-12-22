@@ -276,6 +276,32 @@ def stages(tray):
     return submenu.actions()
 
 
+def test_neuer_akkustand_baut_das_offene_menue_nicht_um(tray):
+    before, inside = tray.menus["maus"].actions(), stages(tray)
+    settings = {**device()["settings"], "stage": 1, "lighting": {"source": "app", "effect": "off"}}
+    change(tray, device(battery={"percent": 49, "charging": False}, settings=settings))
+    assert tray.menus["maus"].actions() == before and stages(tray) == inside
+    texts = [a.text() for a in before]
+    assert "49 %" in texts[0] and "    Beleuchtung einschalten" in texts
+    assert [a.isChecked() for a in inside] == [False, True]
+    before[0].trigger()
+    inside[0].trigger()
+    assert tray.backend.calls == [("maus", "stage", 0)]
+
+
+def test_menues_sammeln_sich_nicht_an(tray):
+    for count in (2, 1, 2, 1, 2, 1):
+        change(tray, *[device(id=name) for name in ("maus", "zweite")[:count]])
+    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete.value)
+    assert len(tray.menus["maus"].findChildren(QtWidgets.QMenu)) == 1
+    assert len(tray.findChildren(QtWidgets.QSystemTrayIcon)) == 1
+
+
+def test_klick_auf_die_aktuelle_stufe_laesst_den_haken_stehen(tray):
+    stages(tray)[0].trigger()
+    assert [a.isChecked() for a in stages(tray)] == [True, False]
+
+
 # ---- Der ganze Start ----
 
 DRIVER = """
@@ -304,3 +330,14 @@ def finish(process, seconds=15):
     except subprocess.TimeoutExpired:
         process.kill()
         return None, *process.communicate()
+
+
+def test_warnung_nur_einmal_je_entladung(tray):
+    """auch mit einem Icon für alle und nach dem Schlafen"""
+    tray.backend.app["tray"]["per_device"] = False
+    tray.backend.appChanged.emit()
+    seen = []
+    tray.icons["app"].showMessage = lambda *args: seen.append(args[0])
+    for battery, online in ((14, True), (14, False), (13, True), (16, True), (12, True)):
+        change(tray, device(battery={"percent": battery, "charging": False}, online=online))
+    assert seen == ["Maus: noch 14 %"]
