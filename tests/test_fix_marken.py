@@ -39,3 +39,11 @@ def test_razer_kennung(pid, step, expected):
     subject, port = device(pid)
     step(subject)
     assert frames(port) == [expected]
+
+
+@pytest.mark.parametrize("pid", [0x0062, 0x0083, 0x0094, 0x0095, 0x009C, 0x00B4, 0x00B8, 0x00B9, 0x00D3, 0x00D4, 0x00E0])
+def test_razer_mit_batterien(pid):
+    """Mäuse mit AA-Batterien kennen die Frage nach dem Laden nicht."""
+    subject, port = device(pid)
+    del port.memory[7, 4]
+    assert subject.battery().percent == 78 and not subject.battery().charging

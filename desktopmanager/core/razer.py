@@ -44,6 +44,7 @@ class Model:
     index: int = 0
     wait_us: int = 0
     battery: int = 0  # Zahlen sind Transaktionsnummern, 0 heißt: Funktion fehlt
+    aa: int = 0  # Batterien statt Akku: Die Frage, ob geladen wird, kennt das Gerät nicht
     fw: int = 0  # 0: wie die übrigen Befehle
     idle: int = 0
     low: int = 0
@@ -133,7 +134,7 @@ class RazerDevice:
         if not transaction:
             return None
         raw = self.ask(transaction, 0x07, 0x80, 2)[1]
-        charging = bool(self.ask(transaction, 0x07, 0x84, 2)[1])
+        charging = not self.model.aa and bool(self.ask(transaction, 0x07, 0x84, 2)[1])
         if raw == 0 and not charging:
             raise Asleep()  # Der Empfänger antwortet auch, wenn das Gerät aus ist, dann mit 0
         return Battery(round(raw * 100 / 255), charging, charging and raw >= 254)
