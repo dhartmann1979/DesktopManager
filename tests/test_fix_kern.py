@@ -244,6 +244,59 @@ def test_voller_datentraeger_wird_einmal_gemeldet(rig, voll):
     assert [m[2] for m in rig.messages if "nicht gespeichert" in m[2]] == ["Einstellungen nicht gespeichert: Kein Platz"]
 
 
+@pytest.mark.parametrize("text", [
+    "[]", "null", '"n8"', '{"devices": null, "presets": [], "aliases": 3}', '{"theme": null, "tray": "ring"}',
+    '{"warn": {"enabled": true, "percent": "15"}}', '{"presets": {"x": null, "y": {"a": 1}}, "devices": {"x": []}}',
+])
+def test_gueltiges_json_mit_falschem_aufbau(text):
+    path = Config().path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    data = Config().data
+    assert data["theme"] == "n8" and data["tray"]["per_device"] is True and data["warn"]["percent"] == 15
+    assert not any(data[key] for key in ("devices", "aliases")) and not any(data["presets"].values())
+
+
+def test_richtige_werte_neben_falschen_bleiben():
+    path = Config().path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{"theme": "daylight", "tray": 1, "warn": {"percent": 20}, "neu": [1], "devices": {"a": {"direct": true}, "b": 1}}')
+    data = Config().data
+    assert (data["theme"], data["warn"], data["neu"]) == ("daylight", {"enabled": True, "percent": 20}, [1])
+    assert data["devices"] == {"a": {"direct": True}}
+
+
+def test_schreibgeschuetztes_zuhause_startet_trotzdem(eigenes_zuhause, monkeypatch):
+    old = eigenes_zuhause / "config/rapoodesktop"
+    old.mkdir(parents=True)
+    (old / "config.json").write_text("{kaputt")
+    (eigenes_zuhause / "config/autostart").mkdir()
+    autostart_file("rapoodesktop").write_text("x")
+
+    def refuse(*args, **kwargs):
+        raise OSError(30, "Read-only file system")
+
+    monkeypatch.setattr(config.shutil, "copytree", refuse)
+    monkeypatch.setattr(Path, "unlink", refuse)
+    monkeypatch.setattr(Path, "replace", refuse)
+    monkeypatch.setattr(Path, "mkdir", refuse)
+    assert Config().data["theme"] == "n8"  # ohne Umzug
+    Path.write_text(old / "config.json", "{}")
+    monkeypatch.setattr(config, "APP_ID", "rapoodesktop")  # Ordner vorhanden, alter Autostart nicht löschbar
+    assert Config().data["theme"] == "n8"
+    Path.write_text(old / "config.json", "{kaputt")
+    assert Config().data["theme"] == "n8"
+
+
+@pytest.mark.parametrize("text", ["null", "{}", '[1, 2]', '[[1700000000, 80]]', '[["a", "b", "c"]]'])
+def test_akkuverlauf_mit_falschem_aufbau(text):
+    history = History()
+    history.folder.mkdir(parents=True)
+    (history.folder / "akku-x.json").write_text(text)
+    history.add("x", 70, False)
+    assert [p[1:] for p in history.points("x")] == [[70, False]] and history.hours_left("x") is None
+
+
 # ---- Oberfläche, Start und Ende ----
 
 def test_dpi_einer_logitech_maus_in_der_oberflaeche():

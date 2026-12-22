@@ -34,7 +34,11 @@ def _dir(variable: str, fallback: str) -> Path:
     parent = Path(base) if base else Path.home() / fallback
     folder = parent / APP_ID
     if not folder.exists() and (parent / OLD_ID).is_dir():
-        shutil.copytree(parent / OLD_ID, folder)
+        try:
+            shutil.copytree(parent / OLD_ID, folder)
+        except OSError as error:
+            log.error("Einstellungen nicht übernommen: %s", error)
+            shutil.rmtree(folder, ignore_errors=True)  # beim nächsten Start noch einmal von vorn
     return folder
 
 
@@ -51,24 +55,38 @@ class Config:
         self.data = copy.deepcopy(DEFAULTS)
         try:
             stored = json.loads(self.path.read_text())
+            if not isinstance(stored, dict):
+                raise ValueError("kein Objekt")
         except FileNotFoundError:
             return
         except (OSError, ValueError):
             # Beschädigte Datei aufheben statt überschreiben
-            self.path.replace(self.path.with_suffix(".defekt"))
+            try:
+                self.path.replace(self.path.with_suffix(".defekt"))
+            except OSError as error:
+                log.error("Einstellungen nicht lesbar: %s", error)
             return
         for key, value in stored.items():
-            if isinstance(value, dict) and isinstance(DEFAULTS.get(key), dict):
-                self.data[key].update(value)
+            default = DEFAULTS.get(key, value)
+            if not isinstance(value, type(default)):
+                continue  # falscher Typ: Vorgabe behalten
+            if key in DEFAULTS and isinstance(value, dict):
+                inner = {"devices": dict, "presets": dict, "aliases": str}
+                self.data[key].update({k: v for k, v in value.items() if isinstance(v, inner.get(key) or type(default.get(k, v)))})
             else:
                 self.data[key] = value
         for presets in self.data["presets"].values():
+            for name in [name for name, preset in presets.items() if not isinstance(preset, dict)]:
+                del presets[name]
             if OLD_PRESET in presets:
                 presets.setdefault(FIRST_PRESET, presets.pop(OLD_PRESET))
         old_autostart = autostart_file(OLD_ID)
         if path is None and old_autostart.exists():
-            old_autostart.unlink()
-            set_autostart(True)
+            try:
+                old_autostart.unlink()
+                set_autostart(True)
+            except OSError as error:
+                log.error("Autostart nicht übernommen: %s", error)
 
     def save(self) -> None:
         _write(self.path, json.dumps(self.data, ensure_ascii=False))
@@ -90,8 +108,9 @@ class History:
         """[Zeitpunkt, Prozent, lädt] – älteste zuerst"""
         if device_id not in self._cache:
             try:
-                self._cache[device_id] = json.loads((self.folder / f"akku-{device_id}.json").read_text())
-            except (OSError, ValueError):
+                stored = json.loads((self.folder / f"akku-{device_id}.json").read_text())
+                self._cache[device_id] = [[int(at), int(percent), bool(charging)] for at, percent, charging in stored]
+            except (OSError, ValueError, TypeError):
                 self._cache[device_id] = []
         return self._cache[device_id]
 
