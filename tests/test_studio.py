@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from desktopmanager.core import apex, demo, hidpp, razer, studio
+from desktopmanager.core import apex, asus, demo, hidpp, razer, studio
 from desktopmanager.core.config import Config, History
 from desktopmanager.core.keys import zone_of
 from desktopmanager.core.lighting import EXTRA, Lighting
@@ -206,7 +206,8 @@ def test_razer_im_studio(run):
     until(lambda: any(r[6:8] == b"\x0f\x03" for r in sim.sent))
     sim.sent.clear()
     manager.studio.change({"on": False})
-    until(lambda: any(r[6:8] == b"\x0f\x02" and r[8] == razer.STORE for r in sim.sent))
+    until(lambda: any(r[6:8] == b"\x0f\x02" and r[10] == 3 for r in sim.sent))
+    assert not any(r[6:8] == b"\x0f\x02" and r[8] == razer.STORE for r in sim.sent)  # der Effekt im Gerät bleibt, wie er war
 
 
 # ---- SteelSeries ----
@@ -295,3 +296,95 @@ def test_leds_liegen_auf_der_zeichnung(kind, count):
     width, height = found["size"]
     assert len({(x, y) for _, x, y in found["list"]}) == count
     assert all(0 <= x <= width and 0 <= y <= height for _, x, y in found["list"])
+
+
+# ---- Was bei der Prüfung aufgefallen ist ----
+
+
+def test_langsames_geraet_kommt_trotz_bildern_zum_einstellen(run):
+    sim = demo.G915Sim()
+    manager = run(*demo.g915_nodes(sim))
+    device_id = manager.snapshot[0]["id"]
+    worker = manager._owner(device_id)
+    draw = worker.draw
+    worker.draw = lambda *args: (time.sleep(0.08), draw(*args))  # ein Bild dauert länger als der Abstand zum nächsten
+    manager.studio.change({"on": True, "fps": 30, "scenes": [{"name": "W", "layers": [studio.layer("wave", speed=100)]}]})
+    until(lambda: worker.latest)
+    manager.submit(device_id, "brightness", 30)
+    until(lambda: manager.snapshot[0]["settings"]["brightness"] == 30, 3)
+
+
+@pytest.mark.parametrize("node, sim, key, value", [
+    (demo.steelseries_node, demo.SteelSeriesSim, "rate", 500), (demo.asus_node, lambda: demo.AsusSim(asus.find(0x1A68)), "rate", 500)])
+def test_einstellen_speichert_die_studiofarben_nicht(run, node, sim, key, value):
+    port = sim()
+    manager = run(node(port))
+    device_id = manager.snapshot[0]["id"]
+    worker, order = manager._owner(device_id), []
+    manager.studio.change(plain())
+    until(lambda: worker.painting)
+    draw, write = worker.panel.draw, worker._set
+    worker.panel.draw = lambda colors: (order.append("bild" if colors else "eigenes"), draw(colors))
+    worker._set = lambda *args: (order.append("einstellen"), write(*args))
+    manager.submit(device_id, key, value)
+    until(lambda: "einstellen" in order and order[-1] == "bild")
+    place = order.index("einstellen")
+    assert order[place - 1] == "eigenes" and order[place + 1] == "bild"
+
+
+def test_licht_kommt_nach_pause_und_neuverbindung_wieder(run):
+    sim = demo.G915Sim()
+    manager = run(*demo.g915_nodes(sim))
+    worker = manager._owner(manager.snapshot[0]["id"])
+    unit = next(iter(worker.units.values()))
+    manager.studio.change({"on": True, "scenes": [{"name": "W", "layers": [studio.layer("wave", speed=90)]}]})
+    until(lambda: unit.live)
+    unit.dimmed = True
+    unit.ready, unit.next_check = False, 0
+    until(lambda: unit.ready and unit.live and not unit.dimmed)
+
+
+def test_ausschalten_waehrend_die_tastatur_schlaeft(run):
+    sim = demo.G915Sim()
+    manager = run(*demo.g915_nodes(sim))
+    worker = manager._owner(manager.snapshot[0]["id"])
+    unit = next(iter(worker.units.values()))
+    manager.studio.change(plain())
+    until(lambda: unit.live and unit.lighting.controlled)
+    unit.ready, unit.next_check = False, time.monotonic() + 1
+    manager.studio.change({"on": False})
+    time.sleep(0.3)
+    assert unit.owed
+    until(lambda: unit.ready and not unit.owed)
+    assert not unit.lighting.controlled
+
+
+BROKEN = [None, [], {"scenes": []}, {"scenes": [{"name": "x"}]}, {"current": 99}, {"fps": 0}, {"places": {"a": []}}, {"skip": None},
+          {"scenes": [{"name": "x", "layers": [{}, None, {"effect": "gibtsnicht"}, {"effect": "wave", "colors": ["", "#fff", None]}]}]},
+          {"scenes": [{"name": "x", "layers": [{"effect": "wave", "speed": "schnell", "size": None, "angle": float("nan"), "keys": 3, "targets": 4}]}]}]
+
+
+@pytest.mark.parametrize("stored", BROKEN)
+def test_beschaedigte_einstellungen(stored):
+    found = studio.clean(stored)
+    assert studio.clean(found) == found and found["scenes"] and 5 <= found["fps"] <= 30
+    studio.Scene(found["scenes"][found["current"]]["layers"], {"a": studio.matrix_leds(1, 5)}, found["places"], {}).frame(1)
+
+
+def test_fertige_szenen_bleiben_wie_sie_sind():
+    assert studio.clean(studio.defaults()) == studio.defaults()
+
+
+def test_akkustand_je_geraet():
+    layers = [studio.layer("battery", colors=["#ffffff"])]
+    leds = {"voll": studio.matrix_leds(1, 10), "halb": studio.matrix_leds(1, 10), "kabel": studio.matrix_leds(1, 10)}
+    frame = studio.Scene(layers, leds, {}, {"voll": 100, "halb": 50}).frame(0)
+    lit = {d: sum(c[0] > 200 for c in colors.values()) for d, colors in frame.items()}
+    assert lit == {"voll": 10, "halb": 5, "kabel": 0}
+
+
+def test_orte_anderer_klassen_passen_zur_zeichnung():
+    mouse = studio.settle({"kind": "matrix", "fps": 5, "list": [[0, 0.5, 0.6], [1, 0.5, 3.4]]}, "mouse", "slim")
+    assert mouse["kind"] == "mouse" and mouse["size"] == [6.2, 9.2] and [led[1] for led in mouse["list"]] == [3.1, 3.1]
+    keys = studio.settle({"kind": "keys", "fps": 5, "list": [[zone_of(4), 0, 0]]}, "keyboard", "full")
+    assert keys["list"][0][1:] == next([x, y] for zone, x, y in studio.key_leds("full") if zone == zone_of(4))

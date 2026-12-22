@@ -25,16 +25,16 @@ RAINBOW = ["#ff0000", "#ffd000", "#20ff00", "#00ffd0", "#0060ff", "#a000ff", "#f
 # Effekt -> (Name, Symbol, Regler, Farben ab Werk). Die Oberfläche baut daraus ihre Auswahl.
 EFFECTS = {
     "static": ("Eine Farbe", "drop", (), ["#5ac8fa"]),
-    "paint": ("Malen", "key", (), ["#ff453a"]),
+    "paint": ("Malen", "pen", (), ["#ff453a"]),
     "gradient": ("Verlauf", "sliders", ("size", "angle"), ["#5ac8fa", "#bf5af2"]),
-    "wave": ("Welle", "radio", ("speed", "size", "angle"), RAINBOW),
-    "wheel": ("Farbrad", "refresh", ("speed",), RAINBOW),
-    "cycle": ("Farbkreis", "refresh", ("speed",), RAINBOW),
+    "wave": ("Welle", "wave", ("speed", "size", "angle"), RAINBOW),
+    "wheel": ("Farbrad", "wheel", ("speed",), RAINBOW),
+    "cycle": ("Farbkreis", "cycle", ("speed",), RAINBOW),
     "breathe": ("Atmen", "moon", ("speed",), ["#5ac8fa"]),
-    "ripple": ("Ringe", "target", ("speed", "size"), ["#5ac8fa", "#bf5af2"]),
-    "starlight": ("Sterne", "light", ("speed", "density"), ["#ffffff", "#5ac8fa"]),
-    "rain": ("Regen", "download", ("speed", "density"), ["#30d158", "#5ac8fa"]),
-    "fire": ("Feuer", "bolt", ("speed", "size"), ["#ff1a00", "#ff7a00", "#ffd60a"]),
+    "ripple": ("Ringe", "ripple", ("speed", "size"), ["#5ac8fa", "#bf5af2"]),
+    "starlight": ("Sterne", "star", ("speed", "density"), ["#ffffff", "#5ac8fa"]),
+    "rain": ("Regen", "rain", ("speed", "density"), ["#30d158", "#5ac8fa"]),
+    "fire": ("Feuer", "flame", ("speed", "size"), ["#ff1a00", "#ff7a00", "#ffd60a"]),
     "battery": ("Akkustand", "gauge", (), ["#ff453a", "#ffd60a", "#30d158"]),
 }
 BLENDS = {"normal": "Normal", "add": "Aufhellen", "multiply": "Abdunkeln"}

@@ -47,6 +47,7 @@ Glass {
         }
         ColumnLayout {
             id: body
+            visible: children.length > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 14

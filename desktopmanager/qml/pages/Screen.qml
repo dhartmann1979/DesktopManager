@@ -6,14 +6,14 @@ import "../components"
 PageArea {
     id: page
     title: "Display"
-    hint: "Bestimme, was auf dem Display deiner Tastatur steht. Das Bild hier ist genau das, was dort ankommt."
+    hint: "Lege fest, was das Display deiner Tastatur zeigt."
     readonly property var screen: page.dev.caps.screen
     readonly property var kinds: JSON.parse(displays.pagesJson)
     readonly property var config: JSON.parse(displays.json)[page.dev.id] || { on: false, every: 8, invert: false, pages: [] }
     property int chosen: -1        // Seite, die bearbeitet wird. -1: alle reihum
     property bool white: true
     readonly property var current: chosen >= 0 ? config.pages[chosen] || null : null
-    readonly property var icons: ({ clock: "gauge", battery: "bolt", system: "chip", text: "info", image: "display", draw: "drop" })
+    readonly property var icons: ({ clock: "clock", battery: "bolt", system: "chip", text: "text", image: "display", draw: "pen" })
     readonly property bool drawing: !!current && (current.type === "draw" || current.type === "image")
 
     function set(values) { displays.set(page.dev.id, JSON.stringify(values)) }
@@ -39,17 +39,18 @@ PageArea {
             spacing: 16
             Switch8 {
                 label: page.config.on ? "DesktopManager zeigt das Bild auf dem Gerät" : "Das Gerät zeigt sein eigenes Bild"
-                hint: "Ausschalten gibt das Display an das Gerät zurück. Es wird nichts im Gerät gespeichert."
+                hint: page.config.on ? "Beim Ausschalten zeigt das Gerät wieder sein eigenes Bild. Gespeichert wird darin nichts." : "Unten siehst du die Vorschau. Erst mit dem Schalter erscheint sie auf dem Gerät."
                 on: page.config.on
                 onToggled: value => page.set({ on: value })
             }
             // Das Display selbst, jedes Pixel gleich groß
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
-                readonly property int dot: Math.max(2, Math.floor(Math.min((body.width - 40) / page.screen.width, 300 / page.screen.height)))
+                readonly property int dot: Math.max(2, Math.floor(Math.min((body.width - 40) / page.screen.width, Math.max(130, page.height * 0.3) / page.screen.height)))
                 Layout.preferredWidth: page.screen.width * dot + 28
                 Layout.preferredHeight: page.screen.height * dot + 28
                 radius: 18
+                opacity: page.config.on ? 1 : 0.6
                 color: "#05070d"
                 border.color: Qt.rgba(1, 1, 1, 0.22)
                 Image {
@@ -92,14 +93,14 @@ PageArea {
                 horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: 12
                 color: Theme.dim
-                text: page.screen.width + " mal " + page.screen.height + " Pixel" + (page.drawing ? ". Links zeichnen, rechts radieren." : page.current ? ". Diese Seite bleibt stehen, solange du sie bearbeitest." : ". Die Seiten wechseln reihum.")
+                text: page.screen.width + " × " + page.screen.height + " Pixel" + (page.drawing ? ". Links zeichnen, rechts radieren." : page.current ? ". Diese Seite bleibt stehen, solange du sie bearbeitest." : ". Die Seiten wechseln sich ab.")
             }
         }
     }
 
     GridLayout {
         Layout.fillWidth: true
-        columns: page.width > 760 ? 2 : 1
+        columns: page.width > 660 ? 2 : 1
         columnSpacing: 16
         rowSpacing: 16
         Card {
@@ -111,7 +112,7 @@ PageArea {
             Flow {
                 Layout.fillWidth: true
                 spacing: 8
-                Pill { text: "Alle reihum"; icon: "refresh"; selected: !page.current; onClicked: page.choose(-1) }
+                Pill { text: "Alle im Wechsel"; icon: "refresh"; selected: !page.current; onClicked: page.choose(-1) }
                 Repeater {
                     model: page.config.pages.length
                     Pill {
@@ -139,10 +140,10 @@ PageArea {
                 from: 2; to: 60
                 value: page.config.every
                 format: v => v + " s"
-                onCommit: value => page.set({ every: value })
+                onCommit: value => { if (!Theme.live) page.set({ every: value }) }
             }
             Switch8 {
-                label: "Hell und dunkel tauschen"
+                label: "Farben umkehren"
                 hint: "Dunkle Schrift auf hellem Grund. Auf OLED-Displays altern leuchtende Flächen schneller."
                 on: page.config.invert
                 onToggled: value => page.set({ invert: value })
@@ -162,7 +163,7 @@ PageArea {
                 placeholderText: "Dein Text"
                 maximumLength: 80
                 text: page.current && page.current.text || ""
-                onEditingFinished: if (page.current && text !== (page.current.text || "")) page.change({ text: text })
+                onTextEdited: if (page.current) page.change({ text: text })
             }
             Flow {
                 visible: page.drawing
@@ -179,8 +180,8 @@ PageArea {
             Flow {
                 Layout.fillWidth: true
                 spacing: 8
-                Pill { text: "Früher"; enabled: page.chosen > 0; onClicked: page.move(-1) }
-                Pill { text: "Später"; enabled: page.chosen < page.config.pages.length - 1; onClicked: page.move(1) }
+                Pill { text: "Weiter vorn"; enabled: page.chosen > 0; onClicked: page.move(-1) }
+                Pill { text: "Weiter hinten"; enabled: page.chosen < page.config.pages.length - 1; onClicked: page.move(1) }
                 Pill {
                     text: "Seite löschen"
                     icon: "trash"

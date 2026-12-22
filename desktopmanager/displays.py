@@ -9,7 +9,7 @@ import time
 
 from .qt import Property, QtCore, QtGui, QtWidgets, Signal, Slot
 
-PAGES = {"clock": "Uhr", "battery": "Akkustände", "system": "Rechner", "text": "Text", "image": "Bild", "draw": "Zeichnung"}
+PAGES = {"clock": "Uhr", "battery": "Akkustände", "system": "Auslastung", "text": "Text", "image": "Bild", "draw": "Zeichnung"}
 DEFAULTS = {"on": False, "every": 8, "invert": False, "pages": [{"type": "clock"}, {"type": "battery"}, {"type": "system"}]}
 REPEAT = 5  # Sekunden, nach denen ein stehendes Bild noch einmal gesendet wird
 DAYS = ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
@@ -85,7 +85,19 @@ class Displays(QtCore.QObject):
         return {d["id"]: d["caps"]["screen"] for d in self.backend.devices if d["caps"].get("screen")}
 
     def _of(self, device_id: str) -> dict:
-        return {**copy.deepcopy(DEFAULTS), **self.config.get(device_id, {})}
+        stored = self.config.get(device_id)
+        found = {**copy.deepcopy(DEFAULTS), **(copy.deepcopy(stored) if isinstance(stored, dict) else {})}
+        pages = [p for p in found["pages"] if isinstance(p, dict) and p.get("type") in PAGES] if isinstance(found["pages"], list) else []
+        found["pages"] = pages or copy.deepcopy(DEFAULTS["pages"])
+        found["every"] = found["every"] if isinstance(found["every"], (int, float)) else DEFAULTS["every"]
+        return found
+
+    @staticmethod
+    def _rows_of(page: dict) -> bytes:
+        try:
+            return base64.b64decode(page.get("rows") or "")
+        except (ValueError, TypeError):
+            return b""
 
     def _devices(self) -> None:
         if set(self._screens()) - set(self._rows):
@@ -125,8 +137,7 @@ class Displays(QtCore.QObject):
             number = fixed if fixed is not None and fixed < len(pages) else int(time.time() / max(2, config["every"])) % len(pages)
             page = pages[number]
             if page["type"] in ("image", "draw"):
-                if page.get("rows"):
-                    image = unpack(base64.b64decode(page["rows"]), width, height)
+                image = unpack(self._rows_of(page), width, height)
             else:
                 painter = QtGui.QPainter(image)
                 painter.setRenderHint(QtGui.QPainter.RenderHint.TextAntialiasing, False)
@@ -235,7 +246,7 @@ class Displays(QtCore.QObject):
         if not screen or page >= len(config["pages"]) or config["pages"][page]["type"] not in ("draw", "image"):
             return
         width, height = screen["width"], screen["height"]
-        image = unpack(base64.b64decode(config["pages"][page].get("rows", "")), width, height)
+        image = unpack(self._rows_of(config["pages"][page]), width, height)
         painter = QtGui.QPainter(image)
         painter.setPen(QtGui.QColor("white" if on else "black"))
         painter.drawPoint(x1, y1) if (x1, y1) == (x2, y2) else painter.drawLine(x1, y1, x2, y2)

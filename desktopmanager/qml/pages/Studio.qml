@@ -21,6 +21,7 @@ PageArea {
     readonly property var kind: active ? catalog.effects.find(e => e.key === active.effect) : null
     readonly property bool painting: !!active && active.effect === "paint"
     onLayerIndexChanged: swatch = 0
+    onActiveChanged: if (active && swatch >= active.colors.length) swatch = 0
 
     function copy(value) { return JSON.parse(JSON.stringify(value)) }
     function set(values) { studio.set(JSON.stringify(values)) }
@@ -38,8 +39,17 @@ PageArea {
         Object.assign(layers[layerIndex], values)
         return layers
     }
-    function change(values) { if (active) setLayers(edited(values)) }
-    function tryOut(values) { if (active) studio.tryOut(JSON.stringify({ scenes: scenesWith(edited(values)) })) }
+    // Solange ein Regler noch gezogen wird, ändert sich nur das Bild
+    function change(values) {
+        if (!active) return
+        if (Theme.live) studio.tryOut(JSON.stringify({ scenes: scenesWith(edited(values)) }))
+        else setLayers(edited(values))
+    }
+    function usePaint() {
+        const at = scene.layers.map(l => l.effect).lastIndexOf("paint")
+        at >= 0 ? chosen = at : addLayer("paint")
+        tool = "paint"
+    }
     function addLayer(effect) {
         const found = catalog.effects.find(e => e.key === effect)
         const next = Object.assign(copy(catalog.layer), { effect: effect, colors: copy(found.colors) })
@@ -52,12 +62,14 @@ PageArea {
         while (names.indexOf(name) >= 0) name = made.name + " " + count++
         set({ scenes: setup.scenes.concat([{ name: name, layers: copy(made.layers) }]), current: setup.scenes.length })
         chosen = 0
+        tool = "area"
     }
     function removeScene() {
         const all = copy(setup.scenes)
         all.splice(setup.current, 1)
         set({ scenes: all, current: Math.max(0, setup.current - 1) })
         chosen = 0
+        tool = "area"
     }
     function move(step) {
         const layers = copy(scene.layers), to = layerIndex + step
@@ -114,7 +126,7 @@ PageArea {
                     on: page.setup.on
                     onToggled: value => page.set({ on: value })
                 }
-                Pill { text: "Rückgängig"; icon: "refresh"; enabled: page.setup.undo; onClicked: studio.undo() }
+                Pill { text: "Rückgängig"; icon: "undo"; enabled: page.setup.undo; onClicked: studio.undo() }
             }
             Flow {
                 Layout.fillWidth: true
@@ -156,7 +168,7 @@ PageArea {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: { page.chosen = 0; page.naming = false; page.set({ current: chip.index }) }
+                            onClicked: { page.chosen = 0; page.naming = false; page.tool = page.tool === "move" ? "move" : "area"; page.set({ current: chip.index }) }
                         }
                     }
                 }
@@ -173,8 +185,8 @@ PageArea {
                     options: [{ label: "Leere Szene", value: -1 }].concat(page.catalog.templates.map((t, i) => ({ label: t.name, value: i, group: "Vorlagen" })))
                     onPicked: value => page.addScene(value < 0 ? { name: "Szene", layers: [] } : page.catalog.templates[value])
                 }
-                Pill { text: "Duplizieren"; icon: "plus"; onClicked: page.addScene(page.scene) }
-                Pill { text: "Umbenennen"; selected: page.naming; onClicked: { page.naming = !page.naming; if (page.naming) naming.forceActiveFocus() } }
+                Pill { visible: !page.naming; text: "Duplizieren"; icon: "plus"; onClicked: page.addScene(page.scene) }
+                Pill { text: page.naming ? "Abbrechen" : "Umbenennen"; onClicked: { page.naming = !page.naming; if (page.naming) naming.forceActiveFocus() } }
                 Field {
                     id: naming
                     visible: page.naming
@@ -192,15 +204,21 @@ PageArea {
                 }
                 Pill { visible: page.naming; text: "Übernehmen"; primary: true; onClicked: naming.accepted() }
                 Item { Layout.fillWidth: true }
-                Pill { text: "Szene löschen"; icon: "trash"; danger: true; enabled: page.setup.scenes.length > 1; onClicked: page.removeScene() }
+                Pill { visible: !page.naming; text: "Szene löschen"; icon: "trash"; danger: true; enabled: page.setup.scenes.length > 1; onClicked: page.removeScene() }
             }
         }
     }
 
     // ---- Bühne ----
+    // Bleibt beim Rollen oben stehen, damit man beim Einstellen sieht, was sich ändert
     Glass {
+        id: benchCard
         Layout.fillWidth: true
         implicitHeight: bench.implicitHeight + 28
+        z: 2
+        readonly property real shift: Math.max(0, Math.min(page.contentY - y - 6, editor.y + editor.height - height - y))
+        color: shift > 0 ? Theme.popup : Theme.panel
+        transform: Translate { y: benchCard.shift }
         ColumnLayout {
             id: bench
             anchors { fill: parent; margins: 14 }
@@ -213,10 +231,7 @@ PageArea {
                     value: page.tool
                     onPicked: value => {
                         page.tool = value
-                        if (value === "paint" && !page.painting) {
-                            const at = page.scene.layers.map(l => l.effect).lastIndexOf("paint")
-                            at >= 0 ? page.chosen = at : page.addLayer("paint")
-                        }
+                        if (value === "paint" && !page.painting) page.usePaint()
                     }
                 }
                 Txt {
@@ -226,14 +241,14 @@ PageArea {
                     color: Theme.dim
                     text: page.tool === "paint" ? "Mit der Pinselfarbe über Tasten und LEDs ziehen. Die rechte Maustaste radiert."
                         : page.tool === "move" ? "Schiebe die Geräte so hin, wie sie auf deinem Tisch stehen. Wellen laufen dann richtig von einem zum nächsten."
-                        : "Rahmen aufziehen oder eine Taste anklicken: Nur dort wirkt die gewählte Ebene. Mit Umschalt kommt etwas dazu."
+                        : "Rahmen aufziehen oder eine Taste anklicken: Nur dort wirkt die gewählte Ebene. Mit gedrückter Umschalttaste erweiterst du die Auswahl."
                 }
-                Pill { visible: page.tool === "move"; text: "Neu anordnen"; onClicked: page.set({ places: ({}) }) }
+                Pill { visible: page.tool === "move"; text: "Anordnung zurücksetzen"; onClicked: page.set({ places: ({}) }) }
             }
             StudioStage {
                 id: stage
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.max(250, Math.min(430, width * bounds.h / bounds.w))
+                Layout.preferredHeight: Math.max(250, Math.min(Math.max(320, page.height * 0.5), width * bounds.h / bounds.w))
                 visible: page.devices.length > 0
                 devices: page.devices
                 places: page.setup.places
@@ -242,7 +257,7 @@ PageArea {
                 targets: page.active ? page.active.targets : null
                 marking: page.tool === "area"
                 brushColor: page.brush
-                onPainted: (strokes, erase) => { if (page.painting) page.paint(strokes, erase) }
+                onPainted: (strokes, erase) => { if (!page.painting) page.usePaint(); page.paint(strokes, erase) }
                 onChosen: (targets, more) => page.choose(targets, more)
                 onMoved: (device, x, y) => {
                     const places = page.copy(page.setup.places)
@@ -264,6 +279,7 @@ PageArea {
 
     // ---- Ebenen und ihre Einstellungen ----
     GridLayout {
+        id: editor
         Layout.fillWidth: true
         columns: page.width > 700 ? 2 : 1
         columnSpacing: 16
@@ -271,18 +287,19 @@ PageArea {
 
         Card {
             Layout.preferredWidth: page.width > 700 ? 300 : -1
-            Layout.maximumWidth: page.width > 700 ? 340 : Infinity
+            Layout.maximumWidth: page.width > 900 ? 340 : page.width > 700 ? 280 : Infinity
             Layout.alignment: Qt.AlignTop
             icon: "grid"
             title: "Ebenen"
-            hint: "Oben liegt vorn."
+            hint: "Obere Ebenen verdecken die unteren."
             Pick {
-                fallback: "Effekt hinzufügen"
+                fallback: "Neue Ebene hinzufügen"
                 value: undefined
                 options: page.catalog.effects.map(e => ({ label: e.label, value: e.key }))
                 onPicked: value => page.addLayer(value)
             }
             ColumnLayout {
+                visible: page.scene.layers.length > 0
                 Layout.fillWidth: true
                 spacing: 6
                 Repeater {
@@ -347,7 +364,7 @@ PageArea {
             Txt {
                 visible: page.scene.layers.length === 0
                 Layout.fillWidth: true
-                text: "Noch leer, also dunkel. Füge oben den ersten Effekt hinzu."
+                text: "Diese Szene ist noch leer. Füge oben einen Effekt hinzu."
                 wrapMode: Text.Wrap
                 color: Theme.dim
                 font.pixelSize: 13
@@ -359,7 +376,8 @@ PageArea {
                 Pill { text: "Nach vorn"; enabled: page.layerIndex < page.scene.layers.length - 1; onClicked: page.move(1) }
                 Pill { text: "Nach hinten"; enabled: page.layerIndex > 0; onClicked: page.move(-1) }
                 Pill {
-                    text: "Duplizieren"
+                    icon: "plus"
+                    Accessible.name: "Ebene duplizieren"
                     onClicked: {
                         const layers = page.copy(page.scene.layers)
                         layers.splice(page.layerIndex + 1, 0, page.copy(page.active))
@@ -367,8 +385,8 @@ PageArea {
                     }
                 }
                 Pill {
-                    text: "Löschen"
                     icon: "trash"
+                    Accessible.name: "Ebene löschen"
                     danger: true
                     onClicked: {
                         const layers = page.copy(page.scene.layers)
@@ -386,8 +404,10 @@ PageArea {
             icon: page.kind ? page.kind.icon : "sliders"
             title: page.kind ? page.kind.label : ""
             hint: page.painting ? "Hier zählt, was du auf die Geräte malst." : "Gilt für die gewählte Ebene."
+            Txt { text: "Effekt dieser Ebene"; font.weight: 600 }
             Flow {
                 Layout.fillWidth: true
+                Layout.topMargin: -6
                 spacing: 6
                 Repeater {
                     model: page.catalog.effects
@@ -500,14 +520,13 @@ PageArea {
                             from: modelData.from; to: modelData.to; step: modelData.step || 1
                             value: page.active ? page.active[modelData.key] : 0
                             format: v => v + modelData.unit
-                            onLiveChanged: if (dragging) page.tryOut({ [modelData.key]: live })
                             onCommit: value => page.change({ [modelData.key]: value })
                         }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 8
-                        Txt { text: "Mischen mit den Ebenen darunter"; font.weight: 600 }
+                        Txt { text: "Mischmodus"; font.weight: 600 }
                         Segments {
                             options: page.catalog.blends
                             value: page.active ? page.active.blend : ""
@@ -525,6 +544,14 @@ PageArea {
                             value: page.active ? page.active.source : ""
                             onPicked: value => page.change({ source: value })
                         }
+                        Txt {
+                            Layout.fillWidth: true
+                            text: "Geräte ohne Akku bleiben in dieser Ebene unverändert."
+                            visible: !!page.active && !page.active.source
+                            color: Theme.dim
+                            font.pixelSize: 12
+                            wrapMode: Text.Wrap
+                        }
                     }
                 }
             }
@@ -541,7 +568,7 @@ PageArea {
                         Pill {
                             required property var modelData
                             readonly property var part: page.active && page.active.targets ? page.active.targets[modelData.id] : undefined
-                            text: page.short(modelData) + (part ? " (" + part.length + " LEDs)" : "")
+                            text: page.short(modelData) + (part ? " (" + part.length + (part.length === 1 ? " LED)" : " LEDs)") : "")
                             icon: Theme.kindIcon(modelData.kind)
                             selected: part !== undefined
                             onClicked: page.toggleTarget(modelData.id)
@@ -557,7 +584,7 @@ PageArea {
         visible: page.devices.length > 0
         icon: "cable"
         title: "Geräte im Lichtstudio"
-        hint: "Wer nicht mitmacht, behält sein eigenes Licht. Bei Funkgeräten kostet bewegtes Licht spürbar Akku."
+        hint: "Ausgeschaltete Geräte behalten ihr eigenes Licht. Bei Funkgeräten kostet bewegtes Licht spürbar Akku."
         GridLayout {
             Layout.fillWidth: true
             columns: page.width > 760 ? 2 : 1
@@ -580,7 +607,7 @@ PageArea {
             hint: "Weniger spart Akku. Langsame Geräte bekommen von selbst weniger."
             from: 5; to: 30
             value: page.setup.fps
-            onCommit: value => page.set({ fps: value })
+            onCommit: value => { if (!Theme.live) page.set({ fps: value }) }
         }
     }
 }

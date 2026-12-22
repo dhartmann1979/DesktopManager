@@ -14,11 +14,13 @@
 10. [ASUS](#asus)
 11. [Roccat, Turtle Beach und Corsair](#roccat-turtle-beach-und-corsair)
 12. [Headsets](#headsets)
-13. [Zusatzprogramme](#zusatzprogramme)
-14. [Updates](#updates)
-15. [Einstellungen](#einstellungen)
-16. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
-17. [Entfernen](#entfernen)
+13. [Lichtstudio](#lichtstudio)
+14. [Displays](#displays)
+15. [Zusatzprogramme](#zusatzprogramme)
+16. [Updates](#updates)
+17. [Einstellungen](#einstellungen)
+18. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
+19. [Entfernen](#entfernen)
 
 Die Bilder zeigen die App mit nachgebauten Geräten. So kannst du sie auch selbst ansehen: `desktopmanager --demo`
 
@@ -228,6 +230,83 @@ Lautstärke, Mikrofon und Stummschalten gehen bei jedem Headset der unterstützt
 - **Akku am Funk-Adapter:** Die Adapter des MMX 100 wireless und des MMX 200 wireless bieten dem Rechner keinen Akkustand an. Über Bluetooth erscheint er beim selben Gerät.
 - **Klinkenstecker:** Der Rechner kann ein solches Headset nicht erkennen. Wähle es unter „Einstellungen“, „Headset mit Klinkenstecker“ aus.
 - **Equalizer, Tastenbelegung und Geräuschunterdrückung** gehen nur in der App von beyerdynamic auf dem Handy. Das Protokoll dafür ist nicht bekannt.
+
+## Lichtstudio
+
+![Lichtstudio mit allen Geräten](bilder/lichtstudio.webp)
+
+Hier leuchten alle Geräte zusammen. Eine Szene besteht aus Ebenen, die übereinander liegen, zum Beispiel ein Verlauf mit funkelnden Sternen darauf. Die Vorschau läuft immer mit, auch wenn das Lichtstudio aus ist. Du kannst also alles in Ruhe vorbereiten.
+
+1. Oben eine **Szene** wählen: Polarlicht, Regenbogen, Glut, Tiefsee oder Datenregen. „Neue Szene“ legt eine eigene an, leer oder nach einer Vorlage.
+2. Den **Schalter** oben rechts einschalten. Erst jetzt geht das Bild an die Geräte.
+3. Darunter die Ebenen nach deinem Geschmack ändern. „Rückgängig“ nimmt bis zu 30 Schritte zurück.
+
+### Bereich wählen
+
+![Eine Ebene wirkt nur auf WASD und die Pfeiltasten](bilder/studiobereich.webp)
+
+Mit „Bereich wählen“ bestimmst du, wo die gewählte Ebene wirkt. Klicke eine Taste oder LED an oder ziehe einen Rahmen auf, auch über mehrere Geräte. Was dazugehört, ist hell hinterlegt. Mit gedrückter Umschalttaste kommt etwas dazu. Ganz unten bei „Wo die Ebene wirkt“ wählst du ganze Geräte oder wieder „Überall“.
+
+### Malen
+
+![Einzeln bemalte Tasten über einer Szene](bilder/studiomalen.webp)
+
+Mit „Malen“ ziehst du die Pinselfarbe über Tasten und LEDs. Die rechte Maustaste radiert. Das Gemalte ist eine eigene Ebene und liegt über den anderen, darunter läuft der Effekt weiter.
+
+### Ebenen einstellen
+
+![Effekt einstellen, die Vorschau bleibt oben stehen](bilder/studioebenen.webp)
+
+Beim Rollen bleibt die Vorschau oben stehen, damit du jede Änderung sofort siehst.
+
+| Einstellung | Bedeutung |
+| --- | --- |
+| Effekt | Eine Farbe, Malen, Verlauf, Welle, Farbrad, Farbkreis, Atmen, Ringe, Sterne, Regen, Feuer, Akkustand |
+| Farben | bis zu acht je Effekt, mit Plus und Minus |
+| Tempo, Größe, Dichte, Richtung | je nach Effekt |
+| Deckkraft | wie stark die Ebene die unteren verdeckt |
+| Mischmodus | „Normal“ deckt ab, „Aufhellen“ zählt das Licht dazu, „Abdunkeln“ filtert die Farben darunter |
+| Akku von | nur beim Akkustand: Jedes Gerät zeigt seinen eigenen Akku oder alle den eines bestimmten Geräts, zum Beispiel die Tastatur den der Maus |
+
+### Geräte anordnen
+
+Mit „Anordnen“ schiebst du die Geräte so hin, wie sie auf deinem Tisch stehen. Eine Welle läuft dann richtig von der Tastatur zur Maus. Ganz unten nimmst du Geräte aus dem Lichtstudio heraus. Sie behalten ihr eigenes Licht.
+
+### Gut zu wissen
+
+- Schaltest du das Lichtstudio aus oder beendest die App, bekommt jedes Gerät das Licht zurück, das du dafür eingestellt hast. Hast du für ein Razer-Gerät noch nie einen Effekt in der App gewählt, zeigt es bis zum nächsten Aus- und Einschalten den Farbkreis, weil es den vorigen Effekt nicht verrät.
+- Bilder aus dem Lichtstudio werden nicht dauerhaft im Gerät gespeichert.
+- Bewegtes Licht kostet bei Funkgeräten Akku. Weniger „Bilder pro Sekunde“ hilft.
+- Bei Mäusen und Headsets ist die Lage der LEDs ungefähr gezeichnet, denn die Geräte nennen nur ihre Zahl.
+- Mitmachen können Logitech-Geräte mit RGB, viele Modelle von Razer, SteelSeries, ASUS und Roccat und Geräte, die OpenRGB steuert. Rapoo-Mäuse haben kein RGB, das sich steuern lässt.
+- Effekte, die auf Tastendruck, Musik oder den Bildschirm reagieren, gibt es nicht.
+
+## Displays
+
+![Akkustände auf dem Display einer Tastatur](bilder/display.webp)
+
+Hat eine Tastatur ein Display, das die App kennt, steht bei ihr die Seite „Display“. Die Vorschau zeigt jedes Pixel so, wie es am Gerät ankommt.
+
+| Seite | Inhalt |
+| --- | --- |
+| Uhr | Uhrzeit und Datum |
+| Akkustände | die Akkus aller verbundenen Geräte |
+| Auslastung | Prozessor und Speicher |
+| Text | ein eigener Text, so groß wie möglich |
+| Bild | ein Bild von deinem Rechner, gerastert auf Schwarz und Weiß |
+| Zeichnung | selbst gezeichnet, Pixel für Pixel |
+
+![Eigener Text auf dem Display](bilder/displaytext.webp)
+
+Klicke eine Seite an, um sie zu bearbeiten. „Alle im Wechsel“ zeigt sie reihum. In ein Bild oder eine Zeichnung malst du direkt in der Vorschau, die rechte Maustaste radiert.
+
+| Gerät | Display |
+| --- | --- |
+| SteelSeries Apex 5, Apex 7, Apex 7 TKL, Apex Pro, Apex Pro TKL (bis Firmware 1.19.6), Apex Pro Gen 3 | OLED, 128 × 40 |
+| Logitech G13, G15, G510 | LCD, 160 × 43 |
+| Saiggi TM-025 | nur an, atmend und aus, siehe [dort](#saiggi-tm-025) |
+
+Die Displays der Apex Pro TKL 2023, der Apex Pro TKL Gen 3, der Arctis-Basisstation und der Logitech G19 gehen noch nicht, weil ihre Befehle nicht sicher bekannt sind.
 
 ## Zusatzprogramme
 

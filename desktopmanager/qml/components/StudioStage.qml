@@ -19,7 +19,7 @@ Item {
     property var stroke: ({})
     property int strokeCount: 0
     property var drag: null         // {device, x, y}
-    readonly property real slack: 1.2
+    readonly property real slack: 1.6
 
     readonly property var shown: devices.filter(d => !!places[d.id])
     readonly property var bounds: {
@@ -58,11 +58,18 @@ Item {
     }
     readonly property var markers: marking && targets ? spots.filter(inTargets) : []
 
+    // Dunkle Unterlage in jedem Farbschema, sonst wirkt kein Licht
+    Rectangle {
+        anchors.fill: parent
+        radius: 14
+        color: "#080c18"
+        border.color: Qt.rgba(1, 1, 1, 0.08)
+    }
     Timer {
         interval: 45
         repeat: true
         triggeredOnStart: true
-        running: root.visible && root.shown.length > 0
+        running: root.visible && root.shown.length > 0 && !!root.Window.window && root.Window.window.visible && root.Window.window.visibility !== Window.Minimized
         onTriggered: root.frame = JSON.parse(studio.frame())
     }
 
@@ -84,11 +91,22 @@ Item {
             opacity: resting ? 0.35 : 1
 
             // Farbiger Schein auf dem Tisch
-            Rectangle {
-                visible: unitItem.kind === "keys"
-                anchors { fill: board; margins: -root.unit * 0.45 }
-                radius: root.unit
-                color: Theme.tint(Qt.color(unitItem.colors[23] || "#000000"), 0.14)
+            Repeater {
+                model: unitItem.kind === "keys" ? 5 : 0
+                Rectangle {
+                    id: glow
+                    required property int index
+                    function tone(zone, other) { return Theme.tint(Qt.color(unitItem.colors[zone] || unitItem.colors[other] || "#000000"), 0.045 + 0.02 * index) }
+                    anchors { fill: board; margins: -root.unit * (0.95 - 0.18 * index) }
+                    radius: root.unit * (1.3 - 0.12 * index)
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: glow.tone(1, 1) }
+                        GradientStop { position: 0.3; color: glow.tone(7, 1) }
+                        GradientStop { position: 0.55; color: glow.tone(12, 1) }
+                        GradientStop { position: 1; color: glow.tone(91, 12) }
+                    }
+                }
             }
             KeyboardArt {
                 id: board
@@ -125,7 +143,7 @@ Item {
                 name: "headset"
                 size: 5.6 * root.unit
                 stroke: 1
-                color: Theme.light ? Theme.text : "#dfe7fb"
+                color: "#dfe7fb"
             }
             // Einzelne LEDs, wo keine Tasten gezeichnet sind
             Repeater {
@@ -151,12 +169,13 @@ Item {
             }
             Txt {
                 anchors { top: unitItem.kind === "keys" ? board.bottom : parent.bottom; topMargin: root.unit * 0.28; horizontalCenter: parent.horizontalCenter }
-                text: unitItem.dev.name.replace(/^(Logitech|Razer|SteelSeries|Rapoo|ASUS ROG) /, "") + (unitItem.resting ? " · macht nicht mit" : unitItem.dev.online ? "" : " · schläft")
-                width: parent.width + 1.4 * root.unit
+                text: unitItem.dev.name.replace(/^(Logitech|Razer|SteelSeries|Rapoo|ASUS ROG) /, "") + (unitItem.resting ? " · ausgenommen" : unitItem.dev.online ? "" : " · schläft")
+                width: parent.width + 2.4 * root.unit
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
-                font.pixelSize: Math.max(10, Math.min(13, root.unit * 0.5))
-                color: Theme.dim
+                font.pixelSize: Math.max(12, Math.min(14, root.unit * 0.5))
+                font.weight: 500
+                color: "#b9c3da"
             }
         }
     }
@@ -172,10 +191,7 @@ Item {
             width: spot.w * root.unit - 2
             height: spot.h * root.unit - 2
             radius: root.unit * 0.2
-            color: "transparent"
-            border.width: 1.5
-            border.color: "#ffffff"
-            opacity: 0.8
+            color: Qt.rgba(1, 1, 1, 0.2)
         }
     }
     // Der laufende Pinselstrich

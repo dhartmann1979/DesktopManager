@@ -11,6 +11,7 @@ from .qt import Property, QtCore, Signal, Slot
 
 class StudioBridge(QtCore.QObject):
     changed = Signal()
+    _outside = Signal()  # Tray oder G-Taste, auch aus anderen Threads
     STEPS = 30  # so viele Schritte lassen sich zurücknehmen
 
     def __init__(self, backend):
@@ -20,6 +21,9 @@ class StudioBridge(QtCore.QObject):
         self._resting = copy.deepcopy(self._scenes())
         self._places = ""
         backend.devicesChanged.connect(self._devices)
+        self.manager = backend.manager
+        self._outside.connect(self.changed)
+        self.studio.changed = self._outside.emit
 
     def _scenes(self) -> dict:
         return {key: self.studio.config[key] for key in ("scenes", "current")}
@@ -46,7 +50,13 @@ class StudioBridge(QtCore.QObject):
     @Slot(str)
     def set(self, values: str) -> None:
         """Übernimmt Änderungen und merkt sich den Stand davor."""
-        self.studio.change(json.loads(values))
+        values = json.loads(values)
+        if values.get("places"):  # die Seite kennt nur die Plätze verbundener Geräte
+            values["places"] = {**self.studio.config["places"], **values["places"]}
+        back = [d for d in self.studio.config["skip"] if d not in values["skip"]] if "skip" in values else []
+        self.studio.change(values)
+        for device_id in back:
+            self.manager.wake_light(device_id)
         now = self._scenes()
         if now["scenes"] != self._resting["scenes"]:
             self._before = [*self._before, self._resting][-self.STEPS :]

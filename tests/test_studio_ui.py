@@ -75,11 +75,20 @@ class Bedienung:
 
     def show(self, item):
         """Rollt die Seite, bis das Element zu sehen ist."""
-        middle = item.mapToItem(self.page, QtCore.QPointF(0, item.height() / 2)).y()
-        if not 20 < middle < self.page.height() - 20 or item.height() > 200:
+        def spot(it, part):
+            return it.mapToItem(self.page, QtCore.QPointF(0, it.height() * part)).y()
+
+        stage = next(iter(self.all("StudioStage", self.page)), None)
+        below = stage is not None and spot(item, 0) > spot(stage, 1)  # die Bühne bleibt beim Rollen oben stehen
+        covered = stage is not None and not below and item is not stage and self.page.property("contentY") > 0
+        middle, top = spot(item, 0.5), spot(stage, 1) + 35 if below else 20
+        if covered or not top < middle < self.page.height() - 20 or item.height() > 200:
             room = max(0, self.page.property("contentHeight") - self.page.height())
-            self.page.setProperty("contentY", max(0, min(room, self.page.property("contentY") + middle - self.page.height() / 2)))
+            goal = self.page.property("contentY") + middle - (self.page.height() - 50 if below else self.page.height() / 2)
+            self.page.setProperty("contentY", 0 if covered else max(0, min(room, goal)))
             self.spin()
+            if covered:
+                self.show(item)
 
     def at(self, item, x=0.5, y=0.5):
         self.show(item)
@@ -202,6 +211,10 @@ def app():
     manager.changed = lambda devices: None
     manager.message = lambda *_: None
     manager.stop()
+    backend.displays.timer.stop()
+    window.hide()
+    engine.deleteLater()  # sonst fängt dieses Fenster die Maus der nächsten Prüfdatei ab
+    application.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete.value)
     sys.excepthook = hook
     QtCore.qInstallMessageHandler(None)
 
@@ -288,7 +301,7 @@ def test_geraet_verschieben(studio):
     studio.drag([start, start + QtCore.QPoint(5, 5), start + QtCore.QPoint(round(4 * unit), round(2 * unit))])
     after = studio.config["places"][MOUSE]
     assert abs(after[0] - before[0] - 4) <= 0.5 and abs(after[1] - before[1] - 2) <= 0.5
-    studio.pill("Neu anordnen")
+    studio.pill("Anordnung zurücksetzen")
     assert studio.config["places"] == {} and studio.backend.studio.studio.scene().places[MOUSE] == before
 
 
@@ -315,7 +328,7 @@ def test_ebenen_anlegen_ordnen_ausblenden_loeschen(studio):
     def effects():
         return [e["effect"] for e in studio.layers]
 
-    studio.pick("Effekt hinzufügen", "Atmen")
+    studio.pick("Neue Ebene hinzufügen", "Atmen")
     assert effects() == ["static", "wave", "breathe"] and studio.page.property("layerIndex") == 2
     studio.pill("Nach hinten")
     studio.pill("Nach hinten")
@@ -325,13 +338,13 @@ def test_ebenen_anlegen_ordnen_ausblenden_loeschen(studio):
     eye = next(i for i in items(studio.row(2)) if i.width() == 34 and i.height() == 20)
     studio.click(eye)
     assert [e["on"] for e in studio.layers] == [True, True, False] and studio.page.property("layerIndex") == 1
-    studio.click(next(p for p in studio.all("Pill", studio.page, text="Duplizieren") if p.property("icon") == ""))
+    studio.click(studio.find("Pill", studio.page, text="", icon="plus"))
     assert effects() == ["static", "breathe", "breathe", "wave"]
     for _ in range(4):
-        studio.pill("Löschen")
-    assert studio.layers == [] and not studio.all("Pill", studio.page, text="Löschen")
+        studio.click(studio.find("Pill", studio.page, text="", icon="trash"))
+    assert studio.layers == [] and not studio.all("Pill", studio.page, text="", icon="trash")
     studio.pill("Rückgängig")
-    assert len(studio.layers) == 1 and studio.all("Pill", studio.page, text="Löschen")
+    assert len(studio.layers) == 1 and studio.all("Pill", studio.page, text="", icon="trash")
 
 
 def test_gewaehlte_ebene_ausserhalb_nach_szenenwechsel(studio):
@@ -357,6 +370,7 @@ def test_regler_vorschau_uebernehmen_zuruecknehmen(studio):
     try:
         slide = studio.find("Slide", studio.page, label="Deckkraft")
         studio.drag([studio.at(slide, x, 0.8) for x in (0.9, 0.7, 0.5)], release=False)
+        studio.spin(lambda: studio.layers[0]["opacity"] <= 55)
         shown = studio.layers[0]["opacity"]
         assert 45 <= shown <= 55 and not saved and not studio.backend.studio._before
         QTest.mouseRelease(studio.window, LEFT, PLAIN, studio.at(slide, 0.5, 0.8))
@@ -397,7 +411,7 @@ def test_farbe_nach_szenenwechsel(studio):
 def test_getippte_farbe_beim_loeschen_der_letzten_ebene(studio):
     studio.scenes(("Eine", [core.layer("static")]))
     studio.type(studio.find("Field", studio.find("ColorPick", studio.page)), "#123456", enter=False)
-    studio.pill("Löschen")
+    studio.click(studio.find("Pill", studio.page, text="", icon="trash"))
     assert studio.layers == []
 
 
@@ -525,13 +539,13 @@ def kinds(ui):
 
 
 def test_seiten_anlegen_ordnen_loeschen(display):
-    display.pick("Seite hinzufügen", "Rechner")
+    display.pick("Seite hinzufügen", "Auslastung")
     assert kinds(display) == ["clock", "text", "draw", "system"] and display.page.property("chosen") == 3
     assert display.backend.displays._fixed == {APEX: 3}
-    display.pill("Früher")
-    display.pill("Früher")
+    display.pill("Weiter vorn")
+    display.pill("Weiter vorn")
     assert kinds(display) == ["clock", "system", "text", "draw"] and display.backend.displays._fixed == {APEX: 1}
-    display.pill("Später")
+    display.pill("Weiter hinten")
     assert kinds(display) == ["clock", "text", "system", "draw"]
     display.pill("Seite löschen")
     assert kinds(display) == ["clock", "text", "draw"] and display.page.property("chosen") == -1
@@ -592,7 +606,7 @@ def test_getippter_text_ueberlebt_den_wechsel(display, target):
 
 def test_schalter_und_wechselzeit(display):
     display.click(display.find("Switch8", display.page, label="Das Gerät zeigt sein eigenes Bild"))
-    display.click(display.find("Switch8", display.page, label="Hell und dunkel tauschen"))
+    display.click(display.find("Switch8", display.page, label="Farben umkehren"))
     slide = display.find("Slide", display.page, label="Seite wechseln nach")
     display.drag([display.at(slide, x, 0.8) for x in (0.1, 0.5, 0.999)])
     assert (display.screen["on"], display.screen["invert"], display.screen["every"]) == (True, True, 60)
