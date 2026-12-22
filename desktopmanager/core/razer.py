@@ -61,6 +61,7 @@ class Model:
     bright_read: dict | None = field(default=None, repr=False)  # None: wie beim Schreiben, leer: nicht auslesbar
     profile: int = 0  # Licht und Helligkeit gelten je Profil, unter dieser Nummer nennt das Gerät das aktive
     wheel: int = 0
+    driver_mode: int = 0  # Zubehör, das eigene Farben nur im Treibermodus zeigt
 
     @property
     def configurable(self) -> bool:
@@ -176,6 +177,10 @@ class RazerDevice:
 
     # ---- Licht ----
 
+    def _take_over(self) -> None:
+        if self.model.driver_mode:
+            self.ask(0x3F, 0x00, 0x04, 2, b"\3\0")
+
     def _store(self) -> int:
         """Speicherplatz für Licht und Helligkeit"""
         if not self.model.profile:
@@ -196,6 +201,7 @@ class RazerDevice:
         return self.ask(entry["tx"], group, 0x84 if group == 0x0F else 0x83, 3, bytes([store, entry["led"]]))[2]
 
     def set_brightness(self, value: int) -> None:
+        self._take_over()
         store = self._store()
         for entry in self.model.bright:
             if entry["proto"] == "blade":
@@ -214,6 +220,7 @@ class RazerDevice:
         return [name for name, key in EFFECTS.items() if key in names or (name == "static" and "on" in names)]
 
     def show(self, light: dict) -> None:
+        self._take_over()
         store = self._store()
         for zone in self.model.zones:
             effect = EFFECTS[light["effect"]]

@@ -98,3 +98,16 @@ def test_razer_licht_im_aktiven_profil(pid):
     port.sent.clear()
     subject.show(light("static"))
     assert frames(port)[-1] == "1f 09 0f02 010501000001aabbcc"
+
+
+# ---- Razer: Zubehör und alte Geräte ----
+
+@pytest.mark.parametrize("pid, wanted", [(0x0C04, True), (0x0F0D, True), (0x0F26, False), (0x00A4, False), (0x0099, False)])
+def test_razer_zubehoer_braucht_treibermodus(pid, wanted):
+    """Matten und Sockel zeigen eigene Farben erst im Treibermodus, andere dürfen ihn nicht bekommen."""
+    subject, port = device(pid)
+    subject.brightness()
+    assert not any(" 0004 " in f for f in frames(port))  # Lesen stellt nichts um
+    subject.show(light("cycle"))
+    subject.set_brightness(9)
+    assert frames(port).count("3f 02 0004 03") == 2 * wanted
