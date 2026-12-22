@@ -196,7 +196,11 @@ class SteelSeriesMouse(Panel):
         return self.port.read(0.2) or b""
 
     def start(self) -> None:
-        if "battery_level" in self.profile and self.battery() is None and "2.4" in self.profile["name"]:
+        self.check()
+
+    def check(self) -> None:
+        """Ist die Funkmaus aus, schluckt der Empfänger Befehle ohne Fehler. Nur die Frage nach dem Akku verrät es."""
+        if "battery_level" in self.profile and "2.4" in self.profile["name"] and not (self.battery() or self.battery()):
             raise Asleep()
 
     def battery(self) -> Battery | None:

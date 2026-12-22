@@ -195,3 +195,69 @@ def test_bewegen_kostet_keine_rechenzeit(start, monkeypatch, node):  # noqa: F81
     worker.tick = counted
     time.sleep(1)
     assert 3 <= rounds[0] <= 20
+
+
+# ---- SteelSeries: Kabel, Empfänger, aus und wieder an ----
+
+AEROX = "steelseries-aerox-3-wireless"
+
+
+def test_steelseries_kabel_und_empfaenger(start):  # noqa: F811
+    """Am Kabel Geändertes gilt auch über den Empfänger, sonst schreibt der nächste Klick alte Stufen zurück."""
+    radio, cable = demo.SteelSeriesSim(0x1838), demo.SteelSeriesSim(0x183A)
+    nodes = [demo.steelseries_node(radio)]
+    manager, state, ready, send = start(*nodes)
+    assert ready(AEROX)["link"] == "radio"
+    manager.scan_nodes = lambda: [demo.steelseries_node(cable, "/dev/demo11"), *nodes]
+    manager.rescan()
+    wait(lambda: state(AEROX)["link"] == "cable")
+    ready(AEROX)
+    assert send(AEROX, "stages", [500, 1500, 2500])["stages"] == [500, 1500, 2500]
+    manager.scan_nodes = lambda: nodes
+    manager.rescan()
+    wait(lambda: state(AEROX)["link"] == "radio" and state(AEROX)["settings"]["stages"] == [500, 1500, 2500])
+    assert send(AEROX, "stage", 1)["stages"] == [500, 1500, 2500]
+
+
+def test_steelseries_ausgeschaltet(start):  # noqa: F811
+    port = demo.SteelSeriesSim()
+    manager, state, ready, send = start(demo.steelseries_node(port))
+    ready(AEROX)
+    port.asleep = True
+    port.sent.clear()
+    assert "schläft" in send(AEROX, "z1_color", "#ff8000")
+    battery = bytes(port.profile["battery_level"]["command"])
+    assert all(data.startswith(battery) for data in port.sent)
+    assert "z1_color" not in manager.config.device(AEROX)["memory"] and not state(AEROX)["online"]
+    port.asleep = False
+    next(iter(manager.workers.values())).next_check = 0
+    ready(AEROX)
+    assert send(AEROX, "z1_color", "#ff8000")["z1_color"] == "#ff8000"
+
+
+def test_steelseries_schlaf_wird_bemerkt(start):  # noqa: F811
+    port = demo.SteelSeriesSim()
+    manager, state, ready, _ = start(demo.steelseries_node(port))
+    ready(AEROX)
+    port.asleep = True
+    worker = next(iter(manager.workers.values()))
+    worker.next_check = 0
+    wait(lambda: not state(AEROX)["online"])
+    port.asleep = False
+    wait(lambda: state(AEROX)["online"], 8)  # nicht erst nach fünf Minuten
+
+
+# ---- Saiggi ----
+
+SAIGGI = "saiggi-tm-025"
+
+
+def test_saiggi_anderer_sensor(start, monkeypatch):  # noqa: F811
+    """Welcher Sensor drinsteckt, meldet die Maus oft erst, wenn sie schon in der App steht."""
+    port = demo.Tm025Sim()
+    monkeypatch.setattr(port, "idle", lambda: None)
+    _, state, ready, send = start(demo.saiggi_node(port))
+    assert ready(SAIGGI)["caps"]["dpi"] == [100, 8000, 100]
+    port.inbox.append(bytes([4, 1, 2, 1, 66, 0, 0, 0, 0, 0x06]))
+    wait(lambda: state(SAIGGI)["caps"]["dpi"] == [100, 12800, 100])
+    assert send(SAIGGI, "stages", [400, 12800])["stages"] == [400, 12800]
