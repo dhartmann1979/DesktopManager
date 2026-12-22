@@ -261,3 +261,19 @@ def test_saiggi_anderer_sensor(start, monkeypatch):  # noqa: F811
     port.inbox.append(bytes([4, 1, 2, 1, 66, 0, 0, 0, 0, 0x06]))
     wait(lambda: state(SAIGGI)["caps"]["dpi"] == [100, 12800, 100])
     assert send(SAIGGI, "stages", [400, 12800])["stages"] == [400, 12800]
+
+
+def test_saiggi_schlaf_wird_angezeigt(start):  # noqa: F811
+    port = demo.Tm025Sim()
+    manager, state, ready, _ = start(demo.saiggi_node(port))
+    ready(SAIGGI)
+    wait(lambda: state(SAIGGI)["battery"])
+    port.asleep = True
+    port.inbox.append(bytes([4, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
+    wait(lambda: not state(SAIGGI)["online"])
+    next(iter(manager.workers.values())).next_check = 0
+    time.sleep(0.4)
+    now = state(SAIGGI)
+    assert not now["online"] and now["battery"]["percent"] == 66 and now["settings"]["stage"] == 2
+    port.asleep = False
+    wait(lambda: state(SAIGGI)["online"])
