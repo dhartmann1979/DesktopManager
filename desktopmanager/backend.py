@@ -8,6 +8,7 @@ import platform
 from pathlib import Path
 
 from . import __version__
+from .core import brands
 from .core import config as config_module
 from .core.actions import VirtualKeyboard
 from .core.keys import KEYS, MEDIA, MODIFIERS, boards
@@ -129,7 +130,7 @@ class Backend(QtCore.QObject):
         """Was sich zur Laufzeit nicht ändert."""
         return json.dumps({
             "version": __version__, "themes": THEMES, "tray_styles": STYLES, "demo": self.demo,
-            "boards": boards(),
+            "boards": boards(), "lettering": {b.key: b.lettering for b in brands.BRANDS.values()},
             "keys": {usage: label for usage, (label, _) in KEYS.items()},
             "modifiers": {bit: label for bit, (label, _, _) in MODIFIERS.items()},
             "media": {name: label for name, (label, _, _) in MEDIA.items()},

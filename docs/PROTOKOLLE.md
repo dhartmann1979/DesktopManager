@@ -13,8 +13,11 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [weaponmasterjax/rapoo-mouse-GUI](https://github.com/weaponmasterjax/rapoo-mouse-GUI) | keine | Gegenprobe |
 | [pwr-Solaar/Solaar](https://github.com/pwr-Solaar/Solaar) | GPL-2.0 oder neuer | HID++ 1.0 und 2.0 der Logitech-Geräte |
 | [openrazer/openrazer](https://github.com/openrazer/openrazer) | GPL-2.0 oder neuer | Befehle und Modellliste der Razer-Geräte |
+| [silverrrsurferrr/TM-025-Control-Center](https://github.com/silverrrsurferrr/TM-025-Control-Center) | MIT, Copyright (c) 2026 Trevor D | Befehle der Saiggi TM-025 |
+| [flozz/rivalcfg](https://github.com/flozz/rivalcfg) | WTFPL | SteelSeries, Quelltext in `desktopmanager/vendor/rivalcfg` |
+| [MoridaDE/mmx200-battery-tray](https://github.com/MoridaDE/mmx200-battery-tray) | MIT | Meldungen des Funk-Adapters von beyerdynamic |
 
-Übernommen wurden Fakten über die Protokolle, kein Quelltext.
+Bis auf rivalcfg wurden Fakten über die Protokolle übernommen, kein Quelltext. Von rivalcfg stammen die Modelldaten und die Umrechnung der Werte (Stand `189ff05`, unverändert), das Senden übernimmt DesktopManager.
 
 ## Rapoo
 
@@ -88,6 +91,22 @@ Feature-Reports mit 90 Byte: Kennung, Länge, Klasse, Befehl, Daten und eine XOR
 - Läuft der OpenRazer-Dienst, greifen beide auf dasselbe Gerät zu. Dann bitte nur ein Programm benutzen.
 - Headsets nutzen andere Protokolle und werden nur angezeigt.
 - Farbe je Taste, Makros und Tastenbelegung sind nicht eingebaut.
+
+## Saiggi TM-025
+
+Empfänger `04F3:026D`, `026E` und `026F`. Die Kennung `04F3` gehört dem Chip-Hersteller Elan und steckt auch in Touchpads. Deshalb prüft die App erst, ob der Empfänger sich im Report `05` als „1010“ meldet, und schreibt sonst nichts.
+
+- Befehle gehen als Feature-Report `06` mit Zähler und Prüfsumme hinaus. Danach nennt derselbe Report eine Quittung.
+- Akku, DPI-Stufe und Abtastrate kommen von selbst im Report `04`.
+- Koppeln und Firmware sind bekannt, aber absichtlich nicht eingebaut.
+
+## SteelSeries
+
+Die Mäuse nehmen Befehle an und lassen sich nicht auslesen. Nur Akku und Firmware beantworten einige Modelle. In den Tests nimmt jeder Eintrag jeden angebotenen Wert an.
+
+## beyerdynamic
+
+Der Funk-Adapter des MMX 200 wireless (`2E50:002F`) meldet im Report `55`, ob das Headset verbunden ist (Byte 2: `00` ja, `01` nein). Am Kabel meldet es sich als `2E50:002D`. Ein Akkustand kommt nur über Bluetooth. Die App sendet dem Adapter nichts.
 
 ## Firmware-Updates
 

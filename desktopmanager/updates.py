@@ -9,14 +9,13 @@ import threading
 from collections.abc import Callable
 
 from . import APP_NAME, __version__
-from .core import firmware, update
-from .core.hid import VID_LOGITECH, VID_RAPOO, VID_RAZER
+from .core import brands, firmware, update
 from .qt import Property, QtCore, Signal, Slot
 
 log = logging.getLogger(__name__)
 
 FIRST_CHECK, DAILY = 20_000, 24 * 3600 * 1000  # Millisekunden
-VIDS = {"logitech": VID_LOGITECH, "rapoo": VID_RAPOO, "razer": VID_RAZER}
+VIDS = {brand.key: brand.vids[0] for brand in brands.BRANDS.values() if brand.vids}
 
 
 def readable(notes: str) -> str:

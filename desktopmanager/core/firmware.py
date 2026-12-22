@@ -13,9 +13,11 @@ import re
 import shutil
 import subprocess
 
+from . import brands
+
 log = logging.getLogger(__name__)
 
-VENDORS = {"046D": "logitech", "24AE": "rapoo", "1532": "razer"}
+VENDORS = {f"{vid:04X}": brand.key for vid, brand in brands.BY_VID.items()}
 QUIET = ("--no-unreported-check", "--no-metadata-check", "--no-remote-check", "--no-reboot-check")
 
 ELSEWHERE = {
@@ -25,6 +27,22 @@ ELSEWHERE = {
               "https://shop.rapoo.com/pages/software-download"),
     "razer": ("Razer bietet keine Updates für Linux an. Es geht unter Windows mit dem Updater für dein Modell.",
               "https://mysupport.razer.com/"),
+    "corsair": ("Neuere Geräte von Corsair lassen sich im Browser aktualisieren. Ob deins dabei ist, steht dort. Sonst geht es unter Windows mit iCUE.",
+                "https://www.corsair.com/firmware-updater/index.html"),
+    "steelseries": ("fwupd kennt dieses Modell nicht. SteelSeries aktualisiert es unter Windows oder macOS mit der App GG.",
+                    "https://support.steelseries.com/hc/en-us/sections/206213947-Engine"),
+    "asus": ("Neuere ROG-Geräte lassen sich mit Gear Link im Browser einstellen. Das Update selbst braucht Windows.",
+             "https://rog.asus.com/us/support/faq/1054795/"),
+    "roccat": ("Updates gibt es nur unter Windows mit Swarm II von Turtle Beach.",
+               "https://support.turtlebeach.com/s/article/installing-swarm-ii"),
+    "turtlebeach": ("Updates gibt es nur unter Windows mit Swarm II.",
+                    "https://support.turtlebeach.com/s/article/swarm-ii-installing-drivers-or-firmware-and-software-updates"),
+    "sharkoon": ("Sharkoon veröffentlicht Software für Windows auf der Seite deines Modells.", "https://www.sharkoon.com/"),
+    "redragon": ("Redragon veröffentlicht Software für Windows nach Modell.", "https://redragonshop.com/pages/software"),
+    "beyerdynamic": ("Updates kommen über die App von beyerdynamic auf dem Handy, per Bluetooth.",
+                     "https://apps.apple.com/de/app/beyerdynamic/id6477286323"),
+    "hxsj": ("HXSJ veröffentlicht keine Firmware, deren Herkunft sich prüfen lässt.", ""),
+    "saiggi": ("Für die TM-025 gibt es keine Firmware-Datei, deren Herkunft sich prüfen lässt. Deshalb bietet die App keine an.", ""),
 }
 
 

@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.4.0
+
+- Saiggi TM-025: DPI-Stufen, Abtastrate, alle neun Tasten, Sensor, Seitendisplay, Schlafzeit und Akku
+- SteelSeries: 76 Einträge der Serien Aerox, Prime, Rival, Sensei, Kana und Kinzu mit DPI, Farben, Tasten und Akku, je nach Modell
+- beyerdynamic: Headsets über Bluetooth mit Akkustand, Funk-Adapter und USB-Kabel werden erkannt
+- Geräte von Corsair, Asus, Redragon, HXSJ, Sharkoon, Roccat und Turtle Beach erscheinen in der Übersicht, einstellen lassen sie sich noch nicht
+- Behoben: Beim Wechsel zwischen zwei Geräten mit derselben Seite blieben die Werte des vorigen stehen
+- Nach dem Update unter „Einstellungen“ den Gerätezugriff einmal erneuern, damit die neuen Marken freigegeben sind
+
 ## 0.3.0
 
 - Zeichnungen passend zum Modell: neun Mausformen und acht Tastaturgrößen, die G915 mit Logo, M-Tasten, Medientasten und Lautstärkerolle

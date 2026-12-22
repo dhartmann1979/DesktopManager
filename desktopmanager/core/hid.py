@@ -10,8 +10,11 @@ import errno
 import fcntl
 import os
 import select
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from . import brands
 
 SYSFS = Path("/sys/class/hidraw")
 BUS_USB = 0x0003
@@ -135,7 +138,7 @@ class HidNode:
         return HidrawPort(self.path)
 
 
-def enumerate_nodes(vendors: tuple[int, ...] = (VID_RAPOO, VID_LOGITECH, VID_RAZER), root: Path = SYSFS) -> list[HidNode]:
+def enumerate_nodes(wanted: Callable[[int, int], bool] = brands.wanted, root: Path = SYSFS) -> list[HidNode]:
     nodes = []
     for entry in sorted(root.glob("hidraw*"), key=lambda p: int(p.name[6:] or 0)):
         try:
@@ -144,7 +147,7 @@ def enumerate_nodes(vendors: tuple[int, ...] = (VID_RAPOO, VID_LOGITECH, VID_RAZ
                 if "=" in line
             )
             bus, vid, pid = (int(x, 16) for x in uevent["HID_ID"].split(":"))
-            if vid not in vendors:
+            if not wanted(vid, pid):
                 continue
             nodes.append(
                 HidNode(

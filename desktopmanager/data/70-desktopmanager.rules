@@ -1,4 +1,22 @@
-# DesktopManager: Wer am Rechner angemeldet ist, darf Geräte von Rapoo, Logitech und Razer einstellen (USB, Funk, Bluetooth).
+# DesktopManager: Wer am Rechner angemeldet ist, darf Eingabegeräte dieser Hersteller einstellen (USB, Funk, Bluetooth).
 SUBSYSTEM=="hidraw", KERNELS=="*:24AE:*.*", TAG+="uaccess"
 SUBSYSTEM=="hidraw", KERNELS=="*:046D:*.*", TAG+="uaccess"
 SUBSYSTEM=="hidraw", KERNELS=="*:1532:*.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="*:1B1C:*.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="*:1038:*.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="*:0B05:*.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="*:1E7D:*.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="*:10F5:*.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="*:1EA7:*.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="*:2E50:*.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="*:04F3:026D.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="*:04F3:026E.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="*:04F3:026F.*", TAG+="uaccess"
+# Chips in Geräten vieler kleiner Marken, zum Beispiel Redragon und HXSJ
+SUBSYSTEM=="hidraw", KERNELS=="*:258A:*.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="*:04D9:*.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="*:25A7:*.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="*:3554:*.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="*:248A:*.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="*:320F:*.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="*:3151:*.*", TAG+="uaccess"

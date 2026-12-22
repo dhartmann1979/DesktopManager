@@ -10,11 +10,16 @@ import threading
 import time
 
 from . import controls, hidpp, rapoo, razer
-from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, HidError, HidNode, NoAccess
+from .hid import HidError, HidNode, NoAccess
 from .lighting import DEFAULTS as LIGHT_DEFAULTS
 from .lighting import Lighting
 
 log = logging.getLogger(__name__)
+
+
+class PanelError(Exception):
+    """Fehler eines Geräts mit einem Text, der so angezeigt werden kann."""
+
 
 BATTERY_INTERVAL = 60
 # Änderungen am Gerät: Viele melden sie selbst. Der Rest wird nur abgefragt, solange man das Gerät in der App sieht.
@@ -25,9 +30,10 @@ SETTING_EVENTS = {
     hidpp.BACKLIGHT_2: (0,), hidpp.BACKLIGHT_3: (0,), hidpp.PLATFORM: (0,), hidpp.SIDETONE: (0,), hidpp.EQUALIZER: (0,),
 }
 LOGITECH_INTERVAL = 600  # seltener, damit die Geräte schlafen können; Änderungen melden sie selbst
-ERRORS = (rapoo.RapooError, hidpp.HidppError, hidpp.Unreachable, razer.RazerError, ValueError, KeyError)
 READ_ONLY = ("Für dieses Modell ist kein Einstellprotokoll bekannt. DesktopManager zeigt den Akkustand, sobald das Gerät ihn "
              "meldet, und ändert nichts.")
+ERRORS = (rapoo.RapooError, hidpp.HidppError, hidpp.Unreachable, razer.RazerError, PanelError, ValueError, KeyError)
+
 
 # Dieselbe Tastatur hat je Verbindung eine andere Produkt-ID.
 G915_IDS = {
@@ -838,65 +844,3 @@ def kind_of(node: HidNode) -> str:
             return kind
     usages = {c.usage for c in node.collections if c.page == 1}
     return "mouse" if 2 in usages else "keyboard" if 6 in usages else "other"
-
-
-def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None:
-    """Der passende Worker für einen Knoten oder None, wenn der Knoten nichts zu bieten hat."""
-    if node.vid == VID_RAPOO:
-        return _rapoo_worker(manager, node, nodes)
-    if node.vid == VID_RAZER:
-        model = razer.catalog().get(node.pid)
-        if model is None or not model.configurable or node.interface != model.index:
-            return None
-        return RazerWorker(manager, node, model)
-    if node.behind_receiver or not (node.has(output=hidpp.LONG) and node.has(input=hidpp.LONG)):
-        return None
-    children = [n for n in nodes if n.behind_receiver and n.phys.startswith(node.phys + ":")] if node.phys else []
-    return LogitechWorker(manager, node, children)
-
-
-def _rapoo_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None:
-    model = rapoo.find_model(node.pid)
-    if model and model.configurable:
-        usable = node.has(output=0xBA) or node.has(feature=0x08, page=0xFF00)
-        return RapooWorker(manager, node, model) if usable else None
-    # Bei allen anderen nur zuhören: Report BB und 07 enthalten den Akkustand
-    if not (node.has(input=0xBB) or node.has(input=0x07, page=0xFF00)):
-        return None
-    family = [n for n in nodes if n.vid == node.vid and n.pid == node.pid and n.place == node.place]
-    kind = "mouse" if model else next((k for k in map(kind_of, family) if k != "other"), "other")
-    name = model.name if model else unknown_name(node)
-    return RapooWorker(manager, node, model or rapoo.unknown_model(node.pid, name), kind)
-
-
-def unknown_name(node: HidNode) -> str:
-    name = re.sub(r"(?i)\b(rapoo|razer|logitech|logi)\b", "", node.name)
-    return " ".join(name.split()) or f"Gerät {node.pid:04x}"
-
-
-BRAND_NAMES = {VID_RAPOO: "Rapoo", VID_LOGITECH: "Logitech", VID_RAZER: "Razer"}
-
-
-def passive_states(nodes: list[HidNode], served: set[tuple[int, int]]) -> list[dict]:
-    """Geräte ohne eigenen Worker: erkannt und angezeigt, aber nicht angesprochen."""
-    groups: dict[tuple[int, int], list[HidNode]] = {}
-    for node in nodes:
-        if (node.vid, node.pid) not in served and not node.behind_receiver:
-            groups.setdefault((node.vid, node.pid), []).append(node)
-    found = []
-    for (vid, pid), members in groups.items():
-        node = members[0]
-        if vid == VID_LOGITECH and "receiver" in node.name.lower():
-            continue
-        known = rapoo.find_model(pid) if vid == VID_RAPOO else razer.catalog().get(pid) if vid == VID_RAZER else None
-        vendor = BRAND_NAMES[vid]
-        kind = next((k for k in map(kind_of, members) if k != "other"), "other")
-        if known:
-            kind = known.kind if vid == VID_RAZER else "mouse"
-        found.append({
-            "id": f"{vendor.lower()}-{pid:04x}", "vendor": vendor.lower(), "kind": kind,
-            "name": f"{vendor} {known.name if known else unknown_name(node)}", "access": True, "online": True,
-            "configurable": False, "battery": None, "firmware": "", "error": READ_ONLY, "caps": {}, "settings": {},
-            "usb": f"{vid:04x}:{pid:04x}", "link": "bluetooth" if node.bluetooth else "cable",
-        })
-    return found

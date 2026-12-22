@@ -11,8 +11,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-BRANDS = re.compile(r"rapoo|logi|razer|\bG91[35]\b", re.IGNORECASE)
-_VENDORS = {"24ae": "rapoo", "046d": "logitech", "1532": "razer"}
+from . import brands
 
 
 @dataclass(frozen=True)
@@ -83,15 +82,14 @@ def parse_bluez(reply: dict) -> list[SystemBattery]:
 
 
 def _vendor(vid: str, name: str) -> str:
-    if vid.lower() in _VENDORS:
-        return _VENDORS[vid.lower()]
-    if not BRANDS.search(name):
-        return ""
-    return next((v for v in ("rapoo", "razer") if v in name.lower()), "logitech")
+    brand = brands.BY_VID.get(int(vid or "0", 16))
+    return brand.key if brand and not brand.pids else brands.named(name)
 
 
 def _kind(name: str) -> str:
     lowered = name.lower()
+    if brands.named(name) == "beyerdynamic":
+        return "headset"
     if "keyboard" in lowered or "tastatur" in lowered:
         return "keyboard"
     if "headset" in lowered or "headphone" in lowered:

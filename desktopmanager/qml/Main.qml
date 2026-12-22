@@ -50,6 +50,8 @@ ApplicationWindow {
             : p.page === "Controls" ? (caps.controls || []).length > 0 || !!caps.stages : true)
     }
     function open(pageName, id) {
+        // Dieselbe Seite für ein anderes Gerät: neu aufbauen, sonst zeigt sie noch das vorige
+        const rebuild = !!id && id !== deviceId && pageName === page
         if (id) {
             current = devices.find(d => d.id === id)
             deviceId = id
@@ -57,14 +59,18 @@ ApplicationWindow {
             deviceId = ""
         }
         page = pageName
+        if (rebuild) {
+            loader.active = false
+            loader.active = true
+        }
     }
     function send(key, value) {
         backend.set(deviceId, key, JSON.stringify(value))
     }
     function status(device) {
         if (!device.access) return "Zugriff fehlt"
-        if (device.error) return "Nur Anzeige"
         if (!device.online) return "Schläft oder ist aus"
+        if (device.error) return "Nur Anzeige"
         return device.battery && device.battery.charging ? "Lädt" : "Verbunden"
     }
     function remaining(device) {
@@ -139,7 +145,7 @@ ApplicationWindow {
                         Txt { text: "Desktop"; font.pixelSize: 21; font.weight: 700 }
                         Txt { text: "Manager"; font.pixelSize: 21; font.weight: 700; color: Theme.accent }
                     }
-                    Txt { text: "Rapoo, Logitech und Razer im Griff"; font.pixelSize: 12; color: Theme.dim }
+                    Txt { text: "Alles für Maus, Tastatur und Headset"; font.pixelSize: 12; color: Theme.dim }
                 }
                 Pill { text: "Übersicht"; icon: "home"; selected: app.page === "Overview"; onClicked: app.open("Overview", "") }
                 Pill { text: "Updates"; icon: "download"; selected: app.page === "Updates"; primary: false; onClicked: app.open("Updates", "") }

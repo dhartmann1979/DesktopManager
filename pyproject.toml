@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "desktopmanager"
-description = "Tray-App für Linux: Geräte von Rapoo, Logitech und Razer einstellen, Akkustände anzeigen"
+description = "Tray-App für Linux: Mäuse, Tastaturen und Headsets einstellen, Akkustände anzeigen"
 readme = "README.md"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
@@ -25,6 +25,7 @@ version = { attr = "desktopmanager.__version__" }
 include = ["desktopmanager*"]
 
 [tool.setuptools.package-data]
+"desktopmanager.vendor.rivalcfg" = ["LICENSE"]
 desktopmanager = ["data/*", "assets/*", "assets/fonts/*", "qml/*", "qml/components/*", "qml/pages/*"]
 
 [tool.pytest.ini_options]
@@ -32,3 +33,4 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 120
+extend-exclude = ["desktopmanager/vendor/rivalcfg"]

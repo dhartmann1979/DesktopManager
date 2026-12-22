@@ -9,12 +9,13 @@ import threading
 import time
 from collections.abc import Callable
 
-from . import art, power
+from . import art, brands, power
 from .actions import VirtualKeyboard, key_codes, run_command
 from .config import FIRST_PRESET, Config, History
+from .factory import create_worker, passive_states
 from .hid import HidNode, enumerate_nodes
 from .keys import MEDIA
-from .workers import Worker, create_worker, logitech_id, passive_states
+from .workers import Worker, logitech_id
 
 log = logging.getLogger(__name__)
 
@@ -277,12 +278,19 @@ def _rank(state: dict) -> tuple:
     return state["access"], state["online"], state["configurable"], state["link"] == "cable"
 
 
+def _model(state: dict) -> str:
+    return brands.strip(state["vendor"], state["name"]).lower()
+
+
 def _merge_system(devices: dict[str, dict], battery: power.SystemBattery, logitech: str = "") -> None:
     """Der Kernel kennt die Entladekurve besser und GNOME zeigt denselben Wert, deshalb gewinnt er."""
     same = (s["id"] for s in devices.values() if s["vendor"] == battery.vendor and s["usb"].endswith(f":{battery.pid:04x}"))
     device_id = logitech if battery.vendor == "logitech" else next(same, "")
     if not battery.pid or not device_id:
-        device_id = f"system-{battery.key}"
+        # Dasselbe Headset kann am Funk-Adapter und an Bluetooth zugleich hängen, dann mit zwei Kennungen
+        twin = (s["id"] for s in devices.values() if s["vendor"] == battery.vendor == "beyerdynamic"
+                and _model(s) == _model({"vendor": battery.vendor, "name": battery.name}))
+        device_id = next(twin, f"system-{battery.key}")
     level = {"percent": battery.percent, "charging": battery.charging, "full": battery.percent == 100,
              "millivolt": None, "at": time.time()}
     known = devices.get(device_id)
@@ -290,6 +298,8 @@ def _merge_system(devices: dict[str, dict], battery: power.SystemBattery, logite
         if known["battery"]:
             charging = known["battery"]["charging"]
             known["battery"] = {**known["battery"], "percent": battery.percent, "charging": charging}
+        elif known["vendor"] == "beyerdynamic":
+            known.update(battery=level, online=True, error="")
         return
     if known:
         known.update(battery=level, online=True)

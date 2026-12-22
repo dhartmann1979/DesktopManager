@@ -7,7 +7,7 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 
-from . import hidpp, razer
+from . import hidpp, razer, saiggi, steelseries
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, Collection, HidError, HidNode
 from .keys import key_zones
 
@@ -483,6 +483,63 @@ class RazerSim(SimPort):
         return b"\0" + self.answer
 
 
+class Tm025Sim(SimPort):
+    """Eine TM-025: nimmt Rahmen im Report 06 an und meldet ihren Stand im Report 04."""
+
+    def __init__(self, *, percent: int = 66):
+        super().__init__()
+        self.percent, self.stage, self.rate = percent, 2, 0x01
+        self.ident = b"\x051010\x01".ljust(32, b"\0")
+        self.asleep = False
+        self.frames: list[bytes] = []
+        self.next_push = 0.0
+
+    def set_feature(self, data: bytes) -> None:
+        assert len(data) == 32 and data[0] == 6 and data[4] == (sum(data) - data[4]) & 0xFF
+        self.frames.append(bytes(data))
+        if self.asleep:
+            return
+        if data[1] == saiggi.DPI:
+            self.stage = data[5]
+        elif data[1] == saiggi.RATE:
+            self.rate = data[5]
+        self.next_push = 0.0
+
+    def get_feature(self, report_id: int, length: int) -> bytes:
+        if report_id == 5:
+            return self.ident
+        return bytes([6, 0 if self.asleep else 1]).ljust(32, b"\0")
+
+    def idle(self) -> None:
+        if not self.asleep and time.monotonic() >= self.next_push:
+            self.next_push = time.monotonic() + 1
+            self.inbox.append(bytes([4, 1, self.stage, self.rate, self.percent, 0, 0, 0, 0, 0x20]))
+
+
+class BeyerSim(SimPort):
+    """Funk-Adapter von beyerdynamic: spricht nur, wenn das Headset an- oder ausgeht."""
+
+
+class SteelSeriesSim(SimPort):
+    """Eine SteelSeries-Maus: schluckt alles und antwortet nur auf die Fragen nach Akku und Firmware."""
+
+    def __init__(self, pid: int = 0x1838, *, percent: int = 85):
+        super().__init__()
+        self.pid, self.percent = pid, percent
+        self.asleep = False
+        self.sent: list[bytes] = []
+        self.profile = steelseries.profile(pid)
+
+    def write(self, data: bytes) -> None:
+        assert data[0] == 0 and len(data) > 1 and max(data) <= 0xFF
+        self.sent.append(bytes(data[1:]))
+        battery = self.profile.get("battery_level")
+        if battery and not self.asleep and list(data[1 : 1 + len(battery["command"])]) == battery["command"]:
+            self.inbox.append(bytes([data[1], self.percent // 5 + 1]).ljust(battery["response_length"], b"\0"))
+
+    set_feature = write
+
+
 @dataclass(frozen=True)
 class SimNode(HidNode):
     port: SimPort | None = field(default=None, repr=False, compare=False)
@@ -517,6 +574,21 @@ def hidpp_node(port: HidppSim, pid: int, path: str, name: str = "") -> SimNode:
 def razer_node(port: RazerSim, path: str = "/dev/demo5") -> SimNode:
     return SimNode(path, 3, VID_RAZER, port.model.pid, f"Razer {port.model.name}", f"{path}/input{port.model.index}",
                    collections=(Collection(1, 2),), port=port)
+
+
+def saiggi_node(port: Tm025Sim, path: str = "/dev/demo7") -> SimNode:
+    channel = Collection(saiggi.PAGE, 0, frozenset({4}), frozenset(), frozenset({5, 6}))
+    return SimNode(path, 3, 0x04F3, 0x026D, "2.4G Wireless Receiver", f"{path}/input1", collections=(channel,), port=port)
+
+
+def beyer_node(port: BeyerSim, path: str = "/dev/demo9") -> SimNode:
+    return SimNode(path, 3, 0x2E50, 0x002F, "beyerdynamic MMX 200 wireless", f"{path}/input3",
+                   collections=(Collection(0xFF55, 1, frozenset({0x55, 0x07})),), port=port)
+
+
+def steelseries_node(port: SteelSeriesSim, path: str = "/dev/demo8") -> SimNode:
+    return SimNode(path, 3, steelseries.VID, port.pid, port.profile["name"], f"{path}/input{port.profile['endpoint']}",
+                   collections=(Collection(0xFFC0, 1),), port=port)
 
 
 class DemoFwupd:
@@ -568,7 +640,7 @@ def demo_nodes() -> list[SimNode]:
     return [
         rapoo_node(RapooSim()), *g915_nodes(G915Sim()), hidpp_node(mx_master(), hidpp.BOLT, "/dev/demo3", "Logitech USB Receiver"),
         hidpp_node(headset(), 0x0AB5, "/dev/demo4", "G733 Gaming Headset"), razer_node(RazerSim()),
-        rapoo_node(office, 0x1870, "/dev/demo6"),
+        rapoo_node(office, 0x1870, "/dev/demo6"), saiggi_node(Tm025Sim()), steelseries_node(SteelSeriesSim()),
     ]
 
 
@@ -591,7 +663,8 @@ def fill_demo(config, history) -> None:
     config.device("logitech-0ab5")["lighting"] = {"source": "app", "effect": "static", "color": "#bf5af2", "logo": "#5ac8fa"}
     now = time.time()
     samples = (("rapoo-vt0-pro-4k-b", 73, 0.35), ("logitech-g915", 84, 0.9), ("logitech-b034", 62, 0.1),
-               ("logitech-0ab5", 53, 1.4), ("razer-basilisk-v3-pro", 78, 0.6))
+               ("logitech-0ab5", 53, 1.4), ("razer-basilisk-v3-pro", 78, 0.6),
+               ("saiggi-tm-025", 66, 0.5), ("steelseries-aerox-3-wireless", 85, 0.4))
     for device_id, end, rate in samples:
         for step in range(60, 0, -2):
             history.add(device_id, min(100, round(end + rate * step)), False, now - step * 3600)

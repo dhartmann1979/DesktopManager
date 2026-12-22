@@ -7,6 +7,7 @@ mehrere Regler; die Oberfläche zeichnet sie, ohne das Modell zu kennen. Eine Mo
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from itertools import pairwise
@@ -23,7 +24,7 @@ class Control:
     """Ein Schalter, Schieberegler oder eine Auswahl. ``group`` ist die Karte, in der er erscheint."""
 
     key: str
-    type: str  # switch, range, choice
+    type: str  # switch, range, choice, color
     group: str
     label: str
     read: Callable[[], object] = field(repr=False)
@@ -46,6 +47,10 @@ class Control:
         """Prüft einen Wert aus der Oberfläche oder aus der Einstellungsdatei."""
         if self.type == "switch":
             return bool(value)
+        if self.type == "color":
+            if value not in [option[0] for option in self.options] and not re.fullmatch(r"#[0-9a-fA-F]{6}", str(value)):
+                raise ValueError(f"{self.label}: Das ist keine Farbe.")
+            return value
         value = int(value)
         if self.type == "choice":
             if value not in [option[0] for option in self.options]:
@@ -54,7 +59,7 @@ class Control:
         return max(self.min, min(self.max, value))
 
 
-GROUPS = ("Zeiger", "Mausrad", "Tasten", "Tastatur", "Beleuchtung", "Ton", "Energie")
+GROUPS = ("Zeiger", "Mausrad", "Tasten", "Tastatur", "Beleuchtung", "Display", "Ton", "Energie")
 
 
 def build(device: HidppDevice, *, skip: tuple[int, ...] = ()) -> list[Control]:

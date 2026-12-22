@@ -18,8 +18,8 @@ PageArea {
         icon: "info"
         title: "DesktopManager " + Theme.statics.version
         hint: Theme.statics.system
-        Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; text: "Freie Software unter der GPL 3. Unabhängiges Projekt, nicht von Rapoo, Logitech oder Razer." }
-        Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.dim; text: "Das Wissen über die Protokolle stammt aus freien Projekten, vor allem rapoo-software-linux, rvt, rapoo-control, Solaar und OpenRazer. Alle Quellen stehen in docs/PROTOKOLLE.md." }
+        Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; text: "Freie Software unter der GPL 3. Unabhängiges Projekt, nicht von den Herstellern der Geräte." }
+        Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.dim; text: "Das Wissen über die Protokolle stammt aus freien Projekten, vor allem rapoo-software-linux, rvt, rapoo-control, Solaar, OpenRazer, rivalcfg und TM-025 Control Center. Alle Quellen stehen in docs/PROTOKOLLE.md." }
         Pill { icon: "refresh"; text: "Geräte neu suchen"; onClicked: backend.rescan() }
     }
     Card {

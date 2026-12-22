@@ -2,10 +2,10 @@
 Type=Application
 Name=DesktopManager
 GenericName=Maus- und Tastatureinstellungen
-Comment=Geräte von Rapoo, Logitech und Razer einstellen, Akkustände im Tray
+Comment=Mäuse, Tastaturen und Headsets einstellen, Akkustände im Tray
 Exec=desktopmanager
 Icon=desktopmanager
 Terminal=false
 Categories=Settings;HardwareSettings;Qt;
-Keywords=Rapoo;Logitech;Razer;G915;Maus;Tastatur;DPI;RGB;Akku;
+Keywords=Rapoo;Logitech;Razer;SteelSeries;Saiggi;G915;Maus;Tastatur;DPI;RGB;Akku;
 StartupWMClass=desktopmanager

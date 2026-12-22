@@ -7,8 +7,9 @@ Item {
     readonly property bool mouse: dev.kind === "mouse"
     readonly property bool keyboard: dev.kind === "keyboard"
     readonly property var light: dev.settings.lighting || ({ source: "keyboard" })
+    readonly property string zoneColor: ["logo_color", "color", "z1_color", "wheel_color", "z2_color"].map(k => String(dev.settings[k] || "")).find(v => v.startsWith("#")) || ""
     readonly property bool lit: light.source === "app" && light.effect !== "off" && !!light.color
-    readonly property color glow: lit && !keyboard ? light.color : dev.battery ? Theme.battery(dev.battery.percent, dev.battery.charging) : Theme.accent
+    readonly property color glow: lit && !keyboard ? light.color : zoneColor ? zoneColor : dev.battery ? Theme.battery(dev.battery.percent, dev.battery.charging) : Theme.accent
 
     Loader {
         anchors.centerIn: parent
@@ -21,7 +22,7 @@ Item {
         MouseArt {
             shape: root.dev.art || "slim"
             buttons: root.dev.caps.buttons ? root.dev.caps.buttons.map(b => b[0]) : [0, 1, 2, 7, 8]
-            lettering: ({ rapoo: "rapoo", logitech: "logi", razer: "RAZER" })[root.dev.vendor] || ""
+            lettering: Theme.statics.lettering[root.dev.vendor] || ""
             glow: root.glow
         }
     }

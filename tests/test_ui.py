@@ -24,6 +24,7 @@ PAGES = [("Overview", ""), ("Settings", ""), ("About", ""), ("Updates", ""), ("M
          ("KeyGame", KEYBOARD), ("KeyLink", KEYBOARD),
          ("Controls", OFFICE), ("KeyLink", OFFICE), ("Controls", HEADSET), ("KeyLight", HEADSET), ("KeyLink", HEADSET),
          ("Controls", RAZER), ("KeyLight", RAZER), ("KeyLink", RAZER),
+         ("Controls", "saiggi-tm-025"), ("KeyLink", "saiggi-tm-025"), ("Controls", "steelseries-aerox-3-wireless"),
          # direkter Wechsel zwischen den Geräten
          ("MouseButtons", MOUSE), ("KeyLight", KEYBOARD), ("MousePower", MOUSE),
          ("KeyLight", RAZER), ("KeyLight", KEYBOARD), ("Controls", HEADSET), ("Controls", RAZER)]
@@ -60,7 +61,7 @@ def ui():
         end = time.monotonic() + 0.15
         spin(lambda: time.monotonic() > end)
 
-    spin(lambda: sum(d["configurable"] for d in backend.devices) == 5 and len(backend.devices) == 6)
+    spin(lambda: sum(d["configurable"] for d in backend.devices) == 7 and len(backend.devices) == 8)
     yield backend, open_page, spin, messages
     backend.manager.changed = lambda devices: None
     backend.manager.message = lambda *_: None
@@ -81,6 +82,22 @@ def test_alle_seiten_ohne_fehler(ui, theme):
         open_page(page, device_id)
     problems = [m for m in messages if "qml" in m.lower() and "propagateSizeHints" not in m]
     assert problems == []
+
+
+def test_gleiche_seite_anderes_geraet(ui):
+    backend, open_page, _, _ = ui
+
+    def items(item):
+        yield item
+        for child in item.childItems():
+            yield from items(child)
+
+    for device_id in ("saiggi-tm-025", "steelseries-aerox-3-wireless", "razer-basilisk-v3-pro"):
+        open_page("Controls", device_id)
+        window = next(w for w in QtGui.QGuiApplication.topLevelWindows() if w.property("deviceId") == device_id)
+        page = next(i for i in items(window.contentItem()) if i.property("title") == "Funktionen")
+        shown = page.property("stages")
+        assert (shown.toVariant() if hasattr(shown, "toVariant") else shown) == device(backend, device_id)["settings"]["stages"]
 
 
 def test_werte_erscheinen_sofort_und_bleiben(ui):
@@ -116,7 +133,7 @@ def test_vorlagen(ui):
 def test_tray(ui):
     backend, _, _, _ = ui
     tray = tray_module.Tray(backend, QtGui.QIcon())
-    assert set(tray.icons) == {d["id"] for d in backend.devices} and len(tray.icons) == 6
+    assert set(tray.icons) == {d["id"] for d in backend.devices} and len(tray.icons) == 8
     assert "73 %" in tray.icons[MOUSE].toolTip()
     backend.setApp("tray", '{"per_device": false}')
     assert set(tray.icons) == {"app"}

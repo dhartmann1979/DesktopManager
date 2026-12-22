@@ -1,0 +1,103 @@
+"""Ordnet jedem gefundenen Knoten den passenden Worker zu und nennt Geräte, die nur angezeigt werden."""
+
+from __future__ import annotations
+
+from . import beyer, brands, hidpp, rapoo, razer, saiggi, steelseries
+from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, HidNode
+from .panel import PanelWorker
+from .workers import READ_ONLY, LogitechWorker, RapooWorker, RazerWorker, Worker, kind_of, slug
+
+
+def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None:
+    """Der passende Worker für einen Knoten oder None, wenn der Knoten nichts zu bieten hat."""
+    if node.vid == VID_RAPOO:
+        return _rapoo_worker(manager, node, nodes)
+    if node.vid == VID_RAZER:
+        model = razer.catalog().get(node.pid)
+        if model is None or not model.configurable or node.interface != model.index:
+            return None
+        return RazerWorker(manager, node, model)
+    if node.vid == steelseries.VID:
+        return _steelseries_worker(manager, node)
+    if node.vid in brands.BRANDS["beyerdynamic"].vids and node.pid in beyer.ADAPTERS:
+        return beyer.BeyerWorker(manager, node) if node.has(input=0x55) else None
+    if node.pid in brands.TM025_PIDS and node.vid in brands.BRANDS["saiggi"].vids:
+        return _saiggi_worker(manager, node, nodes)
+    if node.vid != VID_LOGITECH or node.behind_receiver or not (node.has(output=hidpp.LONG) and node.has(input=hidpp.LONG)):
+        return None
+    children = [n for n in nodes if n.behind_receiver and n.phys.startswith(node.phys + ":")] if node.phys else []
+    return LogitechWorker(manager, node, children)
+
+
+def _rapoo_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None:
+    model = rapoo.find_model(node.pid)
+    if model and model.configurable:
+        usable = node.has(output=0xBA) or node.has(feature=0x08, page=0xFF00)
+        return RapooWorker(manager, node, model) if usable else None
+    # Bei allen anderen nur zuhören: Report BB und 07 enthalten den Akkustand
+    if not (node.has(input=0xBB) or node.has(input=0x07, page=0xFF00)):
+        return None
+    family = [n for n in nodes if n.vid == node.vid and n.pid == node.pid and n.place == node.place]
+    kind = "mouse" if model else next((k for k in map(kind_of, family) if k != "other"), "other")
+    name = model.name if model else unknown_name(node)
+    return RapooWorker(manager, node, model or rapoo.unknown_model(node.pid, name), kind)
+
+
+def unknown_name(node: HidNode) -> str:
+    vendor = brands.of(node.vid, node.pid, node.name)
+    return brands.strip(vendor, node.name) or f"Gerät {node.pid:04x}"
+
+
+def _steelseries_worker(manager, node: HidNode) -> Worker | None:
+    profile = steelseries.profile(node.pid)
+    if profile is None or node.interface != profile["endpoint"]:
+        return None
+    name = steelseries.name(node.pid)
+    return PanelWorker(
+        manager, node, lambda port, memory: steelseries.SteelSeriesMouse(port, memory, node.pid),
+        device_id="steelseries-" + slug(name), vendor="steelseries", kind="mouse", name=f"SteelSeries {name}",
+        link="radio" if steelseries.wireless(node.pid) else "cable",
+    )
+
+
+def _saiggi_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None:
+    if not node.has(page=saiggi.PAGE, feature=0x06):
+        return None
+    other = next((n for n in nodes if (n.vid, n.pid, n.place) == (node.vid, node.pid, node.place)
+                  and n is not node and n.has(page=saiggi.PAGE, input=0x04)), None)
+    split = other is not None and not node.has(page=saiggi.PAGE, input=0x04)
+    return PanelWorker(
+        manager, node, lambda port, memory: saiggi.Tm025(port, memory, other.open() if split else None),
+        device_id="saiggi-tm-025", vendor="saiggi", kind="mouse", name="Saiggi TM-025", link="radio",
+    )
+
+
+def passive_states(nodes: list[HidNode], served: set[tuple[int, int]]) -> list[dict]:
+    """Geräte ohne eigenen Worker: erkannt und angezeigt, aber nicht angesprochen."""
+    groups: dict[tuple[int, int], list[HidNode]] = {}
+    for node in nodes:
+        if (node.vid, node.pid) not in served and not node.behind_receiver:
+            groups.setdefault((node.vid, node.pid), []).append(node)
+    found = []
+    for (vid, pid), members in groups.items():
+        node = members[0]
+        if vid == VID_LOGITECH and "receiver" in node.name.lower():
+            continue
+        known = rapoo.find_model(pid) if vid == VID_RAPOO else razer.catalog().get(pid) if vid == VID_RAZER else None
+        vendor = brands.of(vid, pid, node.name)
+        kind = next((k for k in map(kind_of, members) if k != "other"), "other")
+        if known:
+            kind = known.kind if vid == VID_RAZER else "mouse"
+        elif vendor == "beyerdynamic":
+            kind = "headset"
+        elif kind == "other" and vid not in (VID_RAPOO, VID_LOGITECH, VID_RAZER):
+            continue  # Lüftersteuerungen, Netzteile und Mainboards derselben Hersteller
+        name = known.name if known else steelseries.name(pid) if vid == steelseries.VID and steelseries.profile(pid) else beyer.CABLES.get(pid, "") if vendor == "beyerdynamic" else ""
+        name = name or unknown_name(node)
+        found.append({
+            "id": f"{vendor}-{pid:04x}" if vendor != "other" else f"{vid:04x}-{pid:04x}", "vendor": vendor, "kind": kind,
+            "name": f"{brands.title(vendor)} {name}".strip(), "access": True, "online": True,
+            "configurable": False, "battery": None, "firmware": "", "error": beyer.PLAIN if vendor == "beyerdynamic" else READ_ONLY, "caps": {}, "settings": {},
+            "usb": f"{vid:04x}:{pid:04x}", "link": "bluetooth" if node.bluetooth else "cable",
+        })
+    return found

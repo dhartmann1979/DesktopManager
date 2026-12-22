@@ -21,13 +21,23 @@ from desktopmanager.qt import QtCore, QtGui, QtQuick, QtWidgets
 
 MOUSE, KEYBOARD, MASTER = "rapoo-vt0-pro-4k-b", "logitech-g915", "logitech-b034"
 HEADSET, RAZER = "logitech-0ab5", "razer-basilisk-v3-pro"
+SAIGGI, STEELSERIES = "saiggi-tm-025", "steelseries-aerox-3-wireless"
 PAGES = {
     "uebersicht": ("Overview", ""), "leistung": ("MousePower", MOUSE), "tasten": ("MouseButtons", MOUSE),
     "sensor": ("MouseSensor", MOUSE), "vorlagen": ("MousePresets", MOUSE), "licht": ("KeyLight", KEYBOARD),
     "gtasten": ("KeyMacros", KEYBOARD), "spielmodus": ("KeyGame", KEYBOARD), "verbindung": ("KeyLink", KEYBOARD),
     "logitech": ("Controls", MASTER), "headset": ("Controls", HEADSET), "razer": ("Controls", RAZER),
-    "razerlicht": ("KeyLight", RAZER), "updates": ("Updates", ""), "einstellungen": ("Settings", ""), "info": ("About", ""),
+    "saiggi": ("Controls", SAIGGI), "steelseries": ("Controls", STEELSERIES), "razerlicht": ("KeyLight", RAZER), "updates": ("Updates", ""), "einstellungen": ("Settings", ""), "info": ("About", ""),
 }
+
+
+SCROLL = ("saiggi",)  # Bilder vom unteren Ende der Seite
+
+
+def items(item: QtQuick.QQuickItem):
+    yield item
+    for child in item.childItems():
+        yield from items(child)
 
 
 def tray_sheet() -> None:
@@ -69,6 +79,10 @@ def main() -> None:
             QtCore.QTimer.singleShot(1500, snap)
 
         def snap() -> None:
+            if steps[0] in SCROLL:
+                page = next(i for i in items(window.contentItem()) if i.property("title") == "Funktionen")
+                page.setProperty("contentY", max(0, page.property("contentHeight") - page.height()))
+                app.processEvents()
             window.grabWindow().save(str(OUT / f"{steps.pop(0)}.webp"), "WEBP", 88)
             show()
 

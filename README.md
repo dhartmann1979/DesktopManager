@@ -8,7 +8,7 @@
 
 # DesktopManager
 
-Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Rapoo-, Logitech- und Razer-Geräte im Tray und stellt sie ein.
+Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tastaturen und Headsets im Tray und stellt sie ein. Dabei sind Rapoo, Logitech, Razer, SteelSeries, Saiggi und beyerdynamic, weitere Marken folgen.
 
 ![Übersicht](docs/bilder/uebersicht.webp)
 
@@ -39,6 +39,12 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 - DPI, DPI-Stufen, Abtastrate, Schlafzeit und Akkuwarnung
 - Helligkeit und Effekte, je nach Modell auch für das Logo
 
+**Saiggi TM-025** (auch als MiniLuxis, avakot, TSQQST und SIBEITU)
+- DPI-Stufen, Abtastrate, alle neun Tasten, Sensor, Seitendisplay, Schlafzeit
+
+**SteelSeries** (76 Einträge aus dem rivalcfg-Katalog)
+- DPI-Stufen, Abtastrate, Farben je Zone, Effekte, Tasten und Schlafzeit, je nach Modell
+
 ## Welche Modelle gehen
 
 | | Einstellen | Nur Anzeige | Geht nicht |
@@ -46,6 +52,10 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 | **Rapoo** | 115 Gaming-Mäuse der VT- und V-Serie | Büromäuse, Tastaturen und unbekannte Modelle. Akku, wenn das Gerät ihn von selbst oder über Bluetooth meldet | Büromodelle einstellen, dafür ist kein Protokoll bekannt |
 | **Logitech** | Mäuse, Tastaturen und Headsets mit HID++ 2.0, direkt oder an Unifying, Bolt und Lightspeed. Ältere Geräte mit HID++ 1.0: Akku und Radoptionen | Einfache Geräte ohne HID++ | Neuere Headsets mit eigenem Protokoll, zum Beispiel PRO X 2 |
 | **Razer** | 278 Mäuse, Tastaturen, Tastenfelder, Mauspads und Zubehör, 86 Einträge mit Akku | Headsets und Modelle, die OpenRazer nicht kennt | Tastenbelegung, Makros und Farbe je Taste |
+| **SteelSeries** | 76 Einträge der Serien Aerox, Prime, Rival, Sensei, Kana und Kinzu | Tastaturen und andere Mäuse | Headsets einstellen |
+| **Saiggi** | TM-025 am Funk-Empfänger | andere Modelle, wenn sie sich mit ihrem Namen melden | andere Modelle einstellen, dafür ist kein Protokoll bekannt |
+| **beyerdynamic** | | Akku über Bluetooth, Funk-Adapter und USB-Kabel werden erkannt | Equalizer und Geräuschunterdrückung, dafür ist kein Protokoll bekannt |
+| **Corsair, Asus, Redragon, HXSJ, Sharkoon, Roccat, Turtle Beach** | noch nicht | Mäuse und Tastaturen, die sich mit Kennung oder Namen zu erkennen geben | |
 
 Über Bluetooth lassen sich nur Logitech-Geräte einstellen. Bei Rapoo und Razer zeigt die App dann den Akkustand, wenn das Gerät ihn an das System meldet.
 
@@ -97,6 +107,10 @@ Die Seite „Updates“ zeigt die Version jedes Geräts und Empfängers. Einspie
 | **Logitech** | Bolt- und Unifying-Empfänger und die Geräte daran, die fwupd kennt, zum Beispiel M550, M650, M750 und K650 | G915, Lightspeed-Empfänger und andere G-Geräte |
 | **Rapoo** | keine | alle Mäuse und Empfänger |
 | **Razer** | keine | alle Geräte und Empfänger |
+| **SteelSeries** | wenige, zum Beispiel Rival 3 Wireless und Aerox 3 Wireless, soweit fwupd sie kennt | alle anderen |
+| **Corsair** | was fwupd kennt | neuere Geräte im Browser auf der Seite von Corsair |
+| **beyerdynamic** | keine | App auf dem Handy |
+| **Saiggi und HXSJ** | keine, denn die Herkunft der Dateien lässt sich nicht prüfen | keiner |
 
 ## Benutzen
 
@@ -126,4 +140,4 @@ pytest
 
 ## Lizenz
 
-[GPL-3.0](LICENSE). Die Schriften IBM Plex Sans und JetBrains Mono stehen unter der SIL Open Font License. Unabhängiges Projekt, keine Verbindung zu Rapoo, Logitech oder Razer.
+[GPL-3.0](LICENSE). Die Schriften IBM Plex Sans und JetBrains Mono stehen unter der SIL Open Font License. Unabhängiges Projekt, keine Verbindung zu den Herstellern der Geräte.

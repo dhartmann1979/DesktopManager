@@ -20,6 +20,12 @@ _MICE = {
         (r"BASILISK|MAMBA|OUROBOROS|IMPERATOR", "armor"), (r"DEATHADDER", "ergo"), (r"LANCEHEAD|DIAMONDBACK|TAIPAN", "long"),
         (r"VIPER|COBRA|ABYSSUS", "slim"),
     ),
+    "steelseries": ((r"AEROX 9", "mmo"), (r"RIVAL 500", "mmo"), (r"RIVAL|AEROX 5|PRIME", "ergo"), (r"AEROX 3|SENSEI|KINZU|KANA", "slim")),
+    "saiggi": ((r"TM-025", "master"),),
+    "corsair": ((r"SCIMITAR", "mmo"), (r"M65|DARK CORE|IRONCLAW|NIGHTSWORD", "armor"), (r"KATAR|SABRE|HARPOON|M55|M75", "slim")),
+    "asus": ((r"SPATHA|CHAKRAM", "armor"), (r"GLADIUS|KERIS|PUGIO", "ergo")),
+    "roccat": ((r"TYON|NYTH", "mmo"), (r"KONE", "ergo"), (r"BURST|KOVA|PYRO", "slim")),
+    "redragon": ((r"M901|M908|M913|PERDITION|IMPACT", "mmo"), (r"M711|M602|M607", "ergo")),
 }
 _BOARDS = (
     (r"BLADE|BOOK 13", "laptop"), (r"65%", "65"), (r"MINI|60%", "60"), (r"75%", "75"),

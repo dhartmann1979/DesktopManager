@@ -44,6 +44,7 @@ Item {
         "mat": "M3 7h18v10H3z M14.5 9.5a2 2 0 0 1 2 2v1a2 2 0 0 1-4 0v-1a2 2 0 0 1 2-2z",
         "chip": "M7 7h10v10H7z M10 4v3 M14 4v3 M10 17v3 M14 17v3 M4 10h3 M4 14h3 M17 10h3 M17 14h3",
         "sound": "M5 9v6h4l5 4V5L9 9z M17 9a4 4 0 0 1 0 6",
+        "display": "M4 5h16v11H4z M9 20h6 M12 16v4",
         "download": "M12 4v11 M7 11l5 5 5-5 M5 20h14",
         "dongle": "M8 9h8v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z M9.5 9V4h5v5 M11.5 6.2h1",
         "key": "M5 5h14v14H5z M9 15l3-6 3 6 M10 13h4"

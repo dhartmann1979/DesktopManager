@@ -7,7 +7,7 @@ from importlib import resources
 
 import pytest
 
-from desktopmanager.core import controls, demo, hidpp, rapoo, razer
+from desktopmanager.core import brands, controls, demo, hidpp, rapoo, razer
 from desktopmanager.core.config import Config, History
 from desktopmanager.core.hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, Collection, HidNode
 from desktopmanager.core.manager import Manager
@@ -336,7 +336,9 @@ def test_katalog_und_udev_regel():
     models = json.loads(resources.files("desktopmanager.data").joinpath("razer_models.json").read_text())
     assert len({m["pid"] for m in models}) == len(models) == len(razer.catalog())
     rule = resources.files("desktopmanager.data").joinpath("70-desktopmanager.rules").read_text()
-    assert set(re.findall(r"\*:(\w{4}):\*", rule)) == {f"{v:04X}" for v in (VID_RAPOO, VID_LOGITECH, VID_RAZER)}
+    assert set(re.findall(r"\*:(\w{4}):\*", rule)) == {f"{v:04X}" for v in brands.VIDS if v != 0x04F3}
+    # Elan-Touchpads bleiben außen vor
+    assert set(re.findall(r"04F3:(\w{4})\.", rule)) == {f"{p:04X}" for p in brands.TM025_PIDS}
     assert not rapoo.unknown_model(1, "x").configurable
 
 

@@ -6,14 +6,14 @@ import "../components"
 PageArea {
     id: page
     title: "Funktionen"
-    hint: "Alles, was dieses Gerät an Einstellungen anbietet."
+    hint: page.dev.caps.note || "Alles, was dieses Gerät an Einstellungen anbietet."
     readonly property var set: page.dev.settings
     readonly property var controls: page.dev.caps.controls || []
     readonly property bool locked: !!page.dev.caps.direct && !page.set.direct
     readonly property var stages: page.set.stages || []
     readonly property var icons: ({
         "Zeiger": "target", "Mausrad": "mouse", "Tasten": "grid", "Tastatur": "keyboard", "Beleuchtung": "light",
-        "Ton": "sound", "Energie": "moon"
+        "Display": "display", "Ton": "sound", "Energie": "moon"
     })
 
     // Die Gruppen ändern sich nur, wenn sich die Regler ändern. Sonst würde jeder Klick alles neu aufbauen.
@@ -45,10 +45,10 @@ PageArea {
     }
 
     Card {
-        visible: page.stages.length > 0 && !!page.dev.caps.stages && page.dev.vendor === "razer"
+        visible: page.stages.length > 0 && !!page.dev.caps.stages && page.dev.vendor !== "logitech"
         icon: "gauge"
         title: "DPI-Stufen"
-        hint: "Zwischen diesen Werten schaltest du mit der DPI-Taste um."
+        hint: "Tippe auf eine Stufe, um sie zu benutzen und einzustellen. Die DPI-Taste schaltet zwischen ihnen um."
         extra: Row {
             spacing: 8
             Pill { icon: "minus"; text: "Stufe"; enabled: page.stages.length > 1; onClicked: app.send("stages", page.stages.slice(0, -1)) }
@@ -60,19 +60,16 @@ PageArea {
             value: page.set.stage
             onPicked: value => app.send("stage", value)
         }
-        Repeater {
-            model: page.stages.length
-            Slide {
-                required property int index
-                label: "Stufe " + (index + 1)
-                from: 100
-                to: page.dev.caps.dpi ? page.dev.caps.dpi[1] : 1000
-                step: 50
-                logarithmic: true
-                value: page.stages[index] || 100
-                format: v => v + " DPI"
-                onCommit: value => app.send("stages", page.stages.map((v, i) => i === index ? value : v))
-            }
+        Slide {
+            readonly property int stage: Math.min(page.set.stage || 0, page.stages.length - 1)
+            label: "Stufe " + (stage + 1)
+            from: page.dev.caps.dpi ? page.dev.caps.dpi[0] : 100
+            to: page.dev.caps.dpi ? page.dev.caps.dpi[1] : 1000
+            step: page.dev.caps.dpi ? page.dev.caps.dpi[2] : 50
+            logarithmic: true
+            value: page.stages[stage] || 100
+            format: v => v + " DPI"
+            onCommit: value => app.send("stages", page.stages.map((v, i) => i === stage ? value : v))
         }
     }
 

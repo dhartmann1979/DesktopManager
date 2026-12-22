@@ -9,10 +9,13 @@
 5. [Logitech G915](#logitech-g915)
 6. [Andere Logitech-Geräte](#andere-logitech-geräte)
 7. [Razer](#razer)
-8. [Updates](#updates)
-9. [Einstellungen](#einstellungen)
-10. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
-11. [Entfernen](#entfernen)
+8. [Saiggi TM-025](#saiggi-tm-025)
+9. [SteelSeries](#steelseries)
+10. [Headsets von beyerdynamic](#headsets-von-beyerdynamic)
+11. [Updates](#updates)
+12. [Einstellungen](#einstellungen)
+13. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
+14. [Entfernen](#entfernen)
 
 Die Bilder zeigen die App mit nachgebauten Geräten. So kannst du sie auch selbst ansehen: `desktopmanager --demo`
 
@@ -155,6 +158,34 @@ Einstellbar sind DPI, DPI-Stufen, Abtastrate, Mausrad, Schlafzeit, Akkuwarnung u
 
 ![Beleuchtung einer Razer-Maus](bilder/razerlicht.webp)
 
+## Saiggi TM-025
+
+![Funktionen der Saiggi TM-025](bilder/saiggi.webp)
+
+- **DPI-Stufen und Abtastrate:** Was du an der Maus umschaltest, zeigt die App sofort.
+- **Tasten:** alle neun, auch die beiden Richtungen des Daumenrads. Eine Taste muss Linksklick bleiben.
+- **Display:** an, atmend oder aus, auf Wunsch dunkel, solange du die Maus bewegst. Eigene Texte oder Bilder kann es nicht.
+
+Einstellen geht nur am Funk-Empfänger. Dieselbe Maus gibt es auch unter den Namen MiniLuxis, avakot, TSQQST und SIBEITU. Andere Saiggi-Modelle zeigt die App nur an, wenn sie sich mit ihrem Namen melden.
+
+## SteelSeries
+
+![Funktionen einer SteelSeries-Maus](bilder/steelseries.webp)
+
+Je nach Modell stellst du DPI-Stufen, Abtastrate, Farben der einzelnen Zonen, Effekte, Tasten und Schlafzeit ein. Klicke auf ein Farbfeld, um die Farbe zu wählen.
+
+**Gut zu wissen:** SteelSeries-Mäuse und die TM-025 verraten nicht, was in ihnen gespeichert ist. Die App zeigt deshalb, was du zuletzt in ihr gewählt hast. Hast du vorher mit einem anderen Programm etwas geändert, sieht sie das nicht.
+
+## Headsets von beyerdynamic
+
+| Verbindung | Was die App zeigt |
+| --- | --- |
+| **Bluetooth** | Akkustand, auch im Tray. Das Headset muss ihn an Linux melden, das hängt vom Modell ab |
+| **Funk-Adapter** | beim MMX 200 wireless, ob das Headset an ist. Einen Akkustand sendet der Adapter nicht |
+| **USB-Kabel** | dass das Headset angeschlossen ist |
+
+Benutzt du den Adapter, verbinde das Headset zusätzlich mit Bluetooth. Dann steht der Akkustand beim selben Gerät. Equalizer und Geräuschunterdrückung stellst du in der App von beyerdynamic auf dem Handy ein, denn das Protokoll dafür ist nicht bekannt.
+
 ## Updates
 
 ![Updates](bilder/updates.webp)
@@ -182,6 +213,7 @@ Einstellbar sind DPI, DPI-Stufen, Abtastrate, Mausrad, Schlafzeit, Akkuwarnung u
 | „Zugriff fehlt“ | „Zugriff einrichten“ klicken, danach das Gerät oder den Empfänger einmal neu einstecken |
 | „Schläft oder ist aus“ | Maus bewegen oder eine Taste drücken |
 | Gerät fehlt | Empfänger prüfen, dann unter „Info“ auf „Geräte neu suchen“ |
+| Gerät einer neuen Marke fehlt nach einem App-Update | „Einstellungen“, „Gerätezugriff“ erneuern |
 | Einstellungen springen zurück | Solaar, OpenRGB oder OpenRazer beenden. Je Gerät darf nur ein Programm steuern |
 | Über Bluetooth nur der Akkustand | Bei Rapoo und Razer geht Einstellen nur mit Empfänger oder Kabel |
 | Rapoo-Maus verhält sich seltsam | Vorlage „Vor DesktopManager“ laden |
