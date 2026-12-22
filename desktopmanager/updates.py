@@ -1,0 +1,177 @@
+"""Updates für die App und die Firmware der Geräte, wie die Oberfläche sie sieht."""
+
+from __future__ import annotations
+
+import json
+import logging
+import threading
+from collections.abc import Callable
+
+from . import APP_NAME, __version__
+from .core import firmware, update
+from .core.hid import VID_LOGITECH, VID_RAPOO, VID_RAZER
+from .qt import Property, QtCore, Signal, Slot
+
+log = logging.getLogger(__name__)
+
+FIRST_CHECK, DAILY = 20_000, 24 * 3600 * 1000  # Millisekunden
+VIDS = {"logitech": VID_LOGITECH, "rapoo": VID_RAPOO, "razer": VID_RAZER}
+
+
+class Updates(QtCore.QObject):
+    changed = Signal()
+    toast = Signal(str, bool)
+    restartRequested = Signal()
+    _finished = Signal(object)
+
+    def __init__(self, backend, *, fwupd: firmware.Fwupd | None = None, app=update):
+        super().__init__()
+        self.backend, self.manager = backend, backend.manager
+        self.fwupd, self.source = fwupd or firmware.Fwupd(), app
+        self.release: update.Release | None = None
+        self.ready = app.staged()
+        self.state = ""  # "", checking, loading
+        self.checked = False
+        self.known: list[dict] = []
+        self.usable = False
+        self.searching = False
+        self.flashing = ""
+        self.result = {"text": "", "failed": False}
+        self._finished.connect(lambda call: call())
+        backend.devicesChanged.connect(self.changed)
+        backend.appChanged.connect(self.changed)
+        self._timer = QtCore.QTimer(self)
+        self._timer.timeout.connect(self._daily)
+
+    def start(self) -> None:
+        self._timer.start(DAILY)
+        QtCore.QTimer.singleShot(FIRST_CHECK, self._daily)
+
+    def _daily(self) -> None:
+        if self.backend.app["updates"] != "off":
+            self._check(quiet=True)
+
+    def _work(self, job: Callable, done: Callable) -> None:
+        """Führt ``job`` im Hintergrund aus und gibt ``done(ergebnis, fehlertext)`` im Hauptthread weiter."""
+
+        def run() -> None:
+            try:
+                result, problem = job(), ""
+            except (update.UpdateError, firmware.FirmwareError) as error:
+                result, problem = None, str(error)
+            except Exception:
+                log.exception("Update")
+                result, problem = None, "Das hat nicht geklappt. Einzelheiten zeigt der Start mit --verbose."
+            self._finished.emit(lambda: done(result, problem))
+
+        threading.Thread(target=run, name="updates", daemon=True).start()
+
+    # ---- App ----
+
+    @Slot()
+    def checkApp(self) -> None:
+        self._check(quiet=False)
+
+    def _check(self, quiet: bool) -> None:
+        if self.state:
+            return
+        self.state = "checking"
+        self.changed.emit()
+
+        def done(release, problem: str) -> None:
+            self.state = ""
+            if not problem:
+                self.release, self.checked = release, True
+            if release and self.source.kind() == "installed" and self.ready != release.version and (
+                    not quiet or self.backend.app["updates"] == "auto"):
+                self._load(release)
+            elif problem and not quiet:
+                self.toast.emit(problem, True)
+            elif release and self.ready != release.version:
+                self.toast.emit(f"{APP_NAME} {release.version} ist da", False)
+            self.changed.emit()
+
+        self._work(self.source.latest, done)
+
+    @Slot()
+    def loadApp(self) -> None:
+        if self.release and not self.state and self.source.kind() == "installed":
+            self._load(self.release)
+
+    def _load(self, release: update.Release) -> None:
+        self.state = "loading"
+        self.changed.emit()
+
+        def done(_result, problem: str) -> None:
+            self.state = ""
+            self.ready = self.source.staged()
+            self.toast.emit(problem or f"{APP_NAME} {release.version} ist bereit und startet beim nächsten Mal", bool(problem))
+            self.changed.emit()
+
+        self._work(lambda: self.source.fetch(release), done)
+
+    @Slot()
+    def restart(self) -> None:
+        if not self.flashing:
+            self.restartRequested.emit()
+
+    # ---- Firmware ----
+
+    @Slot(bool)
+    def checkFirmware(self, refresh: bool) -> None:
+        if self.searching or self.flashing or not self.fwupd.available():
+            return
+        self.searching = True
+        self.changed.emit()
+
+        def job():
+            if refresh:
+                self.fwupd.refresh()
+            return self.fwupd.devices(), self.fwupd.has_source()
+
+        def done(result, problem: str) -> None:
+            self.searching = False
+            if result:
+                self.known, self.usable = result
+            if problem:
+                self.toast.emit(problem, True)
+            self.changed.emit()
+
+        self._work(job, done)
+
+    @Slot(str)
+    def installFirmware(self, fwupd_id: str) -> None:
+        device = next((k for k in self.known if k["id"] == fwupd_id and k["update"]), None)
+        if not device or self.flashing or self.searching:
+            return
+        self.flashing = fwupd_id
+        self.result = {"text": "", "failed": False}
+        self.changed.emit()
+
+        def job() -> None:
+            self.manager.hold(VIDS[device["vendor"]])
+            try:
+                self.fwupd.install(fwupd_id)
+            finally:
+                self.manager.hold(0)
+
+        def done(_result, problem: str) -> None:
+            self.flashing = ""
+            text = problem or f"{device['name']} hat jetzt Version {device['update']}"
+            self.result = {"text": text, "failed": bool(problem)}
+            self.toast.emit(text, bool(problem))
+            self.checkFirmware(False)
+
+        self._work(job, done)
+
+    @Property(str, notify=changed)
+    def json(self) -> str:
+        return json.dumps({
+            "app": {"version": __version__, "kind": self.source.kind(), "state": self.state, "ready": self.ready,
+                    "checked": self.checked, "new": self.release.version if self.release else "",
+                    "notes": self.release.notes[:4000] if self.release else ""},
+            "firmware": {
+                "available": self.fwupd.available(), "searching": self.searching, "flashing": self.flashing, "result": self.result,
+                "rows": firmware.rows(self.backend.devices, self.manager.receivers(), self.known, usable=self.usable),
+            },
+        })

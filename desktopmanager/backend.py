@@ -117,7 +117,7 @@ class Backend(QtCore.QObject):
 
     @Property(str, notify=appChanged)
     def appJson(self) -> str:
-        return json.dumps({key: self.app[key] for key in ("theme", "tray", "warn", "release_on_quit")}
+        return json.dumps({key: self.app[key] for key in ("theme", "tray", "warn", "release_on_quit", "updates")}
                           | {"autostart": config_module.autostart_file().exists()})
 
     @Property(str, notify=presetsChanged)

@@ -112,6 +112,14 @@ class Worker(threading.Thread):
     def handle(self, device_id: str, key: str, value) -> None: ...
     def finish(self) -> None: ...
 
+    def receiver_info(self) -> dict | None:
+        """Der Funk-Empfänger, falls das Gerät an einem hängt"""
+        state = next(iter(self.devices.values()), None)
+        if self.node.bluetooth or not state or state["link"] != "radio":
+            return None
+        return {"vendor": state["vendor"], "name": f"Empfänger von {state['name']}", "firmware": "",
+                "usb": f"{self.node.vid:04x}:{self.node.pid:04x}"}
+
 
 def battery_state(battery) -> dict:
     return {
@@ -373,6 +381,16 @@ class LogitechWorker(Worker):
         self.units: dict[int, Unit] = {}
         self.receiver = "receiver" in node.name.lower() or bool(children)
         self.next_pairing = 0.0
+        self.receiver_firmware = ""
+
+    def receiver_info(self) -> dict | None:
+        if not self.receiver:
+            return None
+        family = {hidpp.BOLT: "Bolt", 0xC52B: "Unifying", 0xC532: "Unifying"}.get(self.node.pid)
+        if family is None and 0xC539 <= self.node.pid <= 0xC547:
+            family = "Lightspeed"
+        return {"vendor": "logitech", "name": f"Logitech {family}-Empfänger" if family else "Logitech-Empfänger",
+                "firmware": self.receiver_firmware, "usb": f"{self.node.vid:04x}:{self.node.pid:04x}"}
 
     def _targets(self) -> list[hidpp.Paired]:
         """Die Geräte an diesem Knoten"""
@@ -406,6 +424,8 @@ class LogitechWorker(Worker):
 
     def start_device(self) -> None:
         self.channel = hidpp.Channel(self.port)
+        if self.receiver and self.node.has(output=hidpp.SHORT):
+            self.receiver_firmware = hidpp.receiver_firmware(self.channel)
         self._look()
 
     def _look(self) -> None:

@@ -59,8 +59,8 @@ sudo pacman -S --needed python-pyqt6 qt6-declarative qt6-svg
 # Fedora
 sudo dnf install python3-pyqt6 qt6-qtdeclarative qt6-qtsvg
 
-git clone https://github.com/dhartmann1979/DesktopManager.git
-cd DesktopManager
+mkdir -p /tmp/desktopmanager && cd /tmp/desktopmanager
+curl -L https://github.com/dhartmann1979/DesktopManager/releases/latest/download/desktopmanager.tar.gz | tar xz --strip-components=1
 ./install.sh
 ```
 
@@ -77,6 +77,20 @@ sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw
 
 Kürzel und Medientasten auf den G-Tasten brauchen zusätzlich `70-desktopmanager-uinput.rules`. Damit dürfen alle Programme deines Benutzers Tastendrücke erzeugen, deshalb ist das getrennt.
 
+### Updates
+
+Die App sieht einmal am Tag auf GitHub nach einer neuen Version, prüft die Datei und spielt sie beim nächsten Start ein. Unter „Updates“ stellst du das auf „Nur melden“ oder „Aus“.
+
+### Firmware der Geräte und Empfänger
+
+Die Seite „Updates“ zeigt die Version jedes Geräts und Empfängers. Einspielen kann die App Firmware nur, wenn der Hersteller sie für Linux bereitstellt. Das läuft über den Dienst [fwupd](https://fwupd.org), der die Signatur des Herstellers prüft.
+
+| | Update aus der App | Weg beim Hersteller |
+| --- | --- | --- |
+| **Logitech** | Bolt- und Unifying-Empfänger und die Geräte daran, die fwupd kennt, zum Beispiel M550, M650, M750 und K650 | G915, Lightspeed-Empfänger und andere G-Geräte |
+| **Rapoo** | keine | alle Mäuse und Empfänger |
+| **Razer** | keine | alle Geräte und Empfänger |
+
 ## Benutzen
 
 ```sh
@@ -87,7 +101,7 @@ desktopmanager pruefen    # Rapoo-Maus testen, vorher die App beenden
 desktopmanager status     # Akkustände im Terminal, auch mit --json
 ```
 
-Einstellungen liegen in `~/.config/desktopmanager`. Entfernen: `./install.sh --uninstall`
+Einstellungen liegen in `~/.config/desktopmanager`. Die App hieß bis Version 0.1 RapooDesktop und übernimmt deren Einstellungen beim ersten Start. Entfernen: `./install.sh --uninstall`
 
 Laufen gleichzeitig Solaar, OpenRGB oder OpenRazer, überschreiben sich die Programme gegenseitig. Benutze je Gerät nur eines davon.
 

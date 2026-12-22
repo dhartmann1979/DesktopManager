@@ -163,6 +163,9 @@ class G915Sim(SimPort):
     def write(self, frame: bytes) -> None:
         if self.gone:
             raise HidError(19, "Gerät getrennt")
+        if frame[:3] == bytes([0x10, 0xFF, 0x81]) and frame[3] == 0xF1:  # Firmware des Empfängers
+            self.inbox.append(frame[:4] + {1: b"\1\x42\2", 2: b"\2\0\x24"}[frame[4]])
+            return
         assert frame[0] == 0x11 and len(frame) == 20
         self.inbox.extend(self.foreign)
         self.foreign.clear()
@@ -331,6 +334,9 @@ class HidppSim(SimPort):
         return entry(args) if callable(entry) else entry
 
     def _register(self, number: int, action: int, address: int, args: bytes) -> None:
+        if number == hidpp.DIRECT and self.receiver and address == 0xF1 and action == hidpp.GET_REGISTER:
+            self.inbox.append(bytes([hidpp.SHORT, number, action, address]) + {1: b"\1\5\0", 2: b"\2\0\x09"}[args[0]])
+            return
         if number == hidpp.DIRECT and self.receiver and action == hidpp.GET_LONG_REGISTER and address == 0xB5:
             data = self._pairing(args[0])
         elif number == self.number and action == hidpp.GET_REGISTER:
@@ -511,6 +517,50 @@ def hidpp_node(port: HidppSim, pid: int, path: str, name: str = "") -> SimNode:
 def razer_node(port: RazerSim, path: str = "/dev/demo5") -> SimNode:
     return SimNode(path, 3, VID_RAZER, port.model.pid, f"Razer {port.model.name}", f"{path}/input{port.model.index}",
                    collections=(Collection(1, 2),), port=port)
+
+
+class DemoFwupd:
+    """Update-Dienst zum Ausprobieren: ein Empfänger mit Update, ein Gerät auf dem neuesten Stand"""
+
+    def __init__(self):
+        self.version = "MPR05.00_B0009"
+
+    def available(self) -> bool:
+        return True
+
+    def refresh(self) -> None:
+        time.sleep(1)
+
+    def has_source(self) -> bool:
+        return True
+
+    def devices(self) -> list[dict]:
+        new = "MPR05.01_B0010"
+        base = {"vendor": "logitech", "updatable": True, "problem": ""}
+        return [
+            {**base, "id": "a" * 40, "name": "Bolt Receiver", "version": self.version, "pids": ["c548"],
+             "update": new if self.version != new else "", "minutes": 1},
+        ]
+
+    def install(self, device_id: str) -> None:
+        time.sleep(4)
+        self.version = "MPR05.01_B0010"
+
+
+class DemoSource:
+    """App-Updates im Demo-Modus: Es gibt nie eine neue Version, und nichts geht ins Netz."""
+
+    @staticmethod
+    def kind() -> str:
+        return "installed"
+
+    @staticmethod
+    def staged() -> str:
+        return ""
+
+    @staticmethod
+    def latest() -> None:
+        time.sleep(1)
 
 
 def demo_nodes() -> list[SimNode]:

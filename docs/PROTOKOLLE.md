@@ -89,6 +89,10 @@ Feature-Reports mit 90 Byte: Kennung, Länge, Klasse, Befehl, Daten und eine XOR
 - Headsets nutzen andere Protokolle und werden nur angezeigt.
 - Farbe je Taste, Makros und Tastenbelegung sind nicht eingebaut.
 
+## Firmware-Updates
+
+Geschrieben wird nur über [fwupd](https://github.com/fwupd/fwupd). Dessen Logitech-Modul kennt die Unifying- und Bolt-Empfänger und einzelne Bürogeräte. Die G915 (`407C`) und ihr Lightspeed-Empfänger (`C547`) fehlen dort (Stand 22.12.2026), ebenso alle Geräte von Rapoo und Razer. Während eines Updates lässt die App alle Geräte dieses Herstellers los. An echter Hardware ist noch kein Update gelaufen.
+
 ## Was an echter Hardware bestätigt ist
 
 **Rapoo VT0 Pro 4K, `24ae:1225`, Firmware 2.22, am Funk-Empfänger (22.12.2026):**

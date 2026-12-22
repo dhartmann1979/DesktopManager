@@ -1,0 +1,164 @@
+"""Neue Versionen der App von GitHub holen und einspielen.
+
+Der Weg einer neuen Version:
+
+1. ``latest`` fragt nach der neuesten Veröffentlichung. Übertragen wird nur diese Anfrage, keine Gerätedaten.
+2. ``fetch`` lädt das Archiv, vergleicht die SHA-256-Summe mit der von GitHub genannten und startet die neue
+   Version zur Probe. Erst danach gilt sie als bereit.
+3. ``activate`` spielt sie beim nächsten Start ein. Bis dahin läuft die alte Version unverändert weiter.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+
+from .. import APP_ID, APP_NAME, REPOSITORY, __version__
+
+log = logging.getLogger(__name__)
+
+PACKAGE = Path(__file__).resolve().parents[1]
+LATEST = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
+DOWNLOADS = f"https://github.com/{REPOSITORY}/releases/download/"
+MAX_SIZE = 60_000_000
+
+
+class UpdateError(Exception):
+    """Fehler mit einem Text, der so angezeigt werden kann."""
+
+
+@dataclass(frozen=True)
+class Release:
+    version: str
+    notes: str
+    url: str
+    sha256: str
+
+
+def _home() -> Path:
+    base = os.environ.get("XDG_DATA_HOME")
+    return (Path(base) if base else Path.home() / ".local/share") / APP_ID
+
+
+def _staged() -> Path:
+    return _home() / "update"
+
+
+def kind() -> str:
+    """``installed``: mit install.sh eingerichtet, ``source``: Quellordner, ``system``: Paket der Distribution"""
+    if PACKAGE.parent == _home().resolve():
+        return "installed"
+    return "source" if (PACKAGE.parent / "install.sh").exists() else "system"
+
+
+def number(version: str) -> tuple[int, ...]:
+    if not re.fullmatch(r"\d+(\.\d+){1,3}", version):
+        raise UpdateError(f"Unbekannte Versionsnummer: {version[:40]}")
+    parts = tuple(int(part) for part in version.split("."))
+    return parts + (0,) * (4 - len(parts))
+
+
+def _get(url: str, limit: int) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": APP_NAME})
+    with urllib.request.urlopen(request, timeout=20) as reply:
+        data = reply.read(limit + 1)
+    if len(data) > limit:
+        raise UpdateError("Die neue Version ist unerwartet groß und wurde nicht geladen.")
+    return data
+
+
+def latest() -> Release | None:
+    """Die neueste Veröffentlichung, falls sie neuer als diese Version ist"""
+    try:
+        answer = json.loads(_get(LATEST, 2_000_000))
+        version = answer["tag_name"].removeprefix("v")
+        if number(version) <= number(__version__):
+            return None
+        name = f"{APP_ID}-{version}.tar.gz"
+        asset = next((a for a in answer["assets"] if a["name"] == name), None)
+        digest = (asset or {}).get("digest") or ""
+        if not asset or not asset["browser_download_url"].lower().startswith(DOWNLOADS.lower()) or not digest.startswith("sha256:"):
+            raise UpdateError(f"Version {version} ist da, lässt sich aber nicht geprüft laden.")
+        return Release(version, answer.get("body") or "", asset["browser_download_url"], digest.removeprefix("sha256:"))
+    except urllib.error.HTTPError as error:
+        if error.code == 404:  # noch nichts veröffentlicht
+            return None
+        raise UpdateError(f"GitHub antwortet mit Fehler {error.code}.") from error
+    except OSError as error:
+        raise UpdateError("GitHub ist gerade nicht erreichbar.") from error
+    except (KeyError, TypeError, AttributeError, ValueError) as error:
+        raise UpdateError("GitHub hat unerwartet geantwortet.") from error
+
+
+def staged() -> str:
+    """Version, die beim nächsten Start eingespielt wird"""
+    try:
+        version = (_staged() / "bereit").read_text().strip()
+        return version if number(version) > number(__version__) else ""
+    except (OSError, UpdateError):
+        return ""
+
+
+def fetch(release: Release) -> None:
+    """Lädt und prüft eine Version und legt sie zum Einspielen bereit."""
+    folder = _staged()
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True, mode=0o700)
+    try:
+        data = _get(release.url, MAX_SIZE)
+        if hashlib.sha256(data).hexdigest() != release.sha256:
+            raise UpdateError("Die geladene Datei ist beschädigt. Sie wurde verworfen.")
+        archive = folder / "archiv.tar.gz"
+        archive.write_bytes(data)
+        with tarfile.open(archive) as bundle:
+            if not hasattr(tarfile, "data_filter"):
+                raise UpdateError("Dafür ist Python 3.10.12, 3.11.4 oder neuer nötig.")
+            bundle.extractall(folder, filter="data")
+        archive.unlink()
+        _probe(folder / f"{APP_ID}-{release.version}", release.version)
+        (folder / "bereit").write_text(release.version)
+    except (OSError, tarfile.TarError) as error:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise UpdateError("Die neue Version ließ sich nicht laden.") from error
+    except UpdateError:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+
+
+def _probe(source: Path, version: str) -> None:
+    """Startet die neue Version kurz, damit eine kaputte nie eingespielt wird."""
+    try:
+        code = f"import {APP_ID}.app, {APP_ID}.backend, {APP_ID}.tray; print({APP_ID}.__version__)"
+        run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=30, cwd=source, check=False,
+                             env={**os.environ, "PYTHONPATH": str(source)})
+    except subprocess.TimeoutExpired as error:
+        raise UpdateError("Die neue Version startet nicht. Sie wurde verworfen.") from error
+    if run.returncode or run.stdout.strip() != version or not (source / "install.sh").is_file():
+        log.error("Probe: %s", run.stderr.strip())
+        raise UpdateError("Die neue Version startet nicht. Sie wurde verworfen.")
+
+
+def activate() -> bool:
+    """Spielt eine bereitliegende Version ein. Danach muss die App neu starten."""
+    version = staged()
+    if not version or kind() != "installed":
+        return False
+    folder = _staged()
+    (folder / "bereit").unlink()  # nur ein Versuch, sonst hinge der Start in einer Schleife
+    script = folder / f"{APP_ID}-{version}" / "install.sh"
+    run = subprocess.run(["sh", str(script)], capture_output=True, text=True, check=False)
+    if run.returncode:
+        log.error("Version %s nicht eingespielt: %s", version, run.stderr.strip())
+    shutil.rmtree(folder, ignore_errors=True)
+    return run.returncode == 0

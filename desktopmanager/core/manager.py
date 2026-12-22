@@ -48,6 +48,7 @@ class Manager:
         self._lock = threading.RLock()
         self._wake = threading.Event()
         self._stopping = False
+        self._held = 0  # Hersteller, dessen Geräte gerade ein Firmware-Update bekommen
         self._next_system = 0.0
         self._thread = threading.Thread(target=self._run, name="geräte", daemon=True)
 
@@ -83,7 +84,7 @@ class Manager:
         self._wake.set()
 
     def scan(self) -> None:
-        nodes = self.scan_nodes()
+        nodes = [n for n in self.scan_nodes() if n.vid != self._held]
         current = {}
         for node in nodes:
             children = [n.key for n in nodes if n.behind_receiver and n.phys.startswith(node.phys + ":")]
@@ -97,6 +98,8 @@ class Manager:
                 self.states.pop(worker, None)
             fresh = [(key, node) for key, node in current.items() if key not in self.workers]
         for key, node in fresh:
+            if node.vid == self._held:  # während der Suche begann ein Firmware-Update
+                continue
             if worker := create_worker(self, node, nodes):
                 with self._lock:
                     self.workers[key] = worker
@@ -109,6 +112,29 @@ class Manager:
             names = {b.name for b in batteries}
             self.system = batteries + [b for b in power.bluetooth_batteries() if b.name not in names]
         self._announce()
+
+    def hold(self, vid: int) -> None:
+        """Lässt alle Geräte eines Herstellers los, damit niemand ein Firmware-Update stört. 0 hebt es auf."""
+        with self._lock:
+            self._held = vid
+            stopped = [self.workers.pop(key) for key, w in list(self.workers.items()) if vid and w.node.vid == vid]
+        for worker in stopped:
+            worker.stop()
+        for worker in stopped:
+            worker.join(timeout=10)
+            with self._lock:
+                self.states.pop(worker, None)
+        self.rescan()
+
+    def receivers(self) -> list[dict]:
+        """Funk-Empfänger, die gerade stecken"""
+        with self._lock:
+            workers = list(self.workers.values())
+        found = {}
+        for worker in workers:
+            if info := worker.receiver_info():
+                found.setdefault(info["usb"], info)
+        return list(found.values())
 
     def _served(self, current: dict[tuple, HidNode]) -> set[tuple[int, int]]:
         """Produkt-IDs, um die sich ein Worker kümmert."""

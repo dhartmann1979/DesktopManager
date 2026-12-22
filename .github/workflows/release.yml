@@ -1,0 +1,46 @@
+# Veröffentlicht eine neue Version, sobald sich die Versionsnummer in desktopmanager/__init__.py auf main ändert.
+# Installierte Apps holen sie sich von dort.
+name: Version veröffentlichen
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        run: |
+          version=$(sed -n 's/^__version__ = "\([0-9.]*\)"$/\1/p' desktopmanager/__init__.py)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" >/dev/null 2>&1; then echo "new=false"; else echo "new=true"; fi >> "$GITHUB_OUTPUT"
+      - if: steps.version.outputs.new == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Testen
+        if: steps.version.outputs.new == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1
+          pip install PyQt6 pytest
+          python -m pytest -q
+      - name: Veröffentlichen
+        if: steps.version.outputs.new == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          name="desktopmanager-$VERSION"
+          git archive --format=tar.gz --prefix="$name/" -o "$name.tar.gz" HEAD
+          cp "$name.tar.gz" desktopmanager.tar.gz  # fester Name für die Installationsanleitung
+          gh release create "v$VERSION" "$name.tar.gz" desktopmanager.tar.gz --target "$GITHUB_SHA" --title "DesktopManager $VERSION" --generate-notes

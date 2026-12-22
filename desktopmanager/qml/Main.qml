@@ -140,6 +140,7 @@ ApplicationWindow {
                     Txt { text: "Rapoo, Logitech und Razer im Griff"; font.pixelSize: 12; color: Theme.dim }
                 }
                 Pill { text: "Übersicht"; icon: "home"; selected: app.page === "Overview"; onClicked: app.open("Overview", "") }
+                Pill { text: "Updates"; icon: "download"; selected: app.page === "Updates"; primary: false; onClicked: app.open("Updates", "") }
                 Pill { text: "Einstellungen"; icon: "gear"; selected: app.page === "Settings"; onClicked: app.open("Settings", "") }
                 Pill { text: "Info"; icon: "info"; selected: app.page === "About"; onClicked: app.open("About", "") }
             }
@@ -316,13 +317,12 @@ ApplicationWindow {
         }
         Timer { id: noteTimer; interval: note.failed ? 7000 : 2600 }
         TapHandler { onTapped: noteTimer.stop() }
-        Connections {
-            target: backend
-            function onToast(text, failed) {
-                noteText.text = text
-                note.failed = failed
-                noteTimer.restart()
-            }
+        function announce(text, failed) {
+            noteText.text = text
+            note.failed = failed
+            noteTimer.restart()
         }
+        Connections { target: backend; function onToast(text, failed) { note.announce(text, failed) } }
+        Connections { target: updates; function onToast(text, failed) { note.announce(text, failed) } }
     }
 }

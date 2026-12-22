@@ -19,6 +19,7 @@ DEFAULTS = {
     "tray": {"style": "number", "per_device": True},
     "warn": {"enabled": True, "percent": 15},
     "release_on_quit": True,
+    "updates": "auto",  # auto: laden und beim nächsten Start einspielen, notify: nur melden, off: nie nachsehen
     "devices": {},
     "presets": {},
     "aliases": {},  # Produkt-ID -> Gerät, damit Kabel, Funk und Bluetooth als ein Gerät erscheinen

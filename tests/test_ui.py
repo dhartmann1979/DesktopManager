@@ -13,11 +13,13 @@ qt = pytest.importorskip("desktopmanager.qt")
 from desktopmanager import app as app_module
 from desktopmanager import tray as tray_module
 from desktopmanager.backend import Backend
+from desktopmanager.core.demo import DemoFwupd, DemoSource
+from desktopmanager.updates import Updates
 
 QtCore, QtGui, QtQml, QtWidgets = qt.QtCore, qt.QtGui, qt.QtQml, qt.QtWidgets
 MOUSE, KEYBOARD = "rapoo-vt0-pro-4k-b", "logitech-g915"
 OFFICE, HEADSET, RAZER = "logitech-b034", "logitech-0ab5", "razer-basilisk-v3-pro"
-PAGES = [("Overview", ""), ("Settings", ""), ("About", ""), ("MousePower", MOUSE), ("MouseButtons", MOUSE),
+PAGES = [("Overview", ""), ("Settings", ""), ("About", ""), ("Updates", ""), ("MousePower", MOUSE), ("MouseButtons", MOUSE),
          ("MouseSensor", MOUSE), ("MousePresets", MOUSE), ("KeyLight", KEYBOARD), ("KeyMacros", KEYBOARD),
          ("KeyGame", KEYBOARD), ("KeyLink", KEYBOARD),
          ("Controls", OFFICE), ("KeyLink", OFFICE), ("Controls", HEADSET), ("KeyLight", HEADSET), ("KeyLink", HEADSET),
@@ -35,6 +37,9 @@ def ui():
     backend = Backend(app_module._manager(True), demo=True)
     engine = QtQml.QQmlApplicationEngine()
     engine.rootContext().setContextProperty("backend", backend)
+    updates = Updates(backend, fwupd=DemoFwupd(), app=DemoSource)
+    engine.rootContext().setContextProperty("updates", updates)
+    backend.updates = updates
     engine.load(QtCore.QUrl.fromLocalFile(str(app_module.PACKAGE / "qml/Main.qml")))
     assert engine.rootObjects(), messages
     window = engine.rootObjects()[0]
@@ -137,3 +142,23 @@ def test_warnung_nur_einmal(ui):
 def test_tastenkuerzel_codes(ui):
     backend = ui[0]
     assert backend.usageOf(30 + 8) == 0x04 and backend.usageOf(9999) == 0
+
+
+def test_firmware_update(ui):
+    backend, _, spin, _ = ui
+    updates = backend.updates
+    def state():
+        return json.loads(updates.json)["firmware"]
+
+    updates.checkFirmware(True)
+    spin(lambda: not state()["searching"] and any(r["state"] == "update" for r in state()["rows"]))
+    row = next(r for r in state()["rows"] if r["state"] == "update")
+    assert row["receiver"] and row["usb"] == "046d:c548" and row["version"] == "MPR05.00_B0009"
+    updates.installFirmware("f" * 40)
+    assert not state()["flashing"]  # nur, was fwupd selbst gemeldet hat
+    updates.installFirmware(row["fwupd"])
+    assert state()["flashing"] == row["fwupd"]
+    spin(lambda: not any(d["vendor"] == "logitech" for d in backend.devices))  # niemand funkt dazwischen
+    spin(lambda: not state()["flashing"] and not state()["searching"], 12)
+    assert not state()["result"]["failed"] and not any(r["state"] == "update" for r in state()["rows"])
+    spin(lambda: device(backend, OFFICE)["configurable"])

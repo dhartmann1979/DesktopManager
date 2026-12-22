@@ -16,6 +16,7 @@ from . import APP_ID, APP_NAME, __version__
 from .core.config import Config, History
 from .core.manager import Manager
 
+RESTART = 77  # Rückgabewert, nach dem die App neu startet
 PACKAGE = Path(__file__).resolve().parent
 
 
@@ -66,6 +67,11 @@ def _status(manager: Manager, as_json: bool) -> int:
     return 0 if devices else 1
 
 
+def _again() -> None:
+    """Startet die App neu und behält die Aufrufoptionen."""
+    os.execv(sys.executable, [sys.executable, "-m", APP_ID, *sys.argv[1:]])
+
+
 def main() -> int:
     options = _arguments()
     logging.basicConfig(level=logging.DEBUG if options.verbose else logging.WARNING, format="%(name)s: %(message)s")
@@ -89,7 +95,9 @@ def main() -> int:
         print("Es fehlt PyQt6 oder PySide6 mit Qt Quick. Die Paketnamen stehen in der README.", file=sys.stderr)
         return 1
     from .backend import Backend
+    from .core import update
     from .tray import Tray
+    from .updates import Updates
 
     applications = QtCore.QStandardPaths.StandardLocation.ApplicationsLocation
     if not QtCore.QStandardPaths.locate(applications, f"{APP_ID}.desktop"):
@@ -108,6 +116,9 @@ def main() -> int:
         socket.waitForBytesWritten(300)
         socket.disconnectFromServer()
         return 0
+    # Erst jetzt steht fest, dass keine zweite App läuft, der man die Dateien wegtauschen würde
+    if not options.demo and update.activate():
+        _again()
     QtNetwork.QLocalServer.removeServer(server_name)
     server = QtNetwork.QLocalServer()
     server.setSocketOptions(QtNetwork.QLocalServer.SocketOption.UserAccessOption)
@@ -121,7 +132,15 @@ def main() -> int:
 
     backend = Backend(_manager(options.demo), demo=options.demo)
     engine = QtQml.QQmlApplicationEngine()
+    if options.demo:
+        from .core.demo import DemoFwupd, DemoSource
+
+        updates = Updates(backend, fwupd=DemoFwupd(), app=DemoSource)
+    else:
+        updates = Updates(backend)
+        updates.start()
     engine.rootContext().setContextProperty("backend", backend)
+    engine.rootContext().setContextProperty("updates", updates)
     engine.load(QtCore.QUrl.fromLocalFile(str(PACKAGE / "qml/Main.qml")))
     if not engine.rootObjects():
         return 1
@@ -152,6 +171,7 @@ def main() -> int:
     server.newConnection.connect(incoming)
     backend.openRequested.connect(show)
     backend.quitRequested.connect(app.quit)
+    updates.restartRequested.connect(lambda: app.exit(RESTART))
     # Ohne Tray gäbe es nach dem Schließen keinen Weg zurück ins Fenster, dann endet die App damit.
     app.setQuitOnLastWindowClosed(False)
     window.visibleChanged.connect(lambda: None if window.isVisible() or has_tray() else app.quit())
@@ -174,4 +194,7 @@ def main() -> int:
         item.hide()
     backend.manager.stop()
     del engine
+    if code == RESTART:
+        server.close()
+        _again()
     return code

@@ -19,7 +19,7 @@ remove_old() {
 
 if [ "${1:-}" = "--uninstall" ]; then
     remove_old
-    rm -rf "$app/desktopmanager"
+    rm -rf "$app/desktopmanager" "$app/update"
     rmdir "$app" 2>/dev/null || true
     rm -f "$launcher" "$desktop" "$icon" "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/desktopmanager.desktop"
     echo "DesktopManager ist entfernt. Deine Einstellungen liegen noch in ~/.config/desktopmanager."
@@ -45,10 +45,15 @@ if ! (cd "$here" && python3 -c 'import desktopmanager.qt') 2>/dev/null; then
 fi
 
 remove_old
-rm -rf "$app/desktopmanager"
 mkdir -p "$app" "$(dirname "$launcher")" "$(dirname "$desktop")" "$(dirname "$icon")"
-cp -r "$here/desktopmanager" "$app/"
-find "$app" -name __pycache__ -type d -prune -exec rm -rf {} +
+# Erst vollständig kopieren, dann tauschen, damit nie eine halbe App dasteht
+rm -rf "$app/neu"
+mkdir "$app/neu"
+cp -r "$here/desktopmanager" "$app/neu/"
+find "$app/neu" -name __pycache__ -type d -prune -exec rm -rf {} +
+rm -rf "$app/desktopmanager"
+mv "$app/neu/desktopmanager" "$app/"
+rmdir "$app/neu"
 cat >"$launcher" <<EOF
 #!/bin/sh
 PYTHONPATH="$app\${PYTHONPATH:+:\$PYTHONPATH}" exec python3 -m desktopmanager "\$@"

@@ -414,6 +414,15 @@ class Paired:
 BOLT = 0xC548
 
 
+def receiver_firmware(channel: Channel) -> str:
+    try:
+        number = channel.register(DIRECT, GET_REGISTER, 0xF1, b"\x01", timeout=0.5)
+        build = channel.register(DIRECT, GET_REGISTER, 0xF1, b"\x02", timeout=0.5)
+    except HidppError:
+        return ""
+    return f"{number[1]:02X}.{number[2]:02X}.B{build[1:3].hex().upper()}"
+
+
 def paired_devices(channel: Channel, receiver: int) -> list[Paired]:
     """Fragt den Empfänger nach seinen Geräten. Nötig, wenn der Kernel keine eigenen Knoten dafür anlegt."""
     found = []
