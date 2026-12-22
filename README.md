@@ -8,7 +8,7 @@
 
 # DesktopManager
 
-Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tastaturen und Headsets im Tray und stellt sie ein. Dabei sind Rapoo, Logitech, Razer, SteelSeries, Saiggi und beyerdynamic, weitere Marken folgen.
+Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tastaturen und Headsets im Tray und stellt sie ein. Dabei sind Rapoo, Logitech, Razer, ASUS, SteelSeries, Saiggi und beyerdynamic, weitere Marken folgen.
 
 ![Übersicht](docs/bilder/uebersicht.webp)
 
@@ -39,6 +39,12 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 - DPI, DPI-Stufen, Abtastrate, Schlafzeit und Akkuwarnung
 - Helligkeit und Effekte, je nach Modell auch für das Logo
 
+**ASUS** (ROG, TUF, Strix und ProArt)
+- Akku, DPI-Stufen, Abtastrate, Tasten, Sensor, Schlafzeit und Licht je Zone, je nach Modell
+
+**Headsets**
+- Lautstärke, Mikrofon, Stummschalten und Bluetooth-Klang, zum Beispiel für alle MMX von beyerdynamic
+
 **Saiggi TM-025** (auch als MiniLuxis, avakot, TSQQST und SIBEITU)
 - DPI-Stufen, Abtastrate, alle neun Tasten, Sensor, Seitendisplay, Schlafzeit
 
@@ -52,10 +58,11 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 | **Rapoo** | 115 Gaming-Mäuse der VT- und V-Serie | Büromäuse, Tastaturen und unbekannte Modelle. Akku, wenn das Gerät ihn von selbst oder über Bluetooth meldet | Büromodelle einstellen, dafür ist kein Protokoll bekannt |
 | **Logitech** | Mäuse, Tastaturen und Headsets mit HID++ 2.0, direkt oder an Unifying, Bolt und Lightspeed. Ältere Geräte mit HID++ 1.0: Akku und Radoptionen | Einfache Geräte ohne HID++ | Neuere Headsets mit eigenem Protokoll, zum Beispiel PRO X 2 |
 | **Razer** | 278 Mäuse, Tastaturen, Tastenfelder, Mauspads und Zubehör, 86 Einträge mit Akku | Headsets und Modelle, die OpenRazer nicht kennt | Tastenbelegung, Makros und Farbe je Taste |
+| **ASUS** | Mäuse der Reihen ROG, TUF, Strix und ProArt, am Kabel, am Empfänger und am Omni-Empfänger | Tastaturen und andere Mäuse | Tasten von Chakram, Chakram X und Spatha X |
 | **SteelSeries** | 76 Einträge der Serien Aerox, Prime, Rival, Sensei, Kana und Kinzu | Tastaturen und andere Mäuse | Headsets einstellen |
 | **Saiggi** | TM-025 am Funk-Empfänger | andere Modelle, wenn sie sich mit ihrem Namen melden | andere Modelle einstellen, dafür ist kein Protokoll bekannt |
-| **beyerdynamic** | | Akku über Bluetooth, Funk-Adapter und USB-Kabel werden erkannt | Equalizer und Geräuschunterdrückung, dafür ist kein Protokoll bekannt |
-| **Corsair, Asus, Redragon, HXSJ, Sharkoon, Roccat, Turtle Beach** | noch nicht | Mäuse und Tastaturen, die sich mit Kennung oder Namen zu erkennen geben | |
+| **beyerdynamic** | Lautstärke, Mikrofon und Bluetooth-Klang | Akku über Bluetooth. Der Funk-Adapter des MMX 200 meldet, ob es an ist | Equalizer und Geräuschunterdrückung, dafür ist kein Protokoll bekannt |
+| **Corsair, Redragon, HXSJ, Sharkoon, Roccat, Turtle Beach** | noch nicht | Mäuse und Tastaturen, die sich mit Kennung oder Namen zu erkennen geben | |
 
 Über Bluetooth lassen sich nur Logitech-Geräte einstellen. Bei Rapoo und Razer zeigt die App dann den Akkustand, wenn das Gerät ihn an das System meldet.
 

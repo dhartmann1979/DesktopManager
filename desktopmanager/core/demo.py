@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import colorsys
+import json
 import time
 from collections import deque
 from dataclasses import dataclass, field
 
-from . import hidpp, razer, saiggi, steelseries
+from . import asus, audio, hidpp, razer, saiggi, steelseries
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, Collection, HidError, HidNode
 from .keys import key_zones
 
@@ -516,6 +517,102 @@ class Tm025Sim(SimPort):
             self.inbox.append(bytes([4, 1, self.stage, self.rate, self.percent, 0, 0, 0, 0, 0x20]))
 
 
+class AsusSim(SimPort):
+    """Eine ASUS-Maus: merkt sich Einstellungen und antwortet im Aufbau ihres Modells."""
+
+    def __init__(self, model: asus.Model, *, percent: int = 75, omni: bool = False):
+        super().__init__()
+        self.model, self.percent, self.omni = model, percent, omni
+        self.asleep = False
+        self.sent: list[bytes] = []
+        old, step = "old" in model.quirks, model.dpi[2]
+        self.pointer = bytearray(64)
+        self.pointer[8 if old else 12], self.pointer[10 if old else 14] = 3, 2
+        self.stages = [min(model.dpi[1], dpi) // step * step for dpi in (400, 800, 1600, 3200)[: model.stages]]
+        self.active, self.count = 1, model.stages
+        self.lights = {zone: bytearray([0, model.bright, 0, 120, 255]) for zone in range(3)}
+        self.buttons = [code for code, _ in asus.SLOTS]
+        self.energy = [2, 0, 1]
+        self.lift = self.motion = 0
+        self.saved = 0
+
+    def write(self, frame: bytes) -> None:
+        report, command = frame[0], frame[1:]
+        if self.omni and report == 1:
+            assert command[0] == 0xA0
+            pid = self.model.omni[0].to_bytes(2, "little")
+            self.inbox.append(b"\x01\xa0\0\0\0\x85\x1a\0\0" + pid + bytes(50))
+            return
+        assert report == self.model.report and len(frame) == (64 if report else 65)
+        self.sent.append(bytes(command).rstrip(b"\0"))
+        if self.asleep:
+            return
+        answer = self._answer(command)
+        self.inbox.append((bytes([report]) if report else b"") + (bytes(command[:3]) + b"\0" + answer).ljust(63, b"\0"))
+
+    def _answer(self, c: bytes) -> bytes:
+        quirks, model = self.model.quirks, self.model
+        step = model.dpi[2]
+        if c[0] == 0x50:
+            self.saved += 1
+        elif c[:2] == b"\x12\x07":
+            level = self.percent // 25 if "quarter" in quirks else self.percent
+            if "carry" in quirks:
+                return bytes([self.energy[0], 0, level, 0, 0, 0])
+            return bytes([level, self.energy[0], self.energy[2], 0, 0, 0])
+        elif c[:2] == b"\x12\0":
+            data = bytearray(20)
+            data[6 if "carry" in quirks else 7] = self.active + (0 if "stage0" in quirks else 1)
+            data[14] = self.count
+            return bytes(data)
+        elif c[:3] == b"\x12\x04\0" or c[:3] == b"\x12\x04\x02":
+            wide = model.xy and c[2] == 2
+            packed = b"".join(((d - step) // step).to_bytes(2, "little") * (2 if wide else 1) for d in self.stages)
+            return packed if wide else packed + bytes(self.pointer[4 + len(packed) :])
+        elif c[:3] == b"\x12\x04\x03":
+            return bytes(range(1, 13))
+        elif c[:3] == b"\x12\x04\x04":
+            return bytes([self.motion])
+        elif c[:2] == b"\x12\x05":
+            return b"".join(code.to_bytes(2, "little") for code in self.buttons)
+        elif c[:2] == b"\x12\x06":
+            return bytes([self.lift] if "lift5" in quirks else [0, 0, 0, self.lift])
+        elif c[:2] == b"\x12\x03":
+            return b"".join(self.lights.values()) if "joined" in quirks else bytes(self.lights[model.zones[c[2]]])
+        elif c[:3] == b"\x7d\x20\x02":
+            return b"\1"
+        elif c[:2] == b"\x51\x31":
+            self._pointer(c[2], c[4:])
+        elif c[:2] == b"\x51\x28":
+            for zone in range(3) if c[2] == 3 else [c[2]]:
+                self.lights[zone][:] = c[4:9]
+        elif c[:2] == b"\x51\x21":
+            source, target = (int.from_bytes(c[i : i + 2], "little") for i in (4, 6))
+            self.buttons[[code for code, _ in asus.SLOTS].index(source)] = target
+        elif c[:2] == b"\x51\x37":
+            self.energy = list(c[4:7])
+        elif c[:2] == b"\x51\x35":
+            self.lift = c[4] if "lift5" in quirks else c[5]
+        return b""
+
+    def _pointer(self, what: int, args: bytes) -> None:
+        old = "old" in self.model.quirks
+        if what < self.model.stages and not (old and what > 1):
+            step = self.model.dpi[2]
+            self.stages[what] = int.from_bytes(args[:2], "little") * step + step
+        elif what == 9:
+            self.active = args[0] - (0 if "stage0" in self.model.quirks else 1)
+        elif what == 10:
+            self.count = args[0]
+        elif what == 0x12:
+            self.motion = args[0]
+        elif what == 0x0B:
+            self.pointer[18:20] = args[:2]
+        else:
+            place = {2: 8, 3: 10, 4: 12} if old else {4: 12, 5: 14, 6: 16}
+            self.pointer[place[what]] = args[0]
+
+
 class BeyerSim(SimPort):
     """Funk-Adapter von beyerdynamic: spricht nur, wenn das Headset an- oder ausgeht."""
 
@@ -581,6 +678,11 @@ def saiggi_node(port: Tm025Sim, path: str = "/dev/demo7") -> SimNode:
     return SimNode(path, 3, 0x04F3, 0x026D, "2.4G Wireless Receiver", f"{path}/input1", collections=(channel,), port=port)
 
 
+def asus_node(port: AsusSim, path: str = "/dev/demo10") -> SimNode:
+    return SimNode(path, 3, asus.VID, port.model.pid, port.model.name, f"{path}/input{port.model.interface}",
+                   collections=(Collection(0xFF01, 1),), port=port)
+
+
 def beyer_node(port: BeyerSim, path: str = "/dev/demo9") -> SimNode:
     return SimNode(path, 3, 0x2E50, 0x002F, "beyerdynamic MMX 200 wireless", f"{path}/input3",
                    collections=(Collection(0xFF55, 1, frozenset({0x55, 0x07})),), port=port)
@@ -589,6 +691,53 @@ def beyer_node(port: BeyerSim, path: str = "/dev/demo9") -> SimNode:
 def steelseries_node(port: SteelSeriesSim, path: str = "/dev/demo8") -> SimNode:
     return SimNode(path, 3, steelseries.VID, port.pid, port.profile["name"], f"{path}/input{port.profile['endpoint']}",
                    collections=(Collection(0xFFC0, 1),), port=port)
+
+
+def _sound(name: str, card: str, bus: str, **properties) -> dict:
+    return {"name": name, "mute": False, "volume": {"front-left": {"value_percent": "62%"}}, "description": name,
+            "properties": {"device.name": card, "device.bus": bus, **properties}}
+
+
+class DemoAudio(audio.Audio):
+    """Soundserver mit einem Headset an Bluetooth und dem eingebauten Klang des Rechners"""
+
+    def __init__(self, config, changed, report):
+        super().__init__(config, changed, report)
+        headset = {"device.description": "MMX 150 wireless", "device.form_factor": "headset"}
+        self.sound = {
+            "sinks": [_sound("bluez_output.1", "bluez_card.1", "bluetooth", **headset), _sound("alsa_output.pci", "alsa_card.pci", "pci")],
+            "sources": [_sound("bluez_input.1", "bluez_card.1", "bluetooth", **headset), _sound("alsa_input.pci", "alsa_card.pci", "pci")],
+            "cards": [{"name": "bluez_card.1", "active_profile": "a2dp-sink", "profiles": {
+                "off": {"description": "Aus"}, "a2dp-sink": {"description": "Musik (AAC)"},
+                "headset-head-unit": {"description": "Sprechen und Hören (mSBC)"}, "a2dp-ldac": {"description": "LDAC", "available": False}}}],
+        }
+        self.default = "alsa_output.pci"
+        self.orders: list[tuple[str, ...]] = []
+
+    def _pactl(self, *args: str) -> str:
+        match args:
+            case ("-f", "json", "info"):
+                return json.dumps({"default_sink_name": self.default})
+            case ("-f", "json", "list", what):
+                return json.dumps(self.sound[what])
+        self.orders.append(args)
+        command, name, *rest = args
+        kind, _, what = command.removeprefix("set-").partition("-")
+        if kind == "default":
+            self.default = name if what == "sink" else self.default
+            return ""
+        entry = next(e for e in self.sound[kind + "s"] if e["name"] == name)
+        if what == "volume":
+            entry["volume"]["front-left"]["value_percent"] = rest[0]
+        elif what == "mute":
+            entry["mute"] = rest[0] == "1"
+        else:
+            entry["active_profile"] = rest[0]
+        return ""
+
+    def _watch(self) -> None:
+        while not self.stopping:
+            self._work(1)
 
 
 class DemoFwupd:
@@ -641,6 +790,7 @@ def demo_nodes() -> list[SimNode]:
         rapoo_node(RapooSim()), *g915_nodes(G915Sim()), hidpp_node(mx_master(), hidpp.BOLT, "/dev/demo3", "Logitech USB Receiver"),
         hidpp_node(headset(), 0x0AB5, "/dev/demo4", "G733 Gaming Headset"), razer_node(RazerSim()),
         rapoo_node(office, 0x1870, "/dev/demo6"), saiggi_node(Tm025Sim()), steelseries_node(SteelSeriesSim()),
+        asus_node(AsusSim(asus.find(0x1A68))),
     ]
 
 
@@ -664,7 +814,7 @@ def fill_demo(config, history) -> None:
     now = time.time()
     samples = (("rapoo-vt0-pro-4k-b", 73, 0.35), ("logitech-g915", 84, 0.9), ("logitech-b034", 62, 0.1),
                ("logitech-0ab5", 53, 1.4), ("razer-basilisk-v3-pro", 78, 0.6),
-               ("saiggi-tm-025", 66, 0.5), ("steelseries-aerox-3-wireless", 85, 0.4))
+               ("asus-rog-keris-wireless-aimpoint", 75, 0.3), ("saiggi-tm-025", 66, 0.5), ("steelseries-aerox-3-wireless", 85, 0.4))
     for device_id, end, rate in samples:
         for step in range(60, 0, -2):
             history.add(device_id, min(100, round(end + rate * step)), False, now - step * 3600)

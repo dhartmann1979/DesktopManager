@@ -26,6 +26,8 @@ class Panel:
     note = BLIND
     dpi: tuple[int, int, int] | None = None  # kleinster, größter Wert, Schritt
     max_stages = 0
+    fixed_stages = False  # die Zahl der Stufen liegt fest
+    title = ""  # Name, falls er sich erst beim Öffnen herausstellt
     zones: tuple = ()
 
     def __init__(self, port, memory: dict):
@@ -52,6 +54,12 @@ class Panel:
     def set_stages(self, values: list[int], active: int) -> None:
         raise NotImplementedError
 
+    def leds(self) -> list | None:
+        """Einzeln färbbare Leuchten für das Lichtstudio: Nummer und Lage in Tastenbreiten"""
+        return None
+
+    def draw(self, colors: dict | None) -> None: ...
+
     def close(self) -> None: ...
 
 
@@ -76,7 +84,10 @@ class PanelWorker(Worker):
         self.publish(self.id)
 
     def tick(self) -> None:
-        changes = self.panel.poll()
+        try:
+            changes = self.panel.poll()
+        except PanelError:
+            changes = {}
         now = time.monotonic()
         if changes and self.ready:
             self._apply(changes)
@@ -116,7 +127,12 @@ class PanelWorker(Worker):
         settings = {c.key: c.read() for c in panel.controls}
         if panel.max_stages:
             caps["stages"], caps["dpi"] = panel.max_stages, list(panel.dpi)
+            caps["fixed_stages"] = panel.fixed_stages
             settings.update(self._stages())
+        if leds := panel.leds():
+            caps["leds"] = {"kind": "matrix", "list": leds, "fps": 10}
+        if panel.title:
+            self.devices[self.id]["name"] = panel.title
         self.ready = True
         self.publish(self.id, online=True, configurable=True, caps=caps, settings=settings, firmware=panel.firmware(),
                      battery=battery_state(battery) if battery else self.devices[self.id]["battery"])
@@ -144,6 +160,10 @@ class PanelWorker(Worker):
             settings[key] = control.read()
         self.manager.save()
         self.publish(self.id, online=True)
+
+    def draw(self, device_id: str, colors: dict | None) -> None:
+        if self.ready:
+            self.panel.draw(colors)
 
     def finish(self) -> None:
         if self.panel:

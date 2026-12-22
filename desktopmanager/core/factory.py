@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from . import beyer, brands, hidpp, rapoo, razer, saiggi, steelseries
+from . import asus, beyer, brands, hidpp, rapoo, razer, saiggi, steelseries
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, HidNode
 from .panel import PanelWorker
 from .workers import READ_ONLY, LogitechWorker, RapooWorker, RazerWorker, Worker, kind_of, slug
@@ -17,6 +17,8 @@ def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None
         if model is None or not model.configurable or node.interface != model.index:
             return None
         return RazerWorker(manager, node, model)
+    if node.vid == asus.VID:
+        return _asus_worker(manager, node)
     if node.vid == steelseries.VID:
         return _steelseries_worker(manager, node)
     if node.vid in brands.BRANDS["beyerdynamic"].vids and node.pid in beyer.ADAPTERS:
@@ -58,6 +60,21 @@ def _steelseries_worker(manager, node: HidNode) -> Worker | None:
         device_id="steelseries-" + slug(name), vendor="steelseries", kind="mouse", name=f"SteelSeries {name}",
         link="radio" if steelseries.wireless(node.pid) else "cable",
     )
+
+
+def _asus_worker(manager, node: HidNode) -> Worker | None:
+    if node.pid == asus.OMNI:
+        if node.interface != 2:
+            return None
+        model, name, device_id, link = None, "ASUS Omni-Empfänger", "asus-omni", "radio"
+    else:
+        model = asus.find(node.pid, node.name)
+        if model is None or node.interface != model.interface:
+            return None
+        name, device_id = f"ASUS {model.title}", "asus-" + slug(model.title)
+        link = "radio" if model.wireless and "(Wired)" not in model.name else "cable"
+    return PanelWorker(manager, node, lambda port, memory: asus.AsusMouse(port, memory, model),
+                       device_id=device_id, vendor="asus", kind="mouse", name=name, link=link)
 
 
 def _saiggi_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None:

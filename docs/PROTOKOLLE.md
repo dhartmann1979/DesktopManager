@@ -14,6 +14,7 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [pwr-Solaar/Solaar](https://github.com/pwr-Solaar/Solaar) | GPL-2.0 oder neuer | HID++ 1.0 und 2.0 der Logitech-Geräte |
 | [openrazer/openrazer](https://github.com/openrazer/openrazer) | GPL-2.0 oder neuer | Befehle und Modellliste der Razer-Geräte |
 | [silverrrsurferrr/TM-025-Control-Center](https://github.com/silverrrsurferrr/TM-025-Control-Center) | MIT, Copyright (c) 2026 Trevor D | Befehle der Saiggi TM-025 |
+| [seerge/g-helper](https://github.com/seerge/g-helper) | GPL-3.0 | Befehle und Modellliste der ASUS-Mäuse |
 | [flozz/rivalcfg](https://github.com/flozz/rivalcfg) | WTFPL | SteelSeries, Quelltext in `desktopmanager/vendor/rivalcfg` |
 | [MoridaDE/mmx200-battery-tray](https://github.com/MoridaDE/mmx200-battery-tray) | MIT | Meldungen des Funk-Adapters von beyerdynamic |
 
@@ -103,6 +104,14 @@ Empfänger `04F3:026D`, `026E` und `026F`. Die Kennung `04F3` gehört dem Chip-H
 ## SteelSeries
 
 Die Mäuse nehmen Befehle an und lassen sich nicht auslesen. Nur Akku und Firmware beantworten einige Modelle. In den Tests nimmt jeder Eintrag jeden angebotenen Wert an.
+
+## ASUS
+
+Rahmen von 64 Byte. `12 xx` liest, `51 xx` ändert, `50 03` speichert, `FF AA` heißt abgelehnt. `asus_models.json` entstand aus den Modellklassen von G-Helper (Stand `ddece35`), Abweichungen älterer Modelle stehen dort als `quirks`. Meldet die Maus mit `12 xx` von selbst etwas, liest die App neu. Am Omni-Empfänger `1ACE` nennt der Report `01 A0` die gekoppelte Maus. In den Tests nimmt jedes Modell jeden Wert an und liefert ihn beim Auslesen wieder.
+
+## Ton
+
+Lautstärke und Mikrofon laufen über `pactl`, also PipeWire oder PulseAudio. Ein Headset zählt, wenn Marke und Bauform oder Name passen, denn ASUS baut unter derselben Kennung auch den Klang von Mainboards.
 
 ## beyerdynamic
 

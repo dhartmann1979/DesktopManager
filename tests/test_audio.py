@@ -1,0 +1,84 @@
+"""Headsets über den Soundserver: erkennen, zuordnen und regeln."""
+
+import pytest
+from test_devices import wait
+
+from desktopmanager.core import audio, demo, power
+from desktopmanager.core.config import Config, History
+from desktopmanager.core.manager import Manager
+
+HEADSET = "audio-beyerdynamic-mmx-150-wireless"
+
+
+@pytest.fixture
+def ton():
+    messages = []
+    manager = Manager(Config(), History(), scan=lambda: nodes, system=False, message=lambda *m: messages.append(m))
+    nodes = []
+    manager.audio = demo.DemoAudio(manager.config, manager._announce, manager.report)
+    manager.start()
+
+    def state(device_id):
+        return next((s for s in manager.devices() if s["id"] == device_id), None)
+
+    def send(device_id, key, value):
+        messages.clear()
+        manager.submit(device_id, key, value)
+        return wait(lambda: messages)[0][2] or state(device_id)["settings"][key]
+
+    yield manager, nodes, state, send
+    manager.stop()
+
+
+def test_bluetooth_headset(ton):
+    manager, _, state, send = ton
+    found = wait(lambda: state(HEADSET))
+    assert found["name"] == "beyerdynamic MMX 150 wireless" and found["link"] == "bluetooth" and found["configurable"]
+    assert found["settings"]["audio_volume"] == 62
+    assert send(HEADSET, "audio_volume", 40) == 40 and manager.audio.orders[-1] == ("set-sink-volume", "bluez_output.1", "40%")
+    assert send(HEADSET, "audio_mic_mute", True) is True and manager.audio.orders[-1] == ("set-source-mute", "bluez_input.1", "1")
+    profile = next(c for c in found["caps"]["controls"] if c["key"] == "audio_profile")
+    assert [text for _, text in profile["options"]] == ["Musik (AAC)", "Sprechen und Hören (mSBC)"]
+    assert send(HEADSET, "audio_profile", 1) == 1 and manager.audio.orders[-1][-1] == "headset-head-unit"
+    assert send(HEADSET, "audio_default", True) is True
+    assert "Systemeinstellungen" in send(HEADSET, "audio_default", False)
+
+
+def test_akku_und_ton_an_einem_geraet(ton):
+    manager, _, state, _ = ton
+    wait(lambda: state(HEADSET))
+    manager.system = [power.SystemBattery("mmx", "MMX 150 wireless", "beyerdynamic", "headset", 71, False, True)]
+    found = [s for s in manager.devices() if s["kind"] == "headset"]
+    assert len(found) == 1 and found[0]["battery"]["percent"] == 71 and found[0]["settings"]["audio_volume"] == 62
+
+
+def test_dongle_und_ton_an_einem_geraet(ton):
+    manager, nodes, state, send = ton
+    nodes.append(demo.beyer_node(demo.BeyerSim()))
+    usb = {"device.vendor.id": "0x2e50", "device.product.id": "0x002f", "device.product.name": "MMX 200 wireless"}
+    manager.audio.sound["sinks"] = [demo._sound("alsa_output.usb", "alsa_card.usb", "usb", **usb)]
+    manager.audio.jobs.put(None)
+    manager.rescan()
+    found = wait(lambda: (s := state("beyerdynamic-002f")) and s["settings"] and s)
+    assert "Bluetooth" in found["caps"]["note"] and len(manager.devices()) == 1
+    assert send("beyerdynamic-002f", "audio_volume", 15) == 15
+
+
+def test_klinke(ton):
+    manager, _, state, send = ton
+    wait(lambda: state(HEADSET))
+    assert state("audio-klinke") is None
+    manager.config.data["analog_headset"] = "beyerdynamic MMX 300 PRO"
+    manager.audio.jobs.put(None)
+    found = wait(lambda: state("audio-klinke"))
+    assert found["name"] == "beyerdynamic MMX 300 PRO" and found["vendor"] == "beyerdynamic"
+    assert send("audio-klinke", "audio_volume", 30) == 30 and manager.audio.orders[-1][1] == "alsa_output.pci"
+
+
+def test_nur_headsets_zaehlen():
+    def sink(name, vid, bus="usb", **more):
+        return demo._sound(name, name, bus, **{"device.vendor.id": vid, "device.product.id": "0x1234", "device.product.name": name, **more})
+
+    found = audio.find([sink("USB Audio", "0x0b05"), sink("ROG Delta S", "0x0b05"), sink("Bose QC", "0x05a7"), sink("Z407", "0x046d"),
+                        sink("Corsair VOID Elite", "0x1b1c")], [], [], "")
+    assert [h.name for h in found] == ["ASUS ROG Delta S", "Corsair VOID Elite"]

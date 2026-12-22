@@ -11,11 +11,12 @@
 7. [Razer](#razer)
 8. [Saiggi TM-025](#saiggi-tm-025)
 9. [SteelSeries](#steelseries)
-10. [Headsets von beyerdynamic](#headsets-von-beyerdynamic)
-11. [Updates](#updates)
-12. [Einstellungen](#einstellungen)
-13. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
-14. [Entfernen](#entfernen)
+10. [ASUS](#asus)
+11. [Headsets](#headsets)
+12. [Updates](#updates)
+13. [Einstellungen](#einstellungen)
+14. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
+15. [Entfernen](#entfernen)
 
 Die Bilder zeigen die App mit nachgebauten Geräten. So kannst du sie auch selbst ansehen: `desktopmanager --demo`
 
@@ -176,15 +177,36 @@ Je nach Modell stellst du DPI-Stufen, Abtastrate, Farben der einzelnen Zonen, Ef
 
 **Gut zu wissen:** SteelSeries-Mäuse und die TM-025 verraten nicht, was in ihnen gespeichert ist. Die App zeigt deshalb, was du zuletzt in ihr gewählt hast. Hast du vorher mit einem anderen Programm etwas geändert, sieht sie das nicht.
 
-## Headsets von beyerdynamic
+## ASUS
 
-| Verbindung | Was die App zeigt |
-| --- | --- |
-| **Bluetooth** | Akkustand, auch im Tray. Das Headset muss ihn an Linux melden, das hängt vom Modell ab |
-| **Funk-Adapter** | beim MMX 200 wireless, ob das Headset an ist. Einen Akkustand sendet der Adapter nicht |
-| **USB-Kabel** | dass das Headset angeschlossen ist |
+![Funktionen einer ASUS-Maus](bilder/asus.webp)
 
-Benutzt du den Adapter, verbinde das Headset zusätzlich mit Bluetooth. Dann steht der Akkustand beim selben Gerät. Equalizer und Geräuschunterdrückung stellst du in der App von beyerdynamic auf dem Handy ein, denn das Protokoll dafür ist nicht bekannt.
+Mäuse der Reihen ROG, TUF, Strix und ProArt zeigen, was in ihnen gespeichert ist. Drückst du die DPI-Taste, springt die Anzeige mit.
+
+- **DPI-Stufen:** Die Zahl der Stufen liegt bei den meisten Modellen fest.
+- **Licht:** ein Effekt für die ganze Maus und eine Farbe je Zone, zum Beispiel für Logo und Mausrad. Welle und Komet laufen immer über alle Zonen.
+- **Tasten:** Eine Taste muss Linksklick bleiben. Bei Chakram, Chakram X und Spatha X lassen sich die Tasten noch nicht belegen.
+- **Omni-Empfänger:** Die App fragt ihn, welche Maus gekoppelt ist.
+
+## Headsets
+
+![Regler eines Headsets](bilder/mmx.webp)
+
+Lautstärke, Mikrofon und Stummschalten gehen bei jedem Headset der unterstützten Marken. Es sind dieselben Regler wie in den Systemeinstellungen, Änderungen dort erscheinen sofort. Bei Bluetooth wählst du dazu, ob das Mikrofon mitläuft. Mit Mikrofon klingt Musik dumpfer.
+
+### beyerdynamic MMX
+
+| Modell | Bluetooth | Funk-Adapter | USB-Kabel | Klinke |
+| --- | --- | --- | --- | --- |
+| **MMX 100 wireless, 130 wireless, 150 wireless, 230 wireless** | Akku¹, Ton, Mikrofon | Ton, Mikrofon | Ton, Mikrofon | Ton, Mikrofon |
+| **MMX 200 wireless** | Akku¹, Ton, Mikrofon | dazu, ob das Headset an ist | Ton, Mikrofon | Ton, Mikrofon |
+| **MMX 100, 150, 300, 300 PRO, 330 PRO mit Kabel** | – | – | Ton und Mikrofon, wo es einen USB-Anschluss gibt | Ton, Mikrofon |
+
+¹ Das Headset muss den Akkustand an Linux melden.
+
+- **Akku am Funk-Adapter:** Der Adapter des MMX 200 sendet ihn nicht. Verbinde das Headset zusätzlich mit Bluetooth, dann steht er beim selben Gerät.
+- **Klinkenstecker:** Der Rechner kann ein solches Headset nicht erkennen. Wähle es unter „Einstellungen“, „Headset mit Klinkenstecker“ aus.
+- **Equalizer, Tastenbelegung und Geräuschunterdrückung** gehen nur in der App von beyerdynamic auf dem Handy. Das Protokoll dafür ist nicht bekannt.
 
 ## Updates
 
