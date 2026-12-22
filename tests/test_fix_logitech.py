@@ -359,3 +359,21 @@ def test_frisch_gekoppeltes_geraet_erscheint_sofort(start):
     paired.append(1)
     port.inbox.append(connection(0xB034))
     rig.ready(MOUSE)
+
+
+# ---- Profile und Rad ----
+
+def test_werksprofile_wenn_der_speicher_leer_ist():
+    """Leeres Verzeichnis im Speicher: Dann gelten die Profile im ROM (wie in Solaar)."""
+    rom = [b"\x01\x01\x01\0", b"\x01\x02\x01\0", b"\xff\xff\xff\xff"]
+    device, _ = sim({(hidpp.ONBOARD, 5): lambda a: rom[a[3] // 4] if a[0] == 1 else b"\xff\xff\xff\xff"})
+    assert device.onboard_profiles() == [0x101, 0x102]
+
+
+def test_rasterkraft_nennt_die_betriebsart():
+    """Die MX Master 4 übernimmt die Kraft nur zusammen mit der Betriebsart (Solaar, ScrollRatchetTorque)."""
+    port = demo.mx_master()
+    device = hidpp.HidppDevice(hidpp.Channel(port), 2)
+    device.discover()
+    next(c for c in controls.build(device) if c.key == "wheel_force").write(40)
+    assert sent(port, hidpp.SMART_SHIFT_2, 2)[-1][:3] == bytes([2, 0, 40])

@@ -239,9 +239,10 @@ def _wheel_modes(feature: int, read_fn: int, write_fn: int, torque: bool = False
                     hint="Je kleiner der Wert, desto früher löst sich das Rad aus der Rasterung."),
         ]
         if torque and device.call(feature, 0)[0] & 1:
+            # Die MX Master 4 nimmt die Kraft nur zusammen mit der Betriebsart an
             controls.append(Control("wheel_force", "range", "Mausrad", "Kraft der Rasterung",
-                                    lambda: device.call(feature, read_fn)[2], lambda v: write(force=v), min=1, max=100,
-                                    unit="%"))
+                                    lambda: device.call(feature, read_fn)[2],
+                                    lambda v: write(device.call(feature, read_fn)[0], force=v), min=1, max=100, unit="%"))
         return controls
 
     return make

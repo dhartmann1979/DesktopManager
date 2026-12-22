@@ -308,16 +308,19 @@ class HidppDevice:
         return ONBOARD in self.features and self.call(ONBOARD, 2)[0] == 2
 
     def onboard_profiles(self) -> list[int]:
-        """Sektoren der eingeschalteten Profile im Gerätespeicher."""
-        found = []
-        for index in range(8):
-            entry = self.call(ONBOARD, 5, bytes([0, 0, 0, index * 4]))
-            sector = int.from_bytes(entry[:2], "big")
-            if sector in (0, 0xFFFF):
-                break
-            if entry[2]:
-                found.append(sector)
-        return found
+        """Sektoren der eingeschalteten Profile. Ist der Speicher leer, gelten die Werksprofile im ROM."""
+        for memory in (0, 1):
+            found = []
+            for index in range(8):
+                entry = self.call(ONBOARD, 5, bytes([memory, 0, 0, index * 4]))
+                sector = int.from_bytes(entry[:2], "big")
+                if sector in (0, 0xFFFF):
+                    break
+                if entry[2]:
+                    found.append(sector)
+            if index:
+                return found
+        return []
 
     def onboard_profile(self) -> int:
         return int.from_bytes(self.call(ONBOARD, 4)[:2], "big")
