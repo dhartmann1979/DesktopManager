@@ -104,3 +104,38 @@ def test_stummer_empfaenger_wirft_die_maus_nicht_hinaus(start):
     rig = start(bolt(port))
     rig.ready(MOUSE)
     assert len(asked) == 1  # der Worker lief durch und wurde nicht neu gestartet
+
+
+# ---- Akku ----
+
+def test_akku_beim_laden_faellt_nicht_auf_null(start):
+    """0x1000 nennt den Stand nur beim Entladen, sonst steht dort 0 (Linux, hid-logitech-hidpp.c)."""
+    battery = [bytes([55, 50, 0])]
+    port = demo.HidppSim({(hidpp.BATTERY_LEVEL, 0): lambda a: battery[0]}, name="MX Alt")
+    rig = start(demo.hidpp_node(port, 0xB012, "/dev/a"))
+    assert rig.ready("logitech-b012")["battery"]["percent"] == 55
+    index = port.order.index(hidpp.BATTERY_LEVEL) + 1
+    port.inbox.append(bytes([0x11, 0xFF, index, 0, 0, 0, 1]).ljust(20, b"\0"))
+    state = wait(lambda: (s := rig.state("logitech-b012"))["battery"]["charging"] and s)
+    assert state["battery"]["percent"] == 55
+    port.inbox.append(bytes([0x11, 0xFF, index, 0, 0, 0, 3]).ljust(20, b"\0"))
+    assert wait(lambda: (b := rig.state("logitech-b012")["battery"])["full"] and b)["percent"] == 100
+
+
+def test_unbekannter_akkustand_beim_laden_bleibt_leer(start):
+    port = demo.HidppSim({(hidpp.BATTERY_LEVEL, 0): bytes([0, 0, 1])}, name="MX Alt")
+    assert start(demo.hidpp_node(port, 0xB012, "/dev/a")).ready("logitech-b012")["battery"] is None
+
+
+def test_kernel_null_beim_laden_zaehlt_nicht():
+    known = {"percent": 55, "charging": True, "full": False, "millivolt": None, "at": 0}
+    devices = {"m": {"id": "m", "vendor": "logitech", "access": True, "online": True, "battery": dict(known)}}
+    system = SystemBattery("b", "x", "logitech", "mouse", 0, True, False, 0xB012)
+    _merge_system(devices, system, "m")
+    assert devices["m"]["battery"] == known
+
+
+def test_volles_headset():
+    battery = hidpp.parse_adc(b"\x0f\xa0\x07")
+    assert battery.full and not battery.charging and battery.percent == 100
+    assert hidpp.parse_adc(b"\x0f\x00\x03").charging

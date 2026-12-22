@@ -531,9 +531,13 @@ class LogitechWorker(Worker):
                 raise hidpp.Unreachable()
             self._load(unit)
         elif battery := unit.device.battery():
-            self.publish(unit.id, online=True, battery=self._battery(battery))
+            self.publish(unit.id, online=True, battery=self._battery(unit, battery))
 
-    def _battery(self, battery: hidpp.Battery) -> dict:
+    def _battery(self, unit: Unit, battery: hidpp.Battery) -> dict | None:
+        """Ohne Angabe des Geräts, meist beim Laden, bleibt der letzte bekannte Stand stehen."""
+        if battery.percent is None:
+            last = self.devices[unit.id]["battery"]
+            return {**battery_state(battery), "percent": last["percent"]} if last else None
         return battery_state(battery)
 
     def _load(self, unit: Unit) -> None:
@@ -578,7 +582,7 @@ class LogitechWorker(Worker):
         self.publish(
             unit.id, online=True, configurable=True, kind=kind, name=name, link=link, caps=caps,
             settings={**settings, **self._app_settings(unit)}, firmware=device.firmware() if device.old or hidpp.FIRMWARE in features else "",
-            battery=self._battery(battery) if battery else None,
+            battery=self._battery(unit, battery) if battery else None,
         )
         self._restore(unit)
 
@@ -702,7 +706,7 @@ class LogitechWorker(Worker):
             unit.ready, unit.next_check = False, 0
         elif feature in BATTERY_EVENTS and event.function == 0:
             parse = BATTERY_EVENTS[feature]
-            self.publish(unit.id, online=True, battery=self._battery(parse(event.data)))
+            self.publish(unit.id, online=True, battery=self._battery(unit, parse(event.data)))
         elif event.function in SETTING_EVENTS.get(feature, ()):
             unit.look_at = time.monotonic() + 0.15
         elif feature == hidpp.G_KEYS and event.function == 0:

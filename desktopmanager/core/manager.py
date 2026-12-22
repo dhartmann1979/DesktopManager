@@ -297,6 +297,8 @@ def _merge_system(devices: dict[str, dict], battery: power.SystemBattery, logite
     if known and known["access"]:
         if known["battery"]:
             charging = known["battery"]["charging"]
+            if charging and not battery.percent:  # beim Laden kennt der Kernel den Stand mancher Geräte nicht
+                return
             known["battery"] = {**known["battery"], "percent": battery.percent, "charging": charging}
         elif known["vendor"] == "beyerdynamic":
             known.update(battery=level, online=True, error="")
