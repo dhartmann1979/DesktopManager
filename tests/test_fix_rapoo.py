@@ -284,6 +284,16 @@ def test_zwei_programme_an_einer_maus_lesen_sich_nicht_die_antworten_weg(tmp_pat
     assert not threads[0].is_alive()
 
 
+def test_descriptor_mit_push_und_pop():
+    # Pop holt Usage Page und Report-ID zurück
+    data = bytes.fromhex("0600ff090ea10185baa40509850175089501 8102b47508951f0901 9100c0".replace(" ", ""))
+    (found,) = parse_descriptor(data)
+    assert found.inputs == {0x01} and found.outputs == {0xBA}
+    data = bytes.fromhex("0600ff85baa4050c8501b4090ea1019100c0")
+    (found,) = parse_descriptor(data)
+    assert (found.page, found.outputs) == (0xFF00, {0xBA})
+
+
 # ---- Selbsttest ----
 
 

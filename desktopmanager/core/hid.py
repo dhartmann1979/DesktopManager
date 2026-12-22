@@ -49,6 +49,7 @@ def parse_descriptor(data: bytes) -> list[Collection]:
     """Liest die obersten Collections aus einem Report-Descriptor."""
     found: list[Collection] = []
     page = report_id = depth = 0
+    stack: list[tuple[int, int]] = []
     usage: int | None = None
     top: tuple[int, int] | None = None
     kinds: dict[int, set[int]] = {0x80: set(), 0x90: set(), 0xB0: set()}
@@ -66,6 +67,10 @@ def parse_descriptor(data: bytes) -> list[Collection]:
             page = value
         elif tag == 0x84:
             report_id = value
+        elif tag == 0xA4:  # Push
+            stack.append((page, report_id))
+        elif tag == 0xB4 and stack:  # Pop
+            page, report_id = stack.pop()
         elif tag == 0x08:
             usage = value if usage is None else usage
         elif tag == 0xA0:
