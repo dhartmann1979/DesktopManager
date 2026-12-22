@@ -282,3 +282,71 @@ def test_zwei_programme_an_einer_maus_lesen_sich_nicht_die_antworten_weg(tmp_pat
     assert mine.read_memory(0x600, 24) == bytes(sim.memory[0x600:0x618])
     threads[0].join(5)
     assert not threads[0].is_alive()
+
+
+# ---- Selbsttest ----
+
+
+@pytest.mark.parametrize("number", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
+@pytest.mark.parametrize("write", range(1, 13))
+def test_abbruch_stellt_immer_zurueck(number, write, monkeypatch):
+    monkeypatch.setattr(rapoo.RapooMouse.__init__, "__defaults__", (lambda _: None,))
+    port = RapooSim()
+    before, original = bytes(port.memory), port._frame
+
+    def frame(data):
+        original(data)
+        if data[2] == 0xB5 and len(port.writes) == write:
+            os.kill(os.getpid(), number)
+    port._frame = frame
+    handlers = {s: signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    fallback = [signal.signal(s, signal.default_int_handler) for s in (signal.SIGTERM, signal.SIGHUP)]
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            selftest.check_mice([rapoo_node(port)], lambda _: None)
+    finally:
+        for s, handler in zip((signal.SIGTERM, signal.SIGHUP), fallback):
+            signal.signal(s, handler)
+    assert bytes(port.memory) == before
+    assert {s: signal.getsignal(s) for s in handlers} == handlers
+
+
+def test_einschlafen_im_selbsttest_wartet_auf_die_maus(monkeypatch):
+    monkeypatch.setattr(rapoo.RapooMouse.__init__, "__defaults__", (lambda _: None,))
+    port, lines = RapooSim(), []
+    before, original = bytes(port.memory), port._frame
+
+    def frame(data):
+        original(data)
+        if data[2] == 0xB5 and len(port.writes) == 1 and not lines[-1].endswith("zurückkommt."):
+            port.asleep, port.busy = True, 10**9
+
+    def wake(_):
+        if naps.append(1) or len(naps) == 5:
+            port.asleep, port.busy = False, 0
+    naps = []
+    port._frame = frame
+    monkeypatch.setattr(selftest, "time", type("Zeit", (), {"sleep": staticmethod(wake)}), raising=False)
+    selftest.check_mice([rapoo_node(port)], lines.append)
+    assert bytes(port.memory) == before and any("Bewege sie" in line for line in lines)
+
+
+def test_geschlossene_ausgabe_verhindert_das_zurueckstellen_nicht(monkeypatch):
+    """``desktopmanager pruefen | head``: Beim ersten Fehler lässt sich nichts mehr ausgeben."""
+    monkeypatch.setattr(rapoo.RapooMouse.__init__, "__defaults__", (lambda _: None,))
+    port = RapooSim()
+    before, original, broken = bytes(port.memory), port._frame, []
+
+    def frame(data):
+        original(data)
+        if data[2] == 0xB5 and not broken:  # geschrieben, aber die Antwort ist gestört
+            broken.append(1)
+            raise HidError(errno.EIO, "gestört")
+
+    def say(line):
+        if broken:
+            raise BrokenPipeError
+    port._frame = frame
+    with pytest.raises(BrokenPipeError):
+        selftest.check_mice([rapoo_node(port)], say)
+    assert bytes(port.memory) == before
