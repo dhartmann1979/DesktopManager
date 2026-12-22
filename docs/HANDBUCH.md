@@ -14,7 +14,7 @@
 10. [ASUS](#asus)
 11. [Roccat, Turtle Beach und Corsair](#roccat-turtle-beach-und-corsair)
 12. [Headsets](#headsets)
-13. [Redragon](#redragon)
+13. [Redragon, Sharkoon und HXSJ](#redragon)
 14. [Zusatzprogramme](#zusatzprogramme)
 15. [Updates](#updates)
 16. [Einstellungen](#einstellungen)
@@ -216,6 +216,20 @@ Mäuse der Reihen ROG, TUF, Strix und ProArt zeigen, was in ihnen gespeichert is
 
 Lautstärke, Mikrofon und Stummschalten gehen bei jedem Headset der unterstützten Marken. Es sind dieselben Regler wie in den Systemeinstellungen, Änderungen dort erscheinen sofort. Bei Bluetooth wählst du dazu, ob das Mikrofon mitläuft. Mit Mikrofon klingt Musik dumpfer.
 
+### Razer Nari
+
+| Modell | Was geht |
+| --- | --- |
+| **Nari Essential** | Akku, Lautstärke, Mikrofon, eigene Stimme mithören, Ruhezustand bei Stille, Firmware-Version |
+| **Nari** | dazu Effekt, Farbe und Helligkeit des Lichts |
+| **Nari Ultimate** | dazu Licht und Stärke der Vibration |
+
+- **Akku:** Das Headset meldet nur grobe Stufen: 100, 80, 50, 30 und 10 Prozent.
+- **Was fehlt:** Die Nari Essential hat weder Licht noch Vibration. THX Spatial Audio rechnet das Windows-Programm von Razer, nicht das Headset. Unter Linux gibt es das nicht.
+- **Regler fehlen:** Die App zeigt nur, worauf dein Headset antwortet. Schalte es ein und warte bis zu einer Minute.
+
+Eingebaut nach beschriebenen Protokollen und mit nachgebauten Headsets geprüft, noch nicht mit echten.
+
 ### beyerdynamic MMX
 
 | Modell | Bluetooth | Funk-Adapter | USB-Kabel | Klinke |
@@ -243,6 +257,19 @@ DesktopManager liest alle Werte aus der Maus und prüft nach jeder Änderung, ob
 - **Linksklick:** Eine Taste muss Linksklick bleiben, damit du die Maus immer bedienen kannst.
 - **Eigene Belegung:** So heißt eine Taste, die du mit dem Programm von Redragon mit etwas belegt hast, das DesktopManager nicht kennt, zum Beispiel einem Makro. Sie bleibt erhalten, solange du nichts anderes wählst.
 - **Akku am Kabel:** M690 PRO und M910-KS nennen beim Laden keinen Prozentwert. Die App zeigt dann nur, wenn der Akku voll ist.
+
+### Sharkoon und HXSJ
+
+| Modell | Was geht |
+|---|---|
+| Sharkoon Light² 200 | sieben DPI-Stufen, Abhebehöhe und Licht |
+| Sharkoon Drakonia | Profil, Abtastrate, Farbe und Licht |
+| Sharkoon Skiller Pro+ | Profil, Abtastrate und Licht je Profil |
+| Sharkoon Skiller Mech SGK3 | Profil und Licht mit allen Effekten |
+| HXSJ X600 | sechs DPI-Stufen, Tasten und Licht |
+
+- **Drakonia und Skiller Pro+** verraten ihre Werte nicht. Die App zeigt deine letzte Wahl.
+- **Tasten der Drakonia** stellt die App nicht um, weil das Makros in der Tastatur überschreiben würde.
 
 Diese Modelle sind nach der Beschreibung des Protokolls eingebaut und mit nachgebauten Mäusen geprüft, noch nicht mit echten.
 

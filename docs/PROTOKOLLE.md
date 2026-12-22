@@ -11,6 +11,15 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [nico2525nn/rapoo-control](https://github.com/nico2525nn/rapoo-control) | MIT | 4K-Serie, an einer VT9 Pro 4K geprüft, Modellliste |
 | [OpenMouse-Project/mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) | AGPL-3.0, nur Fakten | Mäuse von Redragon (Stand `f9aa90b`), Gegenprobe für Rapoo |
 | [weaponmasterjax/rapoo-mouse-GUI](https://github.com/weaponmasterjax/rapoo-mouse-GUI) | keine | Gegenprobe |
+| [axel-dd/sharkoon-light2-200](https://github.com/axel-dd/sharkoon-light2-200) | GPL-3.0 | Sharkoon Light² 200 (Stand `8b1b8ff`) |
+| [glockma98/lindwurm](https://github.com/glockma98/lindwurm) | MIT | Sharkoon Drakonia (Stand `523e175`) |
+| [anyc/skiller-ctl](https://github.com/anyc/skiller-ctl) | GPL-3.0 | Sharkoon Skiller Pro+ (Stand `47960f7`) |
+| [thiagovespa/sgk3-rgb](https://github.com/thiagovespa/sgk3-rgb) | MIT | Sharkoon Skiller Mech SGK3 (Stand `9891698`) |
+| [F1tixx/x600-linux-config](https://github.com/F1tixx/x600-linux-config) | MIT | HXSJ X600, Speicherabbild für die Tests (Stand `0ddc201`) |
+| [Modzeleczek/RazerNariBatteryLevel](https://github.com/Modzeleczek/RazerNariBatteryLevel) | keine, nur Fakten | Akku der Razer Nari (Stand `0540d42`) |
+| [indina853/NariMeter](https://github.com/indina853/NariMeter) | MIT | Akku und Ladezustand der Nari (Stand `481977c`) |
+| [d22592/NariCTL](https://github.com/d22592/NariCTL) | GPL-3.0 | Licht und Vibration der Nari Ultimate (Stand `6a034ae`) |
+| [A1mAssist/OpenSynapse](https://github.com/A1mAssist/OpenSynapse) | AGPL-3.0, nur Fakten | Befehle der drei Nari-Modelle (Stand `4f0d7b7`) |
 | [pwr-Solaar/Solaar](https://github.com/pwr-Solaar/Solaar) | GPL-2.0 oder neuer | HID++ 1.0 und 2.0 der Logitech-Geräte |
 | [openrazer/openrazer](https://github.com/openrazer/openrazer) | GPL-2.0 oder neuer | Befehle und Modellliste der Razer-Geräte |
 | [silverrrsurferrr/TM-025-Control-Center](https://github.com/silverrrsurferrr/TM-025-Control-Center) | MIT, Copyright (c) 2026 Trevor D | Befehle der Saiggi TM-025 |
@@ -157,6 +166,25 @@ Kabellose Mäuse und Tastaturen am Slipstream-Empfänger oder am Kabel, Interfac
 - Die App schreibt nichts. Einstellungen nimmt ein Gerät erst an, wenn ein Programm es ganz übernimmt (Wert `03` auf 2). Dann müsste es auch Tasten und Licht selbst bedienen.
 - Offen: ckb-next und OpenLinkHub übernehmen das Gerät, bevor sie den Akku lesen. Für die Virtuoso-Headsets ist belegt, dass es auch ohne geht. Für Mäuse und Tastaturen fehlt der Nachweis an echter Hardware.
 - Antworten nennen den gefragten Wert nicht. Läuft gleichzeitig ckb-next oder OpenLinkHub, können sich die Programme stören.
+
+## Sharkoon und HXSJ
+
+- **Light² 200** (`2EA8:2203`): 64 Byte über Report `04`, `A0 01 01` liest, `A0 01 02` schreibt alle Werte auf einmal.
+- **Drakonia** (`04D9:A067`): Feature-Report `07`, der Inhalt ist verwürfelt. Antworten gibt es nicht.
+- **Skiller Pro+** (`04D9:A096`): Feature-Report `07`, unverschlüsselt, ohne Antwort.
+- **Skiller Mech SGK3** (`0C45:8513`): 64 Byte über Report `04` mit Prüfsumme, lesbar.
+- **HXSJ X600** (`1BCF:08A0`): Feature-Report `04`. Die App liest die 258 Byte Speicher, ändert nur die nötigen Bytes samt Prüfsumme und schreibt alles zurück.
+
+`04D9`, `0C45` und `1BCF` gehören den Chip-Herstellern. Dort zählen nur diese genauen Produkt-IDs.
+
+## Razer Nari
+
+Funk-Adapter `1532:051A` (Ultimate), `051C` (Nari) und `051E` (Essential), Feature-Report `FF` mit 64 Byte: `FF 0A 00`, `FD` lesen oder `FF` schreiben, `04`, Bereich, `F1`, Länge, Befehl, Daten.
+
+- Der Adapter reicht die Frage per Funk weiter. Beginnt die Antwort mit `FF 01`, ist es eine alte Kopie. Die App fragt dann nach.
+- Akku: Bereich `12`, Befehl `05`. Eine Spannung von 0 mV heißt, dass das Headset aus ist.
+- Belegt ist das Protokoll an Nari und Nari Ultimate. Für die Essential führt OpenSynapse dieselben Befehle, ein Nachweis an einem echten Gerät fehlt.
+- Befehle zum Koppeln sendet die App nie.
 
 ## Headsets über HeadsetControl
 

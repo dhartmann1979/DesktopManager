@@ -9,6 +9,8 @@ from . import (
     corsair,
     headsets,
     hidpp,
+    hxsj,
+    nari,
     rapoo,
     ratbag,
     razer,
@@ -16,6 +18,7 @@ from . import (
     redragon_radio,
     roccat,
     saiggi,
+    sharkoon,
     steelseries,
 )
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, HidNode
@@ -29,6 +32,8 @@ def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None
         return headsets.worker_for(manager, node, nodes)
     if node.vid == VID_RAPOO:
         return _rapoo_worker(manager, node, nodes)
+    if nari.served(node):
+        return nari.worker_for(manager, node)
     if node.vid == VID_RAZER:
         model = razer.catalog().get(node.pid)
         if model is None or not model.configurable or node.interface != model.index:
@@ -46,6 +51,10 @@ def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None
                            device_id="redragon-" + slug(name), vendor="redragon", kind="mouse", name=f"Redragon {name}", link="cable")
     if (node.vid, node.pid) in redragon_radio.KINDS:
         return redragon_radio.worker_for(manager, node, nodes)
+    if (node.vid, node.pid) in sharkoon.MODELS:
+        return sharkoon.worker_for(manager, node)
+    if (node.vid, node.pid) == (hxsj.VID, hxsj.PID):
+        return hxsj.worker_for(manager, node)
     if (node.vid, node.pid) in ratbag.MODELS:
         return _ratbag_worker(manager, node, nodes)
     if model := roccat.model_of(node.vid, node.pid):
