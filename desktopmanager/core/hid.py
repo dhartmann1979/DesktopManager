@@ -9,6 +9,7 @@ from __future__ import annotations
 import errno
 import fcntl
 import os
+import re
 import select
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -31,6 +32,8 @@ class HidError(OSError):
 
 class NoAccess(HidError):
     """Der Benutzer darf den hidraw-Knoten nicht öffnen (udev-Regel fehlt)."""
+
+HID_PART = re.compile(r"[0-9A-F]{4}:[0-9A-F]{4}:[0-9A-F]{4}\.[0-9A-F]{4}", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -111,7 +114,8 @@ class HidNode:
     @property
     def behind_receiver(self) -> bool:
         """True für Unterknoten, die hid-logitech-dj je gekoppeltem Gerät anlegt."""
-        return sum(part.count(":") == 2 and "." in part for part in self.sysfs.split("/")) > 1
+        # Auch PCI-Adressen im Pfad haben zwei Doppelpunkte und einen Punkt, deshalb zählt die genaue Form
+        return sum(bool(HID_PART.fullmatch(part)) for part in self.sysfs.split("/")) > 1
 
     @property
     def interface(self) -> int:

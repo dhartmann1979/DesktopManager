@@ -183,7 +183,7 @@ class SteelSeriesMouse(Panel):
         self._write(info, helpers.merge_bytes(info["command"], payload, info.get("command_suffix", [])))
         if info.get("readback_length"):
             self.port.read(0.2)
-        if save := self.profile.get("save_command"):
+        if (save := self.profile.get("save_command")) and not self.live:
             self._write(save, save["command"])
             if save.get("readback_length"):
                 self.port.read(0.2)

@@ -53,6 +53,9 @@ def slug(text: str) -> str:
 
 
 class Worker(threading.Thread):
+    GAP = 0  # Pause zwischen zwei Schreibvorgängen in Millisekunden, solange ein Regler gezogen wird
+    live = False  # Der Auftrag stammt aus einer laufenden Bewegung: noch nichts dauerhaft speichern
+
     def __init__(self, manager, node: HidNode):
         super().__init__(name=f"hid-{node.path}", daemon=True)
         self.manager = manager
@@ -62,8 +65,8 @@ class Worker(threading.Thread):
         self.stopping = threading.Event()
         self.port = None
 
-    def submit(self, device_id: str, key: str, value) -> None:
-        self.jobs.put((device_id, key, value))
+    def submit(self, device_id: str, key: str, value, live: bool = False) -> None:
+        self.jobs.put((device_id, key, value, live))
 
     def stop(self) -> None:
         self.stopping.set()
@@ -95,7 +98,7 @@ class Worker(threading.Thread):
         jobs = []
         while not self.jobs.empty():
             jobs.append(self.jobs.get_nowait())
-        for place, (device_id, key, value) in enumerate(jobs):
+        for place, (device_id, key, value, self.live) in enumerate(jobs):
             if any(later[:2] == (device_id, key) for later in jobs[place + 1 :]):
                 self.manager.report(device_id, key, "")  # von einem neueren Wert überholt
                 continue
@@ -115,7 +118,7 @@ class Worker(threading.Thread):
     def state(self, device_id: str, **fields) -> dict:
         return {
             "id": device_id, "access": True, "online": False, "configurable": False, "battery": None, "firmware": "",
-            "error": "", "caps": {}, "settings": {}, "usb": f"{self.node.vid:04x}:{self.node.pid:04x}", **fields,
+            "error": "", "caps": {}, "settings": {}, "gap": self.GAP, "usb": f"{self.node.vid:04x}:{self.node.pid:04x}", **fields,
         }
 
     # Von den Geräteklassen zu füllen
@@ -145,6 +148,7 @@ def battery_state(battery) -> dict:
 
 
 class RapooWorker(Worker):
+    GAP = 400  # Die Maus speichert jeden Wert dauerhaft
     SETTLE = 4  # so lange nach einer Meldung warten, bevor neu gelesen wird (Sekunden)
 
     def __init__(self, manager, node: HidNode, model: rapoo.Model, kind: str = "mouse"):
@@ -281,6 +285,7 @@ class RapooWorker(Worker):
 class RazerWorker(Worker):
     """Ein Razer-Gerät. Gespeichert wird im Gerät selbst, deshalb muss hier nichts wiederhergestellt werden."""
 
+    GAP = 400
     INTERVAL = 300
 
     def __init__(self, manager, node: HidNode, model: razer.Model):
@@ -807,7 +812,8 @@ class LogitechWorker(Worker):
             device.switch_host(int(value))
         else:
             raise ValueError(f"Unbekannte Einstellung: {key}")
-        self.manager.save()
+        if not self.live:
+            self.manager.save()
         self._publish_config(unit)
 
     def finish(self) -> None:

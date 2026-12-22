@@ -66,4 +66,6 @@ def strip(vendor: str, name: str) -> str:
     if vendor in BRANDS:
         # Das erste Muster ist die Marke selbst, die weiteren können Modelle sein
         name = re.sub(rf"\b({BRANDS[vendor].name}|{BRANDS[vendor].words.split('|')[0]})\w*\b", "", name, flags=re.IGNORECASE)
+    if vendor == "beyerdynamic":  # „Jieli Technology Dongle MMX 100 wireless“: Chip-Hersteller und Bauart
+        name = re.sub(r"\b(jieli technology|dongle)\b", "", name, flags=re.IGNORECASE)
     return " ".join(name.split())

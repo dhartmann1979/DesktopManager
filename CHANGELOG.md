@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.6.0
+
+- Behoben: Die G915 fehlte am USB-Kabel, und am Empfänger fehlten ihre Einstellungen. Das betraf auch andere Logitech-Geräte.
+- Behoben: Der Funk-Adapter des MMX 100 wireless von beyerdynamic erscheint als Funk statt USB
+- Alle Schieberegler, Farbfelder und das Bemalen der Tasten wirken schon beim Ziehen
+- Roccat und Turtle Beach: Tastaturen der Reihen Vulcan und Magma, Mäuse der Reihen Kone, Burst und Kain
+- Corsair: Akku der kabellosen Mäuse und Tastaturen, Headsets einstellen
+- Headsets von SteelSeries, Corsair und Roccat: Akku, Mithörton, Klangbild und Licht über HeadsetControl
+- Mäuse mit SinoWealth-Chip und die älteren Roccat Kone über ratbagd
+- Licht vieler weiterer Geräte über OpenRGB
+
 ## 0.5.0
 
 - ASUS: Mäuse der Reihen ROG, TUF, Strix und ProArt mit Akku, DPI-Stufen, Abtastrate, Tasten, Sensor und Licht, auch am Omni-Empfänger

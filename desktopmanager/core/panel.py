@@ -29,6 +29,8 @@ class Panel:
     fixed_stages = False  # die Zahl der Stufen liegt fest
     title = ""  # Name, falls er sich erst beim Öffnen herausstellt
     zones: tuple = ()
+    gap = 400  # Millisekunden zwischen zwei Werten beim Ziehen eines Reglers, weil das Gerät jeden speichert
+    live = False  # gerade wird gezogen: noch nicht dauerhaft speichern
     leds_kind, fps = "matrix", 10  # siehe leds(); "keys" heißt: die Nummern sind Zonen aus keys.zone_of
 
     def __init__(self, port, memory: dict):
@@ -134,6 +136,7 @@ class PanelWorker(Worker):
             caps["leds"] = {"kind": panel.leds_kind, "list": leds, "fps": panel.fps}
         if panel.title:
             self.devices[self.id]["name"] = panel.title
+        self.devices[self.id]["gap"] = panel.gap
         self.ready = True
         usable = bool(panel.controls or panel.max_stages)
         self.publish(self.id, online=True, configurable=usable, error="" if usable else panel.note, caps=caps, settings=settings, firmware=panel.firmware(),
@@ -147,6 +150,7 @@ class PanelWorker(Worker):
         if not self.ready:
             raise Asleep()
         settings = self.devices[self.id]["settings"]
+        self.panel.live = self.live
         if key in ("stage", "stages") and self.panel.max_stages:
             low, high, step = self.panel.dpi
             values = settings["stages"] if key == "stage" else [
@@ -160,7 +164,8 @@ class PanelWorker(Worker):
             control = next(c for c in self.panel.controls if c.key == key)
             control.write(control.clean(value))
             settings[key] = control.read()
-        self.manager.save()
+        if not self.live:
+            self.manager.save()
         self.publish(self.id, online=True)
 
     def draw(self, device_id: str, colors: dict | None) -> None:

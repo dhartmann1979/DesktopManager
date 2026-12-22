@@ -37,3 +37,12 @@ def test_sysfs_wird_gelesen(tmp_path):
         (folder / "report_descriptor").write_bytes(RAPOO)
     found = enumerate_nodes(root=tmp_path)
     assert [(n.path, n.pid, n.phys) for n in found] == [("/dev/hidraw3", 0x1225, "usb-1/input1")]
+
+
+def test_pci_adressen_sind_kein_empfaenger():
+    """Pfade einer echten G915, am Kabel und am Empfänger"""
+    usb = "/sys/devices/pci0000:00/0000:00:08.3/0000:c7:00.4/usb7/7-1/7-1.1/7-1.1.4/7-1.1.4:1.2"
+    cable = HidNode("/dev/hidraw11", 3, 0x046D, 0xC33E, "G915", sysfs=f"{usb}/0003:046D:C33E.0014")
+    receiver = HidNode("/dev/hidraw4", 3, 0x046D, 0xC547, "Logitech USB Receiver", sysfs=f"{usb}/0003:046D:C547.0005")
+    child = HidNode("/dev/hidraw5", 3, 0x046D, 0x407C, "G915", sysfs=f"{usb}/0003:046D:C547.0005/0003:046D:407C.0006")
+    assert [n.behind_receiver for n in (cable, receiver, child)] == [False, False, True]

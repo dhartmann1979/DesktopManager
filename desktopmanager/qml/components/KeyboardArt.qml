@@ -155,7 +155,13 @@ Item {
                     const next = Object.assign({}, root.stroke)
                     next[key.zone] = root.brushColor
                     root.stroke = next
+                    pace.start()
                 }
+            }
+            Timer {
+                id: pace
+                interval: 60
+                onTriggered: if (parent.pressed) { Theme.live = true; root.painted(Object.keys(root.stroke)); Theme.live = false }
             }
             onPressed: mouse => { if (root.mode === "paint") brush(mouse) }
             onPositionChanged: mouse => { if (root.mode === "paint") brush(mouse) }

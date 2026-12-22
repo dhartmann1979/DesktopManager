@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import platform
+import time
 from pathlib import Path
 
 from . import __version__
@@ -62,6 +63,8 @@ class Backend(QtCore.QObject):
         self.devices: list[dict] = []
         self._real: list[dict] = []
         self._pending: dict[tuple[str, str], list] = {}  # noch nicht bestätigte Werte
+        self._waiting: dict[tuple[str, str], object] = {}  # neuester Wert eines Reglers, der gerade bewegt wird
+        self._sent: dict[tuple[str, str], float] = {}
         self._json = "[]"
         self._process: QtCore.QProcess | None = None
         self._incoming.connect(self._take)
@@ -84,7 +87,8 @@ class Backend(QtCore.QObject):
         for device in devices:
             if device["battery"]:
                 device["battery"].pop("at", None)
-            for (device_id, key), (value, _) in self._pending.items():
+            shown = {place: value for place, (value, _) in self._pending.items()} | self._waiting
+            for (device_id, key), value in shown.items():
                 if device_id == device["id"]:
                     device["settings"].update(value if key == "dpi" else {key: value})
         text = json.dumps(devices)
@@ -92,12 +96,35 @@ class Backend(QtCore.QObject):
             self.devices, self._json = devices, text
             self.devicesChanged.emit()
 
-    def submit(self, device_id: str, key: str, value) -> None:
+    def submit(self, device_id: str, key: str, value, *, live: bool = False) -> None:
+        """``live``: Der Regler ist noch in Bewegung. Dann geht immer nur ein Wert auf einmal ans Gerät."""
+        if live:
+            self._waiting[device_id, key] = value
+            self._refresh()
+            self._next(device_id, key)
+            return
+        self._waiting.pop((device_id, key), None)
+        self._send(device_id, key, value, live=False)
+
+    def _next(self, device_id: str, key: str) -> None:
+        """Schickt den neuesten Wert, sobald der vorige angekommen ist und die Pause des Geräts um ist."""
+        place = (device_id, key)
+        if place not in self._waiting or place in self._pending:
+            return
+        gap = next((d.get("gap", 0) for d in self._real if d["id"] == device_id), 0)
+        left = self._sent.get(place, 0) + gap / 1000 - time.monotonic()
+        if left > 0:
+            QtCore.QTimer.singleShot(int(left * 1000) + 1, lambda: self._next(device_id, key))
+        else:
+            self._send(device_id, key, self._waiting.pop(place), live=True)
+
+    def _send(self, device_id: str, key: str, value, *, live: bool) -> None:
+        self._sent[device_id, key] = time.monotonic()
         if key != "preset":
             count = self._pending.get((device_id, key), [None, 0])[1]
             self._pending[device_id, key] = [value, count + 1]
             self._refresh()
-        self.manager.submit(device_id, key, value)
+        self.manager.submit(device_id, key, value, live=live)
 
     def _done(self, device_id: str, key: str, text: str) -> None:
         entry = self._pending.get((device_id, key))
@@ -106,10 +133,12 @@ class Backend(QtCore.QObject):
             if entry[1] <= 0:
                 del self._pending[device_id, key]
         if text:
+            self._waiting.pop((device_id, key), None)
             self.toast.emit(text, True)
         elif key == "preset":
             self.toast.emit("Vorlage übernommen", False)
         self.presetsChanged.emit()
+        self._next(device_id, key)
         self._refresh()
 
     @Property(str, notify=devicesChanged)
@@ -141,9 +170,9 @@ class Backend(QtCore.QObject):
 
     # ---- Aufrufe aus der Oberfläche ----
 
-    @Slot(str, str, str)
-    def set(self, device_id: str, key: str, value: str) -> None:
-        self.submit(device_id, key, json.loads(value))
+    @Slot(str, str, str, bool)
+    def set(self, device_id: str, key: str, value: str, live: bool = False) -> None:
+        self.submit(device_id, key, json.loads(value), live=live)
 
     @Slot(str, str)
     def setApp(self, key: str, value: str) -> None:

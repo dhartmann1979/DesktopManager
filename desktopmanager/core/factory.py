@@ -146,10 +146,11 @@ def passive_states(nodes: list[HidNode], served: set[tuple[int, int]]) -> list[d
             continue  # Lüftersteuerungen, Netzteile und Mainboards derselben Hersteller
         name = known.name if known else steelseries.name(pid) if vid == steelseries.VID and steelseries.profile(pid) else beyer.CABLES.get(pid, "") if vendor == "beyerdynamic" else ""
         name = name or unknown_name(node)
+        adapter = vendor == "beyerdynamic" and beyer.adapter(node.name)
         found.append({
             "id": f"{vendor}-{pid:04x}" if vendor != "other" else f"{vid:04x}-{pid:04x}", "vendor": vendor, "kind": kind,
             "name": f"{brands.title(vendor)} {name}".strip(), "access": True, "online": True,
-            "configurable": False, "battery": None, "firmware": "", "error": beyer.PLAIN if vendor == "beyerdynamic" else READ_ONLY, "caps": {}, "settings": {},
-            "usb": f"{vid:04x}:{pid:04x}", "link": "bluetooth" if node.bluetooth else "cable",
+            "configurable": False, "battery": None, "firmware": "", "error": beyer.DONGLE if adapter else beyer.PLAIN if vendor == "beyerdynamic" else READ_ONLY, "caps": {}, "settings": {},
+            "usb": f"{vid:04x}:{pid:04x}", "link": "bluetooth" if node.bluetooth else "radio" if adapter else "cable",
         })
     return found

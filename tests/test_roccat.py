@@ -4,7 +4,6 @@ import pytest
 from test_devices import start, wait  # noqa: F401
 
 from desktopmanager.core import demo, keys, roccat
-from desktopmanager.core.hid import Collection, HidNode
 from desktopmanager.core.workers import PanelError
 
 MICE = [(roccat.ROCCAT, pid) for pid in roccat.MICE]
@@ -142,9 +141,3 @@ def test_tastatur_effekt(start):  # noqa: F811
     report = next(data for data in reversed(port.sent) if data[0] == 0x0D)
     assert len(report) == 443 and report[1:9] == bytes([0xBB, 1, 0, 1, 6, 0, 69, 0]) and report[9] == 0xFF
     assert sum(report[:-2]) & 0xFFFF == int.from_bytes(report[-2:], "little") and not port.direct
-
-
-def test_nur_anzeigen(start):  # noqa: F811
-    """Modelle, die libratbag übernimmt, bekommen hier keinen Befehl."""
-    _, state, _, _ = start(HidNode("/dev/a", 3, 0x1E7D, 0x2E22, "ROCCAT Kone XTD", "usb-1/input0", collections=(Collection(1, 2),)))
-    assert not wait(lambda: state("roccat-2e22"))["configurable"]
