@@ -336,3 +336,37 @@ def test_dpi_einer_logitech_maus_in_der_oberflaeche():
     backend._take([{"id": MOUSE, "battery": None, "settings": {"stage": 0}}])
     backend.set(MOUSE, "dpi", '{"stages": [800], "stage": 0}')
     assert backend.devices[0]["settings"] == {"stages": [800], "stage": 0}
+
+
+def test_start_waehrend_die_alte_app_noch_endet():
+    """Wer beendet und gleich wieder startet, bekam gar kein Fenster: Der zweite Start meldete sich bei der sterbenden App."""
+    pytest.importorskip("desktopmanager.qt")
+    from desktopmanager.qt import QtNetwork
+
+    folder = tempfile.mkdtemp(prefix="dm-")  # kurzer Pfad, Sockets erlauben nur 107 Zeichen
+    code = ("import sys, time; from desktopmanager import app; from desktopmanager.core.manager import Manager\n"
+            "stop = Manager.stop\n"
+            "Manager.stop = lambda self: (print('endet', flush=True), time.sleep(3), stop(self))\n"
+            "start = Manager.start\n"
+            "Manager.start = lambda self: (start(self), print('bereit', flush=True))\n"
+            "sys.argv = ['desktopmanager', '--demo']; sys.exit(app.main())")
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software", "TMPDIR": folder,
+           "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+    process = subprocess.Popen([sys.executable, "-c", code], env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+
+    def reachable():
+        socket = QtNetwork.QLocalSocket()
+        socket.connectToServer(f"{folder}/desktopmanager-{os.getuid()}-demo")
+        return socket.waitForConnected(300)
+
+    try:
+        assert process.stdout.readline() == "bereit\n"
+        time.sleep(0.3)
+        assert reachable()
+        process.send_signal(signal.SIGTERM)
+        assert process.stdout.readline() == "endet\n"
+        assert not reachable()
+    finally:
+        process.kill()
+        process.wait()
+        shutil.rmtree(folder)
