@@ -39,9 +39,10 @@ class Ui:
         self.nodes = self.manager.scan_nodes()
         submit = self.manager.submit
 
-        def spy(device_id, key, value):
-            self.sent.append((device_id, key, value))
-            submit(device_id, key, value)
+        def spy(device_id, key, value, live=False):
+            if not live:  # Zwischenwerte beim Ziehen zählen nicht
+                self.sent.append((device_id, key, value))
+            submit(device_id, key, value, live=live)
 
         self.manager.submit = spy
         self.backend.toast.connect(lambda text, failed: self.toasts.append((text, failed)))
@@ -56,7 +57,8 @@ class Ui:
         self.window.show()
         self.window.requestActivate()
         self.manager.start()
-        self.spin(lambda: sum(d["configurable"] for d in self.backend.devices) == 7 and len(self.backend.devices) == 8)
+        used = {MOUSE, KEYBOARD, RAZER, SAIGGI, OFFICE, HEADSET}
+        self.spin(lambda: used <= {d["id"] for d in self.backend.devices if d["configurable"]})
 
     def close(self):
         self.backend.manager.changed = lambda devices: None

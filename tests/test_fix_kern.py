@@ -330,7 +330,7 @@ def test_dpi_einer_logitech_maus_in_der_oberflaeche():
     manager = Manager(Config(), History(), scan=lambda: [], system=False)
     backend = Backend(manager)
     backend._take([{"id": OFFICE, "battery": None, "settings": {"dpi": 1000}}])
-    manager.submit = lambda *_: None
+    manager.submit = lambda *_, **__: None
     backend.set(OFFICE, "dpi", "1600")
     assert backend.devices[0]["settings"] == {"dpi": 1600}
     backend._take([{"id": MOUSE, "battery": None, "settings": {"stage": 0}}])
