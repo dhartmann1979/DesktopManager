@@ -21,7 +21,8 @@ PACKAGE = Path(__file__).resolve().parent
 
 def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog=APP_ID, description="Rapoo- und Logitech-Geräte einstellen, Akkustände im Tray.")
-    parser.add_argument("command", nargs="?", choices=["status"], help="status: Akkustände ausgeben, ohne Fenster")
+    parser.add_argument("command", nargs="?", choices=["status", "pruefen"],
+                        help="status: Akkustände ausgeben; pruefen: Rapoo-Maus testen (Lesen und kurzes Schreiben)")
     parser.add_argument("--json", action="store_true", help="status als JSON ausgeben")
     parser.add_argument("--tray", action="store_true", help="nur im Tray starten")
     parser.add_argument("--demo", action="store_true", help="mit nachgebauten Geräten starten")
@@ -70,6 +71,16 @@ def main() -> int:
     logging.basicConfig(level=logging.DEBUG if options.verbose else logging.WARNING, format="%(name)s: %(message)s")
     if options.command == "status":
         return _status(_manager(options.demo), options.json)
+
+    if options.command == "pruefen":
+        from .core.demo import RapooSim, rapoo_node
+        from .core.hid import enumerate_nodes
+        from .core.selftest import check_mice
+
+        print("Der Test ändert Schlafzeit und Abhebehöhe um eins und stellt sie sofort zurück. Beweg die Maus dabei.")
+        passed = check_mice([rapoo_node(RapooSim())] if options.demo else enumerate_nodes())
+        print("Bestanden." if passed else "Nicht bestanden.")
+        return 0 if passed else 1
 
     try:
         from .qt import QtCore, QtGui, QtNetwork, QtQml, QtWidgets

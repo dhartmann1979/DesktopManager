@@ -68,6 +68,7 @@ Kürzel und Medientasten auf den G-Tasten brauchen zusätzlich `70-rapoodesktop-
 rapoodesktop            # Fenster und Tray
 rapoodesktop --tray     # nur Tray
 rapoodesktop --demo     # mit nachgebauten Geräten ausprobieren
+rapoodesktop pruefen    # Rapoo-Maus testen, vorher die App beenden
 rapoodesktop status     # Akkustände im Terminal, auch mit --json
 ```
 
