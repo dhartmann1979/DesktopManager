@@ -18,3 +18,11 @@ except ImportError:
     from PySide6.QtCore import Property, Signal, Slot  # noqa: F401
 
     BINDING = "PySide6"
+
+try:  # manche Distributionen liefern es getrennt aus
+    if BINDING == "PyQt6":
+        from PyQt6 import QtDBus
+    else:
+        from PySide6 import QtDBus
+except ImportError:
+    QtDBus = None

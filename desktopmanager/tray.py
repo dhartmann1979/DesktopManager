@@ -3,12 +3,24 @@
 from __future__ import annotations
 
 from . import APP_NAME
-from .qt import QtCore, QtGui, QtWidgets
+from .qt import QtCore, QtDBus, QtGui, QtWidgets
 from .theme import battery_color
 
 Qt = QtCore.Qt
 LINKS = {"cable": "USB-Kabel", "radio": "Funk", "bluetooth": "Bluetooth"}
 STYLES = {"number": "Zahl", "fill": "Füllstand", "ring": "Ring"}
+
+
+def available() -> bool:
+    """Ob es eine Leiste für das Icon gibt. Qt bis 6.8 merkt sich seine erste Antwort für immer, bei der Anmeldung also oft
+    ein Nein. Deshalb fragt die App selbst nach, bevor sie Qt nach dem Tray fragt."""
+    bus = QtDBus.QDBusConnection.sessionBus() if QtDBus else None
+    connected = bool(bus and bus.isConnected())
+    if connected:
+        reply = bus.interface().isServiceRegistered("org.kde.StatusNotifierWatcher")
+        if reply.isValid() and reply.value():
+            return True
+    return (not connected or QtGui.QGuiApplication.platformName() == "xcb") and QtWidgets.QSystemTrayIcon.isSystemTrayAvailable()
 
 
 def duration(hours: float | None) -> str:

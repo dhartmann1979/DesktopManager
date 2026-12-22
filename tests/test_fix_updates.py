@@ -405,6 +405,40 @@ def test_zweiter_start_laesst_die_laufende_app_nicht_abstuerzen(tmp_path):
         app.communicate()
 
 
+LATE = """
+import time
+born, ready = time.monotonic(), [False]
+Qt = app  # die Leiste erscheint nach 1,5 Sekunden
+def late(): return time.monotonic() - born > {delay}
+tray.available = late
+from desktopmanager.qt import QtWidgets
+QtWidgets.QSystemTrayIcon.isSystemTrayAvailable = staticmethod(late)
+app.TRAY_PATIENCE = 3000
+class Seen(tray.Tray):
+    def __init__(self, *args):
+        print("Tray", late(), flush=True); super().__init__(*args)
+tray.Tray = Seen
+def look():
+    print("Fenster", any(w.isVisible() for w in QtGui.QGuiApplication.topLevelWindows()), flush=True)
+    os._exit(0)
+start = updates.Updates.__init__
+def init(self, *args, **more):
+    start(self, *args, **more); QtCore.QTimer.singleShot(5000, look)
+updates.Updates.__init__ = init
+"""
+
+
+def test_leiste_kommt_erst_nach_der_app(tmp_path):
+    """GNOME lädt die AppIndicator-Erweiterung erst nach den Autostart-Programmen"""
+    _, out, err = finish(start(tmp_path, LATE.replace("{delay}", "1.5"), ("--demo", "--tray")))
+    assert out.split("\n")[:2] == ["Tray True", "Fenster False"], err
+
+
+def test_ohne_leiste_kommt_das_fenster(tmp_path):
+    _, out, err = finish(start(tmp_path, LATE.replace("{delay}", "99"), ("--demo", "--tray")))
+    assert "Fenster True" in out, err
+
+
 def test_warnung_nur_einmal_je_entladung(tray):
     """auch mit einem Icon für alle und nach dem Schlafen"""
     tray.backend.app["tray"]["per_device"] = False

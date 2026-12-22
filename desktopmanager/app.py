@@ -18,6 +18,7 @@ from . import APP_ID, APP_NAME, __version__
 from .core.config import Config, History
 from .core.manager import Manager
 
+TRAY_PATIENCE = 20_000  # so lange darf die Leiste nach der Anmeldung auf sich warten lassen (Millisekunden)
 RESTART = 77  # Rückgabewert, nach dem die App neu startet
 PACKAGE = Path(__file__).resolve().parent
 
@@ -117,7 +118,7 @@ def main() -> int:
         return 1
     from .backend import Backend
     from .core import update
-    from .tray import Tray
+    from .tray import Tray, available
     from .updates import Updates
 
     applications = QtCore.QStandardPaths.StandardLocation.ApplicationsLocation
@@ -177,10 +178,26 @@ def main() -> int:
     if not engine.rootObjects():
         return 1
     window = engine.rootObjects()[0]
-    tray = Tray(backend, icon)
+    tray: Tray | None = None
 
     def has_tray() -> bool:
-        return QtWidgets.QSystemTrayIcon.isSystemTrayAvailable()
+        """Bei der Anmeldung kommt die Leiste oft erst nach der App, bei GNOME mit der Erweiterung sogar immer."""
+        nonlocal tray
+        ready = available()
+        if ready and tray is None:
+            tray = Tray(backend, icon)
+        return ready
+
+    def inform(text: str, failed: bool) -> None:
+        if tray and not window.isVisible():
+            tray.notify(text, failed)
+
+    def leave() -> None:
+        if updates.flashing:
+            QtCore.QTimer.singleShot(0, show)
+            updates.toast.emit("Das Firmware-Update läuft noch. Beende die App danach.", True)
+        else:
+            app.quit()
 
     def show(device_id: str = "") -> None:
         if device_id:
@@ -201,12 +218,26 @@ def main() -> int:
 
     server.newConnection.connect(incoming)
     backend.openRequested.connect(show)
-    backend.quitRequested.connect(app.quit)
+    backend.quitRequested.connect(leave)
+    updates.toast.connect(inform)
     updates.restartRequested.connect(lambda: app.exit(RESTART))
     # Ohne Tray gäbe es nach dem Schließen keinen Weg zurück ins Fenster, dann endet die App damit.
     app.setQuitOnLastWindowClosed(False)
-    window.visibleChanged.connect(lambda: None if window.isVisible() or has_tray() else app.quit())
-    if not options.tray or not has_tray():
+    window.visibleChanged.connect(lambda: None if window.isVisible() or has_tray() else leave())
+    has_tray()
+    waiter = QtCore.QTimer()
+    waiter.timeout.connect(lambda: waiter.stop() if has_tray() else None)
+
+    def give_up() -> None:
+        if not has_tray():
+            waiter.start(10_000)
+            if options.tray:
+                show()
+
+    if not tray:
+        waiter.start(1000)
+        QtCore.QTimer.singleShot(TRAY_PATIENCE, give_up)
+    if not options.tray:
         show()
 
     signal.signal(signal.SIGINT, lambda *_: app.quit())
@@ -216,13 +247,13 @@ def main() -> int:
     ticker.start(500)
 
     if sys.stdout.isatty():
-        print(f"{APP_NAME} läuft{' im Tray' if options.tray and has_tray() else ''}. Beenden mit Strg+C.")
+        print(f"{APP_NAME} läuft{' im Tray' if options.tray and tray else ''}. Beenden mit Strg+C.")
     backend.manager.start()
     code = app.exec()
     server.close()  # wer jetzt neu startet, soll warten statt sich an eine App zu wenden, die gerade endet
     backend.manager.changed = lambda devices: None
     backend.manager.message = lambda *_: None
-    for item in tray.icons.values():
+    for item in tray.icons.values() if tray else ():
         item.hide()
     backend.manager.stop()
     del engine
