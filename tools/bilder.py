@@ -21,10 +21,12 @@ from desktopmanager.qt import QtCore, QtGui, QtQuick, QtWidgets
 
 MOUSE, KEYBOARD, MASTER = "rapoo-vt0-pro-4k-b", "logitech-g915", "logitech-b034"
 HEADSET, RAZER = "logitech-0ab5", "razer-basilisk-v3-pro"
+APEX = "steelseries-apex-pro"
 SAIGGI, STEELSERIES = "saiggi-tm-025", "steelseries-aerox-3-wireless"
 PAGES = {
     "uebersicht": ("Overview", ""), "leistung": ("MousePower", MOUSE), "tasten": ("MouseButtons", MOUSE),
     "sensor": ("MouseSensor", MOUSE), "vorlagen": ("MousePresets", MOUSE), "licht": ("KeyLight", KEYBOARD),
+    "lichtstudio": ("Studio", ""), "display": ("Screen", APEX),
     "gtasten": ("KeyMacros", KEYBOARD), "spielmodus": ("KeyGame", KEYBOARD), "verbindung": ("KeyLink", KEYBOARD),
     "logitech": ("Controls", MASTER), "headset": ("Controls", HEADSET), "razer": ("Controls", RAZER),
     "asus": ("Controls", "asus-rog-keris-wireless-aimpoint"), "mmx": ("Controls", "audio-beyerdynamic-mmx-150-wireless"),

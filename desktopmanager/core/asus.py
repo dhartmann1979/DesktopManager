@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from functools import cache
 from importlib import resources
 
+from . import studio
 from .controls import Control
 from .hidpp import Battery
 from .panel import Asleep, Panel
@@ -392,12 +393,13 @@ class AsusMouse(Panel):
         self.ask(0x50, 0x03)
         self.lights.update(new)
 
-    def leds(self) -> list | None:
+    def leds(self) -> dict | None:
         if STATIC not in (self.model.modes if self.model.zones else ()):
             return None
-        return [[zone, 0.5, {0: 3, 1: 0.5, 2: 4}[zone]] for zone in self.model.zones]
+        spots = {0: 6.2, 1: 2.4, 2: 8.2}  # Logo, Mausrad, Unterseite
+        return {**studio.around("mouse", list(self.model.zones), 10), "list": [[zone, 3.1, spots[zone]] for zone in self.model.zones]}
 
-    def draw(self, colors: dict | None) -> None:
+    def frame(self, colors: dict | None) -> None:
         """Bild für das Lichtstudio, ohne es zu speichern. ``None`` stellt das eigene Licht wieder her."""
         if colors is None:
             self._show(self.lights)

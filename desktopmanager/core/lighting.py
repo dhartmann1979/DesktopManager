@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from .hidpp import LED_EFFECTS, PER_KEY, RGB_EFFECTS, HidppDevice, HidppError
 from .keys import LOGO_ZONE, key_zones
 
+EXTRA = 1000  # ab hier Nummern für LEDs, zu denen keine Taste gehört
+
 ZONE_PRIMARY = 1
 ZONE_LOGO = 2
 
@@ -75,7 +77,9 @@ class Lighting:
         self.modern = RGB_EFFECTS in device.features
         self.zones: list[Zone] = []
         self.key_zones: set[int] | None = None  # None: das Gerät verrät seine Tasten nicht
+        self.single: set[int] = set()  # alle LEDs, die sich einzeln färben lassen
         self.controlled = False
+        self.shown: dict[int, tuple[int, int, int]] = {}  # zuletzt vom Lichtstudio gemalt
 
     def discover(self) -> None:
         device = self.device
@@ -107,6 +111,7 @@ class Lighting:
                 found |= {part * 112 + i * 8 + bit for i, byte in enumerate(bitmap[:14]) for bit in range(8) if byte >> bit & 1}
         except HidppError:
             return
+        self.single = {zone for zone in found if 0 < zone < 256}
         if len(found) > 20:  # sonst passt die Antwort nicht zu einer Tastatur
             self.key_zones = found
             self.tkl = self.tkl or not found & set(range(80, 97))
@@ -195,3 +200,54 @@ class Lighting:
             for start in range(0, len(members), 13):
                 self.device.call(PER_KEY, 6, color + bytes(members[start : start + 13]))
         self.device.call(PER_KEY, 7, b"\0")
+
+    # ---- Bilder aus dem Lichtstudio ----
+
+    def start_frames(self) -> None:
+        """Hält die eingebauten Effekte an, damit die einzelnen Farben zu sehen sind."""
+        self.shown = {}
+        if PER_KEY not in self.device.features:
+            return
+        for zone in self.zones:
+            if 0x00 in zone.effects or 0x01 in zone.effects:
+                self._effect(zone, "off", "#000000", DEFAULTS)
+
+    def frame(self, colors: dict[int, tuple[int, int, int]]) -> None:
+        """Schickt nur, was sich sichtbar geändert hat. Bricht die Verbindung ab, gilt nichts als gemalt."""
+        shown = self.shown
+        changed = {led: color for led, color in colors.items() if _differs(color, shown.get(led))}
+        if not changed:
+            return
+        self.shown = {}
+        if PER_KEY in self.device.features:
+            self._send_keys({led - EXTRA if led >= EXTRA else led: color for led, color in changed.items()})
+        else:
+            for zone in self.zones:
+                if color := changed.get(EXTRA + zone.index):
+                    self._volatile(zone, color)
+        self.shown = {**shown, **changed}
+
+    def _send_keys(self, colors: dict[int, tuple[int, int, int]]) -> None:
+        same: dict[tuple[int, int, int], list[int]] = {}
+        for zone, color in colors.items():
+            same.setdefault(color, []).append(zone)
+        rest = b""
+        for color, zones in same.items():
+            if len(zones) < 4:
+                rest += b"".join(bytes([zone, *color]) for zone in zones)
+                continue
+            for start in range(0, len(zones), 13):
+                self.device.call(PER_KEY, 6, bytes(color) + bytes(zones[start : start + 13]))
+        for start in range(0, len(rest), 16):
+            self.device.call(PER_KEY, 1, rest[start : start + 16])
+        self.device.call(PER_KEY, 7, b"\0")
+
+    def _volatile(self, zone: Zone, color: tuple[int, int, int]) -> None:
+        """Feste Farbe für eine Zone, ohne sie im Gerät zu speichern"""
+        if 0x01 in zone.effects:
+            message = bytes([zone.index, zone.effects[0x01], *color]).ljust(12, b"\0") + b"\0"
+            self.device.call(RGB_EFFECTS if self.modern else LED_EFFECTS, 1 if self.modern else 3, message)
+
+
+def _differs(new: tuple[int, int, int], old: tuple[int, int, int] | None) -> bool:
+    return old is None or (new != old and (new == (0, 0, 0) or max(abs(a - b) for a, b in zip(new, old, strict=True)) > 3))

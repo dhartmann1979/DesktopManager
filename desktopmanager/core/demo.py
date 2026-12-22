@@ -8,7 +8,7 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 
-from . import asus, audio, hidpp, razer, saiggi, steelseries
+from . import apex, asus, audio, hidpp, razer, saiggi, steelseries
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, Collection, HidError, HidNode
 from .keys import key_zones
 
@@ -157,6 +157,7 @@ class G915Sim(SimPort):
         self.disabled: set[int] = set()
         self.zones: dict[int, bytes] = {}
         self.keys: dict[int, bytes] = {}
+        self.frames = 0  # abgeschlossene Bilder
         self.controlled = False
         self.calls: list[tuple[int, int, bytes]] = []
         self.foreign: list[bytes] = []  # Meldungen, die vor der nächsten Antwort kommen
@@ -240,7 +241,13 @@ class G915Sim(SimPort):
                     if zone:
                         self.keys[zone] = bytes(args[:3])
                 return b""
+            case hidpp.PER_KEY, 1:
+                for start in range(0, 16, 4):
+                    if args[start]:
+                        self.keys[args[start]] = bytes(args[start + 1 : start + 4])
+                return b""
             case hidpp.PER_KEY, 7:
+                self.frames += 1
                 return b""
             case hidpp.ONBOARD, 1:
                 self.host_mode = args[0] == 2
@@ -637,6 +644,56 @@ class SteelSeriesSim(SimPort):
     set_feature = write
 
 
+class ApexSim(SimPort):
+    """Eine Apex-Tastatur mit OLED: merkt sich das letzte Bild für Tasten und Display."""
+
+    def __init__(self, pid: int = 0x1610, *, firmware: bytes = b"1.11.2"):
+        super().__init__()
+        self.pid, self.firmware = pid, firmware
+        self.model = apex.MODELS[pid]
+        self.keys: dict[int, bytes] = {}
+        self.screen = b""
+        self.brightness, self.own = 7, True
+        self.commands: list[int] = []
+
+    def write(self, data: bytes) -> None:
+        assert len(data) == 65 and data[0] == 0
+        self.commands.append(data[1])
+        if data[1] == apex.FIRMWARE:
+            self.inbox.append(bytes([apex.FIRMWARE, 0]) + self.firmware.ljust(62, b"\0"))
+        elif data[1] == apex.GET_BRIGHTNESS:
+            self.inbox.append(bytes([data[1], 0, self.brightness]).ljust(64, b"\0"))
+        elif data[1] == apex.SET_BRIGHTNESS:
+            self.brightness = data[2]
+        elif data[1] in (0x3B, 0x41):
+            self.own = True
+
+    def set_feature(self, data: bytes) -> None:
+        assert data[0] == 0
+        self.commands.append(data[1])
+        if data[1] == 0x4B:
+            return
+        if data[1] == apex.SCREEN and self.model.screen:
+            assert len(data) == 643
+            self.screen = bytes(data[2:642])
+            return
+        assert len(data) == self.model.size + 1
+        self.own = False
+        self.keys = {data[3 + 4 * i]: bytes(data[4 + 4 * i : 7 + 4 * i]) for i in range(data[2])}
+
+
+class LcdSim(SimPort):
+    """G13, G15 oder G510: nur das Display"""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.screen = b""
+
+    def write(self, data: bytes) -> None:
+        assert len(data) == 992 and data[0] == 3
+        self.screen = bytes(data[32:])
+
+
 @dataclass(frozen=True)
 class SimNode(HidNode):
     port: SimPort | None = field(default=None, repr=False, compare=False)
@@ -691,6 +748,16 @@ def beyer_node(port: BeyerSim, path: str = "/dev/demo9") -> SimNode:
 def steelseries_node(port: SteelSeriesSim, path: str = "/dev/demo8") -> SimNode:
     return SimNode(path, 3, steelseries.VID, port.pid, port.profile["name"], f"{path}/input{port.profile['endpoint']}",
                    collections=(Collection(0xFFC0, 1),), port=port)
+
+
+def apex_node(port: ApexSim, path: str = "/dev/demo10") -> SimNode:
+    return SimNode(path, 3, steelseries.VID, port.pid, f"SteelSeries {port.model.name}", f"{path}/input{port.model.interface}",
+                   collections=(Collection(apex.PAGE, 1, features=frozenset({0})),), port=port)
+
+
+def lcd_node(port: LcdSim, pid: int = 0xC22D, path: str = "/dev/demo11") -> SimNode:
+    return SimNode(path, 3, VID_LOGITECH, pid, "G510 Gaming Keyboard", f"{path}/input1",
+                   collections=(Collection(0xFF00, 0, outputs=frozenset({3})),), port=port)
 
 
 def _sound(name: str, card: str, bus: str, **properties) -> dict:
@@ -790,6 +857,7 @@ def demo_nodes() -> list[SimNode]:
         rapoo_node(RapooSim()), *g915_nodes(G915Sim()), hidpp_node(mx_master(), hidpp.BOLT, "/dev/demo3", "Logitech USB Receiver"),
         hidpp_node(headset(), 0x0AB5, "/dev/demo4", "G733 Gaming Headset"), razer_node(RazerSim()),
         rapoo_node(office, 0x1870, "/dev/demo6"), saiggi_node(Tm025Sim()), steelseries_node(SteelSeriesSim()),
+        apex_node(ApexSim()),
         asus_node(AsusSim(asus.find(0x1A68))),
     ]
 
