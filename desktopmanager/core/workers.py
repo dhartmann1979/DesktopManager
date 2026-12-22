@@ -310,9 +310,9 @@ class RazerWorker(Worker):
         if self.ready and now >= self.next_look and self.watched(self.id):
             self.next_look = now + WATCH_INTERVAL
             self._look()
-        if now < self.next_check or self.failures >= 3:
+        if now < self.next_check:
             return
-        self.next_check = now + (self.INTERVAL if self.ready else 15)
+        self.next_check = now + (self.INTERVAL if self.ready or self.failures >= 2 else 15)
         try:
             self._poll() if self.ready else self._load()
         except razer.Asleep:
@@ -370,7 +370,7 @@ class RazerWorker(Worker):
         settings["lighting"] = self._light()
         self.ready, self.failures = True, 0
         self.publish(
-            self.id, online=True, configurable=model.configurable, settings=settings, caps=caps,
+            self.id, online=True, configurable=model.configurable, settings=settings, caps=caps, error="",
             firmware=self.devices[self.id]["firmware"] or device.firmware(),
             battery=battery_state(battery) if battery else None,
         )
@@ -387,10 +387,11 @@ class RazerWorker(Worker):
             raise razer.Asleep()
         device, settings = self.device, self.devices[self.id]["settings"]
         if key == "lighting":
+            light = {**LIGHT_DEFAULTS, **value}
+            if light["source"] == "app":
+                device.show(light)
             self.manager.config.device(self.id)["lighting"] = value
-            if self._light()["source"] == "app":
-                device.show(self._light())
-            settings["lighting"] = self._light()
+            settings["lighting"] = light
             self.manager.save()
         elif key == "brightness" and self.model.bright:
             device.set_brightness(max(0, min(255, int(value))))

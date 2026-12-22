@@ -1,5 +1,7 @@
 """Razer, SteelSeries, Saiggi und beyerdynamic: Fehler, die beim Durchsehen gegen die Quellen auffielen."""
 
+import time
+
 import pytest
 from test_devices import start, wait  # noqa: F401
 
@@ -122,3 +124,39 @@ def test_razer_verbindung():
     links = {pid: model.link for pid, model in razer.catalog().items()}
     assert {links[pid] for pid in (0x0083, 0x009C, 0x00B8, 0x00B9, 0x006F, 0x0072)} == {"radio"}
     assert links[0x0070] == links[0x0073] == "cable"
+
+
+# ---- Razer im laufenden Betrieb ----
+
+BASILISK = "razer-basilisk-v3-pro"
+
+
+def test_razer_licht_bleibt_nach_fehlschlag(start):  # noqa: F811
+    port = demo.RazerSim(0x00AB)
+    manager, state, ready, send = start(demo.razer_node(port))
+    ready(BASILISK)
+    assert send(BASILISK, "lighting", light("static", source="app"))["lighting"]["effect"] == "static"
+    port.asleep = True
+    assert isinstance(send(BASILISK, "lighting", light("spectrum", source="app")), str)
+    assert manager.config.device(BASILISK)["lighting"]["effect"] == "static"
+    assert state(BASILISK)["settings"]["lighting"]["effect"] == "static"
+
+
+def test_razer_faengt_sich_wieder(start, monkeypatch):  # noqa: F811
+    """Drei Fehler beim Start dürfen das Gerät nicht bis zum Neustecken lahmlegen."""
+    port = demo.RazerSim(0x00AB)
+    stages = port.memory.pop((0x04, 0x06))
+    manager, state, ready, _ = start(demo.razer_node(port))
+    wait(lambda: state(BASILISK))
+    worker = next(iter(manager.workers.values()))
+    monkeypatch.setattr(worker, "INTERVAL", 0.3)
+
+    def failed(count):
+        worker.next_check = 0
+        return worker.failures >= count
+
+    wait(lambda: failed(3))
+    assert wait(lambda: state(BASILISK)["error"])
+    port.memory[0x04, 0x06] = stages
+    worker.next_check = min(worker.next_check, time.monotonic() + 0.3)
+    assert ready(BASILISK)["error"] == ""
