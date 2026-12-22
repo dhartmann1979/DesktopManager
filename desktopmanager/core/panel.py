@@ -37,7 +37,9 @@ class Panel:
 
     def poll(self) -> dict:
         """Wartet kurz auf Meldungen und liefert, was sich geändert hat."""
-        self.port.read(0.1)
+        time.sleep(0.1)  # nicht auf Meldungen warten, eine bewegte Maus schickt Tausende je Sekunde
+        while self.port.read(0):
+            pass
         return {}
 
     def battery(self):

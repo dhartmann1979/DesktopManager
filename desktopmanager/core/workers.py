@@ -305,7 +305,10 @@ class RazerWorker(Worker):
         self.publish(self.id)
 
     def tick(self) -> None:
-        self.port.read(0.1)  # Meldungen verwerfen, dabei das Trennen bemerken
+        # Nicht auf Meldungen warten: Eine bewegte Maus schickt bis zu 8000 je Sekunde und hielte den Rechner auf Trab
+        self.stopping.wait(0.1)
+        while self.port.read(0):  # verwerfen, dabei das Trennen bemerken
+            pass
         now = time.monotonic()
         if self.ready and now >= self.next_look and self.watched(self.id):
             self.next_look = now + WATCH_INTERVAL

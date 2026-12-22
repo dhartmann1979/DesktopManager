@@ -160,3 +160,38 @@ def test_razer_faengt_sich_wieder(start, monkeypatch):  # noqa: F811
     port.memory[0x04, 0x06] = stages
     worker.next_check = min(worker.next_check, time.monotonic() + 0.3)
     assert ready(BASILISK)["error"] == ""
+
+
+def busy(port, monkeypatch):
+    """Eine Maus in Bewegung: 1000 Meldungen je Sekunde"""
+    began, seen = time.monotonic(), [0]
+
+    def read(timeout):
+        if (time.monotonic() - began) * 1000 <= seen[0]:
+            if not timeout:
+                return None
+            time.sleep(0.001)
+        seen[0] += 1
+        return bytes(8)
+
+    monkeypatch.setattr(port, "read", read)
+
+
+@pytest.mark.parametrize("node", [
+    lambda: demo.razer_node(demo.RazerSim(0x0084)),
+    lambda: demo.steelseries_node(demo.SteelSeriesSim(0x1702)),
+])
+def test_bewegen_kostet_keine_rechenzeit(start, monkeypatch, node):  # noqa: F811
+    node = node()
+    busy(node.port, monkeypatch)
+    manager, *_ = start(node)
+    worker = wait(lambda: next(iter(manager.workers.values()), None))
+    rounds, tick = [0], worker.tick
+
+    def counted():
+        rounds[0] += 1
+        tick()
+
+    worker.tick = counted
+    time.sleep(1)
+    assert 3 <= rounds[0] <= 20
