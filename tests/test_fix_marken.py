@@ -1,0 +1,41 @@
+"""Razer, SteelSeries, Saiggi und beyerdynamic: Fehler, die beim Durchsehen gegen die Quellen auffielen."""
+
+import pytest
+from test_devices import start, wait  # noqa: F401
+
+from desktopmanager.core import demo, razer, saiggi, steelseries
+
+
+def device(pid):
+    port = demo.RazerSim(pid)
+    return razer.RazerDevice(port, port.model, sleep=lambda s: None), port
+
+
+def frames(port):
+    """Kennung, Größe, Klasse und Befehl, Daten ohne Nullen am Ende"""
+    return [f"{r[1]:02x} {r[5]:02x} {r[6:8].hex()} {r[8:88].rstrip(bytes(1)).hex()}" for r in port.sent]
+
+
+def light(effect, **extra):
+    return {"effect": effect, "color": "#aabbcc", "logo": "#aabbcc", "speed": 70, "direction": 1, **extra}
+
+
+# ---- Razer: Befehle je Modell, verglichen mit dem Treiber von OpenRazer ----
+
+@pytest.mark.parametrize("pid, step, expected", [
+    (0x0241, lambda d: d.firmware(), "ff 02 0081 "),  # Tastaturen nennen ihre Firmware nur unter FF
+    (0x0290, lambda d: d.firmware(), "ff 02 0081 "),
+    (0x006F, lambda d: d.firmware(), "3f 02 0081 "),
+    (0x0086, lambda d: d._rate().read(), "ff 01 0085 "),
+    (0x0086, lambda d: d._rate().write(500), "1f 01 0005 02"),
+    (0x0044, lambda d: d._rate().read(), "ff 01 0085 "),
+    (0x002F, lambda d: d.dpi(), "ff 07 0485 01"),
+    (0x0099, lambda d: d.dpi(), "1f 07 0485 "),
+    (0x0244, lambda d: d.show(light("breathe")), "3f 09 0f02 010502010001aabbcc"),
+    (0x00A4, lambda d: d.show(light("wave")), "ff 06 0f02 0100040128"),
+    (0x00B4, lambda d: next(c for c in d.controls() if c.key == "low_battery").write(15), "ff 01 0701 26"),
+])
+def test_razer_kennung(pid, step, expected):
+    subject, port = device(pid)
+    step(subject)
+    assert frames(port) == [expected]

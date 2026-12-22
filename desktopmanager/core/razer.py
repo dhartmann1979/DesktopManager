@@ -44,13 +44,16 @@ class Model:
     index: int = 0
     wait_us: int = 0
     battery: int = 0  # Zahlen sind Transaktionsnummern, 0 heißt: Funktion fehlt
+    fw: int = 0  # 0: wie die übrigen Befehle
     idle: int = 0
     low: int = 0
+    low_write: int = 0  # 0: wie beim Lesen
     dpi: int = 0
     dpi_byte: int = 0
+    dpi_store: int = 0  # Speicherplatz beim Lesen
     stages: int = 0
     dpi_max: int = 0
-    rate: tuple = ()
+    rate: tuple = ()  # Protokoll, Nummer, zweite Nummer, abweichende Nummer beim Lesen
     rates: tuple = ()
     zones: tuple = field(default=(), repr=False)
     bright: tuple = field(default=(), repr=False)
@@ -120,7 +123,7 @@ class RazerDevice:
     # ---- Allgemeines ----
 
     def firmware(self) -> str:
-        transaction = self.model.battery or self.model.dpi or next(
+        transaction = self.model.fw or self.model.battery or self.model.dpi or next(
             (t for zone in self.model.zones for t in zone["effects"].values()), 0xFF)
         data = self.ask(transaction, 0x00, 0x81, 2)
         return f"{data[0]}.{data[1]}"
@@ -140,7 +143,7 @@ class RazerDevice:
     def dpi(self) -> int:
         if self.model.dpi_byte:
             return round(self.ask(self.model.dpi_byte, 0x04, 0x81, 3)[0] * 6750 / 255 / 50) * 50
-        data = self.ask(self.model.dpi, 0x04, 0x85, 7, b"\0")
+        data = self.ask(self.model.dpi, 0x04, 0x85, 7, bytes([self.model.dpi_store]))
         return int.from_bytes(data[1:3], "big")
 
     def set_dpi(self, value: int) -> None:
@@ -264,16 +267,18 @@ class RazerDevice:
             found.append(Control(
                 "low_battery", "range", "Energie", "Akkuwarnung am Gerät",
                 lambda: round(self.ask(model.low, 0x07, 0x81, 1)[0] * 100 / 255),
-                lambda v: self.ask(model.low, 0x07, 0x01, 1, bytes([max(0x0C, min(0x3F, round(v * 2.55)))])),
+                lambda v: self.ask(model.low_write or model.low, 0x07, 0x01, 1,
+                                   bytes([max(0x0C, min(0x3F, round(v * 2.55)))])),
                 min=5, max=25, step=5, unit="%"))
         return found
 
     def _rate(self) -> Control:
-        protocol, transaction, second = self.model.rate
+        protocol, transaction, second, *other = self.model.rate
+        asking = other[0] if other else transaction
         codes = RATES_1 if protocol == 1 else RATES_2
 
         def read() -> int:
-            code = self.ask(transaction, 0, 0x85, 1)[0] if protocol == 1 else self.ask(transaction, 0, 0xC0, 1)[1]
+            code = self.ask(asking, 0, 0x85, 1)[0] if protocol == 1 else self.ask(asking, 0, 0xC0, 1)[1]
             return next((hz for hz, c in codes.items() if c == code), 0)
 
         def write(value: int) -> None:
