@@ -45,6 +45,22 @@ def answers(rig, device_id, key):
     return [m[2] for m in rig.messages if m[:2] == (device_id, key)]
 
 
+# ---- Aufträge und getrennte Geräte ----
+
+def test_auftraege_beim_ausstecken_werden_abgemeldet(rig):
+    """Sonst zeigt die Oberfläche den nie übernommenen Wert für immer an."""
+    rig.ready(MOUSE)
+    rig.nodes = rig.nodes[1:]
+    rig.mouse.gone = True
+    worker = next(w for w, s in rig.manager.states.items() if MOUSE in s)
+    worker.submit(MOUSE, "sleep", 25)
+    worker.submit(MOUSE, "lift", 3)
+    wait(lambda: not worker.is_alive())
+    worker.submit(MOUSE, "angle", 5)  # der Auftrag war schon unterwegs, als der Thread endete
+    for key in ("sleep", "lift", "angle"):
+        assert answers(rig, MOUSE, key) == ["Das Gerät ist nicht verbunden."]
+
+
 # ---- Oberfläche, Start und Ende ----
 
 def test_dpi_einer_logitech_maus_in_der_oberflaeche():

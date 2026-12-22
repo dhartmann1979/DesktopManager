@@ -60,15 +60,34 @@ class Worker(threading.Thread):
         self.jobs: queue.Queue = queue.Queue()
         self.devices: dict[str, dict] = {}
         self.stopping = threading.Event()
+        self.ended = threading.Event()
         self.port = None
 
     def submit(self, device_id: str, key: str, value) -> None:
         self.jobs.put((device_id, key, value))
+        if self.ended.is_set():
+            self._reject_jobs()
 
     def stop(self) -> None:
         self.stopping.set()
 
     def run(self) -> None:
+        try:
+            self._serve()
+        finally:
+            self.ended.set()
+            self._reject_jobs()
+
+    def _reject_jobs(self) -> None:
+        """Meldet ab, was niemand mehr ausführt. Sonst zeigt die Oberfläche weiter den Wert, der nie ankam."""
+        while True:
+            try:
+                device_id, key, _ = self.jobs.get_nowait()
+            except queue.Empty:
+                return
+            self.manager.report(device_id, key, "Das Gerät ist nicht verbunden.")
+
+    def _serve(self) -> None:
         try:
             self.port = self.node.open()
         except NoAccess:
@@ -106,6 +125,10 @@ class Worker(threading.Thread):
                 log.info("%s %s: %s", device_id, key, error)
                 self.manager.report(device_id, key, str(error))
                 self.publish(device_id)  # Oberfläche zeigt wieder den echten Wert
+            except Exception:
+                for job in jobs[place:]:
+                    self.jobs.put(job)
+                raise
 
     def publish(self, device_id: str, **changes) -> None:
         state = self.devices[device_id]
