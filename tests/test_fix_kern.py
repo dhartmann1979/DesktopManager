@@ -181,6 +181,19 @@ def test_abgezogenes_geraet_bleibt_nicht_als_systemakku_stehen(monkeypatch):
         rig.manager.stop()
 
 
+def test_nach_dem_ruhezustand_gelten_die_einstellungen_wieder(rig, monkeypatch):
+    """Am Kabel meldet sich die Tastatur nach dem Aufwachen nicht neu, hat aber Licht und G-Tasten vergessen."""
+    rig.ready(KEYBOARD)
+    rig.send(KEYBOARD, "lighting", {"source": "app", "effect": "static", "color": "#00ff00"})
+    rig.send(KEYBOARD, "g_keys", {"enabled": True, "layer": 0, "map": {}})
+    rig.keyboard.host_mode = rig.keyboard.controlled = rig.keyboard.diverted = False
+    rig.keyboard.zones.clear()
+    clock = time.clock_gettime
+    monkeypatch.setattr(time, "clock_gettime", lambda which: clock(which) + (3600 if which == time.CLOCK_BOOTTIME else 0))
+    rig.manager.rescan()
+    wait(lambda: rig.keyboard.diverted and rig.keyboard.host_mode and rig.keyboard.zones.get(0, b"")[:4] == b"\x01\x00\xff\x00")
+
+
 def test_firmware_update_beginnt_waehrend_ein_geraet_dazukommt(rig, monkeypatch):
     """Der frisch gefundene Knoten darf dem Update nicht mehr dazwischenfunken."""
     rig.ready(KEYBOARD)

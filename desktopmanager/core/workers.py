@@ -151,6 +151,9 @@ class Worker(threading.Thread):
     def outdated(self) -> None:
         """Das Gerät wurde über seine andere Verbindung umgestellt."""
 
+    def resumed(self) -> None:
+        """Der Rechner war im Ruhezustand und das Gerät dabei vielleicht ohne Strom."""
+
     def watched(self, device_id: str, *, overview: bool = True) -> bool:
         return self.manager.watched == device_id or (overview and self.manager.watched == "*")
 
@@ -506,6 +509,10 @@ class LogitechWorker(Worker):
             self.devices["receiver"] = self.state(
                 f"logitech-{self.node.pid:04x}", vendor="logitech", kind="other", link="radio", name="Logitech-Empfänger")
             self.publish("receiver", access=False)
+
+    def resumed(self) -> None:
+        for unit in list(self.units.values()):
+            unit.ready, unit.next_check = False, 0
 
     def start_device(self) -> None:
         self.channel = hidpp.Channel(self.port)

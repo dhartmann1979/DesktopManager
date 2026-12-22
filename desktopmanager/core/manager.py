@@ -53,6 +53,7 @@ class Manager:
         self._stopping = False
         self._held = 0  # Hersteller, dessen Geräte gerade ein Firmware-Update bekommen
         self._next_system = 0.0
+        self._slept = _slept()
         self._found: set[tuple] = set()  # Knoten der letzten Suche
         self._thread = threading.Thread(target=self._run, name="geräte", daemon=True)
 
@@ -96,6 +97,14 @@ class Manager:
             children = [n.key for n in nodes if n.behind_receiver and n.phys.startswith(node.phys + ":")]
             current[(node.key, *children)] = node
         old = []
+        slept = _slept()
+        if slept > self._slept + 1:
+            with self._lock:
+                awake = list(self.workers.values())
+            for worker in awake:
+                worker.resumed()
+            self._next_system = 0
+        self._slept = slept
         if set(current) != self._found:
             self._found, self._next_system = set(current), 0  # sonst bliebe ein abgezogenes Gerät als Systemakku stehen
         with self._lock:
@@ -281,6 +290,11 @@ class Manager:
     def delete_preset(self, device_id: str, name: str) -> None:
         self.config.data["presets"].get(device_id, {}).pop(name, None)
         self.save()
+
+
+def _slept() -> float:
+    """Wie lange der Rechner seit dem Start im Ruhezustand war (Sekunden)"""
+    return time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic()
 
 
 def _plugged() -> list[str]:
