@@ -262,7 +262,7 @@ PageArea {
                 onMoved: (device, x, y) => {
                     const places = page.copy(page.setup.places)
                     places[device] = [x, y]
-                    page.set({ places: places })
+                    Theme.live ? studio.tryOut(JSON.stringify({ places: places })) : page.set({ places: places })
                 }
             }
             Txt {

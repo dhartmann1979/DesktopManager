@@ -217,12 +217,24 @@ Item {
         radius: 4
     }
 
+    // Striche und Verschieben wirken schon beim Ziehen, gespeichert wird beim Loslassen
+    Timer {
+        id: pace
+        interval: 50
+        onTriggered: {
+            if (!area.pressed) return
+            Theme.live = true
+            area.report()
+            Theme.live = false
+        }
+    }
     MouseArea {
         id: area
         anchors.fill: parent
         preventStealing: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: root.tool === "move" ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : root.tool === "paint" ? Qt.PointingHandCursor : Qt.CrossCursor
+        property bool erasing: false
         property real startX: 0
         property real startY: 0
         function across(mouse) { return [(mouse.x - root.shiftX) / root.unit, (mouse.y - root.shiftY) / root.unit] }
@@ -232,6 +244,15 @@ Item {
                 const p = root.places[d.id], s = d.caps.leds.size
                 return at[0] >= p[0] - 0.4 && at[0] < p[0] + s[0] + 0.4 && at[1] >= p[1] - 0.4 && at[1] < p[1] + s[1] + 1
             })
+        }
+        function report() {
+            if (root.tool === "paint") {
+                const found = {}
+                Object.values(root.stroke).forEach(s => (found[s.device] = found[s.device] || []).push(s.led))
+                if (Object.keys(found).length) root.painted(found, erasing)
+            } else if (root.tool === "move" && root.drag && (root.drag.x !== root.drag.fromX || root.drag.y !== root.drag.fromY)) {
+                root.moved(root.drag.device, root.drag.x, root.drag.y)
+            }
         }
         function brush(mouse) {
             const spot = spotAt(across(mouse))
@@ -249,6 +270,7 @@ Item {
         }
         onPressed: mouse => {
             startX = mouse.x; startY = mouse.y
+            erasing = mouse.button === Qt.RightButton
             if (root.tool === "paint") brush(mouse)
             else if (root.tool === "area") stretch(mouse)
             else {
@@ -258,6 +280,7 @@ Item {
         }
         onPositionChanged: mouse => {
             if (!pressed) return
+            if (root.tool !== "area" && !pace.running) pace.start()
             if (root.tool === "paint") brush(mouse)
             else if (root.tool === "area") stretch(mouse)
             else if (root.drag)
@@ -266,10 +289,9 @@ Item {
         onReleased: mouse => {
             const found = {}
             if (root.tool === "paint") {
-                Object.values(root.stroke).forEach(s => (found[s.device] = found[s.device] || []).push(s.led))
+                report()
                 root.stroke = ({})
                 root.strokeCount = 0
-                if (Object.keys(found).length) root.painted(found, mouse.button === Qt.RightButton)
             } else if (root.tool === "area") {
                 const click = band.width < 4 && band.height < 4
                 const a = across({ x: band.x, y: band.y }), b = across({ x: band.x + band.width, y: band.y + band.height })
@@ -277,9 +299,8 @@ Item {
                 hit.forEach(s => (found[s.device] = found[s.device] || []).push(s.led))
                 if (hit.length) root.chosen(found, !!(mouse.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)))
             } else if (root.drag) {
-                const drag = root.drag
+                report()
                 root.drag = null
-                if (drag.x !== drag.fromX || drag.y !== drag.fromY) root.moved(drag.device, drag.x, drag.y)
             }
         }
         onCanceled: { root.stroke = ({}); root.strokeCount = 0; root.drag = null }

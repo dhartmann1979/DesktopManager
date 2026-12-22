@@ -228,7 +228,10 @@ def test_malen_und_radieren(studio):
     assert [e["effect"] for e in studio.layers] == ["static", "wave", "paint"] and studio.page.property("chosen") == 2
     studio.drag([studio.led(APEX, led) for led in (A, S, D)])
     assert studio.layers[2]["keys"] == {APEX: {str(led): "#ff453a" for led in (A, S, D)}}
-    studio.drag([studio.led(APEX, S)] * 2, RIGHT)
+    studio.drag([studio.led(APEX, S), studio.led(APEX, S) + QtCore.QPoint(1, 0)], RIGHT, release=False)
+    studio.spin(lambda: set(studio.layers[2]["keys"][APEX]) == {str(A), str(D)})  # wirkt schon vor dem Loslassen
+    QTest.mouseRelease(studio.window, RIGHT, PLAIN, studio.led(APEX, S))
+    studio.spin()
     assert set(studio.layers[2]["keys"][APEX]) == {str(A), str(D)}
     studio.pill("Rückgängig")
     assert set(studio.layers[2]["keys"][APEX]) == {str(A), str(S), str(D)}

@@ -47,12 +47,16 @@ class StudioBridge(QtCore.QObject):
             "layer": core.LAYER, "templates": core.scenes(),
         })
 
+    def _read(self, text: str) -> dict:
+        values = json.loads(text)
+        if values.get("places"):  # die Seite kennt nur die Plätze verbundener Geräte
+            values["places"] = {**self.studio.config["places"], **values["places"]}
+        return values
+
     @Slot(str)
     def set(self, values: str) -> None:
         """Übernimmt Änderungen und merkt sich den Stand davor."""
-        values = json.loads(values)
-        if values.get("places"):  # die Seite kennt nur die Plätze verbundener Geräte
-            values["places"] = {**self.studio.config["places"], **values["places"]}
+        values = self._read(values)
         back = [d for d in self.studio.config["skip"] if d not in values["skip"]] if "skip" in values else []
         self.studio.change(values)
         for device_id in back:
@@ -66,7 +70,7 @@ class StudioBridge(QtCore.QObject):
     @Slot(str)
     def tryOut(self, values: str) -> None:
         """Zeigt einen Wert schon während des Ziehens, ohne ihn zu speichern."""
-        self.studio.change(json.loads(values), save=False)
+        self.studio.change(self._read(values), save=False)
 
     @Slot()
     def undo(self) -> None:
