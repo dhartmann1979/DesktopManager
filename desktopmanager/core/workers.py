@@ -17,6 +17,13 @@ from .lighting import Lighting
 log = logging.getLogger(__name__)
 
 BATTERY_INTERVAL = 60
+# Änderungen am Gerät: Viele melden sie selbst. Der Rest wird nur abgefragt, solange man das Gerät in der App sieht.
+WATCH_INTERVAL = 3
+SETTING_EVENTS = {
+    hidpp.BRIGHTNESS: (0, 1), hidpp.REPORT_RATE: (0,), hidpp.RATE_EXTENDED: (0,), hidpp.ONBOARD: (0, 1), hidpp.DPI: (0,),
+    hidpp.DPI_EXTENDED: (0, 1), hidpp.HIRES_WHEEL: (1,), hidpp.FN_SWAP_NEW: (0,), hidpp.FN_SWAP_HOSTS: (0,),
+    hidpp.BACKLIGHT_2: (0,), hidpp.BACKLIGHT_3: (0,), hidpp.PLATFORM: (0,), hidpp.SIDETONE: (0,), hidpp.EQUALIZER: (0,),
+}
 LOGITECH_INTERVAL = 600  # seltener, damit die Geräte schlafen können; Änderungen melden sie selbst
 ERRORS = (rapoo.RapooError, hidpp.HidppError, hidpp.Unreachable, razer.RazerError, ValueError, KeyError)
 READ_ONLY = ("Für dieses Modell ist kein Einstellprotokoll bekannt. DesktopManager zeigt den Akkustand, sobald das Gerät ihn "
@@ -112,6 +119,9 @@ class Worker(threading.Thread):
     def handle(self, device_id: str, key: str, value) -> None: ...
     def finish(self) -> None: ...
 
+    def watched(self, device_id: str, *, overview: bool = True) -> bool:
+        return self.manager.watched == device_id or (overview and self.manager.watched == "*")
+
     def receiver_info(self) -> dict | None:
         """Der Funk-Empfänger, falls das Gerät an einem hängt"""
         state = next(iter(self.devices.values()), None)
@@ -138,6 +148,8 @@ class RapooWorker(Worker):
         self.mouse: rapoo.RapooMouse | None = None
         self.next_battery = 0.0
         self.next_read = 0.0
+        self.next_look = 0.0
+        self.performance = b""
         self.ready = False
         self.devices[self.id] = self.state(
             self.id, vendor="rapoo", kind=kind, name=f"Rapoo {model.name}",
@@ -174,9 +186,24 @@ class RapooWorker(Worker):
             self.next_battery = now + BATTERY_INTERVAL
             if not self.ready and not was_online:
                 self.next_read = 0
+            self._look(now)
         profile = self.devices[self.id]["settings"].get("profile")
         if status.changed or (status.profile is not None and profile not in (None, status.profile)):
             self.ready, self.next_read = False, now + 0.3
+
+    def _look(self, now: float) -> None:
+        """Sieht nach, ob an der Maus selbst etwas umgestellt wurde. Nur direkt nach einer Meldung, dann ist sie wach."""
+        if not self.ready or now < self.next_look or not self.watched(self.id):
+            return
+        self.next_look = now + WATCH_INTERVAL - 0.5
+        try:
+            now_there = self.mouse.performance()
+        except (rapoo.Asleep, rapoo.RapooError) as error:
+            log.debug("Nachsehen: %s", error)
+            return
+        if self.performance and now_there != self.performance:
+            self.ready, self.next_read = False, now
+        self.performance = now_there
 
     def _load(self, now: float) -> None:
         mouse = self.mouse
@@ -241,6 +268,7 @@ class RapooWorker(Worker):
         finally:
             settings = self.mouse.read_settings()
             self.devices[self.id]["settings"] = settings
+            self.performance = b""
         self.publish(self.id, online=True)
 
 
@@ -256,6 +284,7 @@ class RazerWorker(Worker):
         self.device: razer.RazerDevice | None = None
         self.controls: dict[str, controls.Control] = {}
         self.next_check = 0.0
+        self.next_look = 0.0
         self.ready = False
         self.failures = 0
         self.devices[self.id] = self.state(
@@ -272,6 +301,9 @@ class RazerWorker(Worker):
     def tick(self) -> None:
         self.port.read(0.1)  # Meldungen verwerfen, dabei das Trennen bemerken
         now = time.monotonic()
+        if self.ready and now >= self.next_look and self.watched(self.id):
+            self.next_look = now + WATCH_INTERVAL
+            self._look()
         if now < self.next_check or self.failures >= 3:
             return
         self.next_check = now + (self.INTERVAL if self.ready else 15)
@@ -286,6 +318,23 @@ class RazerWorker(Worker):
                 self.failures += 1
                 if self.failures >= 3:
                     self.publish(self.id, error=str(error))
+
+    def _look(self) -> None:
+        """Razer-Geräte melden Änderungen nicht auf diesem Weg, deshalb wird bei offenem Fenster nachgesehen."""
+        fresh = {}
+        try:
+            for key, control in self.controls.items():
+                fresh[key] = control.read()
+            if self.model.stages:
+                fresh |= self._stages()
+            if self.model.bright:
+                fresh["brightness"] = self.device.brightness()
+        except razer.RazerError:
+            return
+        settings = self.devices[self.id]["settings"]
+        if any(settings.get(key) != value for key, value in fresh.items()):
+            settings.update(fresh)
+            self.publish(self.id, online=True)
 
     def _poll(self) -> None:
         if battery := self.device.battery():
@@ -369,6 +418,7 @@ class Unit:
         self.ready = False
         self.next_check = 0.0
         self.pressed = 0
+        self.look_at: float | None = None  # dann die Einstellungen neu lesen
         self.dim_at: float | None = None
         self.dimmed = False
 
@@ -450,6 +500,11 @@ class LogitechWorker(Worker):
             if now >= unit.next_check:
                 unit.next_check = now + (LOGITECH_INTERVAL if unit.ready else 10)
                 self._guard(unit, self._check, unit)
+            if unit.look_at is None and self.watched(unit.id, overview=False):
+                unit.look_at = now + WATCH_INTERVAL
+            if unit.ready and unit.look_at and now >= unit.look_at:
+                unit.look_at = None
+                self._guard(unit, self._look_again, unit)
             if unit.dim_at and now >= unit.dim_at:
                 unit.dim_at, unit.dimmed = None, True
                 self._guard(unit, unit.lighting.dim)
@@ -520,6 +575,21 @@ class LogitechWorker(Worker):
             battery=self._battery(battery) if battery else None,
         )
         self._restore(unit)
+
+    def _look_again(self, unit: Unit) -> None:
+        """Übernimmt, was am Gerät selbst umgestellt wurde."""
+        device, state = unit.device, self.devices[unit.id]
+        caps, fresh = state["caps"], {}
+        if "brightness" in caps:
+            fresh["brightness"] = device.brightness()
+        if "rates" in caps:
+            fresh["rate"] = 1000 // max(1, device.report_rate())
+        if "onboard" in caps:
+            fresh["onboard"] = device.onboard_profile()
+        self._read_controls(unit, fresh)
+        if any(state["settings"].get(key) != value for key, value in fresh.items()):
+            state["settings"].update(fresh)
+            self.publish(unit.id, online=True)
 
     def _count_g_keys(self, unit: Unit) -> int:
         if hidpp.G_KEYS not in unit.device.features:
@@ -627,6 +697,8 @@ class LogitechWorker(Worker):
         elif feature in BATTERY_EVENTS and event.function == 0:
             parse = BATTERY_EVENTS[feature]
             self.publish(unit.id, online=True, battery=self._battery(parse(event.data)))
+        elif event.function in SETTING_EVENTS.get(feature, ()):
+            unit.look_at = time.monotonic() + 0.15
         elif feature == hidpp.G_KEYS and event.function == 0:
             mask = int.from_bytes(event.data[:4], "little")
             fresh, unit.pressed = mask & ~unit.pressed, mask

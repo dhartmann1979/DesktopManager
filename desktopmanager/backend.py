@@ -191,6 +191,11 @@ class Backend(QtCore.QObject):
     def canSendKeys(self) -> bool:
         return VirtualKeyboard.allowed()
 
+    @Slot(str)
+    def watch(self, device_id: str) -> None:
+        """Was gerade zu sehen ist, fragt die Geräteschicht öfter ab."""
+        self.manager.watched = device_id
+
     @Slot()
     def rescan(self) -> None:
         self.manager.rescan()

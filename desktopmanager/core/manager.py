@@ -19,6 +19,7 @@ from .workers import Worker, create_worker, logitech_id, passive_states
 log = logging.getLogger(__name__)
 
 SCAN_INTERVAL = 3
+PLUG_INTERVAL = 0.4  # so schnell fällt ein- und ausgestecktes auf
 SYSTEM_INTERVAL = 30
 MOUSE_KEYS = ("rate", "lift", "motion_sync", "debounce_down", "debounce_up", "sleep", "angle_snap", "ripple", "angle",
               "glass", "battery_light", "radio_boost", "key_scan", "buttons")
@@ -47,6 +48,7 @@ class Manager:
         self.keyboard = VirtualKeyboard()
         self._lock = threading.RLock()
         self._wake = threading.Event()
+        self.watched = ""  # Gerät, dessen Seite offen ist; "*": Übersicht; leer: Fenster zu
         self._stopping = False
         self._held = 0  # Hersteller, dessen Geräte gerade ein Firmware-Update bekommen
         self._next_system = 0.0
@@ -75,7 +77,9 @@ class Manager:
                 self.scan()
             except Exception:
                 log.exception("Gerätesuche")
-            self._wake.wait(SCAN_INTERVAL)
+            end, seen = time.monotonic() + SCAN_INTERVAL, _plugged()
+            while time.monotonic() < end and _plugged() == seen and not self._wake.wait(PLUG_INTERVAL):
+                pass
             self._wake.clear()
 
     def rescan(self) -> None:
@@ -258,6 +262,13 @@ class Manager:
     def delete_preset(self, device_id: str, name: str) -> None:
         self.config.data["presets"].get(device_id, {}).pop(name, None)
         self.save()
+
+
+def _plugged() -> list[str]:
+    try:
+        return sorted(name for name in os.listdir("/dev") if name.startswith("hidraw"))
+    except OSError:
+        return []
 
 
 def _rank(state: dict) -> tuple:

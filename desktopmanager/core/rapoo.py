@@ -301,6 +301,10 @@ class RapooMouse:
         self._vetted = True
         return self._decode(*image)
 
+    def performance(self) -> bytes:
+        """Der Block mit Abtastrate, DPI-Tabelle und aktiver Stufe, also allem, was sich per Taste ändern lässt"""
+        return self.read_memory(self.base + OFF_RATE, 0x1C)
+
     def _image(self) -> tuple[bytes, bytes, bytes, bytes]:
         return (
             self.read_memory(self.base + OFF_RATE, 0x1C),

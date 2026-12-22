@@ -338,3 +338,39 @@ def test_katalog_und_udev_regel():
     rule = resources.files("desktopmanager.data").joinpath("70-desktopmanager.rules").read_text()
     assert set(re.findall(r"\*:(\w{4}):\*", rule)) == {f"{v:04X}" for v in (VID_RAPOO, VID_LOGITECH, VID_RAZER)}
     assert not rapoo.unknown_model(1, "x").configurable
+
+
+# ---- Änderungen direkt am Gerät ----
+
+def test_live_rapoo(start):
+    port = demo.RapooSim()
+    manager, state, ready, _ = start(demo.rapoo_node(port))
+    mouse = "rapoo-vt0-pro-4k-b"
+    assert ready(mouse)["settings"]["stage"] == 1
+    manager.watched = "*"
+    port.next_push = 0
+    wait(lambda: manager.workers and next(iter(manager.workers.values())).performance)
+    port.memory[0x600 + rapoo.OFF_STAGE] = 3  # DPI-Taste
+    wait(lambda: state(mouse)["settings"]["stage"] == 3, 9)
+
+
+def test_live_logitech_meldung(start):
+    """Eine Meldung des Geräts genügt, auch wenn das Fenster zu ist."""
+    port = demo.mx_master()
+    _, state, ready, _ = start(bolt(port))
+    ready("logitech-b034")
+    port.table[hidpp.DPI, 3](bytes([0, 0x07, 0xD0]))
+    calls = len(port.calls)
+    time.sleep(0.3)
+    assert len(port.calls) == calls and state("logitech-b034")["settings"]["dpi"] == 1000  # ohne Anlass keine Abfragen
+    port.inbox.append(bytes([0x11, 2, port.order.index(hidpp.DPI) + 1, 0]).ljust(20, b"\0"))
+    wait(lambda: state("logitech-b034")["settings"]["dpi"] == 2000)
+
+
+def test_live_razer(start):
+    port = demo.RazerSim(0x00AB)
+    manager, state, ready, _ = start(demo.razer_node(port))
+    ready("razer-basilisk-v3-pro")
+    razer.RazerDevice(port, port.model, sleep=lambda s: None).set_stages([800, 1600, 3200], 0)
+    manager.watched = "razer-basilisk-v3-pro"
+    wait(lambda: state("razer-basilisk-v3-pro")["settings"]["stage"] == 0)

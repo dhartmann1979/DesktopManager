@@ -17,6 +17,8 @@ ApplicationWindow {
     property string deviceId
     property var current: null   // gewähltes Gerät, bleibt beim Verschwinden als letzter Stand stehen
     property string wantedDevice // vom Tray gesetzt
+    readonly property string watching: !visible || visibility === Window.Minimized ? "" : deviceId || "*"
+    onWatchingChanged: backend.watch(watching)
 
     readonly property var mousePages: [
         { page: "MousePower", icon: "gauge", label: "Leistung" },
