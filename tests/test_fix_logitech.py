@@ -232,3 +232,73 @@ def test_aufwachen_vergisst_dunkel_und_gedrueckte_tasten(start):
     wait(lambda: port.zones[0][0] == 1)
     port.push(hidpp.RGB_EFFECTS, 1, b"\0")
     wait(lambda: unit.dim_at)  # sonst bleibt das Licht in der nächsten Pause an
+
+
+# ---- Host-Modus ----
+
+def gaming_mouse():
+    """Eine Maus, deren DPI im Host-Modus ein anderer Wert ist als im Profil."""
+    mode, host_dpi = [1], [800]
+
+    def set_mode(args):
+        mode[0] = args[0]
+        return b""
+
+    def set_dpi(args):
+        host_dpi[0] = int.from_bytes(args[1:3], "big")
+        return b""
+
+    port = demo.HidppSim({
+        (hidpp.ONBOARD, 1): set_mode, (hidpp.ONBOARD, 2): lambda a: bytes(mode), (hidpp.ONBOARD, 4): b"\0\1",
+        (hidpp.ONBOARD, 5): lambda a: b"\0\1\1" if a[3] == 0 else b"\xff\xff",
+        (hidpp.DPI, 1): lambda a: b"\0" + bytes.fromhex("0064e06464000000"),
+        (hidpp.DPI, 2): lambda a: b"\0" + (host_dpi[0] if mode[0] == 2 else 1600).to_bytes(2, "big") * 2,
+        (hidpp.DPI, 3): set_dpi,
+    }, name="PRO X")
+    return port, mode, host_dpi
+
+
+def test_gewaehlte_dpi_gelten_auch_wenn_das_profil_zufaellig_gleich_ist(start):
+    port, mode, host_dpi = gaming_mouse()
+
+    def prepare(config):
+        config.device("logitech-c094").update(direct=True, controls={"dpi": 1600})
+
+    rig = start(demo.hidpp_node(port, 0xC094, "/dev/kabel"), prepare=prepare)
+    rig.ready("logitech-c094")
+    wait(lambda: mode == [2] and host_dpi == [1600])
+    wait(lambda: rig.state("logitech-c094")["settings"]["dpi"] == 1600)
+
+
+def test_abtastrate_der_tastatur_ueberlebt_den_schlaf(start):
+    port = demo.G915Sim()
+    rig = start(*demo.g915_nodes(port), prepare=lit)
+    rig.ready(KEYBOARD)
+    wait(lambda: port.zones)
+    assert rig.send(KEYBOARD, "rate", 250) == "" and port.rate == 4
+    port.rate, port.host_mode = 1, False  # Schlaf: wieder das eigene Profil
+    port.push(hidpp.WIRELESS_STATUS, 0, b"\1\1\1")
+    wait(lambda: port.rate == 4)
+    wait(lambda: rig.state(KEYBOARD)["settings"]["rate"] == 250)
+
+
+def test_beenden_gibt_auch_nach_einem_fehler_frei(start):
+    port = demo.G915Sim()
+    rig = start(*demo.g915_nodes(port), prepare=lit)
+    rig.ready(KEYBOARD)
+    wait(lambda: port.zones and port.host_mode)
+    call = port._call
+    port._call = lambda feature, function, args: 5 if (feature, function) == (hidpp.RGB_EFFECTS, 5) else call(
+        feature, function, args)
+    rig.manager.stop()
+    assert not port.host_mode
+
+
+def test_m_tasten_ohne_auftrag_aendern_nichts(start):
+    """Solange die App die G-Tasten nicht steuert, gehören auch M1 bis M3 der Tastatur."""
+    port = demo.G915Sim()
+    rig = start(*demo.g915_nodes(port))
+    rig.ready(KEYBOARD)
+    port.push(hidpp.M_KEYS, 0, b"\2")
+    time.sleep(0.3)
+    assert sent(port, hidpp.M_KEYS, 1) == [] and "g_keys" not in rig.manager.config.device(KEYBOARD)

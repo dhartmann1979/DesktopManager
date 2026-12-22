@@ -686,12 +686,19 @@ class LogitechWorker(Worker):
             if key not in saved or (control.direct and not self._may_set(unit)):
                 continue
             try:
-                value = control.clean(saved[key])
-                if value != settings[key]:
+                value, now = control.clean(saved[key]), control.read()  # im Host-Modus gilt oft ein anderer Wert als im Profil
+                if value != now:
                     control.write(value)
-                    settings[key] = control.read()
-            except (hidpp.HidppError, ValueError) as error:
+                    now = control.read()
+                settings[key] = now
+            except (hidpp.HidppError, ValueError, IndexError) as error:
                 log.warning("%s %s nicht wiederhergestellt: %s", unit.id, key, error)
+        if "rate" in self._config(unit) and "rates" in self.devices[unit.id]["caps"] and self._may_set(unit):
+            self._part(unit, self._set_rate, unit, self._config(unit)["rate"])
+
+    def _set_rate(self, unit: Unit, rate: int) -> None:
+        unit.device.set_report_rate(1000 // rate)
+        self.devices[unit.id]["settings"]["rate"] = 1000 // max(1, unit.device.report_rate())
 
     def _hosted(self, unit: Unit) -> bool:
         """Steuert DesktopManager das Gerät statt des Profils in seinem Speicher?"""
@@ -748,7 +755,7 @@ class LogitechWorker(Worker):
                     self._g_key(unit, number + 1)
         elif feature == hidpp.M_KEYS and event.function == 0:
             layer = next((i for i in range(3) if event.data[0] >> i & 1), None)
-            if layer is not None:
+            if layer is not None and self._g_keys(unit)["enabled"]:
                 self._set_layer(unit, layer)
         elif feature == hidpp.RGB_EFFECTS and event.function == 1:
             self._activity(unit, event.data[0] != 0)
@@ -831,8 +838,8 @@ class LogitechWorker(Worker):
         elif key == "rate":
             if not device.host_mode():
                 raise ValueError("Die Abtastrate lässt sich nur ändern, wenn DesktopManager Licht oder G-Tasten steuert.")
-            device.set_report_rate(1000 // int(value))
-            settings["rate"] = 1000 // max(1, device.report_rate())
+            self._set_rate(unit, int(value))
+            self._config(unit)["rate"] = int(value)
         elif key == "onboard":
             device.set_onboard_profile(int(value))
             settings["onboard"] = device.onboard_profile()
@@ -851,12 +858,12 @@ class LogitechWorker(Worker):
                 continue
             try:
                 if unit.lighting.controlled:
-                    unit.lighting.release()
+                    self._part(unit, unit.lighting.release)
                 if self._g_keys(unit)["enabled"]:
-                    unit.device.divert_g_keys(False)
+                    self._part(unit, unit.device.divert_g_keys, False)
                 if self._hosted(unit):
-                    unit.device.set_host_mode(False)
-            except (hidpp.HidppError, hidpp.Unreachable):
+                    self._part(unit, unit.device.set_host_mode, False)
+            except hidpp.Unreachable:
                 pass
 
 
