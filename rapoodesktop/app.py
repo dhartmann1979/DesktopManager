@@ -62,7 +62,7 @@ def _status(manager: Manager, as_json: bool) -> int:
     for device in [] if as_json else devices:
         print(f"{device['name']:<28} {LINKS[device['link']]:<10} {battery_text(device)}")
     if not devices and not as_json:
-        print("Kein Rapoo- oder Logitech-Gerät gefunden.")
+        print("Kein Gerät von Rapoo, Logitech oder Razer gefunden.")
     return 0 if devices else 1
 
 
@@ -91,6 +91,10 @@ def main() -> int:
     from .backend import Backend
     from .tray import Tray
 
+    applications = QtCore.QStandardPaths.StandardLocation.ApplicationsLocation
+    if not QtCore.QStandardPaths.locate(applications, f"{APP_ID}.desktop"):
+        # Aus dem Quellordner gestartet: Ohne Starter kann Qt die App nicht beim Portal anmelden und warnt davor.
+        QtCore.QLoggingCategory.setFilterRules("qt.qpa.services.warning=false")
     QtGui.QGuiApplication.setDesktopFileName(APP_ID)
     app = QtWidgets.QApplication(sys.argv[:1])
     app.setApplicationName(APP_NAME)
@@ -160,6 +164,8 @@ def main() -> int:
     ticker.timeout.connect(lambda: None)
     ticker.start(500)
 
+    if sys.stdout.isatty():
+        print(f"{APP_NAME} läuft{' im Tray' if options.tray and has_tray() else ''}. Beenden mit Strg+C.")
     backend.manager.start()
     code = app.exec()
     backend.manager.changed = lambda devices: None
