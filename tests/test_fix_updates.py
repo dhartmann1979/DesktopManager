@@ -144,6 +144,39 @@ def test_installation_nennt_den_weg_ohne_path(home):
     assert f"{base}/.local/bin/desktopmanager" not in install(env).stdout
 
 
+# ---- App-Updates ----
+
+def source_tree(tmp_path):
+    source = tmp_path / "neu/desktopmanager-99.0"
+    shutil.copytree(ROOT / "desktopmanager", source / "desktopmanager", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(ROOT / "install.sh", source)
+    init = source / "desktopmanager/__init__.py"
+    init.write_text(re.sub(r'__version__ = "[^"]*"', '__version__ = "99.0"', init.read_text()))
+    return source
+
+
+def test_version_mit_kaputter_oberflaeche_wird_verworfen(tmp_path):
+    source = source_tree(tmp_path)
+    update._probe(source, "99.0")
+    (source / "desktopmanager/qml/Main.qml").write_text("import FehltHier 9.9\nItem {}\n")
+    with pytest.raises(update.UpdateError, match="startet nicht"):
+        update._probe(source, "99.0")
+
+
+def test_abgerissene_verbindung(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+
+    def torn(*_):
+        raise http.client.IncompleteRead(b"")
+
+    monkeypatch.setattr(update, "_get", torn)
+    with pytest.raises(update.UpdateError, match="nicht erreichbar"):
+        update.latest()
+    with pytest.raises(update.UpdateError, match="nicht laden"):
+        update.fetch(update.Release("99.0", "", "", ""))
+    assert not update._staged().exists()
+
+
 class FakeManager:
     def receivers(self):
         return []
