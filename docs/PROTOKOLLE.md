@@ -15,6 +15,7 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [openrazer/openrazer](https://github.com/openrazer/openrazer) | GPL-2.0 oder neuer | Befehle und Modellliste der Razer-Geräte |
 | [silverrrsurferrr/TM-025-Control-Center](https://github.com/silverrrsurferrr/TM-025-Control-Center) | MIT, Copyright (c) 2026 Trevor D | Befehle der Saiggi TM-025 |
 | [seerge/g-helper](https://github.com/seerge/g-helper) | GPL-3.0 | Befehle und Modellliste der ASUS-Mäuse |
+| [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) | GPL-2.0-or-later | Netzwerkprotokoll des OpenRGB-Servers, kein Quelltext übernommen |
 | [flozz/rivalcfg](https://github.com/flozz/rivalcfg) | WTFPL | SteelSeries, Quelltext in `desktopmanager/vendor/rivalcfg` |
 | [MoridaDE/mmx200-battery-tray](https://github.com/MoridaDE/mmx200-battery-tray) | MIT | Meldungen des Funk-Adapters von beyerdynamic |
 
@@ -108,6 +109,15 @@ Die Mäuse nehmen Befehle an und lassen sich nicht auslesen. Nur Akku und Firmwa
 ## ASUS
 
 Rahmen von 64 Byte. `12 xx` liest, `51 xx` ändert, `50 03` speichert, `FF AA` heißt abgelehnt. `asus_models.json` entstand aus den Modellklassen von G-Helper (Stand `ddece35`), Abweichungen älterer Modelle stehen dort als `quirks`. Meldet die Maus mit `12 xx` von selbst etwas, liest die App neu. Am Omni-Empfänger `1ACE` nennt der Report `01 A0` die gekoppelte Maus. In den Tests nimmt jedes Modell jeden Wert an und liefert ihn beim Auslesen wieder.
+
+## OpenRGB
+
+Licht, das die App nicht selbst steuern kann, kommt vom OpenRGB-Server auf `127.0.0.1:6742`. Jedes Paket beginnt mit `ORGB`, Gerät, Befehl und Länge. Beide Seiten nennen ihre Fassung, die App spricht höchstens Fassung 5. Der Server antwortet auch in neueren Versionen in der gewünschten Fassung.
+
+- Zugeordnet wird über den hidraw-Knoten, den OpenRGB nennt. Beleuchtet die App ein Gerät selbst, übergeht sie den Eintrag von OpenRGB. Dasselbe gilt für alles an einem Empfänger mit mehreren Geräten und für Geräte, die gerade ein Firmware-Update bekommen.
+- Nach jeder Änderung liest die App nach, ob OpenRGB sie übernommen hat. Der Befehl zum dauerhaften Speichern (`1102`) kommt nicht vor. Manche Effekte speichert ein Gerät trotzdem von selbst.
+- Einzeln gefärbt wird nur in Modi, die nicht jedes Bild im Gerät speichern. Danach stellt die App den vorigen Effekt wieder her.
+- Die Tests laufen gegen einen Server, der nach dem Quelltext (Stand `a4d6ce2`) nachgebaut ist, in den Fassungen 1, 3, 4, 5 und 6.
 
 ## Ton
 

@@ -9,7 +9,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from . import art, audio, brands, power
+from . import art, audio, brands, openrgb, power
 from .actions import VirtualKeyboard, key_codes, run_command
 from .config import FIRST_PRESET, Config, History
 from .factory import create_worker, passive_states
@@ -52,6 +52,9 @@ class Manager:
         self.watched = ""  # Gerät, dessen Seite offen ist; "*": Übersicht; leer: Fenster zu
         self.audio = audio.Audio(config, self._announce, self.report) if system else None
         self._audio_keys: dict[str, str] = {}  # Gerät und sein Headset im Soundserver
+        self.openrgb = openrgb.OpenRGB(self._announce, self.report, lambda: bool(self.watched)) if system else None
+        self._light_keys: dict[str, str] = {}  # Gerät und sein Licht in OpenRGB
+        self._places: dict[str, tuple[int, int]] = {}  # hidraw-Knoten mit Hersteller und Produkt
         self._stopping = False
         self._held = 0  # Hersteller, dessen Geräte gerade ein Firmware-Update bekommen
         self._next_system = 0.0
@@ -61,12 +64,18 @@ class Manager:
         self._thread.start()
         if self.audio:
             self.audio.start()
+        if self.openrgb:
+            self.openrgb.start()
 
     def stop(self) -> None:
         self._stopping = True
         self._wake.set()
         if self.audio:
             self.audio.stop()
+        if self.openrgb:
+            self.openrgb.stop()
+            if self.openrgb.is_alive():
+                self.openrgb.join(timeout=2)
         if self._thread.is_alive():
             self._thread.join(timeout=6)
         workers = list(self.workers.values())
@@ -96,6 +105,7 @@ class Manager:
 
     def scan(self) -> None:
         nodes = [n for n in self.scan_nodes() if n.vid != self._held]
+        self._places = {n.path: (n.vid, n.pid) for n in nodes}
         current = {}
         for node in nodes:
             children = [n.key for n in nodes if n.behind_receiver and n.phys.startswith(node.phys + ":")]
@@ -200,6 +210,11 @@ class Manager:
                 merged.setdefault(state["id"], dict(state))
             for battery in self.system:
                 _merge_system(merged, battery, logitech_id(self.config, battery.pid))
+            if self.openrgb:
+                served: dict[tuple[int, int], set[str]] = {}
+                for worker, states in self.states.items():
+                    served.setdefault((worker.node.vid, worker.node.pid), set()).update(states)
+                self._light_keys = openrgb.merge(merged, self.openrgb.lights, self._places, served, _model)
             if self.audio:
                 self._audio_keys = audio.merge(merged, self.audio.headsets, _model)
             for state in merged.values():
@@ -219,6 +234,9 @@ class Manager:
     def submit(self, device_id: str, key: str, value) -> None:
         if key.startswith("audio_") and device_id in self._audio_keys:
             self.audio.submit(self._audio_keys[device_id], device_id, key, value)
+            return
+        if key.startswith("rgb_") and device_id in self._light_keys:
+            self.openrgb.submit(self._light_keys[device_id], device_id, key, value)
             return
         with self._lock:
             owners = [(w, s[device_id]) for w, s in self.states.items() if device_id in s]
