@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from . import beyer, brands, hidpp, rapoo, razer, saiggi, steelseries
+from . import beyer, brands, hidpp, rapoo, razer, saiggi
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, HidNode
 from .panel import PanelWorker
 from .workers import READ_ONLY, LogitechWorker, RapooWorker, RazerWorker, Worker, kind_of, slug
+
+VID_STEELSERIES, = brands.BRANDS["steelseries"].vids  # der Katalog dahinter wird nur geladen, wenn so ein Gerät da ist
 
 
 def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None:
@@ -17,7 +19,7 @@ def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None
         if model is None or not model.configurable or node.interface != model.index:
             return None
         return RazerWorker(manager, node, model)
-    if node.vid == steelseries.VID:
+    if node.vid == VID_STEELSERIES:
         return _steelseries_worker(manager, node)
     if node.vid in brands.BRANDS["beyerdynamic"].vids and node.pid in beyer.ADAPTERS:
         return beyer.BeyerWorker(manager, node) if node.has(input=0x55) else None
@@ -49,6 +51,8 @@ def unknown_name(node: HidNode) -> str:
 
 
 def _steelseries_worker(manager, node: HidNode) -> Worker | None:
+    from . import steelseries
+
     profile = steelseries.profile(node.pid)
     if profile is None or node.interface != profile["endpoint"]:
         return None
@@ -58,6 +62,12 @@ def _steelseries_worker(manager, node: HidNode) -> Worker | None:
         device_id="steelseries-" + slug(name), vendor="steelseries", kind="mouse", name=f"SteelSeries {name}",
         link="radio" if steelseries.wireless(node.pid) else "cable",
     )
+
+
+def _steelseries_name(pid: int) -> str:
+    from . import steelseries
+
+    return steelseries.name(pid) if steelseries.profile(pid) else ""
 
 
 def _saiggi_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None:
@@ -92,7 +102,7 @@ def passive_states(nodes: list[HidNode], served: set[tuple[int, int]]) -> list[d
             kind = "headset"
         elif kind == "other" and vid not in (VID_RAPOO, VID_LOGITECH, VID_RAZER):
             continue  # Lüftersteuerungen, Netzteile und Mainboards derselben Hersteller
-        name = known.name if known else steelseries.name(pid) if vid == steelseries.VID and steelseries.profile(pid) else beyer.CABLES.get(pid, "") if vendor == "beyerdynamic" else ""
+        name = known.name if known else _steelseries_name(pid) if vid == VID_STEELSERIES else beyer.CABLES.get(pid, "") if vendor == "beyerdynamic" else ""
         name = name or unknown_name(node)
         found.append({
             "id": f"{vendor}-{pid:04x}" if vendor != "other" else f"{vid:04x}-{pid:04x}", "vendor": vendor, "kind": kind,

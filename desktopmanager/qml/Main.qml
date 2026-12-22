@@ -17,8 +17,10 @@ ApplicationWindow {
     property string deviceId
     property var current: null   // gewähltes Gerät, bleibt beim Verschwinden als letzter Stand stehen
     property string wantedDevice // vom Tray gesetzt
+    property string wantedPage   // „Seite|Gerät“ vom letzten Mal
     readonly property string watching: !visible || visibility === Window.Minimized ? "" : deviceId || "*"
-    onWatchingChanged: backend.watch(watching)
+    onWatchingChanged: { Theme.awake = watching !== ""; backend.watch(watching) }
+    onActiveChanged: if (active) backend.watch(watching)
 
     readonly property var mousePages: [
         { page: "MousePower", icon: "gauge", label: "Leistung" },
@@ -84,6 +86,10 @@ ApplicationWindow {
         const found = devices.find(d => d.id === deviceId)
         if (found && found.configurable) current = found
         else open("Overview", "")
+    }
+    onWantedPageChanged: {
+        const [name, id] = wantedPage.split("|")
+        if (!id || devices.some(d => d.id === id && d.configurable)) open(name, id)
     }
     onWantedDeviceChanged: {
         const device = devices.find(d => d.id === wantedDevice)

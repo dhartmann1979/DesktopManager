@@ -19,8 +19,6 @@ import shutil
 import subprocess
 import sys
 import tarfile
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -70,6 +68,8 @@ def number(version: str) -> tuple[int, ...]:
 
 
 def _get(url: str, limit: int) -> bytes:
+    import urllib.request  # erst hier: Das zieht den ganzen Netzteil nach, den der Start nicht braucht
+
     request = urllib.request.Request(url, headers={"User-Agent": APP_NAME})
     with urllib.request.urlopen(request, timeout=20) as reply:
         data = reply.read(limit + 1)
@@ -80,6 +80,8 @@ def _get(url: str, limit: int) -> bytes:
 
 def latest() -> Release | None:
     """Die neueste Veröffentlichung, falls sie neuer als diese Version ist"""
+    from urllib.error import HTTPError
+
     try:
         answer = json.loads(_get(LATEST, 2_000_000))
         version = answer["tag_name"].removeprefix("v")
@@ -91,7 +93,7 @@ def latest() -> Release | None:
         if not asset or not asset["browser_download_url"].lower().startswith(DOWNLOADS.lower()) or not digest.startswith("sha256:"):
             raise UpdateError(f"Version {version} ist da, lässt sich aber nicht geprüft laden.")
         return Release(version, answer.get("body") or "", asset["browser_download_url"], digest.removeprefix("sha256:"))
-    except urllib.error.HTTPError as error:
+    except HTTPError as error:
         if error.code == 404:  # noch nichts veröffentlicht
             return None
         raise UpdateError(f"GitHub antwortet mit Fehler {error.code}.") from error

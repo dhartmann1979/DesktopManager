@@ -20,7 +20,7 @@ Item {
     readonly property real rows: keys.reduce((m, k) => Math.max(m, k.y + k.h), 0)
     implicitHeight: unit * (plan.head + rows) + 28
 
-    readonly property bool moving: animate && visible && light.source === "app"
+    readonly property bool moving: animate && visible && Theme.awake && light.source === "app"
                                    && ["breathe", "cycle", "wave", "ripple"].indexOf(light.effect) >= 0
     Timer {
         interval: 40

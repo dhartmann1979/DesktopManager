@@ -376,3 +376,97 @@ def test_echte_meldungen_lassen_sich_abonnieren():
     except OSError:
         pytest.skip("kein Netlink")
     assert isinstance(events.read(), dict)
+
+
+# ---- Fenster ----
+
+def test_start_im_tray_laedt_weder_qt_quick_noch_netz():
+    code = ("import sys, desktopmanager.app, desktopmanager.backend, desktopmanager.updates, desktopmanager.tray, desktopmanager.window\n"
+            "print([m for m in sys.modules if m.endswith(('.QtQml', '.QtQuick')) or m in ('ssl', 'urllib.request')"
+            " or 'rivalcfg' in m])")
+    run = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True)
+    assert run.stdout.strip() == "[]"
+
+
+@pytest.fixture
+def window(monkeypatch):
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setenv("QT_QUICK_BACKEND", "software")
+    qt = pytest.importorskip("desktopmanager.qt")
+    from desktopmanager.app import _manager
+    from desktopmanager.backend import Backend
+    from desktopmanager.updates import Updates
+    from desktopmanager.window import Window
+
+    application = qt.QtWidgets.QApplication.instance() or qt.QtWidgets.QApplication(["test"])
+    messages = []
+    qt.QtCore.qInstallMessageHandler(lambda kind, context, text: messages.append(text))
+    backend = Backend(_manager(True), demo=True)
+    window = Window(backend, Updates(backend, fwupd=demo.DemoFwupd(), app=demo.DemoSource))
+    backend.manager.start()
+
+    def spin(check):
+        def step():
+            application.processEvents()
+            return check()
+
+        return wait(step, 8)
+
+    spin(lambda: sum(d["configurable"] for d in backend.devices) == 7)
+    yield window, backend, spin
+    window.unload()
+    backend.manager.changed = lambda devices: None
+    backend.manager.message = lambda *_: None
+    backend.manager.stop()
+    qt.QtCore.qInstallMessageHandler(None)
+    assert [m for m in messages if "qml" in m.lower() and "propagateSizeHints" not in m] == []
+
+
+def test_fenster_kommt_nach_dem_entladen_genauso_wieder(window):
+    window, backend, spin = window
+    seen = []
+    window.visibleChanged.connect(lambda: seen.append(window.isVisible()))
+    assert window.window is None and not window.isVisible() and backend.manager.watched == ""
+    window.show(RAZER)
+    assert window.isVisible() and window.window.property("deviceId") == RAZER
+    spin(lambda: backend.manager.watched == RAZER)
+    page = window.window.property("page")
+    window.window.setProperty("width", 1111)
+    window.window.close()
+    spin(lambda: backend.manager.watched == "")
+    assert window.window is not None  # wer gleich wieder öffnet, wartet nicht
+    window.unload()
+    assert window.engine is None and window.window is None and not window.isVisible()
+    window.show()
+    assert (window.window.property("deviceId"), window.window.property("page")) == (RAZER, page)
+    assert window.window.property("width") == 1111 and window.window.property("current") is not None
+    spin(lambda: backend.manager.watched == RAZER)
+    window.window.close()
+    window.unload()
+    window.show(MOUSE)  # aus dem Tray gewählt
+    assert window.window.property("deviceId") == MOUSE
+    assert seen == [True, False, True, False, True]
+
+
+def test_zugemachtes_fenster_wird_nach_einer_weile_entladen(window, monkeypatch):
+    from desktopmanager import window as window_module
+
+    window, _, spin = window
+    monkeypatch.setattr(window_module, "KEEP", 200)
+    window.show()
+    window.window.close()
+    window.show()  # rechtzeitig zurück
+    end = time.monotonic() + 0.4
+    spin(lambda: time.monotonic() > end)
+    assert window.isVisible()
+    window.window.close()
+    spin(lambda: window.window is None)
+
+
+def test_strg_c_beendet_die_ruhende_app(tmp_path):
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software", "XDG_DATA_HOME": str(tmp_path)}
+    run = subprocess.Popen([sys.executable, "-m", "desktopmanager", "--demo"], cwd=ROOT, env=env)
+    time.sleep(2.5)
+    began = time.monotonic()
+    run.send_signal(signal.SIGINT)
+    assert run.wait(10) == 0 and time.monotonic() - began < 2
