@@ -106,6 +106,20 @@ def test_dauerhaft_unlesbare_maus_wird_nicht_bei_jeder_meldung_neu_gefragt():
     assert len(port.frames) == asked and state(it)["battery"]["percent"] == 80 and port.writes == []
 
 
+@pytest.mark.parametrize("after_write", [False, True])
+def test_dpi_taste_kurz_nach_dem_lesen_faellt_auf(after_write):
+    it, port = worker()
+    it.tick()
+    if after_write:
+        assert send(it, "sleep", 20) == ""
+    port.memory[0x898] = 3  # DPI-Taste, bevor das Fenster aufgeht; diese Maus meldet es nicht
+    it.manager.watched = it.id
+    port.inbox.append(bytes([0xBB, 0, 0, 1, 0, 1, 80]))
+    it.tick()
+    it.tick()
+    assert state(it)["settings"]["stage"] == 3
+
+
 # ---- Vorlagen ----
 
 

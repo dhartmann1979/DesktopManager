@@ -183,6 +183,7 @@ class RapooMouse:
         self.profile = 0
         self._sleep = sleep
         self._vetted = False
+        self.seen = b""  # Leistungsblock beim letzten vollständigen Lesen
 
     # ---- Transport ----
 
@@ -298,7 +299,7 @@ class RapooMouse:
             self.profile = self.read_memory(ACTIVE_PROFILE, 1)[0] % PROFILE_COUNT
         image = self._image()
         self._check(*image)
-        self._vetted = True
+        self._vetted, self.seen = True, image[0]
         return self._decode(*image)
 
     def performance(self) -> bytes:

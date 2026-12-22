@@ -207,7 +207,7 @@ class RapooWorker(Worker):
         except (rapoo.Asleep, rapoo.RapooError) as error:
             log.debug("Nachsehen: %s", error)
             return
-        if self.performance and now_there != self.performance:
+        if now_there != self.performance:
             self.ready, self.next_read = False, now
         self.performance = now_there
 
@@ -231,6 +231,7 @@ class RapooWorker(Worker):
                 self.publish(self.id, error=str(error))
             return
         self.ready, self.failures = True, 0
+        self.performance = mouse.seen
         self.next_battery = now + BATTERY_INTERVAL
         changes = {"battery": battery_state(battery)} if battery else {}
         model = self.model
@@ -275,7 +276,7 @@ class RapooWorker(Worker):
         finally:
             settings = self.mouse.read_settings()
             self.devices[self.id]["settings"] = settings
-            self.performance = b""
+            self.performance = self.mouse.seen
         self.publish(self.id, online=True)
 
 
