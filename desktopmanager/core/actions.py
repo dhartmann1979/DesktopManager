@@ -64,7 +64,9 @@ def key_codes(modifiers: int, usage: int) -> list[int]:
 
 def run_command(command: str) -> None:
     """Startet ein Programm ohne Shell und unabhängig von der App."""
+    if not (words := shlex.split(command)):
+        raise ValueError("Es ist kein Programm eingetragen.")
     subprocess.Popen(
-        shlex.split(command), start_new_session=True,
+        words, start_new_session=True,
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )

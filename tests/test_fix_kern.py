@@ -61,6 +61,18 @@ def test_auftraege_beim_ausstecken_werden_abgemeldet(rig):
         assert answers(rig, MOUSE, key) == ["Das Gerät ist nicht verbunden."]
 
 
+def test_g_taste_ohne_befehl_wirft_die_tastatur_nicht_raus(rig):
+    rig.ready(KEYBOARD)
+    assert rig.send(KEYBOARD, "g_keys", {"enabled": True, "layer": 0, "map": {"0": {"1": {"type": "command", "command": ""}}}}) == ""
+    worker = next(w for w, s in rig.manager.states.items() if KEYBOARD in s)
+    rig.messages.clear()
+    rig.keyboard.push(hidpp.G_KEYS, 0, b"\1\0\0\0")
+    wait(lambda: rig.messages)
+    assert "Programm" in rig.messages[0][2]
+    time.sleep(0.2)
+    assert worker.is_alive()
+
+
 # ---- Oberfläche, Start und Ende ----
 
 def test_dpi_einer_logitech_maus_in_der_oberflaeche():
