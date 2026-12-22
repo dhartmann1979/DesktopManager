@@ -82,6 +82,16 @@ PageArea {
         Switch8 { label: "Beim Beenden freigeben"; hint: "Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du DesktopManager beendest."; on: page.conf.release_on_quit; onToggled: value => page.store("release_on_quit", value) }
     }
     Card {
+        icon: "headset"
+        title: "Headset mit Klinkenstecker"
+        hint: "Ein Headset am Klinkenanschluss kann der Rechner nicht erkennen. Wähle es hier aus, dann erscheinen Lautstärke und Mikrofon in der App."
+        Pick {
+            options: [{ label: "Keines", value: "" }].concat(Theme.statics.analog_headsets.map(n => ({ label: n, value: n })))
+            value: page.conf.analog_headset
+            onPicked: value => page.store("analog_headset", value)
+        }
+    }
+    Card {
         icon: "lock"
         title: "Gerätezugriff"
         hint: "Richtet die udev-Regel ein oder erneuert sie. Das System fragt nach deinem Kennwort."

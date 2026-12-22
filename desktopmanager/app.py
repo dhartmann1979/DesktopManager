@@ -35,13 +35,15 @@ def _arguments() -> argparse.Namespace:
 def _manager(demo: bool) -> Manager:
     if not demo:
         return Manager(Config(), History())
-    from .core.demo import demo_nodes, fill_demo
+    from .core.demo import DemoAudio, demo_nodes, fill_demo
 
     folder = Path(tempfile.mkdtemp(prefix=f"{APP_ID}-demo-"))
     config, history = Config(folder / "config.json"), History(folder)
     fill_demo(config, history)
     nodes = demo_nodes()
-    return Manager(config, history, scan=lambda: nodes, system=False)
+    manager = Manager(config, history, scan=lambda: nodes, system=False)
+    manager.audio = DemoAudio(config, manager._announce, manager.report)
+    return manager
 
 
 def _status(manager: Manager, as_json: bool) -> int:

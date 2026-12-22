@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.5.0
+
+- ASUS: Mäuse der Reihen ROG, TUF, Strix und ProArt mit Akku, DPI-Stufen, Abtastrate, Tasten, Sensor und Licht, auch am Omni-Empfänger
+- Headsets: Lautstärke, Mikrofon, Stummschalten und Bluetooth-Klang für alle MMX von beyerdynamic und für Headsets der anderen Marken
+- Headsets am Klinkenanschluss, zum Beispiel MMX 300 PRO, wählst du unter „Einstellungen“ aus
+
 ## 0.4.0
 
 - Saiggi TM-025: DPI-Stufen, Abtastrate, alle neun Tasten, Sensor, Seitendisplay, Schlafzeit und Akku

@@ -3,7 +3,7 @@
 import pytest
 from test_devices import start, wait  # noqa: F401
 
-from desktopmanager.core import brands, demo, power, saiggi, steelseries
+from desktopmanager.core import asus, brands, demo, power, saiggi, steelseries
 from desktopmanager.core.hid import Collection, HidError, HidNode
 
 SAIGGI, AEROX = "saiggi-tm-025", "steelseries-aerox-3-wireless"
@@ -28,6 +28,78 @@ def test_nur_mause_und_tastaturen_anzeigen(start):  # noqa: F811
     found = wait(lambda: state("redragon-1007"))
     assert found["name"] == "Redragon M686" and not found["configurable"] and state("258a-1008")["name"] == "USB Gaming Mouse"
     assert state("corsair-0c10") is None
+
+
+# ---- ASUS ----
+
+def by_name(text):
+    return next(m for m in asus.catalog() if text in m.name)
+
+
+def test_asus(start):  # noqa: F811
+    port = demo.AsusSim(by_name("Keris Wireless Aimpoint (Wireless)"))
+    _, state, ready, send = start(demo.asus_node(port))
+    mouse = "asus-rog-keris-wireless-aimpoint"
+    found = ready(mouse)
+    assert found["name"] == "ASUS ROG Keris Wireless Aimpoint" and found["battery"]["percent"] == 75
+    assert found["settings"]["stages"] == [400, 800, 1600, 3200] and found["settings"]["stage"] == 1
+    assert not any(data[0] in (0x50, 0x51) for data in port.sent)  # beim Öffnen nur lesen
+    assert send(mouse, "stages", [400, 850, 1600, 3200])["stages"][1] == 850
+    assert port.sent[-2] == b"\x51\x31\1\0\x10\0\4\5\6" and port.sent[-1] == b"\x50\3"  # mit der Farbe der Stufe
+    assert "feste Zahl" in send(mouse, "stages", [400, 800])
+    assert send(mouse, "angle", -7)["angle"] == -7 and port.pointer[18:20] == b"\xf9\xff"
+    assert send(mouse, "light0", "#ff0010")["light0"] == "#ff0010" and port.lights[0][2:] == b"\xff\0\x10"
+    assert "Linksklick" in send(mouse, "button1f0", 0)
+    assert send(mouse, "button1e4", 0xF4)["button1e4"] == 0xF4 and port.buttons[3] == 0xF4
+    port.active = 2
+    port.inbox.append(b"\x12\x02\0")  # so meldet sich die Maus nach einem Druck auf die DPI-Taste
+    wait(lambda: state(mouse)["settings"]["stage"] == 2)
+
+
+def test_asus_omni(start):  # noqa: F811
+    port = demo.AsusSim(by_name("Harpe Ace Extreme (OMNI)"), omni=True)
+    _, _, ready, send = start(demo.asus_node(port))
+    found = ready("asus-omni")
+    assert found["name"] == "ASUS ROG Harpe Ace Extreme" and send("asus-omni", "rate", 8000)["rate"] == 8000
+
+
+def test_asus_schlaeft_und_unbekannt():
+    port = demo.AsusSim(by_name("ROG Keris (Wireless)"))
+    port.asleep = True
+    with pytest.raises(asus.Asleep):
+        asus.AsusMouse(port, {}, port.model).start()
+    assert asus.find(0x1234) is None and asus.find(0x1AD0, "ROG HARPE II EXTREME").name.startswith("HARPE II EXTREME")
+
+
+@pytest.mark.parametrize("model", asus.catalog(), ids=lambda m: m.name)
+def test_jedes_asus_modell(model):
+    """Jeder Regler jedes Modells nimmt jeden Wert an, und ein neues Auslesen liefert ihn wieder."""
+    port = demo.AsusSim(model, omni=bool(model.omni))
+    port.read = lambda timeout: port.inbox.popleft() if port.inbox else None
+    mouse = asus.AsusMouse(port, {}, None if model.omni else model)
+    mouse.start()
+    for control in mouse.controls:
+        values = [o[0] for o in control.options]
+        if control.type == "range":
+            values = [control.min, control.max]
+        elif control.type == "color":
+            values = ["#12ab34"]
+        elif control.type == "switch":
+            values = [True, False]
+        for value in values:
+            if control.key == "button1f0" and value != asus.LEFT or control.key == "motion" and mouse.values["rate"] == 8000:
+                continue
+            control.write(control.clean(value))
+            again = asus.AsusMouse(port, {}, None if model.omni else model)
+            again.start()
+            now = next(c for c in again.controls if c.key == control.key).read()
+            assert now == value, (control.key, value, now)
+    low, high, step = mouse.dpi
+    values = [max(low, step), *mouse.stages()[0][1:-1], high]
+    mouse.set_stages(values, len(values) - 1)
+    again = asus.AsusMouse(port, {}, None if model.omni else model)
+    again.start()
+    assert again.stages() == (values, len(values) - 1)
 
 
 # ---- beyerdynamic ----
