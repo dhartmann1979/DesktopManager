@@ -8,7 +8,7 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 
-from . import asus, audio, hidpp, razer, saiggi, steelseries
+from . import asus, audio, corsair, headsets, hidpp, razer, saiggi, steelseries
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, Collection, HidError, HidNode
 from .keys import key_zones
 
@@ -637,6 +637,57 @@ class SteelSeriesSim(SimPort):
     set_feature = write
 
 
+class CorsairSim(SimPort):
+    """Ein Gerät am Kabel (Platz 0) oder ein Empfänger mit Geräten auf den Plätzen 1 bis 7. Nimmt nur Lesebefehle an."""
+
+    def __init__(self, devices: dict[int, int], *, dongle: bool = False, percent: int = 66):
+        super().__init__()
+        self.devices, self.dongle, self.percent = devices, dongle, percent
+        self.charging, self.lists = 2, True
+        self.asleep: set[int] = set()
+
+    def write(self, data: bytes) -> None:
+        assert len(data) == 65 and data[0] == 0 and data[1] & 0xF8 == 8 and data[2] == 2, "nur lesen"
+        slot, prop = data[1] & 7, data[3]
+        if slot in self.asleep:
+            return
+        known = {}
+        if slot in self.devices:
+            known = {corsair.BATTERY: self.percent * 10 + 3, corsair.CHARGING: self.charging, corsair.PRODUCT_VID: corsair.VID,
+                     corsair.PRODUCT_PID: self.devices[slot], corsair.FIRMWARE: 5 | 6 << 8 | 24 << 16}
+        elif self.dongle and slot == 0 and self.lists:
+            known = {corsair.CHILDREN: sum(1 << s for s in self.devices if s not in self.asleep)}
+        value = known.get(prop)
+        self.inbox.append(bytes([slot, 1, 0x36]).ljust(64, b"\0"))  # Meldung, die keine Antwort ist
+        self.inbox.append(bytes([slot, 2, 5 if value is None else 0, *(value or 0).to_bytes(4, "little")]).ljust(64, b"\0"))
+
+
+class HeadsetControlSim:
+    """Das Programm HeadsetControl mit Ausgabe im Format der Fassung 4"""
+
+    def __init__(self, vid: int = headsets.STEELSERIES, pid: int = 0x2202):
+        self.battery = {"status": "BATTERY_AVAILABLE", "level": 75, "voltage_mv": 3900}
+        self.device = {
+            "status": "success", "device": "Test", "id_vendor": f"0x{vid:04x}", "id_product": f"0x{pid:04x}",
+            "capabilities": ["CAP_BATTERY_STATUS", "CAP_EQUALIZER_PRESET", "CAP_EQUALIZER", *headsets.FEATURES],
+            "equalizer": {"bands": 3, "baseline": 0, "step": 0.5, "min": -10, "max": 10},
+            "equalizer_presets_count": 2, "equalizer_presets": {"flat": [0, 0, 0], "bass boost": [4, 1, 0]},
+            "sidetone": {"level": 64, "device_level": 2}, "equalizer_preset": 1, "noise_filter": 2, "headset_volume": {"level": 77, "device_level": 15},
+        }
+        self.others: list[dict] = []
+        self.orders: list[tuple[str, ...]] = []
+        self.refuse = False
+
+    def __call__(self, *args: str) -> dict:
+        answer = {"api_version": "1.10", "devices": [self.device | {"battery": self.battery}, *self.others]}
+        if args:
+            self.orders.append(args)
+            answer["actions"] = [{"status": "failure" if self.refuse else "success", "value": 0}]
+            if args[-2] == "--sidetone":
+                self.device["sidetone"]["level"] = int(args[-1])
+        return answer
+
+
 @dataclass(frozen=True)
 class SimNode(HidNode):
     port: SimPort | None = field(default=None, repr=False, compare=False)
@@ -681,6 +732,16 @@ def saiggi_node(port: Tm025Sim, path: str = "/dev/demo7") -> SimNode:
 def asus_node(port: AsusSim, path: str = "/dev/demo10") -> SimNode:
     return SimNode(path, 3, asus.VID, port.model.pid, port.model.name, f"{path}/input{port.model.interface}",
                    collections=(Collection(0xFF01, 1),), port=port)
+
+
+def corsair_node(port: CorsairSim, pid: int, path: str = "/dev/demo11") -> SimNode:
+    return SimNode(path, 3, corsair.VID, pid, "Corsair Gaming Device", f"{path}/input{corsair.INTERFACE}",
+                   collections=(Collection(0xFF42, 1),), port=port)
+
+
+def headset_node(pid: int = 0x2202, path: str = "/dev/demo12", vid: int = headsets.STEELSERIES, name: str = "SteelSeries Arctis Nova 7",
+                 interface: int = 3) -> SimNode:
+    return SimNode(path, 3, vid, pid, name, f"{path[:11]}/input{interface}", collections=(Collection(0xFFC0, 1),), port=SimPort())
 
 
 def beyer_node(port: BeyerSim, path: str = "/dev/demo9") -> SimNode:

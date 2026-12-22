@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from . import asus, beyer, brands, hidpp, rapoo, razer, saiggi, steelseries
+from . import asus, beyer, brands, corsair, headsets, hidpp, rapoo, razer, saiggi, steelseries
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, HidNode
 from .panel import PanelWorker
 from .workers import READ_ONLY, LogitechWorker, RapooWorker, RazerWorker, Worker, kind_of, slug
@@ -10,6 +10,8 @@ from .workers import READ_ONLY, LogitechWorker, RapooWorker, RazerWorker, Worker
 
 def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None:
     """Der passende Worker für einen Knoten oder None, wenn der Knoten nichts zu bieten hat."""
+    if headsets.served(node, nodes):
+        return headsets.worker_for(manager, node, nodes)
     if node.vid == VID_RAPOO:
         return _rapoo_worker(manager, node, nodes)
     if node.vid == VID_RAZER:
@@ -21,6 +23,8 @@ def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None
         return _asus_worker(manager, node)
     if node.vid == steelseries.VID:
         return _steelseries_worker(manager, node)
+    if node.vid == corsair.VID:
+        return corsair.worker_for(manager, node)
     if node.vid in brands.BRANDS["beyerdynamic"].vids and node.pid in beyer.ADAPTERS:
         return beyer.BeyerWorker(manager, node) if node.has(input=0x55) else None
     if node.pid in brands.TM025_PIDS and node.vid in brands.BRANDS["saiggi"].vids:

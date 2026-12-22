@@ -16,6 +16,9 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [silverrrsurferrr/TM-025-Control-Center](https://github.com/silverrrsurferrr/TM-025-Control-Center) | MIT, Copyright (c) 2026 Trevor D | Befehle der Saiggi TM-025 |
 | [seerge/g-helper](https://github.com/seerge/g-helper) | GPL-3.0 | Befehle und Modellliste der ASUS-Mäuse |
 | [flozz/rivalcfg](https://github.com/flozz/rivalcfg) | WTFPL | SteelSeries, Quelltext in `desktopmanager/vendor/rivalcfg` |
+| [Sapd/HeadsetControl](https://github.com/Sapd/HeadsetControl) | GPL-3.0 | Headsets, als eigenes Programm aufgerufen, dazu die Produkt-IDs |
+| [ckb-next/ckb-next](https://github.com/ckb-next/ckb-next) | GPL-2.0 | Bragi-Protokoll von Corsair |
+| [jurkovic-nikola/OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) | GPL-3.0 | Modellliste und Gegenprobe für Corsair |
 | [MoridaDE/mmx200-battery-tray](https://github.com/MoridaDE/mmx200-battery-tray) | MIT | Meldungen des Funk-Adapters von beyerdynamic |
 
 Bis auf rivalcfg wurden Fakten über die Protokolle übernommen, kein Quelltext. Von rivalcfg stammen die Modelldaten und die Umrechnung der Werte (Stand `189ff05`, unverändert), das Senden übernimmt DesktopManager.
@@ -108,6 +111,25 @@ Die Mäuse nehmen Befehle an und lassen sich nicht auslesen. Nur Akku und Firmwa
 ## ASUS
 
 Rahmen von 64 Byte. `12 xx` liest, `51 xx` ändert, `50 03` speichert, `FF AA` heißt abgelehnt. `asus_models.json` entstand aus den Modellklassen von G-Helper (Stand `ddece35`), Abweichungen älterer Modelle stehen dort als `quirks`. Meldet die Maus mit `12 xx` von selbst etwas, liest die App neu. Am Omni-Empfänger `1ACE` nennt der Report `01 A0` die gekoppelte Maus. In den Tests nimmt jedes Modell jeden Wert an und liefert ihn beim Auslesen wieder.
+
+## Corsair
+
+Kabellose Mäuse und Tastaturen am Slipstream-Empfänger oder am Kabel, Interface 1, Rahmen von 64 Byte ohne Report-ID.
+
+- Anfrage: `08 | Platz`, `02`, Wert. Antwort: Platz, `02`, Fehler (`00` heißt gut), ab Byte 3 der Wert, niedriges Byte zuerst. Platz 0 ist der Empfänger selbst oder das Gerät am Kabel.
+- Gelesen werden Akku in Zehntelprozent (`0F`), Laden (`10`, 1 heißt ja), Kennung (`11`, `12`), Firmware (`13`) und am Empfänger die belegten Plätze als Bits (`36`).
+- Die App schreibt nichts. Einstellungen nimmt ein Gerät erst an, wenn ein Programm es ganz übernimmt (Wert `03` auf 2). Dann müsste es auch Tasten und Licht selbst bedienen.
+- Offen: ckb-next und OpenLinkHub übernehmen das Gerät, bevor sie den Akku lesen. Für die Virtuoso-Headsets ist belegt, dass es auch ohne geht. Für Mäuse und Tastaturen fehlt der Nachweis an echter Hardware.
+- Antworten nennen den gefragten Wert nicht. Läuft gleichzeitig ckb-next oder OpenLinkHub, können sich die Programme stören.
+
+## Headsets über HeadsetControl
+
+Die App ruft `headsetcontrol -o json` auf, höchstens einmal je Minute, und baut aus `capabilities` die Regler. Geprüft gegen den Stand `580e62d` mit dem eingebauten Testgerät. Ändern geht einzeln, zum Beispiel mit `--sidetone 64`, bei mehreren Headsets mit `-d VID:PID`.
+
+- Nur Mithörton, Klangbild, Rauschfilter und Lautstärke lassen sich bei manchen Modellen auslesen. Alles andere merkt sich DesktopManager.
+- Meldet das Programm keinen Akkustand, gilt das Headset als ausgeschaltet. Dann fragt die App alle 20 Sekunden nach.
+- Logitech-Headsets mit HID++ bedient DesktopManager selbst.
+- Der parametrische Equalizer, der Benachrichtigungston und die Belegung der ANC-Taste sind nicht eingebaut.
 
 ## Ton
 
