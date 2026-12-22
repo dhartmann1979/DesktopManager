@@ -297,6 +297,28 @@ def test_akkuverlauf_mit_falschem_aufbau(text):
     assert [p[1:] for p in history.points("x")] == [[70, False]] and history.hours_left("x") is None
 
 
+def test_akkuverlauf_nach_falscher_uhrzeit():
+    """Windows stellt die Uhr des Rechners auf Ortszeit: Bis zur Zeitabfrage geht Linux zwei Stunden vor."""
+    history, now = History(), time.time() - 6 * 3600
+    history.add("x", 60, True, now - 3600)
+    history.add("x", 100, False, now + 2 * 3600)
+    for hour, percent in ((0, 99), (1, 97), (3, 94)):
+        history.add("x", percent, False, now + hour * 3600)
+    times = [p[0] for p in history.points("x")]
+    assert times == sorted(times)
+    assert history.hours_left("x") == pytest.approx(94 * 3 / 5, abs=0.5)
+
+
+def test_leere_uhr_loescht_den_verlauf_nicht():
+    """Ohne Pufferbatterie startet der Rechner Jahre zurück und stellt sich erst später."""
+    history, now = History(), time.time()
+    history.add("x", 80, False, now - 7200)
+    history.add("x", 78, False, now - 3600)
+    history.add("x", 77, False, now - 5 * 365 * 86400)
+    history.add("x", 76, False, now)
+    assert [p[1] for p in history.points("x")] == [80, 78, 76]
+
+
 # ---- Oberfläche, Start und Ende ----
 
 def test_dpi_einer_logitech_maus_in_der_oberflaeche():

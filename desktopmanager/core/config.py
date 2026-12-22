@@ -117,6 +117,8 @@ class History:
     def add(self, device_id: str, percent: int, charging: bool, now: float | None = None) -> None:
         now = now or time.time()
         points = self.points(device_id)
+        if points and points[0][0] <= now < points[-1][0]:  # die Uhr ging vor und wurde gestellt
+            points[:] = [p for p in points if p[0] <= now]
         if points and points[-1][1:] == [percent, charging]:
             return
         points.append([int(now), percent, charging])
