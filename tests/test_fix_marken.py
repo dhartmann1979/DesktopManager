@@ -47,3 +47,54 @@ def test_razer_mit_batterien(pid):
     subject, port = device(pid)
     del port.memory[7, 4]
     assert subject.battery().percent == 78 and not subject.battery().charging
+
+
+# ---- Razer: Helligkeit ----
+
+@pytest.mark.parametrize("pid, read, write", [
+    (0x0F08, ["ff 03 0383 0105"], ["3f 03 0f04 010040"]),
+    (0x0282, ["ff 03 0383 0105"], ["1f 03 0f04 010540"]),
+    (0x026A, ["ff 02 0e84 01"], ["ff 02 0e04 0140"]),  # Book 13 zählt als Notebook
+    (0x00F1, ["ff 03 0f84 010f"], ["ff 03 0f04 010040"]),
+    (0x00D3, ["1f 03 0f84 01"], ["3f 03 0f04 010040"]),
+    (0x0F1F, ["3f 03 0f84 011a"], [f"3f 03 0f04 01{led:02x}40" for led in range(0x1A, 0x20)]),  # sechs Kanäle
+    (0x00A4, [], ["ff 03 0f04 010040"]),  # lässt sich nicht auslesen
+    (0x0C04, [], ["3f 03 0f04 010040"]),
+])
+def test_razer_helligkeit(pid, read, write):
+    subject, port = device(pid)
+    subject.brightness()
+    assert frames(port) == read
+    port.sent.clear()
+    subject.set_brightness(0x40)
+    assert [f for f in frames(port) if " 0004 " not in f] == write
+    assert subject.brightness() == 0x40
+
+
+def test_razer_helligkeit_wird_gemerkt(start):  # noqa: F811
+    """Eine Matte ohne auslesbare Helligkeit erscheint trotzdem und zeigt nach dem Neustart den letzten Wert."""
+    mat, port = "razer-firefly-v2", demo.RazerSim(0x0C04)
+    del port.memory[0x0F, 4], port.memory[3, 3]
+    manager, _, ready, send = start(demo.razer_node(port))
+    assert ready(mat)["settings"]["brightness"] == 255
+    assert send(mat, "brightness", 70)["brightness"] == 70
+    port.asleep = True
+    assert "nicht erreichbar" in send(mat, "brightness", 90)
+    manager.stop()
+    port.asleep = False
+    _, _, ready, _ = start(demo.razer_node(port))
+    assert ready(mat)["settings"]["brightness"] == 70
+
+
+@pytest.mark.parametrize("pid", [0x02A7, 0x02CF, 0x02EA])
+def test_razer_licht_im_aktiven_profil(pid):
+    """Die Huntsman V3 Pro zeigt nur, was im gerade gewählten Profil steht."""
+    subject, port = device(pid)
+    port.memory[5, 4] = b"\3"
+    subject.show(light("static"))
+    subject.set_brightness(0x40)
+    assert frames(port) == ["1f 01 0584 ", "1f 09 0f02 030501000001aabbcc", "1f 01 0584 ", "1f 03 0f04 030540"]
+    del port.memory[5, 4]
+    port.sent.clear()
+    subject.show(light("static"))
+    assert frames(port)[-1] == "1f 09 0f02 010501000001aabbcc"

@@ -301,7 +301,7 @@ class RazerWorker(Worker):
         self.publish(self.id, access=False)
 
     def start_device(self) -> None:
-        self.device = razer.RazerDevice(self.port, self.model)
+        self.device = razer.RazerDevice(self.port, self.model, memory=self.manager.config.device(self.id))
         self.publish(self.id)
 
     def tick(self) -> None:
@@ -395,6 +395,7 @@ class RazerWorker(Worker):
         elif key == "brightness" and self.model.bright:
             device.set_brightness(max(0, min(255, int(value))))
             settings["brightness"] = device.brightness()
+            self.manager.save()
         elif key in ("stage", "stages") and self.model.stages:
             values = value if key == "stages" else settings["stages"]
             active = int(value) if key == "stage" else settings["stage"]

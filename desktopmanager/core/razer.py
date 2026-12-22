@@ -58,6 +58,8 @@ class Model:
     rates: tuple = ()
     zones: tuple = field(default=(), repr=False)
     bright: tuple = field(default=(), repr=False)
+    bright_read: dict | None = field(default=None, repr=False)  # None: wie beim Schreiben, leer: nicht auslesbar
+    profile: int = 0  # Licht und Helligkeit gelten je Profil, unter dieser Nummer nennt das Gerät das aktive
     wheel: int = 0
 
     @property
@@ -92,8 +94,9 @@ def checksum(data: bytes) -> int:
 
 
 class RazerDevice:
-    def __init__(self, port, model: Model, sleep=time.sleep):
+    def __init__(self, port, model: Model, sleep=time.sleep, memory: dict | None = None):
         self.port, self.model, self.sleep = port, model, sleep
+        self.memory = {} if memory is None else memory  # was sich nicht auslesen lässt
 
     def ask(self, transaction: int, group: int, command: int, size: int, args: bytes = b"") -> bytes:
         """Schickt einen Befehl und gibt die Argumente der Antwort zurück."""
@@ -173,21 +176,36 @@ class RazerDevice:
 
     # ---- Licht ----
 
+    def _store(self) -> int:
+        """Speicherplatz für Licht und Helligkeit"""
+        if not self.model.profile:
+            return STORE
+        try:
+            return self.ask(self.model.profile, 0x05, 0x84, 1)[0]
+        except RazerError:
+            return STORE
+
     def brightness(self) -> int:
-        entry = self.model.bright[0]
+        entry = self.model.bright[0] if self.model.bright_read is None else self.model.bright_read
+        if not entry:
+            return self.memory.get("brightness", 255)
         if entry["proto"] == "blade":
             return self.ask(entry["tx"], 0x0E, 0x84, 2, b"\1")[1]
         group = 0x0F if entry["proto"] == "ext" else 0x03
-        return self.ask(entry["tx"], group, 0x84 if group == 0x0F else 0x83, 3, bytes([STORE, entry["led"]]))[2]
+        store = self._store() if group == 0x0F else STORE
+        return self.ask(entry["tx"], group, 0x84 if group == 0x0F else 0x83, 3, bytes([store, entry["led"]]))[2]
 
     def set_brightness(self, value: int) -> None:
+        store = self._store()
         for entry in self.model.bright:
             if entry["proto"] == "blade":
                 self.ask(entry["tx"], 0x0E, 0x04, 2, bytes([1, value]))
             elif entry["proto"] == "ext":
-                self.ask(entry["tx"], 0x0F, 0x04, 3, bytes([STORE, entry["led"], value]))
+                self.ask(entry["tx"], 0x0F, 0x04, 3, bytes([store, entry["led"], value]))
             else:
                 self.ask(entry["tx"], 0x03, 0x03, 3, bytes([STORE, entry["led"], value]))
+        if self.model.bright_read == {}:
+            self.memory["brightness"] = value
 
     @property
     def effects(self) -> list[str]:
@@ -196,6 +214,7 @@ class RazerDevice:
         return [name for name, key in EFFECTS.items() if key in names or (name == "static" and "on" in names)]
 
     def show(self, light: dict) -> None:
+        store = self._store()
         for zone in self.model.zones:
             effect = EFFECTS[light["effect"]]
             color = light["logo"] if zone["zone"] == "logo" else light["color"]
@@ -203,9 +222,9 @@ class RazerDevice:
                 # Zonen, die den Effekt nicht kennen, zeigen die Farbe oder leuchten einfach
                 effect = next((e for e in ("static", "on") if e in zone["effects"] and effect != "none"), "")
             if effect:
-                self._effect(zone, effect, rgb(color), light)
+                self._effect(zone, effect, rgb(color), light, store)
 
-    def _effect(self, zone: dict, effect: str, color: bytes, light: dict) -> None:
+    def _effect(self, zone: dict, effect: str, color: bytes, light: dict, store: int) -> None:
         transaction, led = zone["effects"][effect], zone["led"]
         speed = max(1, min(100, int(light["speed"])))
         fast = 4 - min(3, speed * 4 // 101)  # 1 schnell … 4 langsam
@@ -217,7 +236,7 @@ class RazerDevice:
                 "reactive": (0x05, bytes([0, fast, 1]) + color, 9),
                 "starlight": (0x07, bytes([0, min(3, fast), 1]) + color, 9),
             }[effect]
-            self.ask(transaction, 0x0F, 0x02, size, bytes([STORE, led, code]) + args)
+            self.ask(transaction, 0x0F, 0x02, size, bytes([store, led, code]) + args)
         elif zone["proto"] == "mouse":
             code, args, size = {
                 "none": (0x00, b"", 3), "static": (0x06, color, 6), "breath": (0x03, b"\1" + color, 10),

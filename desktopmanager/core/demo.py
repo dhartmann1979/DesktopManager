@@ -456,6 +456,7 @@ class RazerSim(SimPort):
             (0x07, 0x01): b"\x26", (0x00, 0x05): b"\1", (0x00, 0x40): b"\0\x08", (0x04, 0x05): b"\1\x06\x40\x06\x40",
             (0x04, 0x01): b"\x3c\x3c", (0x04, 0x06): b"\1\2\3" + stages, (0x02, 0x14): b"\1\0", (0x02, 0x16): b"\1\0",
             (0x02, 0x17): b"\1\1", (0x0F, 0x04): b"\1\0\xc8", (0x03, 0x03): b"\1\0\xc8", (0x0E, 0x04): b"\1\x80",
+            (0x05, 0x04): b"\1",
         }
 
     def set_feature(self, data: bytes) -> None:
@@ -474,6 +475,8 @@ class RazerSim(SimPort):
             payload = self.memory.get(place, b"").ljust(80, b"\0")
         elif status == razer.OK:
             self.memory[place] = args[: request[5]]
+            if place == (0x0F, 0x04):
+                self.memory[0x03, 0x03] = args[:3]  # einige Modelle nennen die Helligkeit nur auf dem alten Weg
         self.answer = bytes([status]) + request[1:8] + payload + b"\0\0"
 
     def get_feature(self, report_id: int, length: int) -> bytes:
