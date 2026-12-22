@@ -93,6 +93,8 @@ class Worker(threading.Thread):
         finally:
             self.port.close()
             self.manager.worker_gone(self)
+            while not self.jobs.empty():
+                self.manager.report(*self.jobs.get_nowait()[:2], "Das Gerät ist nicht verbunden.")
 
     def _run_jobs(self) -> None:
         jobs = []
@@ -109,6 +111,10 @@ class Worker(threading.Thread):
                 log.info("%s %s: %s", device_id, key, error)
                 self.manager.report(device_id, key, str(error))
                 self.publish(device_id)  # Oberfläche zeigt wieder den echten Wert
+            except HidError:
+                for job in jobs[place:]:
+                    self.jobs.put(job)  # run() meldet sie als nicht erledigt
+                raise
 
     def publish(self, device_id: str, **changes) -> None:
         state = self.devices[device_id]
@@ -179,7 +185,7 @@ class RapooWorker(Worker):
         now = time.monotonic()
         if raw and (status := rapoo.parse_status(raw)):
             self._status(status, now)
-        if not self.model.configurable or self.devices[self.id]["error"]:
+        if not self.model.configurable:
             return
         if now >= self.next_read and not self.ready:
             self._load(now)
@@ -211,7 +217,7 @@ class RapooWorker(Worker):
         except (rapoo.Asleep, rapoo.RapooError) as error:
             log.debug("Nachsehen: %s", error)
             return
-        if self.performance and now_there != self.performance:
+        if now_there != self.performance:
             self.ready, self.next_read = False, now
         self.performance = now_there
 
@@ -231,14 +237,16 @@ class RapooWorker(Worker):
             self.next_read = now + 30
             self.failures = getattr(self, "failures", 0) + 1
             if self.failures >= 3:
+                self.next_read = now + BATTERY_INTERVAL
                 self.publish(self.id, error=str(error))
             return
         self.ready, self.failures = True, 0
+        self.performance = mouse.seen
         self.next_battery = now + BATTERY_INTERVAL
         changes = {"battery": battery_state(battery)} if battery else {}
         model = self.model
         self.publish(
-            self.id, online=True, configurable=True, settings=settings, firmware=firmware, **changes,
+            self.id, online=True, configurable=True, error="", settings=settings, firmware=firmware, **changes,
             caps={
                 "rates": model.rates, "dpi": [model.dpi[0], model.dpi[1], model.dpi[2]],
                 "buttons": [[b, rapoo.BUTTONS[b][1]] for b in model.buttons], "lift_base": model.lift_base,
@@ -257,10 +265,14 @@ class RapooWorker(Worker):
         self.next_battery = now + BATTERY_INTERVAL
         try:
             battery = self.mouse.battery()
+            if self.mouse.dialect is rapoo.N54:
+                self.mouse.performance()  # meldet den Akku nur von selbst; antwortet sie überhaupt noch?
         except rapoo.Asleep:
             self.publish(self.id, online=False)
         except rapoo.RapooError as error:
             log.debug("Akkuabfrage: %s", error)
+            if self.mouse.dialect is rapoo.N54 and not self.model.cable:  # so antwortet der Empfänger ohne Maus
+                self.publish(self.id, online=False)
         else:
             if battery:
                 self.publish(self.id, online=True, battery=battery_state(battery))
@@ -271,15 +283,37 @@ class RapooWorker(Worker):
         self.manager.backup(self.id, self.devices[self.id]["settings"])
         try:
             if key == "preset":
-                for name, part in value.items():
-                    self.mouse.apply(name, part)
+                self._apply_preset(value)
             else:
                 self.mouse.apply(key, value)
         finally:
-            settings = self.mouse.read_settings()
-            self.devices[self.id]["settings"] = settings
-            self.performance = b""
+            self.ready, self.next_read = False, time.monotonic() + 15  # bis das Auslesen klappt
+            try:
+                settings = self.mouse.read_settings()
+            except rapoo.Asleep:
+                self.devices[self.id]["online"] = False
+                raise
+            self.ready = True
+            self.devices[self.id].update(settings=settings, error="")
+            self.performance = self.mouse.seen
         self.publish(self.id, online=True)
+
+    def _apply_preset(self, preset: dict) -> None:
+        """Ein Wert, den die Maus hier nicht annimmt (4000 Hz am Kabel), hält den Rest nicht auf."""
+        now = self.mouse.read_settings()
+        now["dpi"] = {key: now[key] for key in ("stages", "stage_count", "stage")}
+        refused = []
+        for name, part in preset.items():
+            if part == now.get(name):
+                continue
+            try:
+                self.mouse.apply(name, part)
+            except rapoo.Asleep:
+                raise
+            except rapoo.RapooError as error:
+                refused.append(str(error))
+        if refused:
+            raise rapoo.RapooError("Die Vorlage wurde nicht ganz übernommen. " + " ".join(dict.fromkeys(refused)))
 
 
 class RazerWorker(Worker):

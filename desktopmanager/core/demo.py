@@ -6,6 +6,7 @@ import colorsys
 import json
 import time
 from collections import deque
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 
 from . import asus, audio, corsair, headsets, hidpp, razer, redragon, redragon_radio, roccat, saiggi, steelseries
@@ -31,6 +32,9 @@ class SimPort:
         return self.inbox.popleft() if self.inbox else None
 
     def idle(self) -> None: ...
+
+    def exclusive(self):
+        return nullcontext()
 
     def close(self) -> None:
         self.closed = True

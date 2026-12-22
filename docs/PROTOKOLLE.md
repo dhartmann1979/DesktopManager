@@ -37,6 +37,8 @@ Bis auf rivalcfg wurden Fakten über die Protokolle übernommen, kein Quelltext.
 - Ein Rahmen besteht aus Report-ID, Weg (`FF` Kabel, `A5` Funk), Befehl und Argumenten.
 - Der Empfänger verschluckt manchmal Rahmen und liefert dann die alte Antwort. Eine Antwort gilt nur, wenn vorher „beschäftigt“ (`02`) zu sehen war oder drei Anläufe dasselbe liefern.
 - Die Maus meldet den Akku etwa alle drei Sekunden von selbst: 4K-Serie Report `BB`, N54 Report `07`.
+- Der Empfänger hat nur einen Antwortpuffer. Jede Anfrage sperrt den Knoten deshalb mit `flock`, bis die Antwort da ist. So stören sich App, `status` und `pruefen` nicht.
+- N54 am Empfänger: Erreicht er die Maus nicht, meldet er das nicht als „beschäftigt“, sondern lehnt den Befehl ab, und die Akkumeldungen bleiben aus (laut rvt an einer VT7 MAX gesehen). Die App zeigt sie dann als nicht verbunden.
 - Die Profile liegen ab `0x600`, jedes 0x400 Byte lang. Die 4K-Serie nutzt hier nur das erste.
 
 ### Schutz vor falschem Schreiben
@@ -44,7 +46,9 @@ Bis auf rivalcfg wurden Fakten über die Protokolle übernommen, kein Quelltext.
 1. Zuerst wird nur gelesen. Passt der Inhalt nicht zur erwarteten Aufteilung, bleibt das Schreiben gesperrt.
 2. Vor jeder Änderung wird der Block gelesen, nur das betroffene Byte ersetzt und danach durch Zurücklesen geprüft.
 3. Vor der ersten Änderung sichert die App den Zustand als Vorlage „Vor DesktopManager“.
-4. Zurücksetzen auf Werk, Firmware-Update und Koppeln sind nicht eingebaut.
+4. Beim Ändern der DPI-Stufen gibt es die aktive Stufe zu jedem Zeitpunkt. Sonst passt der Speicher nach einem Abbruch nicht mehr zur erwarteten Aufteilung.
+5. Der Selbsttest stellt jeden Wert vor dem nächsten zurück, auch bei Strg+C oder geschlossenem Terminal.
+6. Zurücksetzen auf Werk, Firmware-Update und Koppeln sind nicht eingebaut.
 
 ### Offen
 
@@ -54,6 +58,7 @@ Bis auf rivalcfg wurden Fakten über die Protokolle übernommen, kein Quelltext.
 - **Entprellen bei `GEN_B`:** Eine Quelle nennt „Rohwert minus 2“ Millisekunden, eine andere den Rohwert. Die App rechnet minus 2.
 - **Linien begradigen und Zittern glätten, 4K-Serie:** Die Quellen vertauschen die beiden Bits. Die App nimmt Bit 0 für Linien, wie die Mehrheit.
 - **Ladezustand bei `N54`:** Die Quellen deuten Byte 7 verschieden. Die App zeigt „lädt“, wenn die Meldung vom Kabel kommt und der Akku nicht voll ist.
+- **DPI-Taste, 4K-Serie:** Laut Quellen meldet die Maus das mit Report `BD`. An der echten Maus ist das nicht geprüft. Bei offenem Fenster sieht die App zusätzlich im Speicher nach.
 - **Bluetooth:** Rapoo-Mäuse haben dort keinen bekannten Kanal für Einstellungen. Die App zeigt den Akkustand aus BlueZ.
 - **Makros** in der Maus sind nicht eingebaut.
 
