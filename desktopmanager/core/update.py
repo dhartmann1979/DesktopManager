@@ -11,6 +11,7 @@ Der Weg einer neuen Version:
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import logging
 import os
@@ -19,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -32,6 +34,7 @@ PACKAGE = Path(__file__).resolve().parents[1]
 LATEST = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 DOWNLOADS = f"https://github.com/{REPOSITORY}/releases/download/"
 MAX_SIZE = 60_000_000
+PROBE_SECONDS = 6  # so lange muss eine neue Version zur Probe laufen
 
 
 class UpdateError(Exception):
@@ -95,7 +98,7 @@ def latest() -> Release | None:
         if error.code == 404:  # noch nichts veröffentlicht
             return None
         raise UpdateError(f"GitHub antwortet mit Fehler {error.code}.") from error
-    except OSError as error:
+    except (OSError, http.client.HTTPException) as error:
         raise UpdateError("GitHub ist gerade nicht erreichbar.") from error
     except (KeyError, TypeError, AttributeError, ValueError) as error:
         raise UpdateError("GitHub hat unerwartet geantwortet.") from error
@@ -128,7 +131,7 @@ def fetch(release: Release) -> None:
         archive.unlink()
         _probe(folder / f"{APP_ID}-{release.version}", release.version)
         (folder / "bereit").write_text(release.version)
-    except (OSError, tarfile.TarError) as error:
+    except (OSError, http.client.HTTPException, tarfile.TarError) as error:
         shutil.rmtree(folder, ignore_errors=True)
         raise UpdateError("Die neue Version ließ sich nicht laden.") from error
     except UpdateError:
@@ -147,6 +150,22 @@ def _probe(source: Path, version: str) -> None:
     if run.returncode or run.stdout.strip() != version or not (source / "install.sh").is_file():
         log.error("Probe: %s", run.stderr.strip())
         raise UpdateError("Die neue Version startet nicht. Sie wurde verworfen.")
+    _probe_window(source)
+
+
+def _probe_window(source: Path) -> None:
+    """Startet die neue Version unsichtbar mit nachgebauten Geräten: Ob die Oberfläche lädt, zeigt erst ein echter Start."""
+    with tempfile.TemporaryDirectory(prefix=f"{APP_ID}-probe-") as folder:
+        own = dict.fromkeys(("HOME", "TMPDIR", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR"), folder)
+        env = {**os.environ, **own, "PYTHONPATH": str(source), "DBUS_SESSION_BUS_ADDRESS": "disabled:",
+               "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software"}
+        try:
+            run = subprocess.run([sys.executable, "-m", APP_ID, "--demo"], capture_output=True, text=True, cwd=source, env=env,
+                                 timeout=PROBE_SECONDS, check=False)
+        except subprocess.TimeoutExpired:
+            return  # läuft
+    log.error("Probe: Ende mit %s: %s", run.returncode, run.stderr.strip())
+    raise UpdateError("Die neue Version startet nicht. Sie wurde verworfen.")
 
 
 def activate() -> bool:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import logging
 import os
@@ -10,12 +11,14 @@ import signal
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from . import APP_ID, APP_NAME, __version__
 from .core.config import Config, History
 from .core.manager import Manager
 
+TRAY_PATIENCE = 20_000  # so lange darf die Leiste nach der Anmeldung auf sich warten lassen (Millisekunden)
 RESTART = 77  # Rückgabewert, nach dem die App neu startet
 PACKAGE = Path(__file__).resolve().parent
 
@@ -74,6 +77,25 @@ def _again() -> None:
     os.execv(sys.executable, [sys.executable, "-m", APP_ID, *sys.argv[1:]])
 
 
+def _first(lock, hand_over: Callable[[], bool]) -> bool:
+    """Ob diese App die einzige ist. Wartet, solange eine andere startet, sich beendet oder eine neue Version einspielt."""
+    end = time.monotonic() + 30
+    waited = False
+    while not hand_over():
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            if time.monotonic() > end:  # die andere hängt
+                return True
+            waited = True
+            time.sleep(0.2)
+            continue
+        if waited:
+            _again()  # inzwischen können andere Dateien installiert sein
+        return True
+    return False
+
+
 def main() -> int:
     options = _arguments()
     logging.basicConfig(level=logging.DEBUG if options.verbose else logging.WARNING, format="%(name)s: %(message)s")
@@ -98,7 +120,7 @@ def main() -> int:
         return 1
     from .backend import Backend
     from .core import update
-    from .tray import Tray
+    from .tray import Tray, available
     from .updates import Updates
 
     applications = QtCore.QStandardPaths.StandardLocation.ApplicationsLocation
@@ -111,12 +133,20 @@ def main() -> int:
     app.setApplicationVersion(__version__)
 
     server_name = f"{APP_ID}-{os.getuid()}" + ("-demo" if options.demo else "")
-    socket = QtNetwork.QLocalSocket()
-    socket.connectToServer(server_name)
-    if socket.waitForConnected(300):
+
+    def hand_over() -> bool:
+        socket = QtNetwork.QLocalSocket()
+        socket.connectToServer(server_name)
+        if not socket.waitForConnected(300):
+            return False
         socket.write(b"" if options.tray else b"show")
         socket.waitForBytesWritten(300)
         socket.disconnectFromServer()
+        return True
+
+    runtime = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.RuntimeLocation)
+    lock = open(Path(runtime or tempfile.gettempdir()) / f"{server_name}.lock", "w")  # noqa: SIM115 – gilt bis zum Ende
+    if not _first(lock, hand_over):
         return 0
     # Erst jetzt steht fest, dass keine zweite App läuft, der man die Dateien wegtauschen würde
     if not options.demo and update.activate():
@@ -150,10 +180,26 @@ def main() -> int:
     if not engine.rootObjects():
         return 1
     window = engine.rootObjects()[0]
-    tray = Tray(backend, icon)
+    tray: Tray | None = None
 
     def has_tray() -> bool:
-        return QtWidgets.QSystemTrayIcon.isSystemTrayAvailable()
+        """Bei der Anmeldung kommt die Leiste oft erst nach der App, bei GNOME mit der Erweiterung sogar immer."""
+        nonlocal tray
+        ready = available()
+        if ready and tray is None:
+            tray = Tray(backend, icon)
+        return ready
+
+    def inform(text: str, failed: bool) -> None:
+        if tray and not window.isVisible():
+            tray.notify(text, failed)
+
+    def leave() -> None:
+        if updates.flashing:
+            QtCore.QTimer.singleShot(0, show)
+            updates.toast.emit("Das Firmware-Update läuft noch. Beende die App danach.", True)
+        else:
+            app.quit()
 
     def show(device_id: str = "") -> None:
         if device_id:
@@ -163,24 +209,37 @@ def main() -> int:
         window.requestActivate()
 
     def incoming() -> None:
+        # Ohne Rückruf an der Verbindung: Den räumt Python weg, bevor die Nachricht da ist, und PyQt stürzt damit ab
         connection = server.nextPendingConnection()
-
-        def read() -> None:
-            if bytes(connection.readAll()).startswith(b"show"):
-                show()
-
-        connection.readyRead.connect(read)
-        connection.disconnected.connect(connection.deleteLater)
-        read()
+        if not connection.bytesAvailable():
+            connection.waitForReadyRead(300)
+        wanted = bytes(connection.readAll()).startswith(b"show")
+        connection.deleteLater()
+        if wanted:
+            show()
 
     server.newConnection.connect(incoming)
     backend.openRequested.connect(show)
-    backend.quitRequested.connect(app.quit)
+    backend.quitRequested.connect(leave)
+    updates.toast.connect(inform)
     updates.restartRequested.connect(lambda: app.exit(RESTART))
     # Ohne Tray gäbe es nach dem Schließen keinen Weg zurück ins Fenster, dann endet die App damit.
     app.setQuitOnLastWindowClosed(False)
-    window.visibleChanged.connect(lambda: None if window.isVisible() or has_tray() else app.quit())
-    if not options.tray or not has_tray():
+    window.visibleChanged.connect(lambda: None if window.isVisible() or has_tray() else leave())
+    has_tray()
+    waiter = QtCore.QTimer()
+    waiter.timeout.connect(lambda: waiter.stop() if has_tray() else None)
+
+    def give_up() -> None:
+        if not has_tray():
+            waiter.start(10_000)
+            if options.tray:
+                show()
+
+    if not tray:
+        waiter.start(1000)
+        QtCore.QTimer.singleShot(TRAY_PATIENCE, give_up)
+    if not options.tray:
         show()
 
     signal.signal(signal.SIGINT, lambda *_: app.quit())
@@ -190,13 +249,13 @@ def main() -> int:
     ticker.start(500)
 
     if sys.stdout.isatty():
-        print(f"{APP_NAME} läuft{' im Tray' if options.tray and has_tray() else ''}. Beenden mit Strg+C.")
+        print(f"{APP_NAME} läuft{' im Tray' if options.tray and tray else ''}. Beenden mit Strg+C.")
     backend.manager.start()
     code = app.exec()
-    server.close()  # ein neuer Start soll nicht mehr hier anklopfen, das Beenden kann ein paar Sekunden dauern
+    server.close()  # wer jetzt neu startet, soll warten statt sich an eine App zu wenden, die gerade endet
     backend.manager.changed = lambda devices: None
     backend.manager.message = lambda *_: None
-    for item in tray.icons.values():
+    for item in tray.icons.values() if tray else ():
         item.hide()
     backend.manager.stop()
     del engine

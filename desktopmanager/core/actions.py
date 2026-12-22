@@ -8,6 +8,7 @@ import shlex
 import struct
 import subprocess
 import time
+from pathlib import Path
 
 from .keys import KEYS, MEDIA, MODIFIERS
 
@@ -67,6 +68,6 @@ def run_command(command: str) -> None:
     if not (words := shlex.split(command)):
         raise ValueError("Es ist kein Programm eingetragen.")
     subprocess.Popen(
-        words, start_new_session=True,
+        words, start_new_session=True, cwd=Path.home(),
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
