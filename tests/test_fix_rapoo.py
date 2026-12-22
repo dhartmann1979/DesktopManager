@@ -1,0 +1,114 @@
+import errno
+import os
+import signal
+import threading
+import time
+
+import pytest
+
+from desktopmanager.core import rapoo, selftest
+from desktopmanager.core.demo import RapooSim, rapoo_node
+from desktopmanager.core.hid import HidError, HidrawPort, parse_descriptor
+from desktopmanager.core.workers import RapooWorker
+
+RADIO, CABLE, VT7_MAX = 0x1225, 0x4425, 0x1416
+
+
+class FakeManager:
+    def __init__(self, watched=""):
+        self.watched, self.messages, self.states = watched, [], []
+
+    def update(self, worker, state):
+        self.states.append(state)
+
+    def report(self, device_id, key, text):
+        self.messages.append((key, text))
+
+    def backup(self, device_id, settings): ...
+
+
+def worker(pid=RADIO, **sim):
+    model = rapoo.find_model(pid)
+    port = RapooSim(n54=model.dialect is rapoo.N54, generation_b=model.dialect is rapoo.GEN_B, **sim)
+    port.idle = lambda: None  # Meldungen schickt hier nur der Test
+    it = RapooWorker(FakeManager(), rapoo_node(port, pid=pid), model)
+    it.port = port
+    it.start_device()
+    it.mouse._sleep = lambda _: None
+    return it, port
+
+
+def state(it):
+    return it.devices[it.id]
+
+
+def send(it, key, value):
+    it.manager.messages.clear()
+    it.submit(it.id, key, value)
+    it._run_jobs()
+    return it.manager.messages[-1][1]
+
+
+def reject(port):
+    """Der Empfänger weist jeden Befehl ab, wie bei einer Maus, die seit Stunden schläft."""
+    def frame(data):
+        port.frames.append(data)
+        port.busy = 0
+        port._reply(b"\0" + data[1:4])
+    port._frame, original = frame, port._frame
+    return lambda: setattr(port, "_frame", original)
+
+
+# ---- Worker ----
+
+
+@pytest.mark.parametrize("pid, report", [
+    (RADIO, bytes([0xBB, 0, 0, 1, 0, 1, 80])), (VT7_MAX, bytes([7, 0x20, 1, 0, 0, 0, 0, 1, 80, 0, 3, 1, 0, 0, 0, 0]))])
+def test_maus_erholt_sich_nach_mehreren_fehlern(pid, report):
+    it, port = worker(pid)
+    heal = reject(port)
+    for _ in range(4):
+        it.next_read = 0
+        it.tick()
+    assert state(it)["error"] and not state(it)["configurable"]
+    heal()
+    port.inbox.append(report)
+    it.tick()
+    assert state(it)["configurable"] and state(it)["error"] == "" and state(it)["online"]
+
+
+def test_maus_erholt_sich_auch_ohne_meldung(monkeypatch):
+    it, port = worker()
+    heal = reject(port)
+    for _ in range(3):
+        it.next_read = 0
+        it.tick()
+    heal()
+    assert it.next_read - time.monotonic() < 61
+    it.next_read = 0
+    it.tick()
+    assert state(it)["configurable"] and state(it)["error"] == ""
+
+
+def test_dauerhaft_unlesbare_maus_wird_nicht_bei_jeder_meldung_neu_gefragt():
+    it, port = worker()
+    port.memory[0x880] = 0x77
+    for _ in range(3):
+        it.next_read = 0
+        it.tick()
+    assert "anders aufgebaut" in state(it)["error"]
+    port.inbox.append(bytes([0xBB, 0, 0, 1, 0, 1, 80]))
+    it.tick()
+    asked = len(port.frames)
+    for _ in range(5):
+        port.inbox.append(bytes([0xBB, 0, 0, 1, 0, 1, 80]))
+        it.tick()
+    assert len(port.frames) == asked and state(it)["battery"]["percent"] == 80 and port.writes == []
+
+
+# ---- Vorlagen ----
+
+
+def preset(it):
+    from desktopmanager.core.manager import mouse_preset
+    return mouse_preset(state(it)["settings"])

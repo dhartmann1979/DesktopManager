@@ -175,7 +175,7 @@ class RapooWorker(Worker):
         now = time.monotonic()
         if raw and (status := rapoo.parse_status(raw)):
             self._status(status, now)
-        if not self.model.configurable or self.devices[self.id]["error"]:
+        if not self.model.configurable:
             return
         if now >= self.next_read and not self.ready:
             self._load(now)
@@ -227,6 +227,7 @@ class RapooWorker(Worker):
             self.next_read = now + 30
             self.failures = getattr(self, "failures", 0) + 1
             if self.failures >= 3:
+                self.next_read = now + BATTERY_INTERVAL
                 self.publish(self.id, error=str(error))
             return
         self.ready, self.failures = True, 0
@@ -234,7 +235,7 @@ class RapooWorker(Worker):
         changes = {"battery": battery_state(battery)} if battery else {}
         model = self.model
         self.publish(
-            self.id, online=True, configurable=True, settings=settings, firmware=firmware, **changes,
+            self.id, online=True, configurable=True, error="", settings=settings, firmware=firmware, **changes,
             caps={
                 "rates": model.rates, "dpi": [model.dpi[0], model.dpi[1], model.dpi[2]],
                 "buttons": [[b, rapoo.BUTTONS[b][1]] for b in model.buttons], "lift_base": model.lift_base,
