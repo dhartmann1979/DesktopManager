@@ -10,6 +10,7 @@ PageArea {
     readonly property var fw: info.firmware
     readonly property var colors: ({ update: Theme.accent, current: Theme.green, blocked: Theme.orange, unknown: Theme.dim, elsewhere: Theme.dim })
     readonly property var marks: ({ update: "Update da", current: "Aktuell", blocked: "Gesperrt", unknown: "Noch nicht geprüft", elsewhere: "Beim Hersteller" })
+    property string armed: "" // fwupd-Kennung, damit die Rückfrage nicht auf ein nachrückendes Gerät übergeht
     Component.onCompleted: updates.checkFirmware(false)
 
     Card {
@@ -71,8 +72,8 @@ PageArea {
             Rectangle {
                 id: entry
                 required property int index
-                property bool armed: false
                 readonly property var row: page.fw.rows[index] || ({})
+                readonly property bool armed: page.armed !== "" && page.armed === row.fwupd
                 Layout.fillWidth: true
                 implicitHeight: body.implicitHeight + 28
                 radius: 16
@@ -114,9 +115,9 @@ PageArea {
                         text: page.fw.flashing && page.fw.flashing === entry.row.fwupd ? "Läuft …" : entry.armed ? "Jetzt einspielen" : "Aktualisieren"
                         onClicked: {
                             if (entry.armed) updates.installFirmware(entry.row.fwupd)
-                            entry.armed = !entry.armed
+                            page.armed = entry.armed ? "" : entry.row.fwupd
                         }
-                        Timer { running: entry.armed; interval: 8000; onTriggered: entry.armed = false }
+                        Timer { running: entry.armed; interval: 8000; onTriggered: page.armed = "" }
                     }
                 }
             }
