@@ -1,0 +1,209 @@
+"""Zugriff auf HID-Geräte über Linux hidraw – ohne Zusatzbibliotheken.
+
+Ein hidraw-Knoten steht für ein USB-Interface oder ein Bluetooth-Gerät. Was ein Knoten kann, steht in
+seinem Report-Descriptor; danach wird ausgewählt, nicht nach Interface-Nummern.
+"""
+
+from __future__ import annotations
+
+import errno
+import fcntl
+import os
+import select
+from dataclasses import dataclass, field
+from pathlib import Path
+
+SYSFS = Path("/sys/class/hidraw")
+BUS_USB = 0x0003
+BUS_BLUETOOTH = 0x0005
+
+VID_RAPOO = 0x24AE
+VID_LOGITECH = 0x046D
+
+
+class HidError(OSError):
+    """Das Gerät ist weg oder hat einen Transfer abgelehnt."""
+
+
+class NoAccess(HidError):
+    """Der Benutzer darf den hidraw-Knoten nicht öffnen (udev-Regel fehlt)."""
+
+
+@dataclass(frozen=True)
+class Collection:
+    """Eine oberste HID-Collection mit den Report-IDs, die sie benutzt."""
+
+    page: int
+    usage: int
+    inputs: frozenset[int] = frozenset()
+    outputs: frozenset[int] = frozenset()
+    features: frozenset[int] = frozenset()
+
+
+def parse_descriptor(data: bytes) -> list[Collection]:
+    """Liest die obersten Collections aus einem Report-Descriptor."""
+    found: list[Collection] = []
+    page = report_id = depth = 0
+    usage: int | None = None
+    top: tuple[int, int] | None = None
+    kinds: dict[int, set[int]] = {0x80: set(), 0x90: set(), 0xB0: set()}
+    pos = 0
+    while pos < len(data):
+        prefix = data[pos]
+        if prefix == 0xFE:  # Long Item
+            pos += 3 + (data[pos + 1] if pos + 1 < len(data) else 0)
+            continue
+        size = (0, 1, 2, 4)[prefix & 3]
+        value = int.from_bytes(data[pos + 1 : pos + 1 + size], "little")
+        pos += 1 + size
+        tag = prefix & 0xFC
+        if tag == 0x04:
+            page = value
+        elif tag == 0x84:
+            report_id = value
+        elif tag == 0x08:
+            usage = value if usage is None else usage
+        elif tag == 0xA0:
+            if depth == 0:
+                raw = usage or 0
+                top = (raw >> 16 or page, raw & 0xFFFF)
+                kinds = {0x80: set(), 0x90: set(), 0xB0: set()}
+            depth += 1
+            usage = None
+        elif tag == 0xC0:
+            depth -= 1
+            if depth == 0 and top:
+                found.append(
+                    Collection(*top, frozenset(kinds[0x80]), frozenset(kinds[0x90]), frozenset(kinds[0xB0]))
+                )
+        elif tag in kinds:
+            kinds[tag].add(report_id)
+            usage = None
+    return found
+
+
+@dataclass(frozen=True)
+class HidNode:
+    """Ein hidraw-Knoten mit allem, was sysfs über ihn verrät."""
+
+    path: str
+    bus: int
+    vid: int
+    pid: int
+    name: str
+    phys: str = ""
+    uniq: str = ""
+    sysfs: str = ""
+    collections: tuple[Collection, ...] = field(default=(), repr=False)
+
+    @property
+    def key(self) -> str:
+        return f"{self.path}|{self.vid:04x}:{self.pid:04x}|{self.phys}|{self.uniq}"
+
+    @property
+    def bluetooth(self) -> bool:
+        return self.bus == BUS_BLUETOOTH
+
+    @property
+    def behind_receiver(self) -> bool:
+        """True für Unterknoten, die hid-logitech-dj je gekoppeltem Gerät anlegt."""
+        return sum(part.count(":") == 2 and "." in part for part in self.sysfs.split("/")) > 1
+
+    def has(self, *, page: int | None = None, input: int | None = None, output: int | None = None,
+            feature: int | None = None) -> bool:
+        return any(
+            (page is None or c.page == page)
+            and (input is None or input in c.inputs)
+            and (output is None or output in c.outputs)
+            and (feature is None or feature in c.features)
+            for c in self.collections
+        )
+
+    def open(self) -> HidrawPort:
+        return HidrawPort(self.path)
+
+
+def enumerate_nodes(vendors: tuple[int, ...] = (VID_RAPOO, VID_LOGITECH), root: Path = SYSFS) -> list[HidNode]:
+    nodes = []
+    for entry in sorted(root.glob("hidraw*"), key=lambda p: int(p.name[6:] or 0)):
+        try:
+            uevent = dict(
+                line.split("=", 1) for line in (entry / "device/uevent").read_text(errors="replace").splitlines()
+                if "=" in line
+            )
+            bus, vid, pid = (int(x, 16) for x in uevent["HID_ID"].split(":"))
+            if vid not in vendors:
+                continue
+            nodes.append(
+                HidNode(
+                    path=f"/dev/{entry.name}", bus=bus, vid=vid, pid=pid,
+                    name=uevent.get("HID_NAME", "").strip(),
+                    phys=uevent.get("HID_PHYS", ""), uniq=uevent.get("HID_UNIQ", ""),
+                    sysfs=os.path.realpath(entry / "device"),
+                    collections=tuple(parse_descriptor((entry / "device/report_descriptor").read_bytes())),
+                )
+            )
+        except (OSError, KeyError, ValueError):
+            continue  # Gerät verschwand während des Lesens
+    return nodes
+
+
+def _ioc(number: int, length: int) -> int:
+    return (3 << 30) | (length << 16) | (ord("H") << 8) | number
+
+
+class HidrawPort:
+    """Ein geöffneter hidraw-Knoten. Gehört immer genau einem Thread."""
+
+    def __init__(self, path: str):
+        try:
+            self._fd = os.open(path, os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC)
+        except PermissionError as error:
+            raise NoAccess(errno.EACCES, "Kein Zugriff", path) from error
+        except OSError as error:
+            raise HidError(error.errno, error.strerror, path) from error
+
+    def close(self) -> None:
+        if self._fd >= 0:
+            os.close(self._fd)
+            self._fd = -1
+
+    def _ioctl(self, number: int, buffer: bytearray) -> bytes:
+        try:
+            count = fcntl.ioctl(self._fd, _ioc(number, len(buffer)), buffer, True)
+        except OSError as error:
+            raise HidError(error.errno, error.strerror) from error
+        return bytes(buffer[:count])
+
+    def write(self, data: bytes) -> None:
+        """Output-Report über die übliche Schreibschnittstelle; Byte 0 ist die Report-ID."""
+        try:
+            os.write(self._fd, data)
+        except OSError as error:
+            raise HidError(error.errno, error.strerror) from error
+
+    def set_output(self, data: bytes) -> None:
+        """SET_REPORT(Output) über die Control-Pipe (HIDIOCSOUTPUT)."""
+        self._ioctl(0x0B, bytearray(data))
+
+    def get_input(self, report_id: int, length: int) -> bytes:
+        """GET_REPORT(Input) über die Control-Pipe (HIDIOCGINPUT)."""
+        return self._ioctl(0x0A, bytearray([report_id]) + bytearray(length - 1))
+
+    def get_feature(self, report_id: int, length: int) -> bytes:
+        return self._ioctl(0x07, bytearray([report_id]) + bytearray(length - 1))
+
+    def read(self, timeout: float) -> bytes | None:
+        """Ein Input-Report oder None nach Ablauf der Wartezeit."""
+        ready, _, _ = select.select([self._fd], [], [], timeout)
+        if not ready:
+            return None
+        try:
+            data = os.read(self._fd, 256)
+        except BlockingIOError:
+            return None
+        except OSError as error:
+            raise HidError(error.errno, error.strerror) from error
+        if not data:
+            raise HidError(errno.ENODEV, "Gerät getrennt")
+        return data

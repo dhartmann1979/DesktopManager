@@ -1,0 +1,118 @@
+"""Einstellungen, Vorlagen und Akku-Verlauf im Home-Verzeichnis."""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+from .. import APP_ID, APP_NAME
+
+DEFAULTS = {
+    "theme": "n8",
+    "tray": {"style": "number", "per_device": True},
+    "warn": {"enabled": True, "percent": 15},
+    "release_on_quit": True,
+    "devices": {},
+    "presets": {},
+}
+
+
+def _dir(variable: str, fallback: str) -> Path:
+    base = os.environ.get(variable)
+    return (Path(base) if base else Path.home() / fallback) / APP_ID
+
+
+def _write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(text)
+    temporary.replace(path)
+
+
+class Config:
+    def __init__(self, path: Path | None = None):
+        self.path = path or _dir("XDG_CONFIG_HOME", ".config") / "config.json"
+        self.data = copy.deepcopy(DEFAULTS)
+        try:
+            stored = json.loads(self.path.read_text())
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError):
+            # Beschädigte Datei aufheben statt überschreiben
+            self.path.replace(self.path.with_suffix(".defekt"))
+            return
+        for key, value in stored.items():
+            if isinstance(value, dict) and isinstance(DEFAULTS.get(key), dict):
+                self.data[key].update(value)
+            else:
+                self.data[key] = value
+
+    def save(self) -> None:
+        _write(self.path, json.dumps(self.data, ensure_ascii=False))
+
+    def device(self, device_id: str) -> dict:
+        return self.data["devices"].setdefault(device_id, {})
+
+
+class History:
+    """Akku-Verlauf je Gerät. Gespeichert wird bei Änderung, höchstens 14 Tage."""
+
+    KEEP = 14 * 86400
+
+    def __init__(self, folder: Path | None = None):
+        self.folder = folder or _dir("XDG_STATE_HOME", ".local/state")
+        self._cache: dict[str, list[list]] = {}
+
+    def points(self, device_id: str) -> list[list]:
+        """[Zeitpunkt, Prozent, lädt] – älteste zuerst"""
+        if device_id not in self._cache:
+            try:
+                self._cache[device_id] = json.loads((self.folder / f"akku-{device_id}.json").read_text())
+            except (OSError, ValueError):
+                self._cache[device_id] = []
+        return self._cache[device_id]
+
+    def add(self, device_id: str, percent: int, charging: bool, now: float | None = None) -> None:
+        now = now or time.time()
+        points = self.points(device_id)
+        if points and points[-1][1:] == [percent, charging]:
+            return
+        points.append([int(now), percent, charging])
+        points[:] = [p for p in points if p[0] > now - self.KEEP]
+        _write(self.folder / f"akku-{device_id}.json", json.dumps(points))
+
+    def hours_left(self, device_id: str) -> float | None:
+        """Schätzt die Restlaufzeit aus dem Verbrauch seit dem letzten Laden. Braucht 3 Prozent Unterschied."""
+        run: list[list] = []
+        for point in reversed(self.points(device_id)):
+            if point[2] or (run and point[1] < run[-1][1]):
+                break
+            run.append(point)
+        if len(run) < 2:
+            return None
+        used, hours = run[-1][1] - run[0][1], (run[0][0] - run[-1][0]) / 3600
+        return run[0][1] * hours / used if used >= 3 and hours > 0 else None
+
+
+def autostart_file() -> Path:
+    base = os.environ.get("XDG_CONFIG_HOME")
+    return (Path(base) if base else Path.home() / ".config") / "autostart" / f"{APP_ID}.desktop"
+
+
+def set_autostart(on: bool) -> None:
+    path = autostart_file()
+    if not on:
+        path.unlink(missing_ok=True)
+        return
+    launcher = Path.home() / ".local/bin" / APP_ID
+    if launcher.exists():
+        command = f'"{launcher}"'
+    else:
+        root = Path(__file__).resolve().parents[2]
+        command = f'env "PYTHONPATH={root}" "{sys.executable}" -m {APP_ID}'
+    _write(path, f"[Desktop Entry]\nType=Application\nName={APP_NAME}\nIcon={APP_ID}\nExec={command} --tray\n"
+                 "X-GNOME-Autostart-enabled=true\n")

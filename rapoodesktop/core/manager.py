@@ -1,0 +1,253 @@
+"""Findet Geräte, führt die Zustände aller Verbindungen zusammen und verteilt Aufträge."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import threading
+import time
+from collections.abc import Callable
+
+from . import power
+from .actions import VirtualKeyboard, key_codes, run_command
+from .config import Config, History
+from .hid import HidNode, enumerate_nodes
+from .keys import MEDIA
+from .workers import G915_IDS, Worker, create_worker
+
+log = logging.getLogger(__name__)
+
+SCAN_INTERVAL = 3
+SYSTEM_INTERVAL = 30
+MOUSE_KEYS = ("rate", "lift", "motion_sync", "debounce_down", "debounce_up", "sleep", "angle_snap", "ripple", "angle",
+              "glass", "battery_light", "radio_boost", "key_scan", "buttons")
+
+
+def mouse_preset(settings: dict) -> dict:
+    """Alles, was sich von einer Maus auf dieselbe Maus zurückspielen lässt."""
+    preset = {key: settings[key] for key in MOUSE_KEYS if key in settings}
+    preset["dpi"] = {key: settings[key] for key in ("stages", "stage_count", "stage")}
+    return preset
+
+
+class Manager:
+    """``changed(liste)`` und ``message(gerät, einstellung, text)`` werden aus Hintergrund-Threads aufgerufen."""
+
+    def __init__(self, config: Config, history: History, *, scan: Callable[[], list[HidNode]] = enumerate_nodes,
+                 system: bool = True, changed: Callable = lambda devices: None,
+                 message: Callable = lambda device_id, key, text: None):
+        self.config, self.history = config, history
+        self.scan_nodes, self.use_system = scan, system
+        self.changed, self.message = changed, message
+        self.workers: dict[tuple, Worker] = {}
+        self.states: dict[Worker, dict[str, dict]] = {}
+        self.system: list[power.SystemBattery] = []
+        self.keyboard = VirtualKeyboard()
+        self._lock = threading.RLock()
+        self._wake = threading.Event()
+        self._stopping = False
+        self._next_system = 0.0
+        self._thread = threading.Thread(target=self._run, name="geräte", daemon=True)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stopping = True
+        self._wake.set()
+        if self._thread.is_alive():
+            self._thread.join(timeout=6)
+        workers = list(self.workers.values())
+        for worker in workers:
+            worker.stop()
+        for worker in workers:
+            if worker.is_alive():
+                worker.join(timeout=3)
+        self.keyboard.close()
+        self.save()
+
+    def _run(self) -> None:
+        while not self._stopping:
+            try:
+                self.scan()
+            except Exception:
+                log.exception("Gerätesuche")
+            self._wake.wait(SCAN_INTERVAL)
+            self._wake.clear()
+
+    def rescan(self) -> None:
+        """Sucht sofort neu statt erst nach der üblichen Pause."""
+        self._next_system = 0
+        self._wake.set()
+
+    def scan(self) -> None:
+        nodes = self.scan_nodes()
+        current = {}
+        for node in nodes:
+            children = [n.key for n in nodes if n.behind_receiver and n.phys.startswith(node.phys + ":")]
+            current[(node.key, *children)] = node
+        with self._lock:
+            # Auch Knoten ohne Zugriff noch einmal versuchen, sobald die udev-Regel greift
+            allowed = [k for k, w in self.workers.items() if not w.is_alive() and os.access(w.node.path, os.R_OK | os.W_OK)]
+            for key in [k for k in self.workers if k not in current or k in allowed]:
+                worker = self.workers.pop(key)
+                worker.stop()
+                self.states.pop(worker, None)
+            fresh = [(key, node) for key, node in current.items() if key not in self.workers]
+        for key, node in fresh:
+            if worker := create_worker(self, node, nodes):
+                with self._lock:
+                    self.workers[key] = worker
+                    self.states[worker] = {}
+                worker.start()
+        if self.use_system and time.monotonic() >= self._next_system:
+            self._next_system = time.monotonic() + SYSTEM_INTERVAL
+            batteries = power.kernel_batteries()
+            names = {b.name for b in batteries}
+            self.system = batteries + [b for b in power.bluetooth_batteries() if b.name not in names]
+        self._announce()
+
+    # ---- Rückrufe der Worker ----
+
+    def update(self, worker: Worker, state: dict) -> None:
+        with self._lock:
+            if worker not in self.states:
+                return
+            self.states[worker][state["id"]] = state
+        self._announce()
+
+    def report(self, device_id: str, key: str, text: str) -> None:
+        self.message(device_id, key, text)
+
+    def worker_gone(self, worker: Worker) -> None:
+        """Abgebrochene Worker verschwinden; die nächste Suche startet sie neu, falls der Knoten noch da ist."""
+        with self._lock:
+            for key in [k for k, w in self.workers.items() if w is worker]:
+                del self.workers[key]
+            self.states.pop(worker, None)
+        self._announce()
+
+    def backup(self, device_id: str, settings: dict) -> None:
+        """Hebt den Zustand vor der allerersten Änderung auf."""
+        presets = self.config.data["presets"].setdefault(device_id, {})
+        if "Vor RapooDesktop" not in presets:
+            presets["Vor RapooDesktop"] = mouse_preset(settings)
+            self.save()
+
+    def save(self) -> None:
+        with self._lock:
+            try:
+                self.config.save()
+            except OSError as error:
+                log.error("Einstellungen nicht gespeichert: %s", error)
+
+    # ---- Zustand ----
+
+    def devices(self) -> list[dict]:
+        merged: dict[str, dict] = {}
+        with self._lock:
+            for states in self.states.values():
+                for state in states.values():
+                    known = merged.get(state["id"])
+                    if known is None or _rank(state) > _rank(known):
+                        merged[state["id"]] = dict(state)
+            for battery in self.system:
+                _merge_system(merged, battery)
+            for state in merged.values():
+                if state["battery"] and state["online"]:
+                    self.history.add(state["id"], state["battery"]["percent"], state["battery"]["charging"])
+                state["hours_left"] = self.history.hours_left(state["id"])
+        return sorted(merged.values(), key=lambda s: ({"rapoo": 0}.get(s["vendor"], 1), s["name"]))
+
+    def _announce(self) -> None:
+        if not self._stopping:
+            self.changed(self.devices())
+
+    # ---- Aufträge ----
+
+    def submit(self, device_id: str, key: str, value) -> None:
+        with self._lock:
+            owners = [(w, s[device_id]) for w, s in self.states.items() if device_id in s]
+        if not owners:
+            self.report(device_id, key, "Das Gerät ist nicht verbunden.")
+            return
+        max(owners, key=lambda owner: _rank(owner[1]))[0].submit(device_id, key, value)
+
+    def trigger(self, device_id: str, action: dict) -> None:
+        """Führt die Aktion einer G-Taste aus."""
+        try:
+            match action["type"]:
+                case "keys":
+                    self.keyboard.tap(key_codes(action.get("mods", 0), action.get("usage", 0)))
+                case "media":
+                    self.keyboard.tap([MEDIA[action["name"]][2]])
+                case "command":
+                    run_command(action["command"])
+                case "dpi":
+                    self._next_stage()
+                case "light":
+                    self.toggle_light(device_id)
+        except PermissionError:
+            self.report(device_id, "g_keys", "Für Tastenkürzel auf G-Tasten fehlt die Freigabe von uinput. "
+                                             "Du findest sie unter Einstellungen.")
+        except (OSError, ValueError, KeyError) as error:
+            self.report(device_id, "g_keys", f"Aktion fehlgeschlagen: {error}")
+
+    def _next_stage(self) -> None:
+        for state in self.devices():
+            if state["kind"] == "mouse" and state["configurable"]:
+                settings = state["settings"]
+                self.submit(state["id"], "stage", (settings["stage"] + 1) % settings["stage_count"])
+                return
+
+    def toggle_light(self, device_id: str) -> None:
+        """Schaltet das Licht aus und beim nächsten Mal den vorigen Effekt wieder ein."""
+        state = next((s for s in self.devices() if s["id"] == device_id), None)
+        light = dict((state or {}).get("settings", {}).get("lighting") or {})
+        if not light:
+            return
+        if light["source"] == "app" and light["effect"] == "off":
+            previous = light.pop("before_off", {"source": "app", "effect": "static"})
+            light.update(previous)
+        else:
+            light["before_off"] = {"source": light["source"], "effect": light["effect"]}
+            light.update(source="app", effect="off")
+        self.submit(device_id, "lighting", light)
+
+    def save_preset(self, device_id: str, name: str) -> None:
+        state = next(s for s in self.devices() if s["id"] == device_id)
+        self.config.data["presets"].setdefault(device_id, {})[name] = json.loads(json.dumps(mouse_preset(state["settings"])))
+        self.save()
+
+    def delete_preset(self, device_id: str, name: str) -> None:
+        self.config.data["presets"].get(device_id, {}).pop(name, None)
+        self.save()
+
+
+def _rank(state: dict) -> tuple:
+    return state["access"], state["online"], state["configurable"], state["link"] == "cable"
+
+
+def _merge_system(devices: dict[str, dict], battery: power.SystemBattery) -> None:
+    """Der Kernel kennt die Entladekurve besser und GNOME zeigt denselben Wert, deshalb gewinnt er."""
+    logitech_id = f"logitech-{G915_IDS.get(battery.pid, f'{battery.pid:04x}')}"
+    device_id = logitech_id if battery.vendor == "logitech" and battery.pid else f"system-{battery.key}"
+    level = {"percent": battery.percent, "charging": battery.charging, "full": battery.percent == 100,
+             "millivolt": None, "at": time.time()}
+    known = devices.get(device_id)
+    if known and known["access"]:
+        if known["battery"]:
+            charging = known["battery"]["charging"]
+            known["battery"] = {**known["battery"], "percent": battery.percent, "charging": charging}
+        return
+    if known:
+        known.update(battery=level, online=True)
+        return
+    devices[device_id] = {
+        "id": device_id, "vendor": battery.vendor, "kind": battery.kind, "name": battery.name, "access": True,
+        "online": True, "configurable": False, "battery": level, "firmware": "", "error": "", "caps": {},
+        "settings": {}, "usb": f"{battery.pid:04x}", "link": "bluetooth" if battery.bluetooth else "radio",
+    }
+
+

@@ -1,0 +1,217 @@
+"""Brücke zwischen Gerätschicht und Oberfläche. Mit QML werden nur JSON-Texte ausgetauscht."""
+
+from __future__ import annotations
+
+import copy
+import json
+import platform
+from pathlib import Path
+
+from . import __version__
+from .core import config as config_module
+from .core.actions import VirtualKeyboard
+from .core.keys import KEYS, MEDIA, MODIFIERS, layout
+from .core.manager import Manager
+from .qt import BINDING, Property, QtCore, Signal, Slot
+from .theme import THEMES
+from .tray import STYLES
+
+PACKAGE = Path(__file__).resolve().parent
+RULE_DEVICES = PACKAGE / "data/70-rapoodesktop.rules"
+RULE_UINPUT = PACKAGE / "data/70-rapoodesktop-uinput.rules"
+INSTALL_RULE = (
+    'install -m644 "$1" "/etc/udev/rules.d/$(basename "$1")" && udevadm control --reload && '
+    "{ modprobe uinput 2>/dev/null || true; } && udevadm trigger --subsystem-match=hidraw --subsystem-match=misc && "
+    "udevadm settle --timeout=5"
+)
+
+_MOUSE_ACTIONS = [
+    ("Mausklicks", [("Linksklick", [3, 0, 1, 0]), ("Rechtsklick", [3, 0, 2, 0]), ("Mittelklick", [3, 0, 4, 0]),
+                    ("Zurück", [3, 0, 8, 0]), ("Vorwärts", [3, 0, 16, 0])]),
+    ("DPI", [("DPI höher", [8, 0, 5, 0]), ("DPI niedriger", [8, 0, 6, 0]), ("DPI reihum", [8, 0, 3, 0]),
+             ("Sniper (DPI halten)", [9, 0, 1, 0])]),
+    ("Medien", [(label, [4, 0, usage >> 8, usage & 0xFF]) for label, usage, _ in MEDIA.values()]),
+    ("Sonstiges", [("Keine Funktion", [7, 0, 0, 0])]),
+]
+_WHEEL_ACTIONS = [
+    ("Mausrad", [("Scrollen", [0x0B, 0xFF, 0, 0xFF]), ("Scrollen, umgekehrt", [0x0B, 0xFF, 1, 0xFF]),
+                 ("Seitlich scrollen", [0x0C, 0xFF, 0, 0xFF]), ("Seitlich, umgekehrt", [0x0C, 0xFF, 1, 0xFF])]),
+]
+
+
+def _choices(groups) -> list[dict]:
+    return [{"group": group, "label": label, "bytes": data} for group, entries in groups for label, data in entries]
+
+
+class Backend(QtCore.QObject):
+    devicesChanged = Signal()
+    appChanged = Signal()
+    presetsChanged = Signal()
+    toast = Signal(str, bool)  # Text, Fehler
+    openRequested = Signal(str)
+    quitRequested = Signal()
+    _incoming = Signal(object)
+    _reported = Signal(str, str, str)
+
+    def __init__(self, manager: Manager, *, demo: bool = False):
+        super().__init__()
+        self.manager = manager
+        self.demo = demo
+        self.devices: list[dict] = []
+        self._real: list[dict] = []
+        self._pending: dict[tuple[str, str], list] = {}  # noch nicht bestätigte Werte
+        self._json = "[]"
+        self._process: QtCore.QProcess | None = None
+        self._incoming.connect(self._take)
+        self._reported.connect(self._done)
+        manager.changed = self._incoming.emit
+        manager.message = self._reported.emit
+
+    # ---- Zustand ----
+
+    @property
+    def app(self) -> dict:
+        return self.manager.config.data
+
+    def _take(self, devices: list[dict]) -> None:
+        self._real = devices
+        self._refresh()
+
+    def _refresh(self) -> None:
+        devices = copy.deepcopy(self._real)
+        for device in devices:
+            if device["battery"]:
+                device["battery"].pop("at", None)
+            for (device_id, key), (value, _) in self._pending.items():
+                if device_id == device["id"]:
+                    device["settings"].update(value if key == "dpi" else {key: value})
+        text = json.dumps(devices)
+        if text != self._json:
+            self.devices, self._json = devices, text
+            self.devicesChanged.emit()
+
+    def submit(self, device_id: str, key: str, value) -> None:
+        if key != "preset":
+            count = self._pending.get((device_id, key), [None, 0])[1]
+            self._pending[device_id, key] = [value, count + 1]
+            self._refresh()
+        self.manager.submit(device_id, key, value)
+
+    def _done(self, device_id: str, key: str, text: str) -> None:
+        entry = self._pending.get((device_id, key))
+        if entry:
+            entry[1] -= 1
+            if entry[1] <= 0:
+                del self._pending[device_id, key]
+        if text:
+            self.toast.emit(text, True)
+        elif key == "preset":
+            self.toast.emit("Vorlage übernommen", False)
+        self.presetsChanged.emit()
+        self._refresh()
+
+    @Property(str, notify=devicesChanged)
+    def devicesJson(self) -> str:
+        return self._json
+
+    @Property(str, notify=appChanged)
+    def appJson(self) -> str:
+        return json.dumps({key: self.app[key] for key in ("theme", "tray", "warn", "release_on_quit")}
+                          | {"autostart": config_module.autostart_file().exists()})
+
+    @Property(str, notify=presetsChanged)
+    def presetsJson(self) -> str:
+        return json.dumps(self.app["presets"])
+
+    @Property(str, constant=True)
+    def staticJson(self) -> str:
+        """Was sich zur Laufzeit nicht ändert."""
+        return json.dumps({
+            "version": __version__, "themes": THEMES, "tray_styles": STYLES, "demo": self.demo,
+            "layout": layout(False), "layout_tkl": layout(True),
+            "keys": {usage: label for usage, (label, _) in KEYS.items()},
+            "modifiers": {bit: label for bit, (label, _, _) in MODIFIERS.items()},
+            "media": {name: label for name, (label, _, _) in MEDIA.items()},
+            "mouse_actions": _choices(_MOUSE_ACTIONS), "wheel_actions": _choices(_WHEEL_ACTIONS),
+            "system": f"{platform.system()} {platform.release()} · Python {platform.python_version()} · "
+                      f"{BINDING} {QtCore.qVersion()}",
+        })
+
+    # ---- Aufrufe aus der Oberfläche ----
+
+    @Slot(str, str, str)
+    def set(self, device_id: str, key: str, value: str) -> None:
+        self.submit(device_id, key, json.loads(value))
+
+    @Slot(str, str)
+    def setApp(self, key: str, value: str) -> None:
+        parsed = json.loads(value)
+        if key == "autostart":
+            try:
+                config_module.set_autostart(parsed)
+            except OSError as error:
+                self.toast.emit(f"Autostart nicht geändert: {error.strerror}", True)
+        elif isinstance(self.app.get(key), dict):
+            self.app[key].update(parsed)
+        else:
+            self.app[key] = parsed
+        self.manager.save()
+        self.appChanged.emit()
+
+    @Slot(str)
+    def toggleLight(self, device_id: str) -> None:
+        self.manager.toggle_light(device_id)
+
+    @Slot(str, str)
+    def savePreset(self, device_id: str, name: str) -> None:
+        self.manager.save_preset(device_id, name.strip())
+        self.presetsChanged.emit()
+        self.toast.emit(f"Vorlage „{name.strip()}“ gespeichert", False)
+
+    @Slot(str, str)
+    def deletePreset(self, device_id: str, name: str) -> None:
+        self.manager.delete_preset(device_id, name)
+        self.presetsChanged.emit()
+
+    @Slot(str, str)
+    def applyPreset(self, device_id: str, name: str) -> None:
+        self.submit(device_id, "preset", copy.deepcopy(self.app["presets"][device_id][name]))
+
+    @Slot(str, result=str)
+    def history(self, device_id: str) -> str:
+        return json.dumps(self.manager.history.points(device_id))
+
+    @Slot(int, result=int)
+    def usageOf(self, scan_code: int) -> int:
+        """HID-Code zum Scancode eines Qt-Tastenereignisses (unter Linux Linux-Code + 8)."""
+        return next((usage for usage, (_, code) in KEYS.items() if code == scan_code - 8), 0)
+
+    @Slot(result=bool)
+    def canSendKeys(self) -> bool:
+        return VirtualKeyboard.allowed()
+
+    @Slot()
+    def rescan(self) -> None:
+        self.manager.rescan()
+
+    @Slot(bool)
+    def installRule(self, uinput: bool) -> None:
+        """Richtet den Gerätezugriff ein. Das Kennwort fragt das System ab, nicht die App."""
+        if self._process is not None:
+            return
+        self._process = QtCore.QProcess(self)
+        self._process.finished.connect(lambda code, *_: self._rule_done(code))
+        self._process.errorOccurred.connect(lambda _: self._rule_done(127))
+        self._process.start("pkexec", ["sh", "-c", INSTALL_RULE, "sh", str(RULE_UINPUT if uinput else RULE_DEVICES)])
+
+    def _rule_done(self, code: int) -> None:
+        if self._process is None:
+            return
+        self._process.deleteLater()
+        self._process = None
+        if code == 0:
+            self.toast.emit("Zugriff eingerichtet", False)
+            self.manager.rescan()
+            self.appChanged.emit()
+        elif code != 126:  # 126: Kennwortabfrage abgebrochen
+            self.toast.emit("Einrichten hat nicht geklappt. Die Schritte von Hand stehen in der README.", True)

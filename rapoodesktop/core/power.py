@@ -1,0 +1,97 @@
+"""Akkustände, die Linux schon kennt: Kernel (sysfs) und Bluetooth (BlueZ).
+
+Nötig für Geräte ohne eigenes Protokoll, vor allem Rapoo-Mäuse und -Tastaturen über Bluetooth.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+BRANDS = re.compile(r"rapoo|logitech|\bG91[35]\b", re.IGNORECASE)
+_VENDORS = {"24ae": "rapoo", "046d": "logitech"}
+
+
+@dataclass(frozen=True)
+class SystemBattery:
+    key: str
+    name: str
+    vendor: str
+    kind: str  # mouse, keyboard, other
+    percent: int
+    charging: bool
+    bluetooth: bool
+    pid: int = 0
+
+
+def kernel_batteries(root: Path = Path("/sys/class/power_supply")) -> list[SystemBattery]:
+    found = []
+    for entry in sorted(root.glob("*")):
+        try:
+            def value(name: str, folder: Path = entry) -> str:
+                return (folder / name).read_text(errors="replace").strip()
+
+            if value("scope") != "Device":
+                continue
+            ids = re.findall(r"([0-9A-F]{4}):([0-9A-F]{4}):([0-9A-F]{4})\.", str(entry.resolve()), re.IGNORECASE)
+            name = value("model_name")
+            vendor = _vendor(ids[-1][1] if ids else "", name)
+            if vendor:
+                found.append(SystemBattery(
+                    key=entry.name, name=name, vendor=vendor, kind=_kind(name), percent=int(value("capacity")),
+                    charging=value("status") == "Charging", bluetooth=bool(ids) and ids[-1][0] == "0005",
+                    pid=int(ids[-1][2], 16) if ids else 0,
+                ))
+        except (OSError, ValueError):
+            continue
+    return found
+
+
+def bluetooth_batteries() -> list[SystemBattery]:
+    try:
+        result = subprocess.run(
+            ["busctl", "--system", "--json=short", "--timeout=3", "call", "org.bluez", "/",
+             "org.freedesktop.DBus.ObjectManager", "GetManagedObjects"],
+            capture_output=True, text=True, timeout=5, check=True,
+        )
+        return parse_bluez(json.loads(result.stdout))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return []  # kein systemd, kein Bluetooth oder BlueZ nicht gestartet
+
+
+def parse_bluez(reply: dict) -> list[SystemBattery]:
+    found = []
+    for interfaces in reply["data"][0].values():
+        device = {k: v["data"] for k, v in interfaces.get("org.bluez.Device1", {}).items()}
+        battery = interfaces.get("org.bluez.Battery1")
+        if not battery or not device.get("Connected"):
+            continue
+        name = device.get("Alias") or device.get("Name") or ""
+        ids = re.search(r"v([0-9A-F]{4})p([0-9A-F]{4})", device.get("Modalias", ""), re.IGNORECASE)
+        vendor = _vendor(ids[1] if ids else "", name)
+        if vendor:
+            icon = device.get("Icon", "")
+            kind = "mouse" if "mouse" in icon else "keyboard" if "keyboard" in icon else _kind(name)
+            found.append(SystemBattery(
+                key=re.sub(r"\W+", "-", name).strip("-").lower(), name=name, vendor=vendor, kind=kind,
+                percent=battery["Percentage"]["data"], charging=False, bluetooth=True, pid=int(ids[2], 16) if ids else 0,
+            ))
+    return found
+
+
+def _vendor(vid: str, name: str) -> str:
+    if vid.lower() in _VENDORS:
+        return _VENDORS[vid.lower()]
+    if not BRANDS.search(name):
+        return ""
+    return "rapoo" if "rapoo" in name.lower() else "logitech"
+
+
+def _kind(name: str) -> str:
+    lowered = name.lower()
+    if "keyboard" in lowered or "tastatur" in lowered:
+        return "keyboard"
+    return "mouse" if "mouse" in lowered or "maus" in lowered else "other"
