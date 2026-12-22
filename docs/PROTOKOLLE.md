@@ -18,6 +18,9 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [eruption-project/eruption](https://github.com/eruption-project/eruption) | GPL-3.0 | Mäuse und Tastaturen von Roccat |
 | [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) | GPL-2.0 oder neuer | Lage der Leuchten, Profile und Vulcan-Tastaturen |
 | [flozz/rivalcfg](https://github.com/flozz/rivalcfg) | WTFPL | SteelSeries, Quelltext in `desktopmanager/vendor/rivalcfg` |
+| [Sapd/HeadsetControl](https://github.com/Sapd/HeadsetControl) | GPL-3.0 | Headsets, als eigenes Programm aufgerufen, dazu die Produkt-IDs |
+| [ckb-next/ckb-next](https://github.com/ckb-next/ckb-next) | GPL-2.0 | Bragi-Protokoll von Corsair |
+| [jurkovic-nikola/OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) | GPL-3.0 | Modellliste und Gegenprobe für Corsair |
 | [MoridaDE/mmx200-battery-tray](https://github.com/MoridaDE/mmx200-battery-tray) | MIT | Meldungen des Funk-Adapters von beyerdynamic |
 
 Bis auf rivalcfg wurden Fakten über die Protokolle übernommen, kein Quelltext. Von rivalcfg stammen die Modelldaten und die Umrechnung der Werte (Stand `189ff05`, unverändert), das Senden übernimmt DesktopManager.
@@ -137,6 +140,25 @@ Nicht an echter Hardware geprüft:
 - **Zurückgeben des Lichts** mit `0E` bei Kone AIMO, Kone Pure Ultra und Kain 100: belegt ist es nur für Burst, Kone Pro und Kone XP.
 - **Kone Pure Ultra:** Eruption schreibt ohne Prüfsumme. Die App rechnet sie nur nach, wenn die Maus eine benutzt.
 - **Tempo der Burst und Kone Pro:** Die Quelle nennt 11 als schnellsten Wert, bei der Kone XP ist es 1.
+
+## Corsair
+
+Kabellose Mäuse und Tastaturen am Slipstream-Empfänger oder am Kabel, Interface 1, Rahmen von 64 Byte ohne Report-ID.
+
+- Anfrage: `08 | Platz`, `02`, Wert. Antwort: Platz, `02`, Fehler (`00` heißt gut), ab Byte 3 der Wert, niedriges Byte zuerst. Platz 0 ist der Empfänger selbst oder das Gerät am Kabel.
+- Gelesen werden Akku in Zehntelprozent (`0F`), Laden (`10`, 1 heißt ja), Kennung (`11`, `12`), Firmware (`13`) und am Empfänger die belegten Plätze als Bits (`36`).
+- Die App schreibt nichts. Einstellungen nimmt ein Gerät erst an, wenn ein Programm es ganz übernimmt (Wert `03` auf 2). Dann müsste es auch Tasten und Licht selbst bedienen.
+- Offen: ckb-next und OpenLinkHub übernehmen das Gerät, bevor sie den Akku lesen. Für die Virtuoso-Headsets ist belegt, dass es auch ohne geht. Für Mäuse und Tastaturen fehlt der Nachweis an echter Hardware.
+- Antworten nennen den gefragten Wert nicht. Läuft gleichzeitig ckb-next oder OpenLinkHub, können sich die Programme stören.
+
+## Headsets über HeadsetControl
+
+Die App ruft `headsetcontrol -o json` auf, höchstens einmal je Minute, und baut aus `capabilities` die Regler. Geprüft gegen den Stand `580e62d` mit dem eingebauten Testgerät. Ändern geht einzeln, zum Beispiel mit `--sidetone 64`, bei mehreren Headsets mit `-d VID:PID`.
+
+- Nur Mithörton, Klangbild, Rauschfilter und Lautstärke lassen sich bei manchen Modellen auslesen. Alles andere merkt sich DesktopManager.
+- Meldet das Programm keinen Akkustand, gilt das Headset als ausgeschaltet. Dann fragt die App alle 20 Sekunden nach.
+- Logitech-Headsets mit HID++ bedient DesktopManager selbst.
+- Der parametrische Equalizer, der Benachrichtigungston und die Belegung der ANC-Taste sind nicht eingebaut.
 
 ## Ton
 
