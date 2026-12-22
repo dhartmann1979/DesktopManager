@@ -18,6 +18,7 @@ DEFAULTS = {
     "release_on_quit": True,
     "devices": {},
     "presets": {},
+    "aliases": {},  # Produkt-ID -> Gerät, damit Kabel, Funk und Bluetooth als ein Gerät erscheinen
 }
 
 

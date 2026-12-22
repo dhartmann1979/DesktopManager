@@ -148,7 +148,7 @@ def test_systemakku_ergaenzt():
     _merge_system(devices, battery(vendor="rapoo", key="ralemo", name="Rapoo Ralemo", bluetooth=True, pid=0x4000))
     assert devices["system-ralemo"]["link"] == "bluetooth" and devices["system-ralemo"]["battery"]["percent"] == 60
     locked = {KEYBOARD: {"id": KEYBOARD, "access": False, "online": False, "battery": None}}
-    _merge_system(locked, battery())
+    _merge_system(locked, battery(), KEYBOARD)
     assert locked[KEYBOARD]["battery"]["percent"] == 60 and locked[KEYBOARD]["online"]
 
 

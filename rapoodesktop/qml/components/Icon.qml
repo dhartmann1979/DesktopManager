@@ -39,6 +39,11 @@ Item {
         "moon": "M20 14A8.5 8.5 0 1 1 10 4a7 7 0 0 0 10 10z",
         "bell": "M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z M10 21.5h4",
         "refresh": "M19 12a7 7 0 1 1-2-5 M19 4v4h-4",
+        "headset": "M4 14v-2a8 8 0 0 1 16 0v2 M4 13h3v7H6a2 2 0 0 1-2-2z M20 13h-3v7h1a2 2 0 0 0 2-2z",
+        "touchpad": "M4 5h16v14H4z M4 15h16 M12 15v4",
+        "mat": "M3 7h18v10H3z M14.5 9.5a2 2 0 0 1 2 2v1a2 2 0 0 1-4 0v-1a2 2 0 0 1 2-2z",
+        "chip": "M7 7h10v10H7z M10 4v3 M14 4v3 M10 17v3 M14 17v3 M4 10h3 M4 14h3 M17 10h3 M17 14h3",
+        "sound": "M5 9v6h4l5 4V5L9 9z M17 9a4 4 0 0 1 0 6",
         "key": "M5 5h14v14H5z M9 15l3-6 3 6 M10 13h4"
     })
 

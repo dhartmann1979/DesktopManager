@@ -24,10 +24,11 @@ ApplicationWindow {
         { page: "MouseSensor", icon: "target", label: "Sensor & Energie" },
         { page: "MousePresets", icon: "bookmark", label: "Vorlagen" }
     ]
-    readonly property var keyboardPages: [
+    readonly property var devicePages: [
         { page: "KeyLight", icon: "light", label: "Beleuchtung" },
         { page: "KeyMacros", icon: "grid", label: "G-Tasten" },
         { page: "KeyGame", icon: "lock", label: "Spielmodus" },
+        { page: "Controls", icon: "sliders", label: "Funktionen" },
         { page: "KeyLink", icon: "radio", label: "Verbindung" }
     ]
     readonly property var links: ({
@@ -38,10 +39,13 @@ ApplicationWindow {
 
     function pagesOf(device) {
         if (!device.configurable) return []
-        return device.kind === "mouse" ? mousePages : keyboardPages.filter(p =>
-            p.page === "KeyLight" ? (device.caps.effects || []).length > 0
-            : p.page === "KeyMacros" ? device.caps.g_keys > 0
-            : p.page === "KeyGame" ? device.caps.disable_keys : true)
+        if (device.vendor === "rapoo") return mousePages
+        const caps = device.caps
+        return devicePages.filter(p =>
+            p.page === "KeyLight" ? (caps.effects || []).length > 0 || !!caps.brightness
+            : p.page === "KeyMacros" ? caps.g_keys > 0
+            : p.page === "KeyGame" ? !!caps.disable_keys
+            : p.page === "Controls" ? (caps.controls || []).length > 0 || !!caps.stages : true)
     }
     function open(pageName, id) {
         if (id) {
@@ -133,7 +137,7 @@ ApplicationWindow {
                         Txt { text: "Rapoo"; font.pixelSize: 21; font.weight: 700 }
                         Txt { text: "Desktop"; font.pixelSize: 21; font.weight: 700; color: Theme.accent }
                     }
-                    Txt { text: "Maus, Tastatur und Akku im Griff"; font.pixelSize: 12; color: Theme.dim }
+                    Txt { text: "Rapoo, Logitech und Razer im Griff"; font.pixelSize: 12; color: Theme.dim }
                 }
                 Pill { text: "Übersicht"; icon: "home"; selected: app.page === "Overview"; onClicked: app.open("Overview", "") }
                 Pill { text: "Einstellungen"; icon: "gear"; selected: app.page === "Settings"; onClicked: app.open("Settings", "") }
@@ -148,7 +152,8 @@ ApplicationWindow {
             Rectangle { width: parent.width; height: 1; color: Theme.line }
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.line }
             Row {
-                anchors { left: parent.left; leftMargin: 20; verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; leftMargin: 20; right: versionLabel.left; rightMargin: 20; verticalCenter: parent.verticalCenter }
+                clip: true
                 spacing: 24
                 Repeater {
                     model: app.devices.length
@@ -173,6 +178,7 @@ ApplicationWindow {
                 Txt { visible: app.devices.length === 0; text: "Suche Geräte …"; font.pixelSize: 12; color: Theme.dim }
             }
             Txt {
+                id: versionLabel
                 anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
                 text: (Theme.statics.demo ? "Demo · " : "") + "Version " + Theme.statics.version
                 font.pixelSize: 12
@@ -204,6 +210,9 @@ ApplicationWindow {
                             id: group
                             required property int index
                             readonly property var dev: app.devices[index]
+                            // Bei vielen Geräten ist nur das gewählte aufgeklappt
+                            readonly property bool open: app.devices.length <= 2 || app.deviceId === dev.id
+                            readonly property var pages: app.pagesOf(dev)
                             width: nav.width
                             height: groupColumn.implicitHeight + 16
                             Column {
@@ -212,22 +221,46 @@ ApplicationWindow {
                                 y: 8
                                 width: parent.width - 16
                                 spacing: 2
-                                Item {
+                                Rectangle {
+                                    id: groupHead
+                                    readonly property bool usable: !group.open && group.pages.length > 0
                                     width: parent.width
                                     height: 44
-                                    Icon { id: kindIcon; x: 8; anchors.verticalCenter: parent.verticalCenter; name: group.dev.kind === "mouse" ? "mouse" : "keyboard"; color: Theme.accent }
+                                    radius: 12
+                                    color: usable && headArea.containsMouse ? Theme.panelStrong : "transparent"
+                                    border.width: activeFocus ? 1 : 0
+                                    border.color: Theme.tint(Theme.accent, 0.55)
+                                    activeFocusOnTab: usable
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: group.dev.name
+                                    Keys.onSpacePressed: app.open(group.pages[0].page, group.dev.id)
+                                    MouseArea {
+                                        id: headArea
+                                        anchors.fill: parent
+                                        enabled: groupHead.usable
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: app.open(group.pages[0].page, group.dev.id)
+                                    }
+                                    Icon {
+                                        id: chevron
+                                        visible: groupHead.usable
+                                        anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                                        name: "down"; size: 15; color: Theme.dim
+                                    }
+                                    Icon { id: kindIcon; x: 8; anchors.verticalCenter: parent.verticalCenter; name: Theme.kindIcon(group.dev.kind); color: Theme.accent }
                                     Column {
-                                        anchors { left: kindIcon.right; leftMargin: 10; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                                        anchors { left: kindIcon.right; leftMargin: 10; right: chevron.visible ? chevron.left : parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
                                         Txt { width: parent.width; text: group.dev.name; font.weight: 600; font.pixelSize: 13; elide: Text.ElideRight }
                                         Txt { text: app.status(group.dev); font.pixelSize: 11; color: Theme.dim }
                                     }
                                 }
                                 Repeater {
-                                    model: app.pagesOf(group.dev).length
+                                    model: group.open ? group.pages.length : 0
                                     Rectangle {
                                         id: item
                                         required property int index
-                                        readonly property var info: app.pagesOf(group.dev)[index] || ({ page: "", icon: "info", label: "" })
+                                        readonly property var info: group.pages[index] || ({ page: "", icon: "info", label: "" })
                                         readonly property bool on: app.page === info.page && app.deviceId === group.dev.id
                                         width: groupColumn.width
                                         height: 38

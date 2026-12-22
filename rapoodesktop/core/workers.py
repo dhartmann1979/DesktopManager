@@ -9,22 +9,29 @@ import re
 import threading
 import time
 
-from . import hidpp, rapoo
-from .hid import VID_RAPOO, HidError, HidNode, NoAccess
+from . import controls, hidpp, rapoo, razer
+from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, HidError, HidNode, NoAccess
 from .lighting import DEFAULTS as LIGHT_DEFAULTS
 from .lighting import Lighting
 
 log = logging.getLogger(__name__)
 
 BATTERY_INTERVAL = 60
-KEYBOARD_INTERVAL = 600  # seltener, damit die Tastatur schlafen kann; Änderungen meldet sie selbst
-ERRORS = (rapoo.RapooError, hidpp.HidppError, hidpp.Unreachable, ValueError, KeyError)
+LOGITECH_INTERVAL = 600  # seltener, damit die Geräte schlafen können; Änderungen melden sie selbst
+ERRORS = (rapoo.RapooError, hidpp.HidppError, hidpp.Unreachable, razer.RazerError, ValueError, KeyError)
+READ_ONLY = ("Für dieses Modell ist kein Einstellprotokoll bekannt. RapooDesktop zeigt den Akkustand, sobald das Gerät ihn "
+             "meldet, und ändert nichts.")
 
 # Dieselbe Tastatur hat je Verbindung eine andere Produkt-ID.
 G915_IDS = {
     0x407C: "g915", 0x407E: "g915", 0xC33E: "g915", 0xB354: "g915",
     0x408E: "g915-tkl", 0xC343: "g915-tkl", 0xB35F: "g915-tkl",
 }
+BATTERY_EVENTS = {
+    hidpp.BATTERY_VOLTAGE: hidpp.parse_voltage, hidpp.BATTERY_UNIFIED: hidpp.parse_unified,
+    hidpp.BATTERY_LEVEL: hidpp.parse_level, hidpp.BATTERY_ADC: hidpp.parse_adc,
+}
+PAIRING_INTERVAL = 60  # so oft wird ein Empfänger nach neuen Geräten gefragt
 GKEY_DEFAULTS = {"enabled": False, "layer": 0, "map": {}}
 
 
@@ -116,7 +123,7 @@ def battery_state(battery) -> dict:
 class RapooWorker(Worker):
     SETTLE = 4  # so lange nach einer Meldung warten, bevor neu gelesen wird (Sekunden)
 
-    def __init__(self, manager, node: HidNode, model: rapoo.Model):
+    def __init__(self, manager, node: HidNode, model: rapoo.Model, kind: str = "mouse"):
         super().__init__(manager, node)
         self.model = model
         self.id = "rapoo-" + slug(model.name) + ("-b" if model.rev_b else "")
@@ -125,8 +132,9 @@ class RapooWorker(Worker):
         self.next_read = 0.0
         self.ready = False
         self.devices[self.id] = self.state(
-            self.id, vendor="rapoo", kind="mouse", name=f"Rapoo {model.name}",
-            link="cable" if model.cable else "radio", sensor=model.sensor,
+            self.id, vendor="rapoo", kind=kind, name=f"Rapoo {model.name}",
+            link="cable" if model.cable else "bluetooth" if node.bluetooth else "radio", sensor=model.sensor,
+            error="" if model.configurable else READ_ONLY,
         )
 
     def no_access(self) -> None:
@@ -228,14 +236,128 @@ class RapooWorker(Worker):
         self.publish(self.id, online=True)
 
 
-class Keyboard:
-    """Eine Logitech-Tastatur (oder ein anderes HID++-Gerät) an einem Kanal."""
+class RazerWorker(Worker):
+    """Ein Razer-Gerät. Gespeichert wird im Gerät selbst, deshalb muss hier nichts wiederhergestellt werden."""
 
-    def __init__(self, device_id: str, device: hidpp.HidppDevice, tkl: bool):
+    INTERVAL = 300
+
+    def __init__(self, manager, node: HidNode, model: razer.Model):
+        super().__init__(manager, node)
+        self.model = model
+        self.id = "razer-" + slug(model.name)
+        self.device: razer.RazerDevice | None = None
+        self.controls: dict[str, controls.Control] = {}
+        self.next_check = 0.0
+        self.ready = False
+        self.failures = 0
+        self.devices[self.id] = self.state(
+            self.id, vendor="razer", kind=model.kind, name=f"Razer {model.name}", link=model.link,
+        )
+
+    def no_access(self) -> None:
+        self.publish(self.id, access=False)
+
+    def start_device(self) -> None:
+        self.device = razer.RazerDevice(self.port, self.model)
+        self.publish(self.id)
+
+    def tick(self) -> None:
+        self.port.read(0.1)  # Meldungen verwerfen, dabei das Trennen bemerken
+        now = time.monotonic()
+        if now < self.next_check or self.failures >= 3:
+            return
+        self.next_check = now + (self.INTERVAL if self.ready else 15)
+        try:
+            self._poll() if self.ready else self._load()
+        except razer.Asleep:
+            self.ready = False
+            self.publish(self.id, online=False)
+        except razer.RazerError as error:
+            log.info("%s: %s", self.id, error)
+            if not self.ready:
+                self.failures += 1
+                if self.failures >= 3:
+                    self.publish(self.id, error=str(error))
+
+    def _poll(self) -> None:
+        if battery := self.device.battery():
+            self.publish(self.id, online=True, battery=battery_state(battery))
+
+    def _load(self) -> None:
+        device, model = self.device, self.model
+        battery = device.battery()
+        settings: dict = {}
+        self.controls = {}
+        for control in device.controls():
+            try:
+                settings[control.key] = control.read()
+                self.controls[control.key] = control
+            except razer.Asleep:
+                raise
+            except razer.RazerError as error:
+                log.info("%s %s: %s", self.id, control.key, error)
+        caps = {"controls": [c.public() for c in self.controls.values()], "effects": device.effects, "tkl": False,
+                "logo": any(zone["zone"] == "logo" for zone in model.zones) and len(model.zones) > 1, "dims": False}
+        if model.bright:
+            caps["brightness"] = [0, 255]
+            settings["brightness"] = device.brightness()
+        if model.stages:
+            caps["stages"], caps["dpi"] = razer.MAX_STAGES, [100, model.dpi_max, 50]
+            settings.update(self._stages())
+        settings["lighting"] = self._light()
+        self.ready, self.failures = True, 0
+        self.publish(
+            self.id, online=True, configurable=model.configurable, settings=settings, caps=caps,
+            firmware=self.devices[self.id]["firmware"] or device.firmware(),
+            battery=battery_state(battery) if battery else None,
+        )
+
+    def _light(self) -> dict:
+        return {**LIGHT_DEFAULTS, **self.manager.config.device(self.id).get("lighting", {})}
+
+    def _stages(self) -> dict:
+        values, active = self.device.stages()
+        return {"stages": values, "stage_count": len(values), "stage": active}
+
+    def handle(self, device_id: str, key: str, value) -> None:
+        if not self.ready:
+            raise razer.Asleep()
+        device, settings = self.device, self.devices[self.id]["settings"]
+        if key == "lighting":
+            self.manager.config.device(self.id)["lighting"] = value
+            if self._light()["source"] == "app":
+                device.show(self._light())
+            settings["lighting"] = self._light()
+            self.manager.save()
+        elif key == "brightness" and self.model.bright:
+            device.set_brightness(max(0, min(255, int(value))))
+            settings["brightness"] = device.brightness()
+        elif key in ("stage", "stages") and self.model.stages:
+            values = value if key == "stages" else settings["stages"]
+            active = int(value) if key == "stage" else settings["stage"]
+            device.set_stages(values, active)
+            settings.update(self._stages())
+            if "dpi" in self.controls:
+                settings["dpi"] = device.dpi()
+        elif key in self.controls:
+            control = self.controls[key]
+            control.write(control.clean(value))
+            settings[key] = control.read()
+        else:
+            raise ValueError(f"Unbekannte Einstellung: {key}")
+        self.publish(self.id, online=True)
+
+
+class Unit:
+    """Ein Logitech-Gerät an einem Kanal."""
+
+    def __init__(self, device_id: str, device: hidpp.HidppDevice, pid: int):
         self.id = device_id
         self.device = device
-        self.tkl = tkl
-        self.lighting = Lighting(device, tkl=tkl)
+        self.pid = pid
+        self.model = G915_IDS.get(pid, "")
+        self.lighting = Lighting(device, tkl=self.model == "g915-tkl")
+        self.controls: dict[str, controls.Control] = {}
         self.ready = False
         self.next_check = 0.0
         self.pressed = 0
@@ -248,40 +370,56 @@ class LogitechWorker(Worker):
         super().__init__(manager, node)
         self.children = children
         self.channel: hidpp.Channel | None = None
-        self.units: dict[int, Keyboard] = {}
+        self.units: dict[int, Unit] = {}
         self.receiver = "receiver" in node.name.lower() or bool(children)
+        self.next_pairing = 0.0
 
-    def _targets(self) -> list[tuple[int, int, str]]:
-        """(Gerätenummer, Produkt-ID, Name) je Gerät an diesem Knoten"""
+    def _targets(self) -> list[hidpp.Paired]:
+        """Die Geräte an diesem Knoten"""
         if not self.receiver:
-            return [(hidpp.DIRECT, self.node.pid, self.node.name)]
-        return [(int(c.phys.rsplit(":", 1)[1]), c.pid, c.name) for c in self.children]
+            return [hidpp.Paired(hidpp.DIRECT, self.node.pid, kind_of(self.node), self.node.name)]
+        if self.children:
+            return [hidpp.Paired(int(c.phys.rsplit(":", 1)[1]), c.pid, kind_of(c), c.name) for c in self.children]
+        return hidpp.paired_devices(self.channel, self.node.pid) if self.channel else []
 
-    def _add(self, number: int, pid: int, name: str) -> Keyboard:
-        device_id = "logitech-" + G915_IDS.get(pid, f"{pid:04x}")
+    def _add(self, target: hidpp.Paired) -> Unit:
+        pid = target.pid
+        device_id = logitech_id(self.manager.config, pid)
         link = "bluetooth" if self.node.bluetooth else "radio" if self.receiver else "cable"
-        keyboard = pid in G915_IDS or "keyboard" in name.lower()
+        known = {"logitech-g915": "Logitech G915", "logitech-g915-tkl": "Logitech G915 TKL"}.get(device_id)
         self.devices[device_id] = self.state(
-            device_id, vendor="logitech", kind="keyboard" if keyboard else "other", link=link,
-            name={"g915": "Logitech G915", "g915-tkl": "Logitech G915 TKL"}.get(G915_IDS.get(pid, ""), name),
+            device_id, vendor="logitech", kind="keyboard" if known else target.kind, link=link,
+            name=known or brand(target.name), usb=f"{self.node.vid:04x}:{pid:04x}",
         )
-        unit = Keyboard(device_id, hidpp.HidppDevice(self.channel, number), G915_IDS.get(pid) == "g915-tkl")
-        self.units[number] = unit
+        unit = Unit(device_id, hidpp.HidppDevice(self.channel, target.number), pid)
+        self.units[target.number] = unit
         return unit
 
     def no_access(self) -> None:
         for target in self._targets():
-            unit = self._add(*target)
+            unit = self._add(target)
             self.publish(unit.id, access=False)
+        if self.receiver and not self.children:
+            self.devices["receiver"] = self.state(
+                f"logitech-{self.node.pid:04x}", vendor="logitech", kind="other", link="radio", name="Logitech-Empfänger")
+            self.publish("receiver", access=False)
 
     def start_device(self) -> None:
         self.channel = hidpp.Channel(self.port)
+        self._look()
+
+    def _look(self) -> None:
+        """Nimmt neu angemeldete Geräte auf. Empfänger mit Kernel-Unterstützung starten den Worker stattdessen neu."""
+        self.next_pairing = time.monotonic() + PAIRING_INTERVAL
         for target in self._targets():
-            unit = self._add(*target)
-            self.publish(unit.id)
+            unit = self.units.get(target.number)
+            if unit is None or unit.pid != target.pid:
+                self.publish(self._add(target).id)
 
     def tick(self) -> None:
         self.channel.pump(0.1)
+        if self.receiver and not self.children and time.monotonic() >= self.next_pairing:
+            self._look()
         events, self.channel.events = self.channel.events, []
         for event in events:
             unit = self.units.get(event.device) or self.units.get(event.device ^ 0xFF)
@@ -290,13 +428,13 @@ class LogitechWorker(Worker):
         now = time.monotonic()
         for unit in self.units.values():
             if now >= unit.next_check:
-                unit.next_check = now + (KEYBOARD_INTERVAL if unit.ready else 10)
+                unit.next_check = now + (LOGITECH_INTERVAL if unit.ready else 10)
                 self._guard(unit, self._check, unit)
             if unit.dim_at and now >= unit.dim_at:
                 unit.dim_at, unit.dimmed = None, True
                 self._guard(unit, unit.lighting.dim)
 
-    def _guard(self, unit: Keyboard, step, *args) -> None:
+    def _guard(self, unit: Unit, step, *args) -> None:
         try:
             step(*args)
         except hidpp.Unreachable:
@@ -306,7 +444,7 @@ class LogitechWorker(Worker):
         except hidpp.HidppError as error:
             log.warning("%s: %s", unit.id, error)
 
-    def _check(self, unit: Keyboard) -> None:
+    def _check(self, unit: Unit) -> None:
         if not unit.ready:
             if not unit.device.ping():
                 raise hidpp.Unreachable()
@@ -317,16 +455,23 @@ class LogitechWorker(Worker):
     def _battery(self, battery: hidpp.Battery) -> dict:
         return battery_state(battery)
 
-    def _load(self, unit: Keyboard) -> None:
-        device = unit.device
+    def _load(self, unit: Unit) -> None:
+        device, state = unit.device, self.devices[unit.id]
         device.discover()
-        unit.lighting = Lighting(device, tkl=unit.tkl)
-        unit.lighting.discover()
-        features, state = device.features, self.devices[unit.id]
+        features = device.features
         battery = device.battery()
-        caps: dict = {"tkl": unit.tkl, "effects": unit.lighting.available}
-        settings = self._app_settings(unit)
-        if hidpp.REPORT_RATE in features:
+        kind = "keyboard" if unit.model else (device.kind() if hidpp.NAME in features else "other")
+        kind = state["kind"] if kind == "other" else kind
+        name = state["name"] if unit.model or hidpp.NAME not in features else brand(device.name()) or state["name"]
+        keyboard = kind == "keyboard"
+        if hidpp.FIRMWARE in features and not unit.model:
+            self._remember_ids(unit)
+        unit.lighting = Lighting(device, tkl=unit.model == "g915-tkl", host_mode=keyboard)
+        unit.lighting.discover()
+        caps: dict = {"tkl": unit.lighting.tkl, "effects": unit.lighting.available, "logo": unit.lighting.logo,
+                      "dims": unit.lighting.modern}
+        settings = {}
+        if keyboard and hidpp.REPORT_RATE in features:
             caps["rates"] = [1000 // ms for ms in device.report_rates()]
             settings["rate"] = 1000 // max(1, device.report_rate())
         if hidpp.BRIGHTNESS in features:
@@ -337,81 +482,130 @@ class LogitechWorker(Worker):
         if hidpp.ONBOARD in features:
             caps["onboard"] = device.onboard_profiles()
             settings["onboard"] = device.onboard_profile()
-        caps["g_keys"] = 0 if hidpp.G_KEYS not in features else 12 if unit.tkl else 5
+        caps["g_keys"] = self._count_g_keys(unit) if keyboard else 0
         caps["m_keys"] = hidpp.M_KEYS in features
-        caps["disable_keys"] = hidpp.DISABLE_KEYS in features
-        kind = device.kind() if hidpp.NAME in features else state["kind"]
-        name = state["name"] if state["name"].startswith("Logitech G915") else device.name() or state["name"]
+        caps["disable_keys"] = keyboard and hidpp.DISABLE_KEYS in features
+        found = (controls.build_old(device, unit.pid) if device.old
+                 else controls.build(device, skip=(hidpp.REPORT_RATE,) if keyboard else ()))
+        unit.controls = {control.key: control for control in found}
+        caps["direct"] = hidpp.ONBOARD in features and any(control.direct for control in found)
+        self._read_controls(unit, settings)
+        caps["controls"] = [control.public() for control in found]
         unit.ready = True
+        # Kopfhörer mit Akku hängen über einen Funkstecker am USB-Anschluss, auch wenn er wie das Gerät selbst aussieht
+        link = "radio" if kind == "headset" and battery and state["link"] == "cable" else state["link"]
         self.publish(
-            unit.id, online=True, configurable=kind == "keyboard", kind=kind, name=name, caps=caps, settings=settings,
-            firmware=device.firmware() if hidpp.FIRMWARE in features else "",
+            unit.id, online=True, configurable=True, kind=kind, name=name, link=link, caps=caps,
+            settings={**settings, **self._app_settings(unit)}, firmware=device.firmware() if device.old or hidpp.FIRMWARE in features else "",
             battery=self._battery(battery) if battery else None,
         )
         self._restore(unit)
 
+    def _count_g_keys(self, unit: Unit) -> int:
+        if hidpp.G_KEYS not in unit.device.features:
+            return 0
+        return {"g915": 5, "g915-tkl": 12}.get(unit.model) or unit.device.call(hidpp.G_KEYS, 0)[0]
+
+    def _remember_ids(self, unit: Unit) -> None:
+        """Merkt sich, dass die Produkt-IDs für Kabel, Funk und Bluetooth zum selben Gerät gehören."""
+        aliases = self.manager.config.data["aliases"]
+        new = {f"{pid:04x}": unit.id for pid in unit.device.product_ids() if f"{pid:04x}" not in aliases}
+        if new:
+            aliases.update(new)
+            self.manager.save()
+
+    @staticmethod
+    def _read_controls(unit: Unit, settings: dict) -> None:
+        for control in unit.controls.values():
+            settings[control.key] = control.read()
+
     # ---- App-Steuerung ----
 
-    def _config(self, unit: Keyboard) -> dict:
+    def _config(self, unit: Unit) -> dict:
         return self.manager.config.device(unit.id)
 
-    def _light(self, unit: Keyboard) -> dict:
+    def _light(self, unit: Unit) -> dict:
         return {**LIGHT_DEFAULTS, **self._config(unit).get("lighting", {})}
 
-    def _g_keys(self, unit: Keyboard) -> dict:
+    def _g_keys(self, unit: Unit) -> dict:
         return {**GKEY_DEFAULTS, **self._config(unit).get("g_keys", {})}
 
-    def _restore(self, unit: Keyboard) -> None:
+    def _restore(self, unit: Unit) -> None:
         """Stellt nach dem Verbinden her, was in RapooDesktop eingestellt ist."""
         light, g_keys = self._light(unit), self._g_keys(unit)
         caps = self.devices[unit.id]["caps"]
+        if self._hosted(unit):
+            unit.device.set_host_mode(True)
+        self._apply_controls(unit)
         if "disabled_keys" in self._config(unit) and caps.get("disable_keys"):
             unit.device.set_disabled_keys(self._config(unit)["disabled_keys"])
         if g_keys["enabled"] and caps["g_keys"]:
             unit.device.set_host_mode(True)
             unit.device.divert_g_keys(True)
             self._layer(unit, g_keys["layer"])
-        if light["source"] == "app":
+        if light["source"] == "app" and caps["effects"]:
             unit.lighting.take_control()
             unit.lighting.show(light)
         self._publish_config(unit)
 
-    def _publish_config(self, unit: Keyboard) -> None:
+    def _apply_controls(self, unit: Unit) -> None:
+        """Viele Geräte vergessen ihre Einstellungen beim Ausschalten. Gesetzt wird nur, was hier gewählt wurde."""
+        saved, settings = self._config(unit).get("controls", {}), self.devices[unit.id]["settings"]
+        for key, control in unit.controls.items():
+            if key not in saved or (control.direct and not self._may_set(unit)):
+                continue
+            try:
+                value = control.clean(saved[key])
+                if value != settings[key]:
+                    control.write(value)
+                    settings[key] = control.read()
+            except (hidpp.HidppError, ValueError) as error:
+                log.warning("%s %s nicht wiederhergestellt: %s", unit.id, key, error)
+
+    def _hosted(self, unit: Unit) -> bool:
+        """Steuert RapooDesktop das Gerät statt des Profils in seinem Speicher?"""
+        config, caps = self._config(unit), self.devices[unit.id]["caps"]
+        light = unit.lighting.host_mode and bool(caps.get("effects")) and self._light(unit)["source"] == "app"
+        return bool(config.get("direct")) or light or (self._g_keys(unit)["enabled"] and bool(caps.get("g_keys")))
+
+    def _may_set(self, unit: Unit) -> bool:
+        return hidpp.ONBOARD not in unit.device.features or self._hosted(unit)
+
+    def _publish_config(self, unit: Unit) -> None:
         self.devices[unit.id]["settings"].update(self._app_settings(unit))
         self.publish(unit.id)
 
-    def _app_settings(self, unit: Keyboard) -> dict:
-        """Was RapooDesktop steuert und deshalb nicht aus der Tastatur gelesen wird."""
+    def _app_settings(self, unit: Unit) -> dict:
+        """Was RapooDesktop steuert und deshalb nicht aus dem Gerät gelesen wird."""
         return {
             "lighting": self._light(unit), "g_keys": self._g_keys(unit),
-            "disabled_keys": self._config(unit).get("disabled_keys", []),
+            "disabled_keys": self._config(unit).get("disabled_keys", []), "direct": self._hosted(unit),
         }
 
-    def _give_back(self, unit: Keyboard) -> None:
-        """Gibt die Tastatur an ihr eigenes Profil zurück, sobald die App nichts mehr steuert."""
+    def _give_back(self, unit: Unit) -> None:
+        """Gibt das Gerät an sein eigenes Profil zurück, sobald die App nichts mehr steuert."""
         if self._light(unit)["source"] != "app":
             unit.lighting.release()
         if not self._g_keys(unit)["enabled"] and hidpp.G_KEYS in unit.device.features:
             unit.device.divert_g_keys(False)
-        if self._light(unit)["source"] != "app" and not self._g_keys(unit)["enabled"]:
+        if not self._hosted(unit):
             unit.device.set_host_mode(False)
 
-    def _layer(self, unit: Keyboard, layer: int) -> None:
+    def _layer(self, unit: Unit, layer: int) -> None:
         if hidpp.M_KEYS in unit.device.features:
             unit.device.light_m_key(layer)
 
     # ---- Meldungen ----
 
-    def _event(self, unit: Keyboard, event: hidpp.Event) -> None:
+    def _event(self, unit: Unit, event: hidpp.Event) -> None:
         if event.index == hidpp.CONNECTION:
             unit.ready, unit.next_check = False, 0
             return
         feature = unit.device.feature_of(event)
         if feature == hidpp.WIRELESS_STATUS:
             unit.ready, unit.next_check = False, 0
-        elif feature in (hidpp.BATTERY_VOLTAGE, hidpp.BATTERY_UNIFIED, hidpp.BATTERY_LEVEL) and event.function == 0:
-            parse = {hidpp.BATTERY_VOLTAGE: hidpp.parse_voltage, hidpp.BATTERY_UNIFIED: hidpp.parse_unified,
-                     hidpp.BATTERY_LEVEL: hidpp.parse_level}[feature]
+        elif feature in BATTERY_EVENTS and event.function == 0:
+            parse = BATTERY_EVENTS[feature]
             self.publish(unit.id, online=True, battery=self._battery(parse(event.data)))
         elif feature == hidpp.G_KEYS and event.function == 0:
             mask = int.from_bytes(event.data[:4], "little")
@@ -426,19 +620,19 @@ class LogitechWorker(Worker):
         elif feature == hidpp.RGB_EFFECTS and event.function == 1:
             self._activity(unit, event.data[0] != 0)
 
-    def _g_key(self, unit: Keyboard, number: int) -> None:
+    def _g_key(self, unit: Unit, number: int) -> None:
         g_keys = self._g_keys(unit)
         action = g_keys["map"].get(str(g_keys["layer"]), {}).get(str(number))
         if action:
             self.manager.trigger(unit.id, action)
 
-    def _set_layer(self, unit: Keyboard, layer: int) -> None:
+    def _set_layer(self, unit: Unit, layer: int) -> None:
         self._config(unit)["g_keys"] = {**self._g_keys(unit), "layer": layer}
         self.manager.save()
         self._layer(unit, layer)
         self._publish_config(unit)
 
-    def _activity(self, unit: Keyboard, active: bool) -> None:
+    def _activity(self, unit: Unit, active: bool) -> None:
         light = self._light(unit)
         if light["source"] != "app":
             return
@@ -485,6 +679,24 @@ class LogitechWorker(Worker):
             low, high = self.devices[device_id]["caps"]["brightness"]
             device.set_brightness(max(low, min(high, int(value))))
             settings["brightness"] = device.brightness()
+        elif key == "direct":
+            self._config(unit)["direct"] = bool(value)
+            device.set_host_mode(self._hosted(unit))
+            self._apply_controls(unit)
+            self._read_controls(unit, settings)
+        elif key in unit.controls:
+            control = unit.controls[key]
+            if control.direct and not self._may_set(unit):
+                raise ValueError("Dafür muss zuerst RapooDesktop statt des Gerätespeichers steuern.")
+            value = control.clean(value)
+            control.write(value)
+            saved = self._config(unit).setdefault("controls", {})
+            saved[key] = value
+            if key == "dpi":
+                saved.pop("dpi_y", None)
+            for other in unit.controls.values():  # Manche Werte hängen zusammen, etwa Helligkeit und Betriebsart
+                if other.group == control.group:
+                    settings[other.key] = other.read()
         elif key == "rate":
             if not device.host_mode():
                 raise ValueError("Die Abtastrate lässt sich nur ändern, wenn RapooDesktop Licht oder G-Tasten steuert.")
@@ -511,23 +723,88 @@ class LogitechWorker(Worker):
                     unit.lighting.release()
                 if self._g_keys(unit)["enabled"]:
                     unit.device.divert_g_keys(False)
-                if self._light(unit)["source"] == "app" or self._g_keys(unit)["enabled"]:
+                if self._hosted(unit):
                     unit.device.set_host_mode(False)
             except (hidpp.HidppError, hidpp.Unreachable):
                 pass
 
 
+def brand(name: str) -> str:
+    """Gerätenamen einheitlich mit Marke, ohne sie doppelt zu nennen."""
+    name = name.strip()
+    return name if not name or "logi" in name.lower() else f"Logitech {name}"
+
+
+def logitech_id(config, pid: int) -> str:
+    return config.data["aliases"].get(f"{pid:04x}") or f"logitech-{G915_IDS.get(pid, f'{pid:04x}')}"
+
+
+def kind_of(node: HidNode) -> str:
+    name = node.name.lower()
+    for word, kind in (("keyboard", "keyboard"), ("mouse", "mouse"), ("headset", "headset"), ("touchpad", "touchpad")):
+        if word in name:
+            return kind
+    usages = {c.usage for c in node.collections if c.page == 1}
+    return "mouse" if 2 in usages else "keyboard" if 6 in usages else "other"
+
+
 def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None:
     """Der passende Worker für einen Knoten oder None, wenn der Knoten nichts zu bieten hat."""
     if node.vid == VID_RAPOO:
-        model = rapoo.find_model(node.pid)
-        if model is None or not (node.has(output=0xBA) or node.has(feature=0x08, page=0xFF00)):
+        return _rapoo_worker(manager, node, nodes)
+    if node.vid == VID_RAZER:
+        model = razer.catalog().get(node.pid)
+        if model is None or not model.configurable or node.interface != model.index:
             return None
-        return RapooWorker(manager, node, model)
+        return RazerWorker(manager, node, model)
     if node.behind_receiver or not (node.has(output=hidpp.LONG) and node.has(input=hidpp.LONG)):
         return None
-    interface = node.phys
-    children = [n for n in nodes if n.behind_receiver and n.phys.startswith(interface + ":")] if interface else []
-    if not children and "receiver" in node.name.lower():
-        return None
+    children = [n for n in nodes if n.behind_receiver and n.phys.startswith(node.phys + ":")] if node.phys else []
     return LogitechWorker(manager, node, children)
+
+
+def _rapoo_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None:
+    model = rapoo.find_model(node.pid)
+    if model and model.configurable:
+        usable = node.has(output=0xBA) or node.has(feature=0x08, page=0xFF00)
+        return RapooWorker(manager, node, model) if usable else None
+    # Bei allen anderen nur zuhören: Report BB und 07 enthalten den Akkustand
+    if not (node.has(input=0xBB) or node.has(input=0x07, page=0xFF00)):
+        return None
+    family = [n for n in nodes if n.vid == node.vid and n.pid == node.pid and n.place == node.place]
+    kind = "mouse" if model else next((k for k in map(kind_of, family) if k != "other"), "other")
+    name = model.name if model else unknown_name(node)
+    return RapooWorker(manager, node, model or rapoo.unknown_model(node.pid, name), kind)
+
+
+def unknown_name(node: HidNode) -> str:
+    name = re.sub(r"(?i)\b(rapoo|razer|logitech|logi)\b", "", node.name)
+    return " ".join(name.split()) or f"Gerät {node.pid:04x}"
+
+
+BRAND_NAMES = {VID_RAPOO: "Rapoo", VID_LOGITECH: "Logitech", VID_RAZER: "Razer"}
+
+
+def passive_states(nodes: list[HidNode], served: set[tuple[int, int]]) -> list[dict]:
+    """Geräte ohne eigenen Worker: erkannt und angezeigt, aber nicht angesprochen."""
+    groups: dict[tuple[int, int], list[HidNode]] = {}
+    for node in nodes:
+        if (node.vid, node.pid) not in served and not node.behind_receiver:
+            groups.setdefault((node.vid, node.pid), []).append(node)
+    found = []
+    for (vid, pid), members in groups.items():
+        node = members[0]
+        if vid == VID_LOGITECH and "receiver" in node.name.lower():
+            continue
+        known = rapoo.find_model(pid) if vid == VID_RAPOO else razer.catalog().get(pid) if vid == VID_RAZER else None
+        vendor = BRAND_NAMES[vid]
+        kind = next((k for k in map(kind_of, members) if k != "other"), "other")
+        if known:
+            kind = known.kind if vid == VID_RAZER else "mouse"
+        found.append({
+            "id": f"{vendor.lower()}-{pid:04x}", "vendor": vendor.lower(), "kind": kind,
+            "name": f"{vendor} {known.name if known else unknown_name(node)}", "access": True, "online": True,
+            "configurable": False, "battery": None, "firmware": "", "error": READ_ONLY, "caps": {}, "settings": {},
+            "usb": f"{vid:04x}:{pid:04x}", "link": "bluetooth" if node.bluetooth else "cable",
+        })
+    return found

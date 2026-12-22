@@ -19,6 +19,7 @@ BUS_BLUETOOTH = 0x0005
 
 VID_RAPOO = 0x24AE
 VID_LOGITECH = 0x046D
+VID_RAZER = 0x1532
 
 
 class HidError(OSError):
@@ -109,6 +110,17 @@ class HidNode:
         """True für Unterknoten, die hid-logitech-dj je gekoppeltem Gerät anlegt."""
         return sum(part.count(":") == 2 and "." in part for part in self.sysfs.split("/")) > 1
 
+    @property
+    def interface(self) -> int:
+        """Nummer des USB-Interfaces; der Kernel hängt sie an den Anschluss an (…/input2)."""
+        tail = self.phys.rpartition("/input")[2]
+        return int(tail) if tail.isdigit() else -1
+
+    @property
+    def place(self) -> str:
+        """Der Anschluss ohne Interface: gleich für alle Knoten eines USB-Geräts."""
+        return self.phys.partition("/input")[0]
+
     def has(self, *, page: int | None = None, input: int | None = None, output: int | None = None,
             feature: int | None = None) -> bool:
         return any(
@@ -123,7 +135,7 @@ class HidNode:
         return HidrawPort(self.path)
 
 
-def enumerate_nodes(vendors: tuple[int, ...] = (VID_RAPOO, VID_LOGITECH), root: Path = SYSFS) -> list[HidNode]:
+def enumerate_nodes(vendors: tuple[int, ...] = (VID_RAPOO, VID_LOGITECH, VID_RAZER), root: Path = SYSFS) -> list[HidNode]:
     nodes = []
     for entry in sorted(root.glob("hidraw*"), key=lambda p: int(p.name[6:] or 0)):
         try:
@@ -189,6 +201,9 @@ class HidrawPort:
     def get_input(self, report_id: int, length: int) -> bytes:
         """GET_REPORT(Input) über die Control-Pipe (HIDIOCGINPUT)."""
         return self._ioctl(0x0A, bytearray([report_id]) + bytearray(length - 1))
+
+    def set_feature(self, data: bytes) -> None:
+        self._ioctl(0x06, bytearray(data))
 
     def get_feature(self, report_id: int, length: int) -> bytes:
         return self._ioctl(0x07, bytearray([report_id]) + bytearray(length - 1))

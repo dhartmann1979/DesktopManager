@@ -1,3 +1,4 @@
-# RapooDesktop: Wer am Rechner angemeldet ist, darf Rapoo- und Logitech-Geräte einstellen (USB, Funk, Bluetooth).
+# RapooDesktop: Wer am Rechner angemeldet ist, darf Geräte von Rapoo, Logitech und Razer einstellen (USB, Funk, Bluetooth).
 SUBSYSTEM=="hidraw", KERNELS=="*:24AE:*.*", TAG+="uaccess"
 SUBSYSTEM=="hidraw", KERNELS=="*:046D:*.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="*:1532:*.*", TAG+="uaccess"

@@ -8,6 +8,7 @@ Item {
     property var buttons: []
     property bool interactive: false
     property color glow: Theme.accent
+    property string lettering: "rapoo"
     property color wheelColor: Theme.accent
     signal picked(int button)
     implicitWidth: 240
@@ -130,7 +131,7 @@ Item {
     Txt {
         x: (parent.width - width) / 2
         y: 322 * root.unit
-        text: "rapoo"
+        text: root.lettering
         color: Qt.rgba(1, 1, 1, 0.4)
         font.weight: 700
         font.pixelSize: 17 * root.unit

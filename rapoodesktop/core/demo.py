@@ -7,8 +7,8 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 
-from . import hidpp
-from .hid import VID_LOGITECH, VID_RAPOO, Collection, HidError, HidNode
+from . import hidpp, razer
+from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, Collection, HidError, HidNode
 from .keys import key_zones
 
 
@@ -275,6 +275,208 @@ class G915Sim(SimPort):
         self.inbox.append((bytes([0x11, self.number, index, function << 4]) + data).ljust(20, b"\0"))
 
 
+class HidppSim(SimPort):
+    """Beliebiges HID++-Gerät: antwortet aus einer Tabelle und merkt sich, was geschrieben wird.
+
+    ``table`` enthält je (Funktion, Unterfunktion) feste Bytes oder eine Funktion der Argumente.
+    """
+
+    def __init__(self, table: dict, *, number: int = hidpp.DIRECT, name: str = "", kind: int = 3, receiver: int = 0,
+                 pid: int = 0, ids: tuple[int, ...] = ()):
+        super().__init__()
+        self.number, self.label, self.receiver, self.pid = number, name.encode(), receiver, pid
+        self.online, self.old = True, False
+        self.registers: dict[int, bytes] = {}
+        self.calls: list[tuple[int, int, bytes]] = []
+        transports = {1: 0x04, 2: 0x0C, 3: 0x0E}.get(len(ids), 0)
+        firmware = bytes([1, 0, 0, 0, 0, 0, transports]) + b"".join(i.to_bytes(2, "big") for i in ids)
+        self.table = {
+            (hidpp.NAME, 0): bytes([len(self.label)]), (hidpp.NAME, 1): lambda a: self.label[a[0] : a[0] + 16],
+            (hidpp.NAME, 2): bytes([kind]), (hidpp.FIRMWARE, 0): firmware,
+            (hidpp.FIRMWARE, 1): b"\0RBM\x22\x01\0\x09", **table,
+        }
+        self.order = list(dict.fromkeys(feature for feature, _ in self.table))
+
+    def write(self, frame: bytes) -> None:
+        if self.gone:
+            raise HidError(19, "Gerät getrennt")
+        report, number, index, second, args = frame[0], frame[1], frame[2], frame[3], frame[4:]
+        if report == hidpp.SHORT:
+            self._register(number, index, second, args)
+        elif number != self.number:
+            self._error(number, index, second, 8)
+        elif not self.online:
+            self._error(number, index, second, 9)
+        elif self.old:
+            self._error(number, index, second, 1)
+        else:
+            result = self._root(second >> 4, args) if index == 0 else self._answer(self.order[index - 1], second >> 4, args)
+            if isinstance(result, int):
+                self.inbox.append(bytes([0x11, number, 0xFF, index, second, result]).ljust(20, b"\0"))
+            else:
+                self.inbox.append((bytes([0x11, number, index, second]) + result[:16]).ljust(20, b"\0"))
+
+    def _error(self, number: int, index: int, second: int, code: int) -> None:
+        self.inbox.append(bytes([0x10, number, 0x8F, index, second, code, 0]))
+
+    def _root(self, function: int, args: bytes) -> bytes:
+        if function == 1:
+            return bytes([4, 5, args[2]])
+        feature = int.from_bytes(args[:2], "big")
+        return bytes([self.order.index(feature) + 1 if feature in self.order else 0])
+
+    def _answer(self, feature: int, function: int, args: bytes) -> bytes | int:
+        self.calls.append((feature, function, bytes(args)))
+        entry = self.table.get((feature, function), 7)
+        return entry(args) if callable(entry) else entry
+
+    def _register(self, number: int, action: int, address: int, args: bytes) -> None:
+        if number == hidpp.DIRECT and self.receiver and action == hidpp.GET_LONG_REGISTER and address == 0xB5:
+            data = self._pairing(args[0])
+        elif number == self.number and action == hidpp.GET_REGISTER:
+            data = self.registers.get(address)
+        elif number == self.number and action == hidpp.SET_REGISTER and address in self.registers:
+            self.registers[address] = data = bytes(args)
+        else:
+            data = None
+        if data is None:
+            self._error(number, action, address, 2)
+        else:
+            long = action == hidpp.GET_LONG_REGISTER
+            self.inbox.append((bytes([hidpp.LONG if long else hidpp.SHORT, number, action, address]) + data)
+                              .ljust(20 if long else 7, b"\0"))
+
+    def _pairing(self, part: int) -> bytes | None:
+        bolt = self.receiver == hidpp.BOLT
+        if part == (0x50 if bolt else 0x1F) + self.number:
+            return (bytes([part, 2]) + self.pid.to_bytes(2, "little") if bolt
+                    else bytes([part, 0, 0]) + self.pid.to_bytes(2, "big") + b"\0\0\2")
+        if part == (0x60 if bolt else 0x3F) + self.number:
+            return bytes([part, 1, len(self.label)] if bolt else [part, len(self.label)]) + self.label[:13]
+        return None
+
+
+def _cell(start: bytes, skip: int = 0):
+    """Ein Speicherplatz: (lesen, schreiben). ``skip`` Bytes am Anfang des Schreibens sind Adresse."""
+    value = [bytearray(start)]
+
+    def write(args: bytes) -> bytes:
+        value[0][:] = args[skip : skip + len(value[0])]
+        return b""
+
+    return (lambda args: bytes(value[0])), write
+
+
+def mx_master() -> HidppSim:
+    """Eine MX Master 3S an einem Bolt-Empfänger, für den der Kernel keine eigenen Knoten anlegt."""
+    dpi = [1000]
+    wheel = [2, 16, 60]
+    hires, set_hires = _cell(b"\x02")
+    thumb, set_thumb = _cell(b"\0\0")
+    keys = {0x50: (0x38, 1, 1), 0x51: (0x39, 1, 1), 0x52: (0x3A, 2, 3), 0x53: (0x3C, 2, 3), 0x56: (0x3E, 2, 3),
+            0xC3: (0xA9, 3, 3), 0xC4: (0x9D, 3, 3)}
+    order = list(keys)
+    mapped = dict.fromkeys(keys, 0)
+
+    def set_dpi(args: bytes) -> bytes:
+        dpi[0] = int.from_bytes(args[1:3], "big")
+        return bytes(args[:3])
+
+    def set_wheel(args: bytes) -> bytes:
+        for place in range(3):
+            wheel[place] = args[place] or wheel[place]
+        return b""
+
+    def key_info(args: bytes) -> bytes:
+        cid = order[args[0]]
+        task, group, mask = keys[cid]
+        return cid.to_bytes(2, "big") + task.to_bytes(2, "big") + bytes([0x31, 0, group, mask, 1])
+
+    def key_report(args: bytes) -> bytes:
+        return args[:2] + b"\0" + mapped[int.from_bytes(args[:2], "big")].to_bytes(2, "big")
+
+    def set_key(args: bytes) -> bytes:
+        mapped[int.from_bytes(args[:2], "big")] = int.from_bytes(args[3:5], "big")
+        return bytes(args[:5])
+
+    return HidppSim({
+        (hidpp.BATTERY_UNIFIED, 1): bytes([62, 8, 0]),
+        (hidpp.HOSTS, 0): b"\3\0",
+        (hidpp.WIRELESS_STATUS, 0): b"",
+        (hidpp.DPI, 1): lambda a: b"\0" + bytes.fromhex("00c8e0321f400000"),
+        (hidpp.DPI, 2): lambda a: b"\0" + dpi[0].to_bytes(2, "big") + b"\x03\xe8",
+        (hidpp.DPI, 3): set_dpi,
+        (hidpp.SMART_SHIFT_2, 0): b"\1", (hidpp.SMART_SHIFT_2, 1): lambda a: bytes(wheel),
+        (hidpp.SMART_SHIFT_2, 2): set_wheel,
+        (hidpp.HIRES_WHEEL, 1): hires, (hidpp.HIRES_WHEEL, 2): set_hires,
+        (hidpp.THUMB_WHEEL, 1): thumb, (hidpp.THUMB_WHEEL, 2): set_thumb,
+        (hidpp.REMAP, 0): bytes([len(order)]), (hidpp.REMAP, 1): key_info, (hidpp.REMAP, 2): key_report,
+        (hidpp.REMAP, 3): set_key,
+    }, number=2, name="MX Master 3S", receiver=hidpp.BOLT, pid=0xB034, ids=(0xB034,))
+
+
+def headset() -> HidppSim:
+    sidetone, set_sidetone = _cell(b"\x1e")
+    levels, set_levels = _cell(bytes([2, 1, 0, 0, 3]), 1)
+    power, set_power = _cell(b"\x0f")
+    bands = b"".join(hz.to_bytes(2, "big") for hz in (60, 230, 910, 3600, 14000))
+    zones, set_zone = _cell(bytes(12))
+    effects = (0x00, 0x01, 0x03, 0x0A)
+    return HidppSim({
+        (hidpp.BATTERY_ADC, 0): (3830).to_bytes(2, "big") + b"\1", (hidpp.BATTERY_ADC, 1): power,
+        (hidpp.BATTERY_ADC, 2): set_power,
+        (hidpp.SIDETONE, 0): sidetone, (hidpp.SIDETONE, 1): set_sidetone,
+        (hidpp.EQUALIZER, 0): bytes([5, 12, 0, 0, 0]), (hidpp.EQUALIZER, 1): b"\0" + bands,
+        (hidpp.EQUALIZER, 2): levels, (hidpp.EQUALIZER, 3): set_levels,
+        (hidpp.LED_EFFECTS, 0): b"\2", (hidpp.LED_EFFECTS, 1): lambda a: bytes([a[0], 0, a[0] + 1, len(effects)]),
+        (hidpp.LED_EFFECTS, 2): lambda a: bytes([a[0], a[1], 0, effects[a[1]]]),
+        (hidpp.LED_EFFECTS, 3): set_zone, (hidpp.LED_EFFECTS, 7): zones, (hidpp.LED_EFFECTS, 8): b"",
+    }, name="G733 Gaming Headset", kind=8)
+
+
+class RazerSim(SimPort):
+    """Ein Razer-Gerät: jede Einstellung ist ein Speicherplatz je Befehlsklasse und Befehl."""
+
+    def __init__(self, pid: int = 0x00AB, *, level: int = 199):
+        super().__init__()
+        self.model = razer.catalog()[pid]
+        self.asleep = False
+        self.busy = 0
+        self.sent: list[bytes] = []
+        self.answer = bytes(90)
+        stages = b"".join(bytes([i + 1]) + dpi.to_bytes(2, "big") * 2 + b"\0\0" for i, dpi in enumerate((800, 1600, 3200)))
+        self.memory = {
+            (0x00, 0x01): b"\1\2", (0x07, 0x00): bytes([0, level]), (0x07, 0x04): b"\0\0", (0x07, 0x03): b"\x01\x2c",
+            (0x07, 0x01): b"\x26", (0x00, 0x05): b"\1", (0x00, 0x40): b"\0\x08", (0x04, 0x05): b"\1\x06\x40\x06\x40",
+            (0x04, 0x01): b"\x3c\x3c", (0x04, 0x06): b"\1\2\3" + stages, (0x02, 0x14): b"\1\0", (0x02, 0x16): b"\1\0",
+            (0x02, 0x17): b"\1\1", (0x0F, 0x04): b"\1\0\xc8", (0x03, 0x03): b"\1\0\xc8", (0x0E, 0x04): b"\1\x80",
+        }
+
+    def set_feature(self, data: bytes) -> None:
+        if self.gone:
+            raise HidError(19, "Gerät getrennt")
+        request = bytes(data[1:])
+        assert len(request) == 90 and request[88] == razer.checksum(request)
+        self.sent.append(request)
+        group, command, args = request[6], request[7], request[8:88]
+        place = (group, command & 0x7F)
+        status = razer.TIMEOUT if self.asleep else razer.OK
+        payload = args
+        if command & 0x80:
+            if place not in self.memory:
+                status = razer.UNSUPPORTED
+            payload = self.memory.get(place, b"").ljust(80, b"\0")
+        elif status == razer.OK:
+            self.memory[place] = args[: request[5]]
+        self.answer = bytes([status]) + request[1:8] + payload + b"\0\0"
+
+    def get_feature(self, report_id: int, length: int) -> bytes:
+        if self.busy:
+            self.busy -= 1
+            return b"\0" + bytes([razer.BUSY]) + self.answer[1:]
+        return b"\0" + self.answer
+
+
 @dataclass(frozen=True)
 class SimNode(HidNode):
     port: SimPort | None = field(default=None, repr=False, compare=False)
@@ -301,8 +503,23 @@ def g915_nodes(port: G915Sim, path: str = "/dev/demo1") -> list[SimNode]:
     ]
 
 
+def hidpp_node(port: HidppSim, pid: int, path: str, name: str = "") -> SimNode:
+    channel = Collection(0xFF00, 2, frozenset({0x10, 0x11}), frozenset({0x10, 0x11}))
+    return SimNode(path, 3, VID_LOGITECH, pid, name or port.label.decode(), f"{path}/input2", collections=(channel,), port=port)
+
+
+def razer_node(port: RazerSim, path: str = "/dev/demo5") -> SimNode:
+    return SimNode(path, 3, VID_RAZER, port.model.pid, f"Razer {port.model.name}", f"{path}/input{port.model.index}",
+                   collections=(Collection(1, 2),), port=port)
+
+
 def demo_nodes() -> list[SimNode]:
-    return [rapoo_node(RapooSim()), *g915_nodes(G915Sim())]
+    office = RapooSim(percent=58)
+    return [
+        rapoo_node(RapooSim()), *g915_nodes(G915Sim()), hidpp_node(mx_master(), hidpp.BOLT, "/dev/demo3", "Logitech USB Receiver"),
+        hidpp_node(headset(), 0x0AB5, "/dev/demo4", "G733 Gaming Headset"), razer_node(RazerSim()),
+        rapoo_node(office, 0x1870, "/dev/demo6"),
+    ]
 
 
 def fill_demo(config, history) -> None:
@@ -320,7 +537,11 @@ def fill_demo(config, history) -> None:
         }}},
         "disabled_keys": [0xE3],
     })
+    config.device("razer-basilisk-v3-pro")["lighting"] = {"source": "app", "effect": "wave", "color": "#44d62c"}
+    config.device("logitech-0ab5")["lighting"] = {"source": "app", "effect": "static", "color": "#bf5af2", "logo": "#5ac8fa"}
     now = time.time()
-    for device_id, end, rate in (("rapoo-vt0-pro-4k-b", 73, 0.35), ("logitech-g915", 84, 0.9)):
+    samples = (("rapoo-vt0-pro-4k-b", 73, 0.35), ("logitech-g915", 84, 0.9), ("logitech-b034", 62, 0.1),
+               ("logitech-0ab5", 53, 1.4), ("razer-basilisk-v3-pro", 78, 0.6))
+    for device_id, end, rate in samples:
         for step in range(60, 0, -2):
             history.add(device_id, min(100, round(end + rate * step)), False, now - step * 3600)

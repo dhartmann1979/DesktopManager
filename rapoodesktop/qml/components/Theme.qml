@@ -40,4 +40,7 @@ QtObject {
     function battery(percent, charging) {
         return charging ? accent : percent <= 15 ? red : percent <= 30 ? orange : percent <= 45 ? amber : green
     }
+    function kindIcon(kind) {
+        return ({ mouse: "mouse", keyboard: "keyboard", keypad: "keyboard", headset: "headset", touchpad: "touchpad", mousemat: "mat" })[kind] || "chip"
+    }
 }

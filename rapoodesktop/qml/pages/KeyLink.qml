@@ -7,7 +7,7 @@ PageArea {
     title: "Verbindung"
     readonly property var set: page.dev.settings
     readonly property var caps: page.dev.caps
-    readonly property bool hosted: (set.lighting && set.lighting.source === "app") || (set.g_keys && set.g_keys.enabled)
+    readonly property bool hosted: !!set.direct
 
     Card {
         icon: app.links[page.dev.link].icon
@@ -28,7 +28,7 @@ PageArea {
         visible: !!page.caps.rates
         icon: "bolt"
         title: "Abtastrate"
-        hint: page.hosted ? "" : "Einstellbar, sobald RapooDesktop das Licht oder die G-Tasten steuert. Sonst gilt das Profil der Tastatur."
+        hint: page.hosted ? "" : "Einstellbar, sobald RapooDesktop das Licht oder die G-Tasten steuert. Sonst gilt das Profil des Geräts."
         Segments {
             enabled: page.hosted
             mono: true
@@ -40,8 +40,8 @@ PageArea {
     Card {
         visible: (page.caps.onboard || []).length > 1
         icon: "bookmark"
-        title: "Profil in der Tastatur"
-        hint: page.hosted ? "Gilt wieder, wenn RapooDesktop weder Licht noch G-Tasten steuert." : "Im Speicher der Tastatur abgelegte Profile."
+        title: "Profil im Gerät"
+        hint: page.hosted ? "Gilt wieder, sobald RapooDesktop nicht mehr steuert." : "Im Speicher des Geräts abgelegte Profile."
         Segments {
             enabled: !page.hosted
             options: (page.caps.onboard || []).map((sector, i) => ({ label: "Profil " + (i + 1), value: sector }))
@@ -53,7 +53,7 @@ PageArea {
         visible: (page.caps.hosts || 0) > 1
         icon: "radio"
         title: "Zu anderem Gerät wechseln"
-        hint: "Danach ist die Tastatur mit dem anderen Rechner verbunden. Zurück geht es nur über die Tasten an der Tastatur."
+        hint: "Danach ist das Gerät mit dem anderen Rechner verbunden. Zurück geht es nur über die Tasten am Gerät."
         Flow {
             Layout.fillWidth: true
             spacing: 8

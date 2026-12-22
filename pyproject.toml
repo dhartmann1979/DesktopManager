@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rapoodesktop"
-description = "Tray-App für Linux: Rapoo-Gaming-Mäuse und Logitech G915 einstellen, Akkustände anzeigen"
+description = "Tray-App für Linux: Geräte von Rapoo, Logitech und Razer einstellen, Akkustände anzeigen"
 readme = "README.md"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]

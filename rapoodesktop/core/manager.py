@@ -14,7 +14,7 @@ from .actions import VirtualKeyboard, key_codes, run_command
 from .config import Config, History
 from .hid import HidNode, enumerate_nodes
 from .keys import MEDIA
-from .workers import G915_IDS, Worker, create_worker
+from .workers import Worker, create_worker, logitech_id, passive_states
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +42,7 @@ class Manager:
         self.changed, self.message = changed, message
         self.workers: dict[tuple, Worker] = {}
         self.states: dict[Worker, dict[str, dict]] = {}
+        self.passive: list[dict] = []
         self.system: list[power.SystemBattery] = []
         self.keyboard = VirtualKeyboard()
         self._lock = threading.RLock()
@@ -101,12 +102,18 @@ class Manager:
                     self.workers[key] = worker
                     self.states[worker] = {}
                 worker.start()
+        self.passive = passive_states(nodes, self._served(current))
         if self.use_system and time.monotonic() >= self._next_system:
             self._next_system = time.monotonic() + SYSTEM_INTERVAL
             batteries = power.kernel_batteries()
             names = {b.name for b in batteries}
             self.system = batteries + [b for b in power.bluetooth_batteries() if b.name not in names]
         self._announce()
+
+    def _served(self, current: dict[tuple, HidNode]) -> set[tuple[int, int]]:
+        """Produkt-IDs, um die sich ein Worker kümmert."""
+        with self._lock:
+            return {(node.vid, node.pid) for key, node in current.items() if key in self.workers}
 
     # ---- Rückrufe der Worker ----
 
@@ -152,13 +159,15 @@ class Manager:
                     known = merged.get(state["id"])
                     if known is None or _rank(state) > _rank(known):
                         merged[state["id"]] = dict(state)
+            for state in self.passive:
+                merged.setdefault(state["id"], dict(state))
             for battery in self.system:
-                _merge_system(merged, battery)
+                _merge_system(merged, battery, logitech_id(self.config, battery.pid))
             for state in merged.values():
                 if state["battery"] and state["online"]:
                     self.history.add(state["id"], state["battery"]["percent"], state["battery"]["charging"])
                 state["hours_left"] = self.history.hours_left(state["id"])
-        return sorted(merged.values(), key=lambda s: ({"rapoo": 0}.get(s["vendor"], 1), s["name"]))
+        return sorted(merged.values(), key=lambda s: (not s["configurable"] and s["access"], s["vendor"] != "rapoo", s["name"]))
 
     def _announce(self) -> None:
         if not self._stopping:
@@ -196,8 +205,8 @@ class Manager:
 
     def _next_stage(self) -> None:
         for state in self.devices():
-            if state["kind"] == "mouse" and state["configurable"]:
-                settings = state["settings"]
+            settings = state["settings"]
+            if state["configurable"] and "stages" in settings:
                 self.submit(state["id"], "stage", (settings["stage"] + 1) % settings["stage_count"])
                 return
 
@@ -229,10 +238,12 @@ def _rank(state: dict) -> tuple:
     return state["access"], state["online"], state["configurable"], state["link"] == "cable"
 
 
-def _merge_system(devices: dict[str, dict], battery: power.SystemBattery) -> None:
+def _merge_system(devices: dict[str, dict], battery: power.SystemBattery, logitech: str = "") -> None:
     """Der Kernel kennt die Entladekurve besser und GNOME zeigt denselben Wert, deshalb gewinnt er."""
-    logitech_id = f"logitech-{G915_IDS.get(battery.pid, f'{battery.pid:04x}')}"
-    device_id = logitech_id if battery.vendor == "logitech" and battery.pid else f"system-{battery.key}"
+    same = (s["id"] for s in devices.values() if s["vendor"] == battery.vendor and s["usb"].endswith(f":{battery.pid:04x}"))
+    device_id = logitech if battery.vendor == "logitech" else next(same, "")
+    if not battery.pid or not device_id:
+        device_id = f"system-{battery.key}"
     level = {"percent": battery.percent, "charging": battery.charging, "full": battery.percent == 100,
              "millivolt": None, "at": time.time()}
     known = devices.get(device_id)

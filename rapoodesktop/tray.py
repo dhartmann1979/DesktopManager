@@ -21,6 +21,8 @@ def battery_text(state: dict) -> str:
     battery = state["battery"]
     if not state["access"] and not battery:
         return "Zugriff fehlt"
+    if not battery and state["link"] == "cable":
+        return "am Kabel" if state["online"] else "getrennt"
     if not battery:
         return "Akkustand unbekannt" if state["online"] else "schläft oder ist aus"
     parts = [f"{battery['percent']} %"]
@@ -39,6 +41,18 @@ def _glyph(kind: str, box: QtCore.QRectF) -> QtGui.QPainterPath:
         width = box.height() * 0.66
         shape = QtCore.QRectF(box.center().x() - width / 2, box.top(), width, box.height())
         path.addRoundedRect(shape, width / 2, width / 2)
+    elif kind == "headset":
+        side = min(box.width(), box.height())
+        shape = QtCore.QRectF(box.center().x() - side / 2, box.center().y() - side / 2, side, side)
+        path.addRoundedRect(QtCore.QRectF(shape.x(), shape.y() + side * 0.5, side * 0.27, side * 0.5), side * 0.1, side * 0.1)
+        path.addRoundedRect(QtCore.QRectF(shape.right() - side * 0.27, shape.y() + side * 0.5, side * 0.27, side * 0.5),
+                            side * 0.1, side * 0.1)
+        path.moveTo(shape.x() + side * 0.08, shape.y() + side * 0.5)
+        path.arcTo(QtCore.QRectF(shape.x() + side * 0.08, shape.y(), side * 0.84, side), 180, -180)
+    elif kind != "keyboard":
+        side = min(box.width(), box.height())
+        path.addRoundedRect(QtCore.QRectF(box.center().x() - side / 2, box.center().y() - side / 2, side, side),
+                            side * 0.28, side * 0.28)
     else:
         height = box.width() * 0.6
         shape = QtCore.QRectF(box.left(), box.center().y() - height / 2, box.width(), height)
@@ -55,7 +69,7 @@ def _details(painter: QtGui.QPainter, kind: str, shape: QtCore.QRectF, color: Qt
 
     if kind == "mouse":
         line(0.5, 0.2, 0.5, 0.4)
-    else:
+    elif kind == "keyboard":
         for column in (0.2, 0.4, 0.6, 0.8):
             line(column, 0.36, column + 0.001, 0.36)
         line(0.3, 0.68, 0.7, 0.68)
@@ -124,7 +138,7 @@ def icon(style: str, state: dict) -> QtGui.QIcon:
     battery = state["battery"] or {}
     result = QtGui.QIcon()
     for size in (22, 44, 66):
-        result.addPixmap(draw(size, style, "mouse" if state["kind"] == "mouse" else "keyboard",
+        result.addPixmap(draw(size, style, "keyboard" if state["kind"] == "keypad" else state["kind"],
                               battery.get("percent"), battery.get("charging", False), state["online"]))
     return result
 
@@ -145,10 +159,12 @@ class Tray(QtCore.QObject):
     def refresh(self) -> None:
         devices = [d for d in self.backend.devices if d["battery"] or d["configurable"] or not d["access"]]
         settings = self.backend.app["tray"]
+        # Was am Kabel hängt und keinen Akku hat, steht nur im Menü
+        own = [d for d in devices if d["battery"] or not d["access"] or d["link"] != "cable"]
         if settings["per_device"]:
-            shown = {d["id"]: d for d in devices}
+            shown = {d["id"]: d for d in own}
         else:
-            lowest = min(devices, key=lambda d: d["battery"]["percent"] if d["battery"] else 101, default=None)
+            lowest = min(own, key=lambda d: d["battery"]["percent"] if d["battery"] else 101, default=None)
             shown = {"app": lowest} if lowest else {}
         shown = shown or {"app": None}
         for key in [k for k in self.icons if k not in shown]:
@@ -196,7 +212,7 @@ class Tray(QtCore.QObject):
             line = menu.addAction(f"{device['name']}:  {battery_text(device)}  ({LINKS[device['link']]})")
             line.triggered.connect(lambda _=False, i=device["id"]: self.backend.openRequested.emit(i))
             settings = device["settings"]
-            if device["kind"] == "mouse" and device["configurable"]:
+            if device["configurable"] and "stages" in settings:
                 submenu = menu.addMenu("    DPI-Stufe")
                 for index, dpi in enumerate(settings["stages"][: settings["stage_count"]]):
                     entry = submenu.addAction(f"{index + 1}:  {dpi} DPI")
@@ -204,7 +220,7 @@ class Tray(QtCore.QObject):
                     entry.setChecked(index == settings["stage"])
                     entry.triggered.connect(
                         lambda _=False, i=device["id"], n=index: self.backend.submit(i, "stage", n))
-            elif device["caps"].get("effects"):
+            if "off" in device["caps"].get("effects", ()):
                 off = settings["lighting"]["source"] == "app" and settings["lighting"]["effect"] == "off"
                 entry = menu.addAction("    Beleuchtung einschalten" if off else "    Beleuchtung ausschalten")
                 entry.triggered.connect(lambda _=False, i=device["id"]: self.backend.toggleLight(i))

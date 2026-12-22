@@ -8,8 +8,8 @@ PageArea {
         icon: "info"
         title: "RapooDesktop " + Theme.statics.version
         hint: Theme.statics.system
-        Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; text: "Freie Software unter der GPL 3. Unabhängiges Projekt, nicht von Rapoo oder Logitech." }
-        Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.dim; text: "Das Wissen über die Protokolle stammt aus freien Projekten, vor allem rapoo-software-linux, rvt, rapoo-control und Solaar. Alle Quellen stehen in docs/PROTOKOLLE.md." }
+        Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; text: "Freie Software unter der GPL 3. Unabhängiges Projekt, nicht von Rapoo, Logitech oder Razer." }
+        Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.dim; text: "Das Wissen über die Protokolle stammt aus freien Projekten, vor allem rapoo-software-linux, rvt, rapoo-control, Solaar und OpenRazer. Alle Quellen stehen in docs/PROTOKOLLE.md." }
         Pill { icon: "refresh"; text: "Geräte neu suchen"; onClicked: backend.rescan() }
     }
     Card {
@@ -23,7 +23,7 @@ PageArea {
                 readonly property var dev: app.devices[index]
                 Layout.fillWidth: true
                 spacing: 14
-                Icon { name: line.dev.kind === "mouse" ? "mouse" : "keyboard"; color: Theme.accent }
+                Icon { name: Theme.kindIcon(line.dev.kind); color: Theme.accent }
                 Txt { Layout.fillWidth: true; text: line.dev.name; font.weight: 600; elide: Text.ElideRight }
                 Txt { text: app.links[line.dev.link].label; color: Theme.dim }
                 Txt { text: line.dev.usb; font.family: Theme.mono; font.pixelSize: 13; color: Theme.dim }

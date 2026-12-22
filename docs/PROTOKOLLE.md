@@ -11,7 +11,8 @@ RapooDesktop spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite h
 | [nico2525nn/rapoo-control](https://github.com/nico2525nn/rapoo-control) | MIT | 4K-Serie, an einer VT9 Pro 4K geprüft, Modellliste |
 | [OpenMouse-Project/mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) | AGPL-3.0 | Gegenprobe |
 | [weaponmasterjax/rapoo-mouse-GUI](https://github.com/weaponmasterjax/rapoo-mouse-GUI) | keine | Gegenprobe |
-| [pwr-Solaar/Solaar](https://github.com/pwr-Solaar/Solaar) | GPL-2.0 oder neuer | HID++ 2.0 der Logitech-Geräte |
+| [pwr-Solaar/Solaar](https://github.com/pwr-Solaar/Solaar) | GPL-2.0 oder neuer | HID++ 1.0 und 2.0 der Logitech-Geräte |
+| [openrazer/openrazer](https://github.com/openrazer/openrazer) | GPL-2.0 oder neuer | Befehle und Modellliste der Razer-Geräte |
 
 Übernommen wurden Fakten über die Protokolle, kein Quelltext.
 
@@ -44,6 +45,10 @@ RapooDesktop spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite h
 - **Bluetooth:** Rapoo-Mäuse haben dort keinen bekannten Kanal für Einstellungen. Die App zeigt den Akkustand aus BlueZ.
 - **Makros** in der Maus sind nicht eingebaut.
 
+### Andere Rapoo-Modelle
+
+Büromäuse, Tastaturen und Modelle außerhalb des Katalogs bekommen nie einen Befehl. Die App hört nur zu und zeigt den Akku, wenn eine Meldung in einem der beiden bekannten Formate kommt. Ob ein bestimmtes Büromodell das tut, ist nicht bekannt.
+
 ## Logitech G915
 
 Benutzt werden diese HID++-2.0-Funktionen: `0003` Firmware, `0005` Name, `1000`/`1001`/`1004` Akku, `1814` Verbindungen, `1D4B` Aufwachen, `4522` gesperrte Tasten, `8010` G-Tasten, `8020` M-Tasten, `8040` Helligkeit, `8060` Abtastrate, `8071` Effekte, `8081` Farbe je Taste, `8100` Profile.
@@ -52,3 +57,36 @@ Benutzt werden diese HID++-2.0-Funktionen: `0003` Firmware, `0005` Name, `1000`/
 - Den Akkustand in Prozent nimmt die App vom Kernel, wenn er ihn kennt. So zeigen GNOME und RapooDesktop dieselbe Zahl.
 - Profile im Speicher der Tastatur lassen sich auswählen, aber nicht bearbeiten.
 - Bluetooth und Kabel nutzen dieselben Befehle, sind aber noch nicht an echter Hardware geprüft.
+
+## Andere Logitech-Geräte
+
+Ein HID++-2.0-Gerät nennt seine Funktionen selbst. Die App baut daraus die Regler. Lehnt das Gerät eine Funktion beim Lesen ab, fehlt der Regler.
+
+| Bereich | Funktionen |
+| --- | --- |
+| Akku | `1000`, `1001`, `1004`, `1F20` |
+| Zeiger | `2201`, `2202`, `2205`, `8060`, `8061` |
+| Rad | `2110`, `2111`, `2120`, `2121`, `2150`, `4600` |
+| Tasten | `1B04`, `40A0`, `40A2`, `40A3`, `4521`, `4530`, `4531` |
+| Licht | `1981`, `1982`, `1983`, `8070`, `8071`, `8081` |
+| Headset | `8300`, `8310` |
+
+- Geräte hinter einem Empfänger findet die App über den Kernel. Kennt er sie nicht, liest sie die Liste der gekoppelten Geräte aus dem Empfänger. Koppeln ist nicht eingebaut.
+- Meldet sich ein Gerät mit HID++ 1.0, gibt es Akku, Version und wenige Radoptionen.
+- Speichert eine Gaming-Maus ihre Profile selbst, ändert die App erst dann etwas, wenn du „RapooDesktop steuert“ wählst.
+- Manche Einstellungen vergisst das Gerät beim Ausschalten. Die App setzt nach dem Aufwachen nur die Werte wieder, die du geändert hast.
+- Der Linksklick lässt sich nicht umlegen, damit die Maus bedienbar bleibt.
+- Neuere Headsets sprechen ein anderes Protokoll und fehlen.
+
+## Razer
+
+Feature-Reports mit 90 Byte: Kennung, Länge, Klasse, Befehl, Daten und eine XOR-Prüfsumme über Byte 2 bis 87. `razer_models.json` nennt je Modell Interface, Kennung, Funktionen und Effekte. Die Liste entstand aus dem OpenRazer-Treiber.
+
+- Ein Modell außerhalb der Liste bekommt keinen Befehl.
+- Läuft der OpenRazer-Dienst, greifen beide auf dasselbe Gerät zu. Dann bitte nur ein Programm benutzen.
+- Headsets nutzen andere Protokolle und werden nur angezeigt.
+- Farbe je Taste, Makros und Tastenbelegung sind nicht eingebaut.
+
+## Was an echter Hardware bestätigt ist
+
+Bisher keine Einstellung. Alle Funktionen laufen in Tests gegen Simulatoren, die auf Byte-Ebene nach den Quellen oben gebaut sind. Bei Razer durchlaufen alle 278 einstellbaren Modelle jede Einstellung im Simulator. Das belegt die richtige Bauform der Befehle, nicht die Reaktion eines echten Geräts.

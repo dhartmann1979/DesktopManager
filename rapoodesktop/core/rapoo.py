@@ -136,6 +136,11 @@ def find_model(pid: int) -> Model | None:
     return None
 
 
+def unknown_model(pid: int, name: str) -> Model:
+    """Für Geräte außerhalb des Katalogs: Akkumeldungen lesen, nie etwas senden."""
+    return Model(name=name, family="other", cable=False, pid=pid, rev_b=False, dpi=(), max_hz=0, buttons=(), sensor="")
+
+
 @dataclass(frozen=True)
 class Battery:
     percent: int

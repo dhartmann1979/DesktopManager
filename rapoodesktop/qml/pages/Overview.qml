@@ -5,7 +5,7 @@ import "../components"
 PageArea {
     id: page
     title: "Übersicht"
-    hint: app.devices.length ? "" : "Noch kein Gerät gefunden. Schalte Maus oder Tastatur ein oder stecke den Empfänger an."
+    hint: app.devices.length ? "" : "Noch kein Gerät gefunden. Schalte es ein oder stecke den Empfänger an."
 
     readonly property bool locked: app.devices.some(d => !d.access)
 
@@ -35,37 +35,23 @@ PageArea {
             id: hero
             required property int index
             readonly property var dev: app.devices[index]
-            readonly property bool isMouse: dev.kind === "mouse"
+            readonly property bool wide: dev.kind === "keyboard" && !small
+            readonly property bool small: !dev.configurable && !dev.battery   // nichts einzustellen: kleine Karte
+            readonly property bool staged: full && (set.stages || []).length > 0
             readonly property var set: dev.settings
             readonly property bool full: dev.configurable
             Layout.fillWidth: true
-            implicitHeight: 316
+            implicitHeight: small ? 168 : 316
             clip: true
 
             RowLayout {
                 anchors { fill: parent; margins: 24 }
                 spacing: 26
 
-                // Bild des Geräts
-                Item {
-                    Layout.preferredWidth: hero.isMouse ? 190 : 330
+                DeviceArt {
+                    Layout.preferredWidth: hero.wide ? 330 : hero.small ? 110 : 190
                     Layout.fillHeight: true
-                    MouseArt {
-                        visible: hero.isMouse
-                        anchors.centerIn: parent
-                        width: 158
-                        height: 264
-                        buttons: hero.isMouse && hero.full ? hero.dev.caps.buttons.map(b => b[0]) : [0, 1, 2]
-                        glow: hero.dev.battery ? Theme.battery(hero.dev.battery.percent, hero.dev.battery.charging) : Theme.accent
-                    }
-                    KeyboardArt {
-                        visible: !hero.isMouse
-                        anchors.centerIn: parent
-                        width: parent.width
-                        height: implicitHeight
-                        tkl: !!hero.dev.caps.tkl
-                        light: hero.set.lighting || ({ source: "keyboard" })
-                    }
+                    dev: hero.dev
                 }
 
                 ColumnLayout {
@@ -102,14 +88,14 @@ PageArea {
                         spacing: 8
                         visible: hero.full
                         Segments {
-                            visible: hero.isMouse
+                            visible: hero.staged
                             mono: true
-                            options: hero.isMouse && hero.full ? hero.set.stages.slice(0, hero.set.stage_count).map((dpi, i) => ({ label: String(dpi), value: i })) : []
-                            value: hero.isMouse && hero.full ? hero.set.stage : -1
+                            options: hero.staged ? hero.set.stages.slice(0, hero.set.stage_count).map((dpi, i) => ({ label: String(dpi), value: i })) : []
+                            value: hero.staged ? hero.set.stage : -1
                             onPicked: value => backend.set(hero.dev.id, "stage", JSON.stringify(value))
                         }
                         Pill {
-                            visible: !hero.isMouse && (hero.dev.caps.effects || []).length > 0
+                            visible: (hero.dev.caps.effects || []).indexOf("off") >= 0
                             readonly property bool off: !!hero.set.lighting && hero.set.lighting.source === "app" && hero.set.lighting.effect === "off"
                             icon: "light"
                             text: off ? "Licht einschalten" : "Licht ausschalten"
@@ -126,6 +112,7 @@ PageArea {
 
                 ColumnLayout {
                     Layout.alignment: Qt.AlignVCenter
+                    visible: !hero.small
                     spacing: 8
                     BatteryRing {
                         Layout.preferredWidth: 156

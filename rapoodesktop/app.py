@@ -20,7 +20,7 @@ PACKAGE = Path(__file__).resolve().parent
 
 
 def _arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog=APP_ID, description="Rapoo- und Logitech-Geräte einstellen, Akkustände im Tray.")
+    parser = argparse.ArgumentParser(prog=APP_ID, description="Geräte von Rapoo, Logitech und Razer einstellen, Akkustände im Tray.")
     parser.add_argument("command", nargs="?", choices=["status", "pruefen"],
                         help="status: Akkustände ausgeben; pruefen: Rapoo-Maus testen (Lesen und kurzes Schreiben)")
     parser.add_argument("--json", action="store_true", help="status als JSON ausgeben")

@@ -2,7 +2,7 @@
 
 # RapooDesktop
 
-Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Rapoo-Maus und deiner Logitech G915 im Tray und stellt beide Geräte ein.
+Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Rapoo-, Logitech- und Razer-Geräte im Tray und stellt sie ein.
 
 ![Übersicht](docs/bilder/uebersicht.png)
 
@@ -10,7 +10,7 @@ Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Rapoo-Maus un
 
 **Tray**
 - Ein Icon je Gerät mit Akkustand als Zahl, Füllstand oder Ring
-- Menü mit Restlaufzeit, DPI-Stufe und Lichtschalter
+- Menü mit Restlaufzeit, DPI-Stufen und Lichtschalter
 - Warnung, wenn ein Akku schwach wird
 
 **Rapoo-Gaming-Mäuse** (VT- und V-Serie, 115 einstellbare Modelle, darunter alle VT0)
@@ -24,15 +24,30 @@ Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Rapoo-Maus un
 - G-Tasten mit Kürzeln, Medientasten und Programmen auf drei Ebenen
 - Gesperrte Tasten im Spielmodus, Abtastrate, Profil, Wechsel zwischen verbundenen Rechnern
 
-| | Kabel | Funk-Empfänger | Bluetooth |
+**Alle anderen Logitech-Geräte mit HID++**
+
+Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die passenden Regler, zum Beispiel DPI, Abtastrate, SmartShift, Scrollrichtung, Tastenbelegung, Fn-Tasten, Tastenlicht, Mithören, Equalizer und RGB.
+
+**Razer** (278 Modelle aus dem OpenRazer-Katalog)
+- DPI, DPI-Stufen, Abtastrate, Schlafzeit und Akkuwarnung
+- Helligkeit und Effekte, je nach Modell auch für das Logo
+
+## Welche Modelle gehen
+
+| | Einstellen | Nur Anzeige | Geht nicht |
 | --- | --- | --- | --- |
-| Rapoo-Maus | Akku und Einstellungen | Akku und Einstellungen | nur Akku |
-| Logitech G915 | Akku und Einstellungen | Akku und Einstellungen | Akku und Einstellungen |
+| **Rapoo** | 115 Gaming-Mäuse der VT- und V-Serie | Büromäuse, Tastaturen und unbekannte Modelle. Akku, wenn das Gerät ihn von selbst oder über Bluetooth meldet | Büromodelle einstellen, dafür ist kein Protokoll bekannt |
+| **Logitech** | Mäuse, Tastaturen und Headsets mit HID++ 2.0, direkt oder an Unifying, Bolt und Lightspeed. Ältere Geräte mit HID++ 1.0: Akku und Radoptionen | Einfache Geräte ohne HID++ | Neuere Headsets mit eigenem Protokoll, zum Beispiel PRO X 2 |
+| **Razer** | 278 Mäuse, Tastaturen, Tastenfelder, Mauspads und Zubehör, 86 Einträge mit Akku | Headsets und Modelle, die OpenRazer nicht kennt | Tastenbelegung, Makros und Farbe je Taste |
+
+Über Bluetooth lassen sich nur Logitech-Geräte einstellen. Bei Rapoo und Razer zeigt die App dann den Akkustand, wenn das Gerät ihn an das System meldet.
 
 Getestet ist bisher mit nachgebauten Geräten auf Byte-Ebene. Was an echter Hardware noch offen ist, steht in [docs/PROTOKOLLE.md](docs/PROTOKOLLE.md).
 
 ![Beleuchtung](docs/bilder/licht.png)
 ![Tasten](docs/bilder/tasten.png)
+![Funktionen einer Logitech-Maus](docs/bilder/logitech.png)
+![Funktionen einer Razer-Maus](docs/bilder/razer.png)
 
 ## Installieren
 
@@ -74,7 +89,7 @@ rapoodesktop status     # Akkustände im Terminal, auch mit --json
 
 Einstellungen liegen in `~/.config/rapoodesktop`. Entfernen: `./install.sh --uninstall`
 
-Läuft gleichzeitig Solaar oder OpenRGB, überschreiben sich die Programme gegenseitig das Licht der Tastatur. Benutze dafür nur eines davon.
+Laufen gleichzeitig Solaar, OpenRGB oder OpenRazer, überschreiben sich die Programme gegenseitig. Benutze je Gerät nur eines davon.
 
 ## Entwickeln
 
@@ -89,4 +104,4 @@ pytest
 
 ## Lizenz
 
-[GPL-3.0](LICENSE). Die Schriften IBM Plex Sans und JetBrains Mono stehen unter der SIL Open Font License. Unabhängiges Projekt, keine Verbindung zu Rapoo oder Logitech.
+[GPL-3.0](LICENSE). Die Schriften IBM Plex Sans und JetBrains Mono stehen unter der SIL Open Font License. Unabhängiges Projekt, keine Verbindung zu Rapoo, Logitech oder Razer.

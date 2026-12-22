@@ -11,8 +11,8 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-BRANDS = re.compile(r"rapoo|logitech|\bG91[35]\b", re.IGNORECASE)
-_VENDORS = {"24ae": "rapoo", "046d": "logitech"}
+BRANDS = re.compile(r"rapoo|logi|razer|\bG91[35]\b", re.IGNORECASE)
+_VENDORS = {"24ae": "rapoo", "046d": "logitech", "1532": "razer"}
 
 
 @dataclass(frozen=True)
@@ -20,7 +20,7 @@ class SystemBattery:
     key: str
     name: str
     vendor: str
-    kind: str  # mouse, keyboard, other
+    kind: str  # mouse, keyboard, headset, other
     percent: int
     charging: bool
     bluetooth: bool
@@ -74,7 +74,7 @@ def parse_bluez(reply: dict) -> list[SystemBattery]:
         vendor = _vendor(ids[1] if ids else "", name)
         if vendor:
             icon = device.get("Icon", "")
-            kind = "mouse" if "mouse" in icon else "keyboard" if "keyboard" in icon else _kind(name)
+            kind = next((k for k in ("mouse", "keyboard", "headset") if k in icon), _kind(name))
             found.append(SystemBattery(
                 key=re.sub(r"\W+", "-", name).strip("-").lower(), name=name, vendor=vendor, kind=kind,
                 percent=battery["Percentage"]["data"], charging=False, bluetooth=True, pid=int(ids[2], 16) if ids else 0,
@@ -87,11 +87,13 @@ def _vendor(vid: str, name: str) -> str:
         return _VENDORS[vid.lower()]
     if not BRANDS.search(name):
         return ""
-    return "rapoo" if "rapoo" in name.lower() else "logitech"
+    return next((v for v in ("rapoo", "razer") if v in name.lower()), "logitech")
 
 
 def _kind(name: str) -> str:
     lowered = name.lower()
     if "keyboard" in lowered or "tastatur" in lowered:
         return "keyboard"
+    if "headset" in lowered or "headphone" in lowered:
+        return "headset"
     return "mouse" if "mouse" in lowered or "maus" in lowered else "other"

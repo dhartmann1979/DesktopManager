@@ -1,10 +1,10 @@
-"""Beleuchtung der G915: Effekte der Tastatur und Farben je Taste."""
+"""Beleuchtung von Logitech-Geräten: Effekte je Zone und Farben je Taste."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .hidpp import PER_KEY, RGB_EFFECTS, HidppDevice, HidppError
+from .hidpp import LED_EFFECTS, PER_KEY, RGB_EFFECTS, HidppDevice, HidppError
 from .keys import LOGO_ZONE, key_zones
 
 ZONE_PRIMARY = 1
@@ -66,49 +66,87 @@ def effect_params(effect: int, color: str, speed: int, direction: int) -> bytes:
 
 
 class Lighting:
-    def __init__(self, device: HidppDevice, *, tkl: bool = False):
+    """Neuere Geräte (0x8071) melden Leerlauf selbst, ältere (0x8070) kennen nur die Effekte."""
+
+    def __init__(self, device: HidppDevice, *, tkl: bool = False, host_mode: bool = True):
         self.device = device
         self.tkl = tkl
+        self.host_mode = host_mode  # Tastaturen geben ihr Licht erst im Host-Modus ganz her
+        self.modern = RGB_EFFECTS in device.features
         self.zones: list[Zone] = []
+        self.key_zones: set[int] | None = None  # None: das Gerät verrät seine Tasten nicht
         self.controlled = False
 
     def discover(self) -> None:
-        if RGB_EFFECTS not in self.device.features:
+        device = self.device
+        if self.modern:
+            for index in range(device.call(RGB_EFFECTS, 0, b"\xff\xff\0")[2]):
+                info = device.call(RGB_EFFECTS, 0, bytes([index, 0xFF, 0]))
+                self._zone(index, info[2:5], 0)
+        elif LED_EFFECTS in device.features:
+            for index in range(device.call(LED_EFFECTS, 0)[0]):
+                info = device.call(LED_EFFECTS, 1, bytes([index, 0xFF, 0]))
+                self._zone(index, info[1:4], 2)
+        if PER_KEY in device.features:
+            self._discover_keys()
+
+    def _zone(self, index: int, info: bytes, function: int) -> None:
+        feature = RGB_EFFECTS if self.modern else LED_EFFECTS
+        effects = {}
+        for place in range(info[2]):
+            entry = self.device.call(feature, function, bytes([index, place, 0]))
+            effects[int.from_bytes(entry[2:4], "big")] = place
+        self.zones.append(Zone(index, int.from_bytes(info[:2], "big"), effects))
+
+    def _discover_keys(self) -> None:
+        """Welche Tasten einzeln leuchten: drei Seiten zu je 14 Byte, ein Bit je Taste."""
+        found = set()
+        try:
+            for part in range(3):
+                bitmap = self.device.call(PER_KEY, 0, bytes([0, part]))[2:]
+                found |= {part * 112 + i * 8 + bit for i, byte in enumerate(bitmap[:14]) for bit in range(8) if byte >> bit & 1}
+        except HidppError:
             return
-        count = self.device.call(RGB_EFFECTS, 0, b"\xff\xff\0")[2]
-        for index in range(count):
-            info = self.device.call(RGB_EFFECTS, 0, bytes([index, 0xFF, 0]))
-            effects = {}
-            for place in range(info[4]):
-                entry = self.device.call(RGB_EFFECTS, 0, bytes([index, place, 0]))
-                effects[int.from_bytes(entry[2:4], "big")] = place
-            self.zones.append(Zone(index, int.from_bytes(info[2:4], "big"), effects))
+        if len(found) > 20:  # sonst passt die Antwort nicht zu einer Tastatur
+            self.key_zones = found
+            self.tkl = self.tkl or not found & set(range(80, 97))
+
+    @property
+    def logo(self) -> bool:
+        return any(zone.location == ZONE_LOGO for zone in self.zones)
 
     @property
     def available(self) -> list[str]:
-        """Effekte, die die Haupttasten dieser Tastatur beherrschen."""
+        """Effekte, die die Hauptzone beherrscht."""
         main = self._main()
         names = [name for name, ids in EFFECTS.items() if main and any(i in main.effects for i in ids)]
-        if PER_KEY in self.device.features:
+        if names and PER_KEY in self.device.features:
             names.append("keys")
         return names
 
     def _main(self) -> Zone | None:
-        return next((z for z in self.zones if z.location != ZONE_LOGO), None)
+        return next((z for z in self.zones if z.location != ZONE_LOGO), next(iter(self.zones), None))
 
     def take_control(self) -> None:
-        self.device.set_host_mode(True)
+        if self.host_mode:
+            self.device.set_host_mode(True)
         if self.zones:
             self._control(watch_idle=True)
         self.controlled = True
 
     def release(self) -> None:
         if self.controlled and self.zones:
-            self.device.call(RGB_EFFECTS, 5, bytes([1, 0, 0]))
+            if self.modern:
+                self.device.call(RGB_EFFECTS, 5, bytes([1, 0, 0]))
+            else:
+                self.device.call(LED_EFFECTS, 8, b"\0")
         self.controlled = False
 
     def _control(self, *, watch_idle: bool) -> None:
-        """Übernimmt die LEDs. Die Tastatur meldet danach entweder Leerlauf oder die nächste Eingabe."""
+        """Übernimmt die LEDs. Neuere Geräte melden danach entweder Leerlauf oder die nächste Eingabe."""
+        if not self.modern:
+            self.device.call(LED_EFFECTS, 8, b"\1")
+            return
         self.device.call(RGB_EFFECTS, 5, bytes([1, 3, 4 if watch_idle else 2]))
 
     def show(self, config: dict) -> None:
@@ -116,11 +154,12 @@ class Lighting:
         self._control(watch_idle=True)
         per_key = config["effect"] == "keys"
         name = "static" if per_key else config["effect"]
+        main = self._main()
         for zone in self.zones:
-            if zone.location == ZONE_LOGO:
+            if zone.location == ZONE_LOGO and zone is not main:
                 logo = "off" if config["effect"] == "off" else "static"
                 self._effect(zone, logo, config["logo"], config)
-            else:
+            elif zone is main or name == "off" or any(i in zone.effects for i in EFFECTS[name]):
                 self._effect(zone, name, config["color"], config)
         if per_key:
             self._keys(config["keys"], config["color"], config["logo"])
@@ -136,16 +175,23 @@ class Lighting:
         if effect is None:
             if name != "off":
                 raise HidppError(9)
+            if 0x01 not in zone.effects:
+                return
             effect, color = 0x01, "#000000"  # Zone ohne eigenen Aus-Effekt
         params = effect_params(effect, color, int(config["speed"]), int(config["direction"]))
-        self.device.call(RGB_EFFECTS, 1, bytes([zone.index, zone.effects[effect]]) + params + b"\x01")
+        message = bytes([zone.index, zone.effects[effect]]) + params
+        if self.modern:
+            self.device.call(RGB_EFFECTS, 1, message + b"\x01")
+        else:
+            self.device.call(LED_EFFECTS, 3, message)
 
     def _keys(self, keys: dict[str, str], base: str, logo: str) -> None:
         by_color: dict[bytes, list[int]] = {}
         for zone in key_zones(self.tkl):
             by_color.setdefault(rgb(keys.get(str(zone), base)), []).append(zone)
         by_color.setdefault(rgb(logo), []).append(LOGO_ZONE)
-        for color, members in by_color.items():
+        for color, wanted in by_color.items():
+            members = [zone for zone in wanted if self.key_zones is None or zone in self.key_zones]
             for start in range(0, len(members), 13):
                 self.device.call(PER_KEY, 6, color + bytes(members[start : start + 13]))
         self.device.call(PER_KEY, 7, b"\0")

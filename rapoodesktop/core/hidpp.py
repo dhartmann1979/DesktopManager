@@ -1,7 +1,8 @@
-"""HID++ 2.0 – das Protokoll der Logitech-Geräte, hier für die G915-Familie.
+"""HID++ – das Protokoll der Logitech-Geräte.
 
 Ein Kanal ist ein hidraw-Knoten: das Gerät selbst (Kabel, Bluetooth) oder ein Empfänger, hinter dem mehrere
-Geräte sitzen können. Alle Nachrichten sind 20 Byte lang (Report 0x11); das verstehen alle drei Wege.
+Geräte sitzen können. HID++ 2.0 (seit etwa 2010) läuft über 20 Byte lange Nachrichten (Report 0x11); das verstehen alle
+drei Wege. Ältere Geräte und die Empfänger selbst sprechen HID++ 1.0 mit Registern.
 """
 
 from __future__ import annotations
@@ -15,26 +16,58 @@ DIRECT = 0xFF
 CONNECTION = 0x41  # Meldung des Empfängers: Gerät verbunden oder getrennt
 SOFTWARE_ID = 0x0A  # Kernel nutzt 0x01, Solaar 0x0B
 
+GET_REGISTER, GET_LONG_REGISTER, SET_REGISTER = 0x81, 0x83, 0x80
+
 NAME = 0x0005
 FIRMWARE = 0x0003
 BATTERY_LEVEL = 0x1000
 BATTERY_VOLTAGE = 0x1001
 BATTERY_UNIFIED = 0x1004
+BATTERY_ADC = 0x1F20
 HOSTS = 0x1814
+HOSTS_INFO = 0x1815
+BACKLIGHT_1 = 0x1981
+BACKLIGHT_2 = 0x1982
+BACKLIGHT_3 = 0x1983
+REMAP = 0x1B04
 WIRELESS_STATUS = 0x1D4B
+SMART_SHIFT = 0x2110
+SMART_SHIFT_2 = 0x2111
+HIRES_SCROLL = 0x2120
+HIRES_WHEEL = 0x2121
+THUMB_WHEEL = 0x2150
+DPI = 0x2201
+DPI_EXTENDED = 0x2202
+POINTER_SPEED = 0x2205
+FN_SWAP = 0x40A0
+FN_SWAP_NEW = 0x40A2
+FN_SWAP_HOSTS = 0x40A3
+DISABLE_LOCKS = 0x4521
 DISABLE_KEYS = 0x4522
+PLATFORM_DUAL = 0x4530
+PLATFORM = 0x4531
+CROWN = 0x4600
 G_KEYS = 0x8010
 M_KEYS = 0x8020
 MR_KEY = 0x8030
 BRIGHTNESS = 0x8040
 REPORT_RATE = 0x8060
+RATE_EXTENDED = 0x8061
+LED_EFFECTS = 0x8070
 RGB_EFFECTS = 0x8071
 PER_KEY = 0x8081
 ONBOARD = 0x8100
+SIDETONE = 0x8300
+EQUALIZER = 0x8310
 FEATURES = (
-    NAME, FIRMWARE, BATTERY_LEVEL, BATTERY_VOLTAGE, BATTERY_UNIFIED, HOSTS, WIRELESS_STATUS, DISABLE_KEYS, G_KEYS,
-    M_KEYS, MR_KEY, BRIGHTNESS, REPORT_RATE, RGB_EFFECTS, PER_KEY, ONBOARD,
+    NAME, FIRMWARE, BATTERY_LEVEL, BATTERY_VOLTAGE, BATTERY_UNIFIED, BATTERY_ADC, HOSTS, HOSTS_INFO, BACKLIGHT_1,
+    BACKLIGHT_2, BACKLIGHT_3, REMAP, WIRELESS_STATUS, SMART_SHIFT, SMART_SHIFT_2, HIRES_SCROLL, HIRES_WHEEL, THUMB_WHEEL,
+    DPI, DPI_EXTENDED, POINTER_SPEED, FN_SWAP, FN_SWAP_NEW, FN_SWAP_HOSTS, DISABLE_LOCKS, DISABLE_KEYS, PLATFORM_DUAL,
+    PLATFORM, CROWN, G_KEYS, M_KEYS, MR_KEY, BRIGHTNESS, REPORT_RATE, RATE_EXTENDED, LED_EFFECTS, RGB_EFFECTS, PER_KEY,
+    ONBOARD, SIDETONE, EQUALIZER,
 )
+KINDS = {0: "keyboard", 2: "keyboard", 3: "mouse", 4: "touchpad", 5: "mouse", 8: "headset"}
+RECEIVER_KINDS = {1: "keyboard", 2: "mouse", 3: "keyboard", 8: "mouse", 9: "touchpad", 13: "headset"}
 
 ERROR_BUSY = 8
 ERRORS = {
@@ -49,17 +82,33 @@ VOLTAGE_CURVE = (
 )
 
 
+# Fehlercodes von HID++ 1.0
+OLD_PROTOCOL = 1
+NO_CONNECTION = (4, 8, 9)  # nicht verbunden, kein Gerät mit dieser Nummer, keine Antwort über Funk
+
+
 class HidppError(Exception):
     def __init__(self, code: int):
-        super().__init__(f"Die Tastatur lehnt das ab: {ERRORS.get(code, f'Fehler {code}')}.")
+        super().__init__(f"Das Gerät lehnt das ab: {ERRORS.get(code, f'Fehler {code}')}.")
         self.code = code
+
+
+class OldProtocol(HidppError):
+    """Das Gerät spricht nur HID++ 1.0."""
+
+
+class RegisterError(HidppError):
+    """Ein Register fehlt oder nimmt den Wert nicht an (HID++ 1.0)."""
+
+    def __init__(self, code: int):
+        super().__init__({2: 9, 3: 3, 7: 8}.get(code, 5))
 
 
 class Unreachable(Exception):
     """Das Gerät ist aus, schläft oder ist außer Reichweite."""
 
     def __init__(self):
-        super().__init__("Die Tastatur ist nicht erreichbar. Drücke eine Taste und versuche es noch einmal.")
+        super().__init__("Das Gerät ist nicht erreichbar. Benutze es kurz und versuche es noch einmal.")
 
 
 @dataclass(frozen=True)
@@ -89,9 +138,17 @@ class Channel:
         raise AssertionError("unerreichbar")
 
     def _request(self, device: int, index: int, function: int, params: bytes, timeout: float, reply: bool) -> bytes:
-        self.pump(0)  # Liegengebliebenes zuerst abholen
         head = bytes([index, function << 4 | SOFTWARE_ID])
-        self.port.write((bytes([LONG, device]) + head + params).ljust(20, b"\0"))
+        return self._exchange((bytes([LONG, device]) + head + params).ljust(20, b"\0"), timeout, reply)
+
+    def register(self, device: int, action: int, address: int, params: bytes = b"", *, timeout: float = 1.5) -> bytes:
+        """Liest oder schreibt ein Register (HID++ 1.0)."""
+        return self._exchange((bytes([SHORT, device, action, address]) + params).ljust(7, b"\0"), timeout, True)
+
+    def _exchange(self, message: bytes, timeout: float, reply: bool) -> bytes:
+        self.pump(0)  # Liegengebliebenes zuerst abholen
+        device, head = message[1], message[2:4]
+        self.port.write(message)
         if not reply:
             return b""
         end = time.monotonic() + timeout
@@ -105,8 +162,10 @@ class Channel:
                     return raw[4:]
                 if raw[2] == 0xFF and raw[3:5] == head:
                     raise HidppError(raw[5])
-                if raw[2] == 0x8F and raw[3:5] == head:  # Fehler vom Empfänger: Gerät nicht verbunden
-                    raise Unreachable()
+                if raw[2] == 0x8F and raw[3:5] == head:
+                    if raw[5] in NO_CONNECTION:
+                        raise Unreachable()
+                    raise OldProtocol(9) if raw[5] == OLD_PROTOCOL else RegisterError(raw[5])
             self._collect(raw)
         raise Unreachable()
 
@@ -141,16 +200,22 @@ def percent_from_voltage(millivolt: int) -> int:
 
 
 class HidppDevice:
-    """Ein HID++-2.0-Gerät auf einem Kanal."""
+    """Ein HID++-Gerät auf einem Kanal. ``old`` heißt: HID++ 1.0, also Register statt Funktionen."""
 
     def __init__(self, channel: Channel, number: int):
         self.channel = channel
         self.number = number
         self.features: dict[int, int] = {}
+        self.old = False
 
     def ping(self) -> bool:
+        """True, wenn das Gerät antwortet. Erkennt dabei auch das alte Protokoll."""
         try:
             self.channel.request(self.number, 0, 1, b"\0\0\x5a", timeout=0.6)
+            self.old = False
+            return True
+        except OldProtocol:
+            self.old = True
             return True
         except HidppError:
             return True
@@ -159,7 +224,7 @@ class HidppDevice:
 
     def discover(self) -> None:
         found = {}
-        for feature in FEATURES:
+        for feature in () if self.old else FEATURES:
             index = self.channel.request(self.number, 0, 0, feature.to_bytes(2, "big"))[0]
             if index:
                 found[feature] = index
@@ -183,9 +248,22 @@ class HidppDevice:
         return text[:length].decode("ascii", "replace").strip("\0 ")
 
     def kind(self) -> str:
-        return {0: "keyboard", 3: "mouse"}.get(self.call(NAME, 2)[0], "other")
+        return KINDS.get(self.call(NAME, 2)[0], "other")
+
+    def product_ids(self) -> list[int]:
+        """Produkt-IDs desselben Geräts über Bluetooth, Funk und Kabel."""
+        info = self.call(FIRMWARE, 0)
+        count = (info[6] & 0x0F).bit_count()
+        ids = [int.from_bytes(info[7 + 2 * i : 9 + 2 * i], "big") for i in range(min(3, count))]
+        return [pid for pid in ids if pid]
 
     def firmware(self) -> str:
+        if self.old:
+            try:
+                data = self.register(0xF1, b"\x01")
+                return f"{data[1]:02X}.{data[2]:02X}"
+            except HidppError:
+                return ""
         for entity in range(self.call(FIRMWARE, 0)[0]):
             data = self.call(FIRMWARE, 1, bytes([entity]))
             if data[0] & 0x0F == 0:
@@ -193,17 +271,36 @@ class HidppDevice:
         return ""
 
     def battery(self) -> Battery | None:
+        if self.old:
+            return self._battery_register()
         for feature, function, parse in (
             (BATTERY_VOLTAGE, 0, parse_voltage), (BATTERY_UNIFIED, 1, parse_unified), (BATTERY_LEVEL, 0, parse_level),
+            (BATTERY_ADC, 0, parse_adc),
         ):
             if feature in self.features:
                 return parse(self.call(feature, function))
         return None
 
-    # ---- Tastatur ----
+    # ---- HID++ 1.0 ----
+
+    def register(self, address: int, params: bytes = b"") -> bytes:
+        return self.channel.register(self.number, GET_REGISTER, address, params)
+
+    def set_register(self, address: int, data: bytes) -> None:
+        self.channel.register(self.number, SET_REGISTER, address, data)
+
+    def _battery_register(self) -> Battery | None:
+        for address, parse in ((0x0D, parse_charge_register), (0x07, parse_level_register)):
+            try:
+                return parse(self.register(address))
+            except HidppError:
+                continue
+        return None
+
+    # ---- Steuerung und Tastatur ----
 
     def set_host_mode(self, host: bool) -> None:
-        """Host-Modus: die App steuert. Sonst gilt das Profil im Speicher der Tastatur."""
+        """Host-Modus: die App steuert. Sonst gilt das Profil im Speicher des Geräts."""
         if ONBOARD in self.features:
             self.call(ONBOARD, 1, bytes([2 if host else 1]))
 
@@ -211,7 +308,7 @@ class HidppDevice:
         return ONBOARD in self.features and self.call(ONBOARD, 2)[0] == 2
 
     def onboard_profiles(self) -> list[int]:
-        """Sektoren der eingeschalteten Profile im Tastaturspeicher."""
+        """Sektoren der eingeschalteten Profile im Gerätespeicher."""
         found = []
         for index in range(8):
             entry = self.call(ONBOARD, 5, bytes([0, 0, 0, index * 4]))
@@ -284,3 +381,57 @@ def parse_unified(data: bytes) -> Battery:
 
 def parse_level(data: bytes) -> Battery:
     return Battery(data[0], data[2] in (1, 2, 4), data[2] == 3)
+
+
+def parse_adc(data: bytes) -> Battery | None:
+    """Headsets melden nur die Spannung. Ausgeschaltet antwortet der Empfänger ohne gültigen Wert."""
+    if not data[2] & 1:
+        raise Unreachable()
+    millivolt = int.from_bytes(data[:2], "big")
+    return Battery(percent_from_voltage(millivolt), bool(data[2] & 2), False, millivolt)
+
+
+def parse_charge_register(data: bytes) -> Battery:
+    state = data[2] & 0xF0
+    return Battery(min(100, data[0]), state == 0x50, state == 0x90)
+
+
+def parse_level_register(data: bytes) -> Battery:
+    percent = {7: 90, 5: 50, 3: 20, 1: 5}.get(data[0], 0)
+    return Battery(percent, data[1] & 0x21 == 0x21, data[1] & 0x22 == 0x22)
+
+
+@dataclass(frozen=True)
+class Paired:
+    """Ein am Empfänger angemeldetes Gerät, auch wenn es gerade schläft."""
+
+    number: int
+    pid: int
+    kind: str
+    name: str
+
+
+BOLT = 0xC548
+
+
+def paired_devices(channel: Channel, receiver: int) -> list[Paired]:
+    """Fragt den Empfänger nach seinen Geräten. Nötig, wenn der Kernel keine eigenen Knoten dafür anlegt."""
+    found = []
+    for number in range(1, 7):
+        try:
+            if receiver == BOLT:
+                info = channel.register(DIRECT, GET_LONG_REGISTER, 0xB5, bytes([0x50 + number]), timeout=0.5)
+                kind, pid = info[1] & 0x0F, info[3] << 8 | info[2]
+                text = channel.register(DIRECT, GET_LONG_REGISTER, 0xB5, bytes([0x60 + number, 1]), timeout=0.5)
+                name = text[3 : 3 + text[2]]
+            else:
+                info = channel.register(DIRECT, GET_LONG_REGISTER, 0xB5, bytes([0x1F + number]), timeout=0.5)
+                kind, pid = info[7] & 0x0F, int.from_bytes(info[3:5], "big")
+                text = channel.register(DIRECT, GET_LONG_REGISTER, 0xB5, bytes([0x3F + number]), timeout=0.5)
+                name = text[2 : 2 + text[1]]
+        except (HidppError, Unreachable):
+            continue
+        if pid:
+            label = name.decode("ascii", "replace").strip("\0 ")
+            found.append(Paired(number, pid, RECEIVER_KINDS.get(kind, "other"), label))
+    return found

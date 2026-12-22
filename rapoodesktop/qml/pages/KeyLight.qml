@@ -5,13 +5,15 @@ import "../components"
 PageArea {
     id: page
     title: "Beleuchtung"
-    hint: "Wähle einen Effekt oder male jede Taste einzeln an."
+    hint: effects.indexOf("keys") >= 0 ? "Wähle einen Effekt oder male jede Taste einzeln an." : "Wähle Effekt, Farbe und Tempo."
     readonly property var light: page.dev.settings.lighting
-    readonly property var effects: page.dev.caps.effects
+    readonly property var effects: page.dev.caps.effects || []
+    readonly property bool keyboard: page.dev.kind === "keyboard"
+    readonly property bool logitech: page.dev.vendor === "logitech"
     readonly property bool mine: light.source === "app"
     readonly property var names: ({
         keys: ["Je Taste", "key"], static: ["Eine Farbe", "drop"], breathe: ["Atmen", "moon"], cycle: ["Farbkreis", "refresh"],
-        wave: ["Welle", "radio"], ripple: ["Echo", "target"], off: ["Aus", "close"]
+        wave: ["Welle", "radio"], ripple: ["Echo", "target"], reactive: ["Tastendruck", "bolt"], starlight: ["Sterne", "light"], off: ["Aus", "close"]
     })
     property string brush: "#ff453a"
 
@@ -21,9 +23,15 @@ PageArea {
 
     Glass {
         Layout.fillWidth: true
-        implicitHeight: art.implicitHeight + 40
+        implicitHeight: page.keyboard ? art.implicitHeight + 40 : 300
+        DeviceArt {
+            visible: !page.keyboard
+            anchors { fill: parent; margins: 16 }
+            dev: page.dev
+        }
         KeyboardArt {
             id: art
+            visible: page.keyboard
             x: 20
             y: 20
             width: parent.width - 40
@@ -41,16 +49,17 @@ PageArea {
     }
 
     Card {
+        visible: page.effects.length > 0
         icon: "light"
         title: "Effekt"
         hint: page.mine ? (page.light.effect === "keys" ? "Pinselfarbe wählen und über die Tasten ziehen." : "RapooDesktop steuert das Licht.")
-                        : "Zurzeit läuft das Profil aus dem Speicher der Tastatur. Mit einem Effekt übernimmt RapooDesktop."
-        extra: Pill { visible: page.mine; text: "Tastatur-Profil nutzen"; onClicked: app.send("lighting", Object.assign({}, page.light, { source: "keyboard" })) }
+                        : page.logitech ? "Zurzeit läuft das Profil aus dem Speicher des Geräts. Mit einem Effekt übernimmt RapooDesktop." : "Welcher Effekt gerade läuft, verrät das Gerät nicht. Deine Wahl speichert es selbst."
+        extra: Pill { visible: page.mine && page.logitech; text: "Geräteprofil nutzen"; onClicked: app.send("lighting", Object.assign({}, page.light, { source: "keyboard" })) }
         Flow {
             Layout.fillWidth: true
             spacing: 10
             Repeater {
-                model: ["keys", "static", "breathe", "cycle", "wave", "ripple", "off"].filter(e => page.effects.indexOf(e) >= 0)
+                model: ["keys", "static", "breathe", "cycle", "wave", "ripple", "reactive", "starlight", "off"].filter(e => page.effects.indexOf(e) >= 0)
                 Pill {
                     required property string modelData
                     height: 40
@@ -73,7 +82,7 @@ PageArea {
         Card {
             Layout.preferredWidth: 1
             Layout.alignment: Qt.AlignTop
-            visible: ["keys", "static", "breathe", "ripple"].indexOf(page.light.effect) >= 0
+            visible: ["keys", "static", "breathe", "ripple", "reactive", "starlight"].indexOf(page.light.effect) >= 0
             icon: "drop"
             title: page.light.effect === "keys" ? "Pinselfarbe" : "Farbe"
             ColorPick {
@@ -96,10 +105,11 @@ PageArea {
         Card {
             Layout.preferredWidth: 1
             Layout.alignment: Qt.AlignTop
-            visible: ["breathe", "cycle", "wave", "ripple"].indexOf(page.light.effect) >= 0
+            visible: (page.logitech ? ["breathe", "cycle", "wave", "ripple"] : ["reactive", "starlight", "wave"]).indexOf(page.light.effect) >= 0
             icon: "gauge"
             title: "Bewegung"
             Slide {
+                visible: page.logitech || page.light.effect !== "wave"
                 label: "Tempo"
                 from: 1; to: 100
                 value: page.light.speed
@@ -108,7 +118,7 @@ PageArea {
             }
             Segments {
                 visible: page.light.effect === "wave"
-                options: [{ label: "Rechts", value: 1 }, { label: "Links", value: 6 }, { label: "Runter", value: 2 }, { label: "Hoch", value: 7 }]
+                options: [{ label: "Rechts", value: 1 }, { label: "Links", value: 6 }].concat(page.logitech ? [{ label: "Runter", value: 2 }, { label: "Hoch", value: 7 }] : [])
                 value: page.light.direction
                 onPicked: value => page.change({ direction: value })
             }
@@ -116,16 +126,19 @@ PageArea {
         Card {
             Layout.preferredWidth: 1
             Layout.alignment: Qt.AlignTop
-            icon: "keyboard"
-            title: "Logo und Pause"
+            visible: page.dev.caps.dims || (!!page.dev.caps.logo && (page.logitech || ["cycle", "wave"].indexOf(page.light.effect) < 0))
+            icon: Theme.kindIcon(page.dev.kind)
+            title: page.dev.caps.logo ? page.dev.caps.dims ? "Logo und Pause" : "Logo" : "Pause"
             ColorPick {
+                visible: !!page.dev.caps.logo
                 Layout.fillWidth: true
                 value: page.light.logo
                 onPicked: color => page.change({ logo: color })
             }
             Slide {
+                visible: !!page.dev.caps.dims
                 label: "Licht aus bei Pause"
-                hint: "Spart Akku. Der nächste Tastendruck schaltet es wieder ein."
+                hint: "Spart Akku. Die nächste Eingabe schaltet es wieder ein."
                 from: 0; to: 60
                 value: page.light.idle_minutes
                 format: v => v ? "nach " + v + " Min." : "nie"
@@ -140,7 +153,7 @@ PageArea {
         Slide {
             from: page.dev.caps.brightness ? page.dev.caps.brightness[0] : 0
             to: page.dev.caps.brightness ? page.dev.caps.brightness[1] : 100
-            label: "Gesamte Tastatur"
+            label: "Gesamtes Gerät"
             value: page.dev.settings.brightness || 0
             format: v => Math.round(v / to * 100) + " %"
             onCommit: value => app.send("brightness", value)

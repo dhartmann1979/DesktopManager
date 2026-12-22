@@ -16,11 +16,15 @@ from rapoodesktop.backend import Backend
 
 QtCore, QtGui, QtQml, QtWidgets = qt.QtCore, qt.QtGui, qt.QtQml, qt.QtWidgets
 MOUSE, KEYBOARD = "rapoo-vt0-pro-4k-b", "logitech-g915"
+OFFICE, HEADSET, RAZER = "logitech-b034", "logitech-0ab5", "razer-basilisk-v3-pro"
 PAGES = [("Overview", ""), ("Settings", ""), ("About", ""), ("MousePower", MOUSE), ("MouseButtons", MOUSE),
          ("MouseSensor", MOUSE), ("MousePresets", MOUSE), ("KeyLight", KEYBOARD), ("KeyMacros", KEYBOARD),
          ("KeyGame", KEYBOARD), ("KeyLink", KEYBOARD),
+         ("Controls", OFFICE), ("KeyLink", OFFICE), ("Controls", HEADSET), ("KeyLight", HEADSET), ("KeyLink", HEADSET),
+         ("Controls", RAZER), ("KeyLight", RAZER), ("KeyLink", RAZER),
          # direkter Wechsel zwischen den Geräten
-         ("MouseButtons", MOUSE), ("KeyLight", KEYBOARD), ("MousePower", MOUSE)]
+         ("MouseButtons", MOUSE), ("KeyLight", KEYBOARD), ("MousePower", MOUSE),
+         ("KeyLight", RAZER), ("KeyLight", KEYBOARD), ("Controls", HEADSET), ("Controls", RAZER)]
 
 
 @pytest.fixture(scope="module")
@@ -51,7 +55,7 @@ def ui():
         end = time.monotonic() + 0.15
         spin(lambda: time.monotonic() > end)
 
-    spin(lambda: len(backend.devices) == 2 and all(d["configurable"] for d in backend.devices))
+    spin(lambda: sum(d["configurable"] for d in backend.devices) == 5 and len(backend.devices) == 6)
     yield backend, open_page, spin, messages
     backend.manager.changed = lambda devices: None
     backend.manager.message = lambda *_: None
@@ -107,7 +111,7 @@ def test_vorlagen(ui):
 def test_tray(ui):
     backend, _, _, _ = ui
     tray = tray_module.Tray(backend, QtGui.QIcon())
-    assert set(tray.icons) == {MOUSE, KEYBOARD}
+    assert set(tray.icons) == {d["id"] for d in backend.devices} and len(tray.icons) == 6
     assert "73 %" in tray.icons[MOUSE].toolTip()
     backend.setApp("tray", '{"per_device": false}')
     assert set(tray.icons) == {"app"}
