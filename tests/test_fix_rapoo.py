@@ -152,6 +152,26 @@ def test_n54_maus_ausgeschaltet_gilt_nicht_mehr_als_verbunden():
     assert not state(it)["online"]
 
 
+def test_abgezogen_beim_schreiben_laesst_keinen_auftrag_offen():
+    """Ohne Rückmeldung zeigt die Oberfläche den gewünschten Wert für immer an, auch nach dem Wiederanstecken."""
+    it, port = worker()
+    original = port._frame
+
+    def frame(data):
+        if data[2] == 0xB5:
+            port.gone = True
+            it.submit(it.id, "lift", 5)
+        original(data)
+    port._frame = frame
+    it.tick()
+    it.start_device = lambda: None
+    it.manager.worker_gone = lambda _: None
+    it.submit(it.id, "sleep", 20)
+    it.submit(it.id, "angle", 3)
+    it.run()
+    assert sorted(key for key, text in it.manager.messages if "nicht verbunden" in text) == ["angle", "lift", "sleep"]
+
+
 # ---- Vorlagen ----
 
 

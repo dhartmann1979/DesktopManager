@@ -90,6 +90,8 @@ class Worker(threading.Thread):
         finally:
             self.port.close()
             self.manager.worker_gone(self)
+            while not self.jobs.empty():
+                self.manager.report(*self.jobs.get_nowait()[:2], "Das Gerät ist nicht verbunden.")
 
     def _run_jobs(self) -> None:
         jobs = []
@@ -106,6 +108,10 @@ class Worker(threading.Thread):
                 log.info("%s %s: %s", device_id, key, error)
                 self.manager.report(device_id, key, str(error))
                 self.publish(device_id)  # Oberfläche zeigt wieder den echten Wert
+            except HidError:
+                for job in jobs[place:]:
+                    self.jobs.put(job)  # run() meldet sie als nicht erledigt
+                raise
 
     def publish(self, device_id: str, **changes) -> None:
         state = self.devices[device_id]
