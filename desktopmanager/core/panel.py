@@ -52,6 +52,12 @@ class Panel:
     def set_stages(self, values: list[int], active: int) -> None:
         raise NotImplementedError
 
+    def leds(self) -> dict | None:
+        """LEDs für das Lichtstudio, wenn sich Farben ohne Speichern setzen lassen"""
+
+    def frame(self, colors: dict[int, tuple[int, int, int]] | None) -> None:
+        """Malt ein Bild. None: wieder die gewählten Farben."""
+
     def close(self) -> None: ...
 
 
@@ -65,6 +71,7 @@ class PanelWorker(Worker):
         self.panel: Panel | None = None
         self.ready = False
         self.refused = False
+        self.live = False
         self.next_check = 0.0
         self.devices[self.id] = self.state(self.id, **fields)
 
@@ -117,6 +124,9 @@ class PanelWorker(Worker):
         if panel.max_stages:
             caps["stages"], caps["dpi"] = panel.max_stages, list(panel.dpi)
             settings.update(self._stages())
+        if leds := panel.leds():
+            caps["leds"] = leds
+        self.live = False
         self.ready = True
         self.publish(self.id, online=True, configurable=True, caps=caps, settings=settings, firmware=panel.firmware(),
                      battery=battery_state(battery) if battery else self.devices[self.id]["battery"])
@@ -145,8 +155,15 @@ class PanelWorker(Worker):
         self.manager.save()
         self.publish(self.id, online=True)
 
+    def draw(self, device_id: str, colors: dict[int, tuple[int, int, int]] | None) -> None:
+        if self.ready and (colors is not None or self.live):
+            self.live = colors is not None
+            self.panel.frame(colors)
+
     def finish(self) -> None:
         if self.panel:
+            if self.live:
+                self.panel.frame(None)
             self.panel.close()
 
 

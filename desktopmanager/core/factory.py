@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from . import beyer, brands, hidpp, rapoo, razer, saiggi, steelseries
+from . import apex, beyer, brands, hidpp, lcd, rapoo, razer, saiggi, steelseries
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, HidNode
 from .panel import PanelWorker
 from .workers import READ_ONLY, LogitechWorker, RapooWorker, RazerWorker, Worker, kind_of, slug
@@ -17,12 +17,16 @@ def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None
         if model is None or not model.configurable or node.interface != model.index:
             return None
         return RazerWorker(manager, node, model)
+    if node.vid == steelseries.VID and node.pid in apex.MODELS:
+        return apex.ApexWorker(manager, node) if apex.usable(node) else None
     if node.vid == steelseries.VID:
         return _steelseries_worker(manager, node)
     if node.vid in brands.BRANDS["beyerdynamic"].vids and node.pid in beyer.ADAPTERS:
         return beyer.BeyerWorker(manager, node) if node.has(input=0x55) else None
     if node.pid in brands.TM025_PIDS and node.vid in brands.BRANDS["saiggi"].vids:
         return _saiggi_worker(manager, node, nodes)
+    if node.vid == VID_LOGITECH and node.pid in lcd.MODELS:
+        return lcd.LcdWorker(manager, node) if lcd.usable(node) else None
     if node.vid != VID_LOGITECH or node.behind_receiver or not (node.has(output=hidpp.LONG) and node.has(input=hidpp.LONG)):
         return None
     children = [n for n in nodes if n.behind_receiver and n.phys.startswith(node.phys + ":")] if node.phys else []

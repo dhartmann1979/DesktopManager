@@ -15,6 +15,7 @@ from .config import FIRST_PRESET, Config, History
 from .factory import create_worker, passive_states
 from .hid import HidNode, enumerate_nodes
 from .keys import MEDIA
+from .studio import Studio
 from .workers import Worker, logitech_id
 
 log = logging.getLogger(__name__)
@@ -54,12 +55,16 @@ class Manager:
         self._held = 0  # Hersteller, dessen Geräte gerade ein Firmware-Update bekommen
         self._next_system = 0.0
         self._thread = threading.Thread(target=self._run, name="geräte", daemon=True)
+        self.snapshot: list[dict] = []  # zuletzt gemeldete Geräte
+        self.studio = Studio(self)
 
     def start(self) -> None:
         self._thread.start()
+        self.studio.start()
 
     def stop(self) -> None:
         self._stopping = True
+        self.studio.stop()
         self._wake.set()
         if self._thread.is_alive():
             self._thread.join(timeout=6)
@@ -204,17 +209,29 @@ class Manager:
 
     def _announce(self) -> None:
         if not self._stopping:
-            self.changed(self.devices())
+            self.snapshot = self.devices()
+            self.changed(self.snapshot)
 
     # ---- Aufträge ----
 
     def submit(self, device_id: str, key: str, value) -> None:
+        if worker := self._owner(device_id):
+            worker.submit(device_id, key, value)
+        else:
+            self.report(device_id, key, "Das Gerät ist nicht verbunden.")
+
+    def _owner(self, device_id: str) -> Worker | None:
         with self._lock:
             owners = [(w, s[device_id]) for w, s in self.states.items() if device_id in s]
-        if not owners:
-            self.report(device_id, key, "Das Gerät ist nicht verbunden.")
-            return
-        max(owners, key=lambda owner: _rank(owner[1]))[0].submit(device_id, key, value)
+        return max(owners, key=lambda owner: _rank(owner[1]))[0] if owners else None
+
+    def show_frame(self, device_id: str, colors: dict | None) -> None:
+        if worker := self._owner(device_id):
+            worker.show_frame(device_id, colors)
+
+    def show_screen(self, device_id: str, rows: bytes | None) -> None:
+        if worker := self._owner(device_id):
+            worker.show_screen(device_id, rows)
 
     def trigger(self, device_id: str, action: dict) -> None:
         """Führt die Aktion einer G-Taste aus."""
@@ -249,8 +266,21 @@ class Manager:
         light = dict((state or {}).get("settings", {}).get("lighting") or {})
         if not light:
             return
+        skip = self.studio.config["skip"]
+        painted = bool(state["caps"].get("leds")) and self.studio.covers(device_id)
+        if not state["caps"].get("effects"):  # leuchtet nur über das Lichtstudio anders
+            self.studio.change({"skip": [*skip, device_id] if painted else [d for d in skip if d != device_id]})
+            return
+        if painted:
+            light["before_off"] = {"source": light["source"], "effect": light["effect"], "studio": True}
+            light.update(source="app", effect="off")
+            self.submit(device_id, "lighting", light)
+            self.studio.change({"skip": [*skip, device_id]})
+            return
         if light["source"] == "app" and light["effect"] == "off":
             previous = light.pop("before_off", {"source": "app", "effect": "static"})
+            if previous.pop("studio", False):
+                self.studio.change({"skip": [d for d in skip if d != device_id]})
             light.update(previous)
         else:
             light["before_off"] = {"source": light["source"], "effect": light["effect"]}

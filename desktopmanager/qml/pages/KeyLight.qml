@@ -16,6 +16,8 @@ PageArea {
         wave: ["Welle", "radio"], ripple: ["Echo", "target"], reactive: ["Tastendruck", "bolt"], starlight: ["Sterne", "light"], off: ["Aus", "close"]
     })
     property string brush: "#ff453a"
+    readonly property var studioState: JSON.parse(studio.json)
+    readonly property bool painted: studioState.on && !!page.dev.caps.leds && studioState.skip.indexOf(page.dev.id) < 0
 
     function change(values) {
         app.send("lighting", Object.assign({}, light, { source: "app" }, values))
@@ -38,7 +40,7 @@ PageArea {
             height: implicitHeight
             board: page.dev.art
             light: page.light
-            mode: page.mine && page.light.effect === "keys" ? "paint" : "view"
+            mode: page.mine && !page.painted && page.light.effect === "keys" ? "paint" : "view"
             brushColor: page.brush
             onPainted: zones => {
                 const keys = Object.assign({}, page.light.keys)
@@ -48,6 +50,14 @@ PageArea {
         }
     }
 
+    Card {
+        visible: !!page.dev.caps.leds
+        icon: "light"
+        title: page.painted ? "Das Lichtstudio malt gerade" : "Lichtstudio"
+        hint: page.painted ? "Was du hier einstellst, gilt wieder, sobald das Lichtstudio aus ist oder dieses Gerät nicht mehr mitmacht."
+                           : "Mehrere Effekte übereinander, einzelne LEDs malen und alle Geräte zusammen beleuchten."
+        extra: Pill { text: "Lichtstudio öffnen"; icon: "light"; primary: !page.painted; onClicked: app.open("Studio", "") }
+    }
     Card {
         visible: page.effects.length > 0
         icon: "light"

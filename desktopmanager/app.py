@@ -49,6 +49,7 @@ def _status(manager: Manager, as_json: bool) -> int:
     from .tray import LINKS, battery_text
 
     manager.config.data["devices"] = {}
+    manager.studio.config["on"] = False
     manager.config.save = lambda: None
     manager.start()
     end = time.monotonic() + 8
@@ -96,6 +97,8 @@ def main() -> int:
         return 1
     from .backend import Backend
     from .core import update
+    from .displays import Displays
+    from .studio import StudioBridge
     from .tray import Tray
     from .updates import Updates
 
@@ -144,6 +147,9 @@ def main() -> int:
         updates.start()
     engine.rootContext().setContextProperty("backend", backend)
     engine.rootContext().setContextProperty("updates", updates)
+    studio, displays = StudioBridge(backend), Displays(backend)
+    engine.rootContext().setContextProperty("studio", studio)
+    engine.rootContext().setContextProperty("displays", displays)
     engine.load(QtCore.QUrl.fromLocalFile(str(PACKAGE / "qml/Main.qml")))
     if not engine.rootObjects():
         return 1
