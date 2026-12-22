@@ -77,6 +77,9 @@ class Backend(QtCore.QObject):
 
     def _take(self, devices: list[dict]) -> None:
         self._real = devices
+        # Verschwindet ein Gerät mitten im Schreiben, bestätigt niemand mehr die offenen Werte
+        present = {device["id"] for device in devices}
+        self._pending = {key: entry for key, entry in self._pending.items() if key[0] in present}
         self._refresh()
 
     def _refresh(self) -> None:

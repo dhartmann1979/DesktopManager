@@ -175,3 +175,15 @@ def test_dpi_regler_bei_logitech_und_razer(ui):
         ui.idle()
         assert ui.settings(device_id)["dpi"] == dpi and slide.property("live") == dpi
         ui.sent.clear()
+
+
+def test_abgezogen_waehrend_ein_wert_unterwegs_ist(ui):
+    before = ui.settings(RAZER)["idle"]
+    port = ui.port("/dev/demo5")
+    port.gone = True
+    ui.backend.set(RAZER, "idle", str(before + 3))
+    ui.spin(lambda: all(d["id"] != RAZER for d in ui.backend.devices))
+    port.gone = False
+    ui.manager.rescan()
+    ui.spin(lambda: any(d["id"] == RAZER and d["configurable"] for d in ui.backend.devices))
+    assert ui.settings(RAZER)["idle"] == before
