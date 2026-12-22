@@ -24,7 +24,7 @@ PAGES = [("Overview", ""), ("Settings", ""), ("About", ""), ("Updates", ""), ("M
          ("KeyGame", KEYBOARD), ("KeyLink", KEYBOARD),
          ("Controls", OFFICE), ("KeyLink", OFFICE), ("Controls", HEADSET), ("KeyLight", HEADSET), ("KeyLink", HEADSET),
          ("Controls", RAZER), ("KeyLight", RAZER), ("KeyLink", RAZER),
-         ("Controls", "saiggi-tm-025"), ("KeyLink", "saiggi-tm-025"), ("Controls", "steelseries-aerox-3-wireless"),
+         ("Controls", "audio-beyerdynamic-mmx-150-wireless"), ("KeyLink", "audio-beyerdynamic-mmx-150-wireless"), ("Controls", "saiggi-tm-025"), ("KeyLink", "saiggi-tm-025"), ("Controls", "steelseries-aerox-3-wireless"),
          # direkter Wechsel zwischen den Geräten
          ("MouseButtons", MOUSE), ("KeyLight", KEYBOARD), ("MousePower", MOUSE),
          ("KeyLight", RAZER), ("KeyLight", KEYBOARD), ("Controls", HEADSET), ("Controls", RAZER)]
@@ -61,7 +61,7 @@ def ui():
         end = time.monotonic() + 0.15
         spin(lambda: time.monotonic() > end)
 
-    spin(lambda: sum(d["configurable"] for d in backend.devices) == 7 and len(backend.devices) == 8)
+    spin(lambda: sum(d["configurable"] for d in backend.devices) == 9 and len(backend.devices) == 10)
     yield backend, open_page, spin, messages
     backend.manager.changed = lambda devices: None
     backend.manager.message = lambda *_: None
@@ -133,7 +133,7 @@ def test_vorlagen(ui):
 def test_tray(ui):
     backend, _, _, _ = ui
     tray = tray_module.Tray(backend, QtGui.QIcon())
-    assert set(tray.icons) == {d["id"] for d in backend.devices} and len(tray.icons) == 8
+    assert set(tray.icons) == {d["id"] for d in backend.devices} and len(tray.icons) == 10
     assert "73 %" in tray.icons[MOUSE].toolTip()
     backend.setApp("tray", '{"per_device": false}')
     assert set(tray.icons) == {"app"}

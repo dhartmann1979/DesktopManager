@@ -13,7 +13,7 @@ PageArea {
     readonly property var stages: page.set.stages || []
     readonly property var icons: ({
         "Zeiger": "target", "Mausrad": "mouse", "Tasten": "grid", "Tastatur": "keyboard", "Beleuchtung": "light",
-        "Display": "display", "Ton": "sound", "Energie": "moon"
+        "Display": "display", "Ton": "sound", "Mikrofon": "mic", "Energie": "moon"
     })
 
     // Die Gruppen ändern sich nur, wenn sich die Regler ändern. Sonst würde jeder Klick alles neu aufbauen.
@@ -58,6 +58,7 @@ PageArea {
         hint: "Tippe auf eine Stufe, um sie zu benutzen und einzustellen. Die DPI-Taste schaltet zwischen ihnen um."
         extra: Row {
             spacing: 8
+            visible: !page.dev.caps.fixed_stages
             Pill { icon: "minus"; Accessible.name: "Stufe weniger"; enabled: page.stages.length > 1; onClicked: app.send("stages", page.stages.slice(0, -1)) }
             Txt { height: 34; verticalAlignment: Text.AlignVCenter; text: page.stages.length + (page.stages.length === 1 ? " Stufe" : " Stufen"); font.weight: 600 }
             Pill { icon: "plus"; Accessible.name: "Stufe mehr"; enabled: page.stages.length < page.dev.caps.stages; onClicked: app.send("stages", page.stages.concat([Math.min(page.dev.caps.dpi[1], page.stages[page.stages.length - 1] * 2)])) }

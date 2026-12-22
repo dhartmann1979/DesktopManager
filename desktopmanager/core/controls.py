@@ -59,7 +59,7 @@ class Control:
         return max(self.min, min(self.max, value))
 
 
-GROUPS = ("Zeiger", "Mausrad", "Tasten", "Tastatur", "Beleuchtung", "Display", "Ton", "Energie")
+GROUPS = ("Zeiger", "Mausrad", "Tasten", "Tastatur", "Beleuchtung", "Display", "Ton", "Mikrofon", "Energie")
 
 
 def build(device: HidppDevice, *, skip: tuple[int, ...] = ()) -> list[Control]:

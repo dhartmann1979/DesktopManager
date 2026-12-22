@@ -96,4 +96,14 @@ PageArea {
             Pill { icon: "lock"; text: "Einrichten"; onClicked: backend.installRule(false) }
         }
     }
+    Card {
+        icon: "headset"
+        title: "Headset mit Klinkenstecker"
+        hint: "Ein Headset am Klinkenanschluss kann der Rechner nicht erkennen. Wähle es hier aus, dann erscheinen Lautstärke und Mikrofon in der App."
+        Pick {
+            options: [{ label: "Keines", value: "" }].concat(Theme.statics.analog_headsets.map(n => ({ label: n, value: n })))
+            value: page.conf.analog_headset
+            onPicked: value => page.store("analog_headset", value)
+        }
+    }
 }

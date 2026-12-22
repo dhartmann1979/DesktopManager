@@ -7,6 +7,22 @@ const top1 = y => `M112 ${y}h16a4 4 0 0 1 4 4v14h-24v-14a4 4 0 0 1 4-4z`
 const top2 = y => `M108 ${y + 24}h24v14a4 4 0 0 1-4 4h-16a4 4 0 0 1-4-4z`
 
 const shapes = {
+    // Rapoo VT0 Pro 4K: für die rechte Hand, breite Daumenablage, darüber zwei silberne Tasten und das seitliche Rad
+    vt0pro: {
+        body: "M138 20C182 18 212 40 221 84C229 122 230 160 231 204C232 254 227 300 210 336C196 366 170 380 138 380C108 380 84 374 66 358C44 352 20 336 11 304C4 276 14 246 28 220C42 192 48 166 50 134C51 108 52 84 62 60C74 32 100 21 138 20Z",
+        hump: "M138 20C182 18 212 40 221 84C229 122 230 160 231 204C232 254 227 300 210 336C196 366 170 380 138 380C112 380 90 372 76 352C62 330 58 304 60 276C62 246 60 224 54 202C48 180 50 158 50 134C51 108 52 84 62 60C74 32 100 21 138 20Z",
+        left: "M125 28C96 29 80 40 71 64C62 90 61 116 60 142C60 156 62 170 66 184C84 178 104 176 125 177Z",
+        right: "M147 28C182 27 205 46 213 88C219 120 221 150 221 184C198 178 172 176 147 177Z",
+        wheel: 98, wheelX: 136, dpi: 160, text: 312, textX: 22,
+        dpiPath: "M131 168h10a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4h-10a4 4 0 0 1-4-4v-20a4 4 0 0 1 4-4z",
+        side: ["M47 170C46 184 42 196 36 207L46 213C50 202 52 188 50 171Z", "M34 211C28 222 22 233 18 246L43 252C48 240 49 228 46 217Z"],
+        sideWheel: { x: 46, y: 273, w: 12, h: 30, angle: 3 },
+        parts: [{ d: "M17 256C11 282 14 308 32 325C42 335 54 341 65 343C58 330 54 314 53 298C44 300 36 294 35 282L35 260Z", material: "rubber", dip: 3, soft: 6, texture: 4 },
+                { d: "M222 176C224 230 222 286 204 332C210 300 208 270 208 240C208 214 212 194 222 176Z", material: "rubber", texture: 4 }],
+        look: { side: "silver", one_dpi: true, dome: 66 },
+        lines: "M66 184C84 178 104 176 136 177C172 176 198 178 221 184",
+        leds: []
+    },
     // schlank und symmetrisch, geteilte Klicktasten bis zur Mitte
     slim: {
         body: "M120 14C168 14 197 38 202 92C205 130 199 162 198 198C197 230 207 260 205 298C202 354 170 388 120 388C70 388 38 354 35 298C33 260 43 230 42 198C41 162 35 130 38 92C43 38 72 14 120 14Z",
@@ -112,6 +128,16 @@ function areas(shape) {
         11: `M${x - 8} ${w - 48}h16l-8-14z`, 12: `M${x - 8} ${w + 24}h16l-8 14z`,
         5: at(top1(s.dpi)), 6: at(top2(s.dpi))
     }
+    if (s.sideWheel) {
+        // obere und untere Hälfte des seitlichen Rads
+        const r = s.sideWheel, a = r.angle * Math.PI / 180
+        const point = (u, v) => `${(r.x + u * Math.cos(a) - v * Math.sin(a)).toFixed(1)} ${(r.y + u * Math.sin(a) + v * Math.cos(a)).toFixed(1)}`
+        const half = (from, to) => `M${point(-r.w / 2 - 2, from)}L${point(r.w / 2 + 2, from)}L${point(r.w / 2 + 2, to)}L${point(-r.w / 2 - 2, to)}Z`
+        found[9] = half(-r.h / 2 - 3, -0.6)
+        found[10] = half(0.6, r.h / 2 + 3)
+    }
+    if (s.dpiPath) found[5] = s.dpiPath
+    if (s.look && s.look.one_dpi) delete found[6]
     if (s.side[0]) found[7] = s.side[0]
     if (s.side[1]) found[8] = s.side[1]
     return found
