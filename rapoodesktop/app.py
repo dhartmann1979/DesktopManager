@@ -77,7 +77,8 @@ def main() -> int:
         from .core.hid import enumerate_nodes
         from .core.selftest import check_mice
 
-        print("Der Test ändert Schlafzeit und Abhebehöhe um eins und stellt sie sofort zurück. Beweg die Maus dabei.")
+        print("Der Test ändert kurz Schlafzeit, Abhebehöhe, Abtastrate, DPI und die DPI-Taste und stellt alles zurück.\n"
+              "Beweg die Maus dabei.")
         passed = check_mice([rapoo_node(RapooSim())] if options.demo else enumerate_nodes())
         print("Bestanden." if passed else "Nicht bestanden.")
         return 0 if passed else 1

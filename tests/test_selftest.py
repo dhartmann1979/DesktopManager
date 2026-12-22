@@ -10,7 +10,8 @@ def test_vt0_pro_4k_auf_allen_wegen(pid, generation_b):
     port, lines = RapooSim(generation_b=generation_b), []
     before = bytes(port.memory)
     assert check_mice([rapoo_node(port, pid=pid)], lines.append), lines
-    assert bytes(port.memory) == before and len(port.writes) == 4
+    assert bytes(port.memory) == before and lines[-1].startswith("  Schreiben buttons: OK")
+    assert sum("OK, zurückgestellt" in line for line in lines) == 6
     assert rapoo.find_model(pid).name == "VT0 Pro 4K"
 
 

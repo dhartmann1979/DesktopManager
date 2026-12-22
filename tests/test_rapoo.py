@@ -82,6 +82,30 @@ def test_erkennt_generation_a_trotz_katalog_b():
     assert device.dialect is rapoo.GEN_A
 
 
+def echte_vt0_pro_4k():
+    """Speicher einer echten VT0 Pro 4K am Empfänger (24ae:1225, Firmware 2.22), Ausgabe von ``pruefen``."""
+    port = RapooSim(generation_b=False, percent=100)
+    port.memory[0x880:0x89C] = bytes.fromhex("020181ff 02010100 90012003b004400660090019906506000200 0201")
+    port.memory[0x8C0:0x8D8] = bytes.fromhex("08080a03 00000100 90012003b0044006600900199065 0000")
+    port.memory[0x600:0x638] = bytes.fromhex(
+        "03000100 03000400 03000200 08000300 08000600 03001000 03000800 07000800 07000800" + "ff" * 16 + "0a000000")
+    return rapoo.RapooMouse(port, rapoo.find_model(REV_B), sleep=lambda _: None), port
+
+
+def test_echte_vt0_pro_4k():
+    device, port = echte_vt0_pro_4k()
+    device.detect()
+    now = device.read_settings()
+    assert device.dialect is rapoo.GEN_A and device.battery() == rapoo.Battery(100, False)
+    assert now["stages"] == [400, 800, 1200, 1600, 2400, 6400, 26000] and (now["stage_count"], now["stage"]) == (7, 2)
+    assert (now["rate"], now["lift"], now["sleep"], now["motion_sync"]) == (500, 2, 10, True)
+    assert (now["debounce_down"], now["debounce_up"], now["angle"]) == (4, 4, 0)
+    assert not (now["angle_snap"] or now["ripple"] or now["glass"]) and now["battery_light"]
+    assert now["buttons"]["5"] == [8, 0, 3, 0] and now["buttons"]["11"] == [255] * 4
+    device.apply("dpi", {"stages": now["stages"], "stage_count": 5, "stage": 1})
+    assert port.memory[0x896] == 4 and port.memory[0x8D6] == 0  # die zweite Tabelle hat keine Anzahl
+
+
 def test_verschluckte_rahmen_liefern_nie_alte_daten():
     device, _ = mouse(drop=(1, 3, 4, 7, 8, 12))
     settings = device.read_settings()

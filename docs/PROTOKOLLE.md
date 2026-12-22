@@ -20,8 +20,8 @@ RapooDesktop spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite h
 
 | Dialekt | Serie | Report | Lesen, Schreiben, Akku |
 | --- | --- | --- | --- |
-| `GEN_A` | 4K-Serie, Revision A | `BA` | `A4`, `A5`, `AA` |
-| `GEN_B` | 4K-Serie, Revision B, zum Beispiel VT0 Pro 4K `24ae:1225` | `BA` | `B4`, `B5`, `BA` |
+| `GEN_A` | 4K-Serie, Revision A, auch die VT0 Pro 4K `24ae:1225` | `BA` | `A4`, `A5`, `AA` |
+| `GEN_B` | 4K-Serie, Teile der Revision B | `BA` | `B4`, `B5`, `BA` |
 | `N54` | VT0 bis VT9, MAX, Air, V2 | `06`, Antwort in Feature-Report `08` | `A4`, `A5`, Akku nur als Meldung |
 
 - Ein Rahmen besteht aus Report-ID, Weg (`FF` Kabel, `A5` Funk), Befehl und Argumenten.
@@ -38,7 +38,9 @@ RapooDesktop spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite h
 
 ### Offen
 
-- **VT0 Pro 4K:** Die Werte stammen von einer Schwester aus derselben Serie. Das Schreiben ist an einer VT0 Pro 4K noch nicht geprüft.
+- **VT0 Pro 4K:** Das Schreiben von DPI, Abtastrate und Tasten ist noch nicht an der echten Maus geprüft, ebenso das Kabel.
+- **Abtastrate am Kabel, `GEN_A`:** Die echte Maus hält in Byte 2 den Wert `81`, laut Tabelle 8000 Hz. Das passt nicht zu den 1000 Hz, die der Katalog für das Kabel nennt.
+- **Entprellen bei `GEN_A`:** Der Rohwert `08` der echten Maus ergibt nach der Tabelle 4 ms. Das ist plausibel, aber nicht gemessen.
 - **Entprellen bei `GEN_B`:** Eine Quelle nennt „Rohwert minus 2“ Millisekunden, eine andere den Rohwert. Die App rechnet minus 2.
 - **Linien begradigen und Zittern glätten, 4K-Serie:** Die Quellen vertauschen die beiden Bits. Die App nimmt Bit 0 für Linien, wie die Mehrheit.
 - **Ladezustand bei `N54`:** Die Quellen deuten Byte 7 verschieden. Die App zeigt „lädt“, wenn die Meldung vom Kabel kommt und der Akku nicht voll ist.
@@ -89,4 +91,11 @@ Feature-Reports mit 90 Byte: Kennung, Länge, Klasse, Befehl, Daten und eine XOR
 
 ## Was an echter Hardware bestätigt ist
 
-Bisher keine Einstellung. Alle Funktionen laufen in Tests gegen Simulatoren, die auf Byte-Ebene nach den Quellen oben gebaut sind. Bei Razer durchlaufen alle 278 einstellbaren Modelle jede Einstellung im Simulator. Das belegt die richtige Bauform der Befehle, nicht die Reaktion eines echten Geräts.
+**Rapoo VT0 Pro 4K, `24ae:1225`, Firmware 2.22, am Funk-Empfänger (22.12.2026):**
+
+- Der Katalog führt sie als Revision B, sie antwortet aber mit den Befehlen von `GEN_A`. Die App erkennt das selbst.
+- Akkustand und Speicher lassen sich lesen. DPI-Stufen, Abtastrate, Tasten und Sensorwerte liegen an den erwarteten Stellen.
+- Schlafzeit und Abhebehöhe lassen sich schreiben und zurückstellen.
+- Hinter der zweiten DPI-Tabelle steht `00` statt der Stufenzahl. Die App lässt dieses Byte bei `GEN_A` unverändert.
+
+**Alles andere** ist noch nicht an echter Hardware bestätigt. Alle Funktionen laufen in Tests gegen Simulatoren, die auf Byte-Ebene nach den Quellen oben gebaut sind. Bei Razer durchlaufen alle 278 einstellbaren Modelle jede Einstellung im Simulator. Das belegt die richtige Bauform der Befehle, nicht die Reaktion eines echten Geräts.

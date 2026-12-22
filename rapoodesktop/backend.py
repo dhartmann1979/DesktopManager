@@ -34,7 +34,7 @@ _MOUSE_ACTIONS = [
     ("Sonstiges", [("Keine Funktion", [7, 0, 0, 0])]),
 ]
 _WHEEL_ACTIONS = [
-    ("Mausrad", [("Scrollen", [0x0B, 0xFF, 0, 0xFF]), ("Scrollen, umgekehrt", [0x0B, 0xFF, 1, 0xFF]),
+    ("Mausrad", [("Werkseinstellung", [0xFF] * 4), ("Scrollen", [0x0B, 0xFF, 0, 0xFF]), ("Scrollen, umgekehrt", [0x0B, 0xFF, 1, 0xFF]),
                  ("Seitlich scrollen", [0x0C, 0xFF, 0, 0xFF]), ("Seitlich, umgekehrt", [0x0C, 0xFF, 1, 0xFF])]),
 ]
 

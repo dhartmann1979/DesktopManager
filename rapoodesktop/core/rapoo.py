@@ -4,7 +4,8 @@ Es gibt drei Dialekte. Alle lesen und schreiben Speicherblöcke der Maus; Rahmen
 Kodierungen unterscheiden sich:
 
 * ``GEN_A`` – erste 4K-Serie (12xx/44xx), Report 0xBA, Befehle 0xA4/0xA5/0xAA
-* ``GEN_B`` – Revision B davon (z. B. VT0 Pro 4K 24ae:1225), Report 0xBA, Befehle 0xB4/0xB5/0xBA
+* ``GEN_B`` – Teile der Revision B davon, Report 0xBA, Befehle 0xB4/0xB5/0xBA. Der Katalog nennt nur den ersten
+  Versuch: Eine echte VT0 Pro 4K (24ae:1225, Firmware 2.22) steht dort als Revision B, spricht aber ``GEN_A``.
 * ``N54``   – aktuelle Serie (14xx/1Bxx/46xx/4Bxx), Report 0x06, Antwort über Feature-Report 0x08
 
 Quellen und offene Punkte stehen in docs/PROTOKOLLE.md.
@@ -378,8 +379,9 @@ class RapooMouse:
         if len(stages) != STAGES:
             raise RapooError("Es müssen sieben DPI-Stufen sein.")
         table = b"".join(v.to_bytes(2, "little") for v in stages)
-        for offset in (OFF_DPI_X, OFF_DPI_Y):
-            self._patch(offset, 16, {**dict(enumerate(table)), 14: count - 1})
+        self._patch(OFF_DPI_X, 16, {**dict(enumerate(table)), 14: count - 1})
+        # Bei GEN_A steht hinter der zweiten Tabelle keine Anzahl, an echter Hardware ist das Byte 0
+        self._patch(OFF_DPI_Y, 16, dict(enumerate(table)) | ({} if self.dialect is GEN_A else {14: count - 1}))
         self._patch(OFF_STAGE, 4, {0: min(_ranged(value["stage"], 0, STAGES - 1), count - 1)})
 
     def _set_stage(self, index: int) -> None:
