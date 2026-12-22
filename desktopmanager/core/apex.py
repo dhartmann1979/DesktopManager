@@ -65,7 +65,7 @@ class ApexWorker(Worker):
         self.third = self.model.init  # Sprache der dritten Generation
         name = f"SteelSeries {self.model.name}"
         self.id = "steelseries-" + self.model.name.lower().replace(" ", "-")
-        self.live = self.drawn = False
+        self.painting = self.drawn = False
         self.devices[self.id] = self.state(
             self.id, vendor="steelseries", kind="keyboard", name=name, link="radio" if self.model.interface == 3 else "cable")
 
@@ -114,13 +114,13 @@ class ApexWorker(Worker):
 
     def draw(self, device_id: str, colors: dict[int, tuple[int, int, int]] | None) -> None:
         if colors is None:
-            if self.live:
-                self.live = False
+            if self.painting:
+                self.painting = False
                 self.port.write(bytes([0, 0x41 if self.third else self.model.back]).ljust(65, b"\0"))
             return
-        if not self.live and self.third:
+        if not self.painting and self.third:
             self._feature(b"\x4b", 64)
-        self.live = True
+        self.painting = True
         body = b""
         for usage in USAGES[: (self.model.size - 2) // 4]:
             body += bytes([usage, *colors.get(zone_of(0x65 if usage == FN else usage), (0, 0, 0))])

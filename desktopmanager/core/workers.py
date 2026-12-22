@@ -320,7 +320,7 @@ class RazerWorker(Worker):
         self.next_look = 0.0
         self.ready = False
         self.failures = 0
-        self.live = False  # das Lichtstudio malt gerade
+        self.painting = False  # das Lichtstudio malt gerade
         self.devices[self.id] = self.state(
             self.id, vendor="razer", kind=model.kind, name=f"Razer {model.name}", link=model.link,
         )
@@ -398,7 +398,7 @@ class RazerWorker(Worker):
         settings["lighting"] = self._light()
         if device.leds:
             caps["leds"] = device.leds
-        self.live = False
+        self.painting = False
         self.ready, self.failures = True, 0
         self.publish(
             self.id, online=True, configurable=model.configurable, settings=settings, caps=caps,
@@ -419,7 +419,7 @@ class RazerWorker(Worker):
         device, settings = self.device, self.devices[self.id]["settings"]
         if key == "lighting":
             self.manager.config.device(self.id)["lighting"] = value
-            if self._light()["source"] == "app" and not self.live:
+            if self._light()["source"] == "app" and not self.painting:
                 device.show(self._light())
             settings["lighting"] = self._light()
             self.manager.save()
@@ -445,12 +445,12 @@ class RazerWorker(Worker):
         if not self.ready:
             return
         if colors is None:
-            if self.live:
-                self.live = False
+            if self.painting:
+                self.painting = False
                 self.device.show(self._after())
             return
-        if not self.live:
-            self.live = True
+        if not self.painting:
+            self.painting = True
             self.device.forget()
         self.device.frame(colors)
 
@@ -460,7 +460,7 @@ class RazerWorker(Worker):
         return light if light["source"] == "app" else {**light, "effect": "cycle" if "cycle" in self.device.effects else "static"}
 
     def finish(self) -> None:
-        if self.live:
+        if self.painting:
             try:
                 self.device.show(self._after())
             except razer.RazerError:
@@ -483,7 +483,7 @@ class Unit:
         self.look_at: float | None = None  # dann die Einstellungen neu lesen
         self.dim_at: float | None = None
         self.dimmed = False
-        self.live = False  # das Lichtstudio malt gerade
+        self.painting = False  # das Lichtstudio malt gerade
 
 
 class LogitechWorker(Worker):

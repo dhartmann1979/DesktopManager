@@ -73,7 +73,7 @@ class PanelWorker(Worker):
         self.panel: Panel | None = None
         self.ready = False
         self.refused = False
-        self.live = False
+        self.painting = False
         self.next_check = 0.0
         self.devices[self.id] = self.state(self.id, **fields)
 
@@ -132,7 +132,7 @@ class PanelWorker(Worker):
             settings.update(self._stages())
         if leds := panel.leds():
             caps["leds"] = leds
-        self.live = False
+        self.painting = False
         if panel.title:
             self.devices[self.id]["name"] = panel.title
         self.ready = True
@@ -164,13 +164,13 @@ class PanelWorker(Worker):
         self.publish(self.id, online=True)
 
     def draw(self, device_id: str, colors: dict[int, tuple[int, int, int]] | None) -> None:
-        if self.ready and (colors is not None or self.live):
-            self.live = colors is not None
+        if self.ready and (colors is not None or self.painting):
+            self.painting = colors is not None
             self.panel.frame(colors)
 
     def finish(self) -> None:
         if self.panel:
-            if self.live:
+            if self.painting:
                 self.panel.frame(None)
             self.panel.close()
 
