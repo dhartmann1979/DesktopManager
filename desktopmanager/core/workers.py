@@ -255,10 +255,14 @@ class RapooWorker(Worker):
         self.next_battery = now + BATTERY_INTERVAL
         try:
             battery = self.mouse.battery()
+            if self.mouse.dialect is rapoo.N54:
+                self.mouse.performance()  # meldet den Akku nur von selbst; antwortet sie überhaupt noch?
         except rapoo.Asleep:
             self.publish(self.id, online=False)
         except rapoo.RapooError as error:
             log.debug("Akkuabfrage: %s", error)
+            if self.mouse.dialect is rapoo.N54 and not self.model.cable:  # so antwortet der Empfänger ohne Maus
+                self.publish(self.id, online=False)
         else:
             if battery:
                 self.publish(self.id, online=True, battery=battery_state(battery))

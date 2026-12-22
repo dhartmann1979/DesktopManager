@@ -140,6 +140,18 @@ def test_schlaeft_nach_dem_schreiben_ein_und_zeigt_danach_den_neuen_wert():
     assert state(it)["settings"]["sleep"] == 20 and state(it)["online"]
 
 
+def test_n54_maus_ausgeschaltet_gilt_nicht_mehr_als_verbunden():
+    it, port = worker(VT7_MAX)
+    it.tick()
+    it.next_battery = 0
+    it.tick()
+    assert state(it)["online"]  # keine Meldung, aber sie antwortet
+    reject(port)
+    it.next_battery = 0
+    it.tick()
+    assert not state(it)["online"]
+
+
 # ---- Vorlagen ----
 
 
