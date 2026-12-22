@@ -144,6 +144,8 @@ class Displays(QtCore.QObject):
         font = QtGui.QFont("IBM Plex Sans")
         font.setPixelSize(size)
         font.setBold(bold)
+        font.setKerning(False)
+        font.setHintingPreference(QtGui.QFont.HintingPreference.PreferFullHinting)
         font.setStyleStrategy(QtGui.QFont.StyleStrategy.NoAntialias)
         return font
 
@@ -152,19 +154,18 @@ class Displays(QtCore.QObject):
         big = round(area.height() * 0.68)
         painter.setFont(self._font(big))
         painter.drawText(area.adjusted(0, -3, 0, -10), Align.AlignCenter, time.strftime("%H:%M", now))
-        painter.setFont(self._font(10, False))
+        painter.setFont(self._font(11, False))
         painter.drawText(area, Align.AlignHCenter | Align.AlignBottom, f"{DAYS[now.tm_wday]}, {now.tm_mday}.{now.tm_mon}.{now.tm_year}")
 
     def _bars(self, painter, area, entries: list[tuple[str, int]]) -> None:
-        painter.setFont(self._font(10, False))
+        painter.setFont(self._font(11, False))
         step = area.height() // max(1, len(entries))
-        metrics = painter.fontMetrics()
         for i, (label, percent) in enumerate(entries):
             line = QtCore.QRect(2, i * step, area.width() - 4, step)
             middle = line.center().y()
-            painter.drawText(line.adjusted(0, 0, -76, 0), Align.AlignVCenter, metrics.elidedText(label, QtCore.Qt.TextElideMode.ElideRight, line.width() - 76))
-            painter.drawRect(line.right() - 72, middle - 3, 42, 6)
-            painter.fillRect(line.right() - 71, middle - 2, round(41 * max(0, min(100, percent)) / 100), 5, QtGui.QColor("white"))
+            painter.drawText(line.adjusted(0, 0, -58, 0), Align.AlignVCenter, label)
+            painter.drawRect(line.right() - 54, middle - 3, 25, 6)
+            painter.fillRect(line.right() - 53, middle - 2, round(24 * max(0, min(100, percent)) / 100), 5, QtGui.QColor("white"))
             painter.drawText(line, Align.AlignVCenter | Align.AlignRight, f"{percent}%")
 
     def _battery(self, painter, area, page) -> None:

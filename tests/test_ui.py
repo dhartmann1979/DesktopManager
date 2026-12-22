@@ -139,7 +139,7 @@ def test_vorlagen(ui):
 def test_tray(ui):
     backend, _, _, _ = ui
     tray = tray_module.Tray(backend, QtGui.QIcon())
-    assert set(tray.icons) == {d["id"] for d in backend.devices} and len(tray.icons) == 11
+    assert set(tray.icons) == {d["id"] for d in backend.devices if d["id"] != APEX} and len(tray.icons) == 10
     assert "73 %" in tray.icons[MOUSE].toolTip()
     backend.setApp("tray", '{"per_device": false}')
     assert set(tray.icons) == {"app"}

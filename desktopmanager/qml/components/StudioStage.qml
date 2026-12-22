@@ -151,7 +151,10 @@ Item {
             }
             Txt {
                 anchors { top: unitItem.kind === "keys" ? board.bottom : parent.bottom; topMargin: root.unit * 0.28; horizontalCenter: parent.horizontalCenter }
-                text: unitItem.dev.name.replace(/^(Logitech|Razer|SteelSeries|Rapoo) /, "") + (unitItem.resting ? " · macht nicht mit" : unitItem.dev.online ? "" : " · schläft")
+                text: unitItem.dev.name.replace(/^(Logitech|Razer|SteelSeries|Rapoo|ASUS ROG) /, "") + (unitItem.resting ? " · macht nicht mit" : unitItem.dev.online ? "" : " · schläft")
+                width: parent.width + 1.4 * root.unit
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
                 font.pixelSize: Math.max(10, Math.min(13, root.unit * 0.5))
                 color: Theme.dim
             }

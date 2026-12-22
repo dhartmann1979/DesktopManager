@@ -39,7 +39,7 @@ EFFECTS = {
 BLENDS = {"normal": "Normal", "add": "Aufhellen", "multiply": "Abdunkeln"}
 LAYER = {"on": True, "speed": 40, "size": 50, "density": 40, "angle": 0, "opacity": 100, "blend": "normal",
          "targets": None, "keys": {}, "source": ""}
-GAP = 1.5  # Abstand zwischen Geräten, die noch niemand angeordnet hat
+GAP, LABEL = 1.8, 2.4  # Abstand zwischen Geräten, die noch niemand angeordnet hat, und Platz für ihre Namen
 
 
 def layer(effect: str, **values) -> dict:
@@ -301,13 +301,31 @@ def extent(leds: list[Led]) -> tuple[float, float]:
 
 def arrange(devices: dict[str, list[Led]], places: dict[str, list[float]],
             sizes: dict[str, list[float]] | None = None) -> dict[str, tuple[float, float]]:
-    """Linke obere Ecke je Gerät. Was noch keinen Platz hat, kommt rechts daneben."""
-    wide = {d: (sizes or {}).get(d, extent(leds))[0] for d, leds in devices.items()}
+    """Linke obere Ecke je Gerät. Ohne eigene Anordnung stehen sie in Reihen, die großen oben. Später Dazugekommene
+    landen rechts neben den schon angeordneten."""
+    space = {d: (sizes or {}).get(d) or extent(leds) for d, leds in devices.items()}
     found = {d: (float(places[d][0]), float(places[d][1])) for d in devices if d in places}
-    edge = max((found[d][0] + wide[d] + GAP for d in found), default=0.0)
-    for device in sorted((d for d in devices if d not in found), key=lambda d: (-wide[d], d)):
-        found[device] = edge, 0.0
-        edge += wide[device] + GAP
+    new = sorted((d for d in devices if d not in found), key=lambda d: (-space[d][0], d))
+    if found:
+        edge = max(found[d][0] + space[d][0] + GAP for d in found)
+        for device in new:
+            found[device] = edge, 0.0
+            edge += space[device][0] + GAP
+        return found
+    room = max(34.0, math.sqrt(3.2 * sum((w + GAP) * (h + LABEL) for w, h in space.values())))
+    rows: list[list[str]] = [[]]
+    for device in new:
+        if rows[-1] and sum(space[d][0] + GAP for d in rows[-1]) + space[device][0] > room:
+            rows.append([])
+        rows[-1].append(device)
+    lengths = [sum(space[d][0] + GAP for d in row) - GAP for row in rows]
+    top = 0.0
+    for row, length in zip(rows, lengths, strict=True):
+        left, tall = (max(lengths) - length) / 2, max((space[d][1] for d in row), default=0)
+        for device in row:
+            found[device] = left, top + (tall - space[device][1]) / 2
+            left += space[device][0] + GAP
+        top += tall + LABEL
     return found
 
 

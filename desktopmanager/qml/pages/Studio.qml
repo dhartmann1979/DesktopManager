@@ -8,25 +8,25 @@ PageArea {
     title: "Lichtstudio"
     hint: "Lege Effekte übereinander und lass sie über alle Geräte laufen. Die Vorschau zeigt genau das Bild, das deine Geräte bekommen."
     readonly property var catalog: JSON.parse(studio.staticJson)
-    readonly property var state: JSON.parse(studio.json)
+    readonly property var setup: JSON.parse(studio.json)
     readonly property var devices: app.devices.filter(d => !!d.caps.leds)
-    readonly property var scene: state.scenes[state.current]
+    readonly property var scene: setup.scenes[setup.current]
     property int chosen: 0          // gewählte Ebene, 0 ist die unterste
     property string tool: "area"
     property int swatch: 0
     property bool naming: false
     property string brush: "#ff453a"
-    readonly property var layer: scene.layers[Math.min(chosen, scene.layers.length - 1)] || null
+    readonly property var active: scene.layers[Math.min(chosen, scene.layers.length - 1)] || null
     readonly property int layerIndex: Math.min(chosen, scene.layers.length - 1)
-    readonly property var kind: layer ? catalog.effects.find(e => e.key === layer.effect) : null
-    readonly property bool painting: !!layer && layer.effect === "paint"
+    readonly property var kind: active ? catalog.effects.find(e => e.key === active.effect) : null
+    readonly property bool painting: !!active && active.effect === "paint"
     onLayerIndexChanged: swatch = 0
 
     function copy(value) { return JSON.parse(JSON.stringify(value)) }
     function set(values) { studio.set(JSON.stringify(values)) }
     function scenesWith(layers) {
-        const all = copy(state.scenes)
-        all[state.current].layers = layers
+        const all = copy(setup.scenes)
+        all[setup.current].layers = layers
         return all
     }
     function setLayers(layers, choose) {
@@ -38,8 +38,8 @@ PageArea {
         Object.assign(layers[layerIndex], values)
         return layers
     }
-    function change(values) { if (layer) setLayers(edited(values)) }
-    function tryOut(values) { if (layer) studio.tryOut(JSON.stringify({ scenes: scenesWith(edited(values)) })) }
+    function change(values) { if (active) setLayers(edited(values)) }
+    function tryOut(values) { if (active) studio.tryOut(JSON.stringify({ scenes: scenesWith(edited(values)) })) }
     function addLayer(effect) {
         const found = catalog.effects.find(e => e.key === effect)
         const next = Object.assign(copy(catalog.layer), { effect: effect, colors: copy(found.colors) })
@@ -47,16 +47,16 @@ PageArea {
         tool = effect === "paint" ? "paint" : "area"
     }
     function addScene(made) {
-        const names = state.scenes.map(s => s.name)
+        const names = setup.scenes.map(s => s.name)
         let name = made.name, count = 2
         while (names.indexOf(name) >= 0) name = made.name + " " + count++
-        set({ scenes: state.scenes.concat([{ name: name, layers: copy(made.layers) }]), current: state.scenes.length })
+        set({ scenes: setup.scenes.concat([{ name: name, layers: copy(made.layers) }]), current: setup.scenes.length })
         chosen = 0
     }
     function removeScene() {
-        const all = copy(state.scenes)
-        all.splice(state.current, 1)
-        set({ scenes: all, current: Math.max(0, state.current - 1) })
+        const all = copy(setup.scenes)
+        all.splice(setup.current, 1)
+        set({ scenes: all, current: Math.max(0, setup.current - 1) })
         chosen = 0
     }
     function move(step) {
@@ -66,7 +66,7 @@ PageArea {
         setLayers(layers, to)
     }
     function paint(strokes, erase) {
-        const keys = copy(layer.keys)
+        const keys = copy(active.keys)
         for (const device in strokes) {
             keys[device] = keys[device] || {}
             strokes[device].forEach(led => erase ? delete keys[device][led] : keys[device][led] = brush)
@@ -74,8 +74,8 @@ PageArea {
         change({ keys: keys })
     }
     function choose(found, more) {
-        if (!layer) return
-        const next = more && layer.targets ? copy(layer.targets) : {}
+        if (!active) return
+        const next = more && active.targets ? copy(active.targets) : {}
         for (const device in found) {
             if (more && next[device] === null) continue
             next[device] = Array.from(new Set((next[device] || []).concat(found[device])))
@@ -83,12 +83,12 @@ PageArea {
         change({ targets: next })
     }
     function toggleTarget(device) {
-        const next = layer.targets ? copy(layer.targets) : {}
+        const next = active.targets ? copy(active.targets) : {}
         if (device in next) delete next[device]
         else next[device] = null
         change({ targets: Object.keys(next).length ? next : null })
     }
-    function short(dev) { return dev.name.replace(/^(Logitech|Razer|SteelSeries|Rapoo|ASUS|ROG) /, "") }
+    function short(dev) { return dev.name.replace(/^(Logitech|Razer|SteelSeries|Rapoo|ASUS ROG) /, "") }
     function where(targets) {
         if (!targets) return "Überall"
         const parts = devices.filter(d => d.id in targets).map(d => short(d) + (targets[d.id] ? " (" + targets[d.id].length + ")" : ""))
@@ -99,7 +99,7 @@ PageArea {
     Glass {
         Layout.fillWidth: true
         implicitHeight: scenes.implicitHeight + 32
-        active: page.state.on
+        active: page.setup.on
         ColumnLayout {
             id: scenes
             anchors { fill: parent; margins: 16 }
@@ -108,24 +108,24 @@ PageArea {
                 Layout.fillWidth: true
                 spacing: 16
                 Switch8 {
-                    label: page.state.on ? "Das Lichtstudio steuert deine Geräte" : "Das Lichtstudio ist aus"
-                    hint: page.state.on ? "Ausschalten bringt das Licht zurück, das du je Gerät eingestellt hast."
+                    label: page.setup.on ? "Das Lichtstudio steuert deine Geräte" : "Das Lichtstudio ist aus"
+                    hint: page.setup.on ? "Ausschalten bringt das Licht zurück, das du je Gerät eingestellt hast."
                                         : "Du kannst alles in Ruhe vorbereiten. Erst mit dem Schalter geht das Bild an die Geräte."
-                    on: page.state.on
+                    on: page.setup.on
                     onToggled: value => page.set({ on: value })
                 }
-                Pill { text: "Rückgängig"; icon: "refresh"; enabled: page.state.undo; onClicked: studio.undo() }
+                Pill { text: "Rückgängig"; icon: "refresh"; enabled: page.setup.undo; onClicked: studio.undo() }
             }
             Flow {
                 Layout.fillWidth: true
                 spacing: 8
                 Repeater {
-                    model: page.state.scenes
+                    model: page.setup.scenes
                     Rectangle {
                         id: chip
                         required property var modelData
                         required property int index
-                        readonly property bool on: index === page.state.current
+                        readonly property bool on: index === page.setup.current
                         readonly property var tones: modelData.layers.length ? modelData.layers[modelData.layers.length > 1 && modelData.layers[0].effect === "static" ? 1 : 0].colors : ["#333333"]
                         width: chipRow.implicitWidth + 26
                         height: 40
@@ -184,15 +184,15 @@ PageArea {
                     maximumLength: 24
                     text: page.scene.name
                     onAccepted: {
-                        const all = page.copy(page.state.scenes)
-                        all[page.state.current].name = text.trim() || all[page.state.current].name
+                        const all = page.copy(page.setup.scenes)
+                        all[page.setup.current].name = text.trim() || all[page.setup.current].name
                         page.naming = false
                         page.set({ scenes: all })
                     }
                 }
                 Pill { visible: page.naming; text: "Übernehmen"; primary: true; onClicked: naming.accepted() }
                 Item { Layout.fillWidth: true }
-                Pill { text: "Szene löschen"; icon: "trash"; danger: true; enabled: page.state.scenes.length > 1; onClicked: page.removeScene() }
+                Pill { text: "Szene löschen"; icon: "trash"; danger: true; enabled: page.setup.scenes.length > 1; onClicked: page.removeScene() }
             }
         }
     }
@@ -236,16 +236,16 @@ PageArea {
                 Layout.preferredHeight: Math.max(250, Math.min(430, width * bounds.h / bounds.w))
                 visible: page.devices.length > 0
                 devices: page.devices
-                places: page.state.places
-                skip: page.state.skip
+                places: page.setup.places
+                skip: page.setup.skip
                 tool: page.tool
-                targets: page.layer ? page.layer.targets : null
+                targets: page.active ? page.active.targets : null
                 marking: page.tool === "area"
                 brushColor: page.brush
                 onPainted: (strokes, erase) => { if (page.painting) page.paint(strokes, erase) }
                 onChosen: (targets, more) => page.choose(targets, more)
                 onMoved: (device, x, y) => {
-                    const places = page.copy(page.state.places)
+                    const places = page.copy(page.setup.places)
                     places[device] = [x, y]
                     page.set({ places: places })
                 }
@@ -353,7 +353,7 @@ PageArea {
                 font.pixelSize: 13
             }
             Flow {
-                visible: !!page.layer
+                visible: !!page.active
                 Layout.fillWidth: true
                 spacing: 6
                 Pill { text: "Nach vorn"; enabled: page.layerIndex < page.scene.layers.length - 1; onClicked: page.move(1) }
@@ -362,7 +362,7 @@ PageArea {
                     text: "Duplizieren"
                     onClicked: {
                         const layers = page.copy(page.scene.layers)
-                        layers.splice(page.layerIndex + 1, 0, page.copy(page.layer))
+                        layers.splice(page.layerIndex + 1, 0, page.copy(page.active))
                         page.setLayers(layers, page.layerIndex + 1)
                     }
                 }
@@ -381,7 +381,7 @@ PageArea {
 
         Card {
             id: details
-            visible: !!page.layer
+            visible: !!page.active
             Layout.alignment: Qt.AlignTop
             icon: page.kind ? page.kind.icon : "sliders"
             title: page.kind ? page.kind.label : ""
@@ -395,7 +395,7 @@ PageArea {
                         required property var modelData
                         text: modelData.label
                         icon: modelData.icon
-                        selected: !!page.layer && page.layer.effect === modelData.key
+                        selected: !!page.active && page.active.effect === modelData.key
                         onClicked: {
                             if (selected) return
                             page.swatch = 0
@@ -416,18 +416,18 @@ PageArea {
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignTop
                     spacing: 12
-                    Txt { text: page.painting ? "Pinselfarbe" : page.layer && page.layer.colors.length > 1 ? "Farben" : "Farbe"; font.weight: 600 }
+                    Txt { text: page.painting ? "Pinselfarbe" : page.active && page.active.colors.length > 1 ? "Farben" : "Farbe"; font.weight: 600 }
                     Flow {
                         visible: !page.painting
                         Layout.fillWidth: true
                         spacing: 8
                         Repeater {
-                            model: page.layer ? page.layer.colors.length : 0
+                            model: page.active ? page.active.colors.length : 0
                             Rectangle {
                                 id: tone
                                 required property int index
                                 width: 34; height: 34; radius: 11
-                                color: page.layer && page.layer.colors[index] || "#000000"
+                                color: page.active && page.active.colors[index] || "#000000"
                                 border.width: page.swatch === index ? 3 : 1
                                 border.color: page.swatch === index ? Theme.text : Theme.line
                                 activeFocusOnTab: true
@@ -439,18 +439,18 @@ PageArea {
                         }
                         Pill {
                             icon: "plus"
-                            visible: !!page.layer && page.layer.colors.length < 8 && page.layer.effect !== "static"
+                            visible: !!page.active && page.active.colors.length < 8 && page.active.effect !== "static"
                             onClicked: {
-                                const colors = page.layer.colors.concat([page.layer.colors[page.swatch] || "#ffffff"])
+                                const colors = page.active.colors.concat([page.active.colors[page.swatch] || "#ffffff"])
                                 page.change({ colors: colors })
                                 page.swatch = colors.length - 1
                             }
                         }
                         Pill {
                             icon: "minus"
-                            visible: !!page.layer && page.layer.colors.length > 1
+                            visible: !!page.active && page.active.colors.length > 1
                             onClicked: {
-                                const colors = page.copy(page.layer.colors)
+                                const colors = page.copy(page.active.colors)
                                 colors.splice(page.swatch, 1)
                                 page.swatch = Math.min(page.swatch, colors.length - 1)
                                 page.change({ colors: colors })
@@ -459,10 +459,10 @@ PageArea {
                     }
                     ColorPick {
                         Layout.fillWidth: true
-                        value: page.painting ? page.brush : page.layer && page.layer.colors[page.swatch] || "#ffffff"
+                        value: page.painting ? page.brush : page.active && page.active.colors[page.swatch] || "#ffffff"
                         onPicked: color => {
                             if (page.painting) { page.brush = color; return }
-                            const colors = page.copy(page.layer.colors)
+                            const colors = page.copy(page.active.colors)
                             colors[page.swatch] = color
                             page.change({ colors: colors })
                         }
@@ -498,7 +498,7 @@ PageArea {
                             visible: modelData.key === "opacity" || !!page.kind && page.kind.controls.indexOf(modelData.key) >= 0
                             label: modelData.label
                             from: modelData.from; to: modelData.to; step: modelData.step || 1
-                            value: page.layer ? page.layer[modelData.key] : 0
+                            value: page.active ? page.active[modelData.key] : 0
                             format: v => v + modelData.unit
                             onLiveChanged: if (dragging) page.tryOut({ [modelData.key]: live })
                             onCommit: value => page.change({ [modelData.key]: value })
@@ -510,19 +510,19 @@ PageArea {
                         Txt { text: "Mischen mit den Ebenen darunter"; font.weight: 600 }
                         Segments {
                             options: page.catalog.blends
-                            value: page.layer ? page.layer.blend : ""
+                            value: page.active ? page.active.blend : ""
                             onPicked: value => page.change({ blend: value })
                         }
                     }
                     ColumnLayout {
-                        visible: !!page.layer && page.layer.effect === "battery"
+                        visible: !!page.active && page.active.effect === "battery"
                         Layout.fillWidth: true
                         spacing: 8
                         Txt { text: "Akku von"; font.weight: 600 }
                         Pick {
                             fallback: "Dem Gerät, das leuchtet"
                             options: [{ label: "Dem Gerät, das leuchtet", value: "" }].concat(app.devices.filter(d => !!d.battery).map(d => ({ label: d.name, value: d.id })))
-                            value: page.layer ? page.layer.source : ""
+                            value: page.active ? page.active.source : ""
                             onPicked: value => page.change({ source: value })
                         }
                     }
@@ -535,12 +535,12 @@ PageArea {
                 Flow {
                     Layout.fillWidth: true
                     spacing: 6
-                    Pill { text: "Überall"; selected: !!page.layer && !page.layer.targets; onClicked: page.change({ targets: null }) }
+                    Pill { text: "Überall"; selected: !!page.active && !page.active.targets; onClicked: page.change({ targets: null }) }
                     Repeater {
                         model: page.devices
                         Pill {
                             required property var modelData
-                            readonly property var part: page.layer && page.layer.targets ? page.layer.targets[modelData.id] : undefined
+                            readonly property var part: page.active && page.active.targets ? page.active.targets[modelData.id] : undefined
                             text: page.short(modelData) + (part ? " (" + part.length + " LEDs)" : "")
                             icon: Theme.kindIcon(modelData.kind)
                             selected: part !== undefined
@@ -570,8 +570,8 @@ PageArea {
                     Layout.preferredWidth: 1
                     label: modelData.name
                     hint: modelData.caps.leds.list.length + (modelData.caps.leds.list.length === 1 ? " LED" : " LEDs") + (modelData.online ? "" : ", schläft gerade")
-                    on: page.state.skip.indexOf(modelData.id) < 0
-                    onToggled: value => page.set({ skip: value ? page.state.skip.filter(id => id !== modelData.id) : page.state.skip.concat([modelData.id]) })
+                    on: page.setup.skip.indexOf(modelData.id) < 0
+                    onToggled: value => page.set({ skip: value ? page.setup.skip.filter(id => id !== modelData.id) : page.setup.skip.concat([modelData.id]) })
                 }
             }
         }
@@ -579,7 +579,7 @@ PageArea {
             label: "Bilder pro Sekunde"
             hint: "Weniger spart Akku. Langsame Geräte bekommen von selbst weniger."
             from: 5; to: 30
-            value: page.state.fps
+            value: page.setup.fps
             onCommit: value => page.set({ fps: value })
         }
     }
