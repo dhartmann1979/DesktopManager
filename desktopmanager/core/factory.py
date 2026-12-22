@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from . import asus, beyer, brands, corsair, headsets, hidpp, rapoo, razer, roccat, saiggi, steelseries
+from . import asus, beyer, brands, corsair, headsets, hidpp, rapoo, ratbag, razer, roccat, saiggi, steelseries
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, HidNode
 from .panel import PanelWorker
 from .workers import READ_ONLY, LogitechWorker, RapooWorker, RazerWorker, Worker, kind_of, slug
@@ -23,6 +23,8 @@ def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None
         return _asus_worker(manager, node)
     if node.vid == steelseries.VID:
         return _steelseries_worker(manager, node)
+    if (node.vid, node.pid) in ratbag.MODELS:
+        return _ratbag_worker(manager, node, nodes)
     if model := roccat.model_of(node.vid, node.pid):
         return _roccat_worker(manager, node, nodes, model)
     if node.vid == corsair.VID:
@@ -82,6 +84,17 @@ def _roccat_worker(manager, node: HidNode, nodes: list[HidNode], model) -> Worke
         device_id=f"{vendor}-{slug(model.name)}", vendor=vendor, kind="keyboard" if board else "mouse",
         name=f"{brands.title(vendor)} {model.name}", link="radio" if not board and model.wireless else "cable",
     )
+
+
+def _ratbag_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None:
+    family = [n for n in nodes if (n.vid, n.pid, n.place) == (node.vid, node.pid, node.place)]
+    if node.path != min(n.path for n in family):
+        return None
+    vendor = brands.of(node.vid, node.pid, node.name)
+    name = f"{brands.title(vendor)} {ratbag.MODELS[node.vid, node.pid] or unknown_name(node)}".strip()
+    return PanelWorker(manager, node, lambda port, memory: ratbag.RatbagMouse(port, memory, node.vid, node.pid),
+                       device_id=f"{vendor}-{node.pid:04x}" if vendor != "other" else f"{node.vid:04x}-{node.pid:04x}",
+                       vendor=vendor, kind=next((k for k in map(kind_of, family) if k != "other"), "mouse"), name=name, link="cable")
 
 
 def _asus_worker(manager, node: HidNode) -> Worker | None:
