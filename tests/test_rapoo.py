@@ -12,7 +12,7 @@ def mouse(pid=REV_B, **sim):
     return rapoo.RapooMouse(port, model, sleep=lambda _: None), port
 
 
-def test_modell_auf_daniels_pc():
+def test_modellsuche():
     model = rapoo.find_model(REV_B)
     assert model.name == "VT0 Pro 4K" and model.dialect is rapoo.GEN_B and not model.cable
     assert max(model.rates) == 4000
@@ -33,7 +33,7 @@ def test_lesen(pid):
 
 @pytest.mark.parametrize("pid", [REV_B, REV_A, VT0_MAX])
 @pytest.mark.parametrize("key, value, read", [
-    ("rate", 500, 500), ("lift", 4, 4), ("motion_sync", False, False), ("debounce_down", 8, 8), ("debounce_up", 2, 2),
+    ("rate", 500, 500), ("lift", 4, 4), ("motion_sync", False, False), ("debounce_down", 8, 8), ("debounce_up", 1, 1),
     ("sleep", 30, 30), ("angle_snap", True, True), ("ripple", True, True), ("angle", -12, -12), ("glass", True, True),
     ("battery_light", False, False), ("stage", 3, 3),
 ])

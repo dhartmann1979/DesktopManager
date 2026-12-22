@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14204a"/><stop offset=".55" stop-color="#0c1230"/><stop offset="1" stop-color="#251055"/>
+    </linearGradient>
+    <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff3b0"/><stop offset=".5" stop-color="#ffd60a"/><stop offset="1" stop-color="#ff9f0a"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eaf6ff"/><stop offset="1" stop-color="#7ea6d8"/>
+    </linearGradient>
+    <linearGradient id="pill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0a84ff"/><stop offset="1" stop-color="#5e5ce6"/>
+    </linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#5ac8fa" stop-opacity=".6"/><stop offset="1" stop-color="#5ac8fa" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#night)" stroke="#ffffff" stroke-opacity=".16" stroke-width="3"/>
+  <g fill="#fff"><circle cx="48" cy="62" r="3"/><circle cx="82" cy="36" r="2"/><circle cx="36" cy="120" r="2"/><circle cx="222" cy="126" r="2.4"/><circle cx="208" cy="92" r="1.8"/><circle cx="60" cy="158" r="2"/></g>
+  <path d="M203 78a30 30 0 1 1-31-43 24 24 0 0 0 31 43z" fill="url(#moon)"/>
+  <circle cx="120" cy="112" r="92" fill="url(#glow)"/>
+  <path d="M120 40c30 0 46 20 46 52v34c0 34-18 56-46 56s-46-22-46-56V92c0-32 16-52 46-52z" fill="url(#body)"/>
+  <path d="M120 40v52M76 100c24-10 64-10 88 0" fill="none" stroke="#17244f" stroke-width="5"/>
+  <rect x="112" y="58" width="16" height="30" rx="8" fill="#0a84ff" stroke="#17244f" stroke-width="4"/>
+  <rect x="52" y="188" width="152" height="40" rx="20" fill="url(#pill)"/>
+  <text x="128" y="217" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-weight="700" font-size="27" letter-spacing="4" fill="#fff">RAPOO</text>
+</svg>

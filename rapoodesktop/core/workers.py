@@ -11,13 +11,13 @@ import time
 
 from . import hidpp, rapoo
 from .hid import VID_RAPOO, HidError, HidNode, NoAccess
-from .keys import G_ZONE
 from .lighting import DEFAULTS as LIGHT_DEFAULTS
 from .lighting import Lighting
 
 log = logging.getLogger(__name__)
 
 BATTERY_INTERVAL = 60
+KEYBOARD_INTERVAL = 600  # seltener, damit die Tastatur schlafen kann; Änderungen meldet sie selbst
 ERRORS = (rapoo.RapooError, hidpp.HidppError, hidpp.Unreachable, ValueError, KeyError)
 
 # Dieselbe Tastatur hat je Verbindung eine andere Produkt-ID.
@@ -286,19 +286,19 @@ class LogitechWorker(Worker):
         for event in events:
             unit = self.units.get(event.device) or self.units.get(event.device ^ 0xFF)
             if unit:
-                self._guard(unit, lambda: self._event(unit, event))
+                self._guard(unit, self._event, unit, event)
         now = time.monotonic()
         for unit in self.units.values():
             if now >= unit.next_check:
-                unit.next_check = now + (BATTERY_INTERVAL if unit.ready else 10)
-                self._guard(unit, lambda: self._check(unit))
+                unit.next_check = now + (KEYBOARD_INTERVAL if unit.ready else 10)
+                self._guard(unit, self._check, unit)
             if unit.dim_at and now >= unit.dim_at:
                 unit.dim_at, unit.dimmed = None, True
                 self._guard(unit, unit.lighting.dim)
 
-    def _guard(self, unit: Keyboard, step) -> None:
+    def _guard(self, unit: Keyboard, step, *args) -> None:
         try:
-            step()
+            step(*args)
         except hidpp.Unreachable:
             unit.ready = False
             unit.next_check = time.monotonic() + 10
@@ -325,7 +325,7 @@ class LogitechWorker(Worker):
         features, state = device.features, self.devices[unit.id]
         battery = device.battery()
         caps: dict = {"tkl": unit.tkl, "effects": unit.lighting.available}
-        settings: dict = {}
+        settings = self._app_settings(unit)
         if hidpp.REPORT_RATE in features:
             caps["rates"] = [1000 // ms for ms in device.report_rates()]
             settings["rate"] = 1000 // max(1, device.report_rate())
@@ -377,11 +377,15 @@ class LogitechWorker(Worker):
         self._publish_config(unit)
 
     def _publish_config(self, unit: Keyboard) -> None:
-        settings = self.devices[unit.id]["settings"]
-        settings["lighting"] = self._light(unit)
-        settings["g_keys"] = self._g_keys(unit)
-        settings["disabled_keys"] = self._config(unit).get("disabled_keys", [])
+        self.devices[unit.id]["settings"].update(self._app_settings(unit))
         self.publish(unit.id)
+
+    def _app_settings(self, unit: Keyboard) -> dict:
+        """Was RapooDesktop steuert und deshalb nicht aus der Tastatur gelesen wird."""
+        return {
+            "lighting": self._light(unit), "g_keys": self._g_keys(unit),
+            "disabled_keys": self._config(unit).get("disabled_keys", []),
+        }
 
     def _give_back(self, unit: Keyboard) -> None:
         """Gibt die Tastatur an ihr eigenes Profil zurück, sobald die App nichts mehr steuert."""

@@ -1,0 +1,64 @@
+import QtQuick
+import QtQuick.Layouts
+
+// Tastenkürzel aufnehmen oder zusammenklicken. ``mods`` ist die HID-Maske.
+ColumnLayout {
+    id: root
+    property int mods: 0
+    property int usage: 0
+    signal changed(int mods, int usage)
+    spacing: 10
+
+    readonly property string label: {
+        const names = [[1, "Strg"], [2, "Umschalt"], [4, "Alt"], [8, "Super"], [64, "AltGr"]].filter(m => root.mods & m[0]).map(m => m[1])
+        if (usage) names.push(Theme.statics.keys[usage] || "Taste " + usage)
+        return names.join(" + ")
+    }
+
+    Rectangle {
+        id: box
+        Layout.fillWidth: true
+        implicitHeight: 44
+        radius: 12
+        color: activeFocus ? Theme.tint(Theme.accent, 0.14) : Theme.field
+        border.color: activeFocus ? Theme.accent : Theme.line
+        activeFocusOnTab: true
+        Txt {
+            anchors.centerIn: parent
+            text: box.activeFocus ? "Kürzel jetzt drücken" : root.label || "Hier klicken und Kürzel drücken"
+            font.weight: 600
+            color: box.activeFocus ? Theme.accent : root.label ? Theme.text : Theme.dim
+        }
+        MouseArea { anchors.fill: parent; onClicked: box.forceActiveFocus() }
+        Keys.onPressed: event => {
+            event.accepted = true
+            const usage = backend.usageOf(event.nativeScanCode)
+            if (!usage) return
+            const m = event.modifiers
+            const mods = (m & Qt.ControlModifier ? 1 : 0) | (m & Qt.ShiftModifier ? 2 : 0) | (m & Qt.AltModifier ? 4 : 0)
+                       | (m & Qt.MetaModifier ? 8 : 0) | (m & Qt.GroupSwitchModifier ? 64 : 0)
+            box.focus = false
+            root.changed(mods, usage)
+        }
+    }
+    Flow {
+        Layout.fillWidth: true
+        spacing: 6
+        Repeater {
+            model: [[1, "Strg"], [2, "Umschalt"], [4, "Alt"], [8, "Super"], [64, "AltGr"]]
+            Pill {
+                required property var modelData
+                height: 28
+                text: modelData[1]
+                selected: root.mods & modelData[0]
+                onClicked: root.changed(root.mods ^ modelData[0], root.usage)
+            }
+        }
+    }
+    Pick {
+        options: Object.keys(Theme.statics.keys).map(u => ({ label: Theme.statics.keys[u], value: Number(u) }))
+        value: root.usage
+        fallback: "Taste aus der Liste wählen"
+        onPicked: value => root.changed(root.mods, value)
+    }
+}

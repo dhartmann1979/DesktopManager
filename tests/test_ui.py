@@ -1,0 +1,135 @@
+"""Lädt jede Seite mit der Demo und prüft, dass QML keine Fehler meldet."""
+
+import json
+import os
+import time
+
+import pytest
+
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_QUICK_BACKEND"] = "software"
+qt = pytest.importorskip("rapoodesktop.qt")
+
+from rapoodesktop import app as app_module
+from rapoodesktop import tray as tray_module
+from rapoodesktop.backend import Backend
+
+QtCore, QtGui, QtQml, QtWidgets = qt.QtCore, qt.QtGui, qt.QtQml, qt.QtWidgets
+MOUSE, KEYBOARD = "rapoo-vt0-pro-4k-b", "logitech-g915"
+PAGES = [("Overview", ""), ("Settings", ""), ("About", ""), ("MousePower", MOUSE), ("MouseButtons", MOUSE),
+         ("MouseSensor", MOUSE), ("MousePresets", MOUSE), ("KeyLight", KEYBOARD), ("KeyMacros", KEYBOARD),
+         ("KeyGame", KEYBOARD), ("KeyLink", KEYBOARD),
+         # direkter Wechsel zwischen den Geräten
+         ("MouseButtons", MOUSE), ("KeyLight", KEYBOARD), ("MousePower", MOUSE)]
+
+
+@pytest.fixture(scope="module")
+def ui():
+    application = QtWidgets.QApplication.instance() or QtWidgets.QApplication(["test"])
+    messages = []
+    QtCore.qInstallMessageHandler(lambda kind, context, text: messages.append(text))
+    backend = Backend(app_module._manager(True), demo=True)
+    engine = QtQml.QQmlApplicationEngine()
+    engine.rootContext().setContextProperty("backend", backend)
+    engine.load(QtCore.QUrl.fromLocalFile(str(app_module.PACKAGE / "qml/Main.qml")))
+    assert engine.rootObjects(), messages
+    window = engine.rootObjects()[0]
+    window.show()
+    backend.manager.start()
+
+    def spin(check, seconds=8):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            application.processEvents()
+            if check():
+                return
+            time.sleep(0.01)
+        raise AssertionError("Zeit abgelaufen")
+
+    def open_page(page, device_id):
+        QtCore.QMetaObject.invokeMethod(window, "open", QtCore.Q_ARG("QVariant", page), QtCore.Q_ARG("QVariant", device_id))
+        end = time.monotonic() + 0.15
+        spin(lambda: time.monotonic() > end)
+
+    spin(lambda: len(backend.devices) == 2 and all(d["configurable"] for d in backend.devices))
+    yield backend, open_page, spin, messages
+    backend.manager.changed = lambda devices: None
+    backend.manager.message = lambda *_: None
+    backend.manager.stop()
+    QtCore.qInstallMessageHandler(None)
+
+
+def device(backend, device_id):
+    return next(d for d in backend.devices if d["id"] == device_id)
+
+
+@pytest.mark.parametrize("theme", ["n8", "daylight"])
+def test_alle_seiten_ohne_fehler(ui, theme):
+    backend, open_page, _, messages = ui
+    backend.setApp("theme", json.dumps(theme))
+    messages.clear()
+    for page, device_id in PAGES:
+        open_page(page, device_id)
+    problems = [m for m in messages if "qml" in m.lower() and "propagateSizeHints" not in m]
+    assert problems == []
+
+
+def test_werte_erscheinen_sofort_und_bleiben(ui):
+    backend, _, spin, _ = ui
+    backend.set(MOUSE, "sleep", "33")
+    assert device(backend, MOUSE)["settings"]["sleep"] == 33
+    spin(lambda: not backend._pending)
+    assert device(backend, MOUSE)["settings"]["sleep"] == 33
+
+
+def test_abgelehnter_wert_springt_zurueck(ui):
+    backend, _, spin, _ = ui
+    toasts = []
+    backend.toast.connect(lambda text, failed: toasts.append((text, failed)))
+    before = device(backend, MOUSE)["settings"]["angle"]
+    backend.set(MOUSE, "angle", "99")
+    spin(lambda: toasts)
+    assert toasts[0][1] and device(backend, MOUSE)["settings"]["angle"] == before
+
+
+def test_vorlagen(ui):
+    backend, _, spin, _ = ui
+    spin(lambda: not backend._pending)
+    backend.savePreset(MOUSE, " Test ")
+    backend.set(MOUSE, "lift", "7")
+    spin(lambda: not backend._pending)
+    backend.applyPreset(MOUSE, "Test")
+    spin(lambda: device(backend, MOUSE)["settings"]["lift"] == 1)
+    backend.deletePreset(MOUSE, "Test")
+    assert "Test" not in json.loads(backend.presetsJson)[MOUSE]
+
+
+def test_tray(ui):
+    backend, _, _, _ = ui
+    tray = tray_module.Tray(backend, QtGui.QIcon())
+    assert set(tray.icons) == {MOUSE, KEYBOARD}
+    assert "73 %" in tray.icons[MOUSE].toolTip()
+    backend.setApp("tray", '{"per_device": false}')
+    assert set(tray.icons) == {"app"}
+    backend.setApp("tray", '{"per_device": true}')
+    texts = [a.text() for a in tray.menus[MOUSE].actions()]
+    assert any("73 %" in t for t in texts) and "Beenden" in texts
+
+
+def test_warnung_nur_einmal(ui):
+    backend, _, _, _ = ui
+    tray = tray_module.Tray(backend, QtGui.QIcon())
+    shown = []
+    for item in tray.icons.values():
+        item.showMessage = lambda *args: shown.append(args[0])
+    low = {**device(backend, MOUSE), "battery": {"percent": 12, "charging": False}}
+    for _ in range(3):
+        tray._warn(low)
+    tray._warn({**low, "battery": {"percent": 40, "charging": True}})
+    tray._warn(low)
+    assert len(shown) == 2
+
+
+def test_tastenkuerzel_codes(ui):
+    backend = ui[0]
+    assert backend.usageOf(30 + 8) == 0x04 and backend.usageOf(9999) == 0

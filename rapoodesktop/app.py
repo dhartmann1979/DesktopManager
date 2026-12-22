@@ -72,14 +72,13 @@ def main() -> int:
         return _status(_manager(options.demo), options.json)
 
     try:
-        from .qt import QtCore, QtGui, QtNetwork, QtQml, QtQuickControls2, QtWidgets
+        from .qt import QtCore, QtGui, QtNetwork, QtQml, QtWidgets
     except ImportError:
         print("Es fehlt PyQt6 oder PySide6 mit Qt Quick. Die Paketnamen stehen in der README.", file=sys.stderr)
         return 1
     from .backend import Backend
     from .tray import Tray
 
-    QtQuickControls2.QQuickStyle.setStyle("Basic")
     QtGui.QGuiApplication.setDesktopFileName(APP_ID)
     app = QtWidgets.QApplication(sys.argv[:1])
     app.setApplicationName(APP_NAME)

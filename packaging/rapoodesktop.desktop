@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=RapooDesktop
+GenericName=Maus- und Tastatureinstellungen
+Comment=Rapoo-Mäuse und Logitech G915 einstellen, Akkustände im Tray
+Exec=rapoodesktop
+Icon=rapoodesktop
+Terminal=false
+Categories=Settings;HardwareSettings;Qt;
+Keywords=Rapoo;Logitech;G915;Maus;Tastatur;DPI;RGB;Akku;
+StartupWMClass=rapoodesktop

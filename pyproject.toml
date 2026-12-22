@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rapoodesktop"
+description = "Tray-App für Linux: Rapoo-Gaming-Mäuse und Logitech G915 einstellen, Akkustände anzeigen"
+readme = "README.md"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = ["PyQt6>=6.6"]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+rapoodesktop = "rapoodesktop.app:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "rapoodesktop.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["rapoodesktop*"]
+
+[tool.setuptools.package-data]
+rapoodesktop = ["data/*", "assets/*", "assets/fonts/*", "qml/*", "qml/components/*", "qml/pages/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120

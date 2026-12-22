@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
+from itertools import pairwise
 
 SHORT, LONG = 0x10, 0x11
 DIRECT = 0xFF
@@ -133,7 +134,7 @@ class Battery:
 def percent_from_voltage(millivolt: int) -> int:
     if millivolt >= VOLTAGE_CURVE[0][0]:
         return 100
-    for (high_mv, high), (low_mv, low) in zip(VOLTAGE_CURVE, VOLTAGE_CURVE[1:]):
+    for (high_mv, high), (low_mv, low) in pairwise(VOLTAGE_CURVE):
         if millivolt >= low_mv:
             return round(low + (high - low) * (millivolt - low_mv) / (high_mv - low_mv))
     return 0

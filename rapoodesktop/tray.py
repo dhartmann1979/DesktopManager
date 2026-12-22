@@ -73,7 +73,7 @@ def draw(size: int, style: str, kind: str, percent: int | None, charging: bool, 
     if not online:
         painter.setOpacity(0.55)
     if style == "number":
-        glyph = _glyph(kind, QtCore.QRectF(6.5, 0.8, 9, 8.6) if kind == "mouse" else QtCore.QRectF(4, 0, 14, 9.4))
+        glyph = _glyph(kind, QtCore.QRectF(6.5, 0.8, 9, 8.6) if kind == "mouse" else QtCore.QRectF(1.5 if charging else 4, 0, 14, 9.4))
         painter.setPen(QtGui.QPen(white, 1.3))
         painter.drawPath(glyph)
         _details(painter, kind, glyph.boundingRect(), white, 1.2)

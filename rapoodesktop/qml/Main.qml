@@ -1,0 +1,295 @@
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import "components"
+
+ApplicationWindow {
+    id: app
+    width: 1280
+    height: 840
+    minimumWidth: 980
+    minimumHeight: 640
+    title: "RapooDesktop"
+    color: Theme.bg
+
+    readonly property var devices: JSON.parse(backend.devicesJson)
+    property string page: "Overview"
+    property string deviceId
+    property var current: null   // gewähltes Gerät, bleibt beim Verschwinden als letzter Stand stehen
+    property string wantedDevice // vom Tray gesetzt
+
+    readonly property var mousePages: [
+        { page: "MousePower", icon: "gauge", label: "Leistung" },
+        { page: "MouseButtons", icon: "mouse", label: "Tasten" },
+        { page: "MouseSensor", icon: "target", label: "Sensor & Energie" },
+        { page: "MousePresets", icon: "bookmark", label: "Vorlagen" }
+    ]
+    readonly property var keyboardPages: [
+        { page: "KeyLight", icon: "light", label: "Beleuchtung" },
+        { page: "KeyMacros", icon: "grid", label: "G-Tasten" },
+        { page: "KeyGame", icon: "lock", label: "Spielmodus" },
+        { page: "KeyLink", icon: "radio", label: "Verbindung" }
+    ]
+    readonly property var links: ({
+        cable: { icon: "cable", label: "USB-Kabel" },
+        radio: { icon: "radio", label: "Funk-Empfänger" },
+        bluetooth: { icon: "bluetooth", label: "Bluetooth" }
+    })
+
+    function pagesOf(device) {
+        if (!device.configurable) return []
+        return device.kind === "mouse" ? mousePages : keyboardPages.filter(p =>
+            p.page === "KeyLight" ? (device.caps.effects || []).length > 0
+            : p.page === "KeyMacros" ? device.caps.g_keys > 0
+            : p.page === "KeyGame" ? device.caps.disable_keys : true)
+    }
+    function open(pageName, id) {
+        if (id) {
+            current = devices.find(d => d.id === id)
+            deviceId = id
+        } else {
+            deviceId = ""
+        }
+        page = pageName
+    }
+    function send(key, value) {
+        backend.set(deviceId, key, JSON.stringify(value))
+    }
+    function status(device) {
+        if (!device.access) return "Zugriff fehlt"
+        if (device.error) return "Nur Anzeige"
+        if (!device.online) return "Schläft oder ist aus"
+        return device.battery && device.battery.charging ? "Lädt" : "Verbunden"
+    }
+    function remaining(device) {
+        const hours = device.hours_left
+        if (!hours) return ""
+        return hours >= 48 ? "noch ca. " + Math.round(hours / 24) + " Tage" : "noch ca. " + Math.max(1, Math.round(hours)) + " Std."
+    }
+
+    onDevicesChanged: {
+        if (!deviceId) return
+        const found = devices.find(d => d.id === deviceId)
+        if (found && found.configurable) current = found
+        else open("Overview", "")
+    }
+    onWantedDeviceChanged: {
+        const device = devices.find(d => d.id === wantedDevice)
+        if (device) {
+            const first = pagesOf(device)[0]
+            first ? open(first.page, device.id) : open("Overview", "")
+        }
+        wantedDevice = ""
+    }
+
+    background: Canvas {
+        id: sky
+        property var preset: Theme.preset
+        onPresetChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onPaint: {
+            const c = getContext("2d")
+            c.reset()
+            c.fillStyle = Theme.bg
+            c.fillRect(0, 0, width, height)
+            const blob = (x, y, r, color, alpha) => {
+                const g = c.createRadialGradient(x, y, 0, x, y, r)
+                const base = Qt.color(color)
+                g.addColorStop(0, Theme.tint(base, alpha))
+                g.addColorStop(0.5, Theme.tint(base, alpha * 0.36))
+                g.addColorStop(1, Theme.tint(base, 0))
+                c.fillStyle = g
+                c.fillRect(0, 0, width, height)
+            }
+            const strength = Theme.light ? 0.62 : 0.36
+            blob(width * 0.12, height * 0.2, width * 0.42, preset.glow1, strength)
+            blob(width * 0.95, height * 0.12, width * 0.40, preset.glow2, strength * 0.85)
+            blob(width * 0.72, height * 1.04, width * 0.42, preset.glow3, strength * 0.5)
+        }
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        // Kopfzeile
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 68
+            color: Theme.header
+            RowLayout {
+                anchors { fill: parent; leftMargin: 20; rightMargin: 20 }
+                spacing: 14
+                Image {
+                    source: "../assets/rapoodesktop.svg"
+                    sourceSize: Qt.size(88, 88)
+                    Layout.preferredWidth: 44
+                    Layout.preferredHeight: 44
+                }
+                Column {
+                    Layout.fillWidth: true
+                    Row {
+                        Txt { text: "Rapoo"; font.pixelSize: 21; font.weight: 700 }
+                        Txt { text: "Desktop"; font.pixelSize: 21; font.weight: 700; color: Theme.accent }
+                    }
+                    Txt { text: "Maus, Tastatur und Akku im Griff"; font.pixelSize: 12; color: Theme.dim }
+                }
+                Pill { text: "Übersicht"; icon: "home"; selected: app.page === "Overview"; onClicked: app.open("Overview", "") }
+                Pill { text: "Einstellungen"; icon: "gear"; selected: app.page === "Settings"; onClicked: app.open("Settings", "") }
+                Pill { text: "Info"; icon: "info"; selected: app.page === "About"; onClicked: app.open("About", "") }
+            }
+        }
+        // Statusleiste
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 30
+            color: Theme.strip
+            Rectangle { width: parent.width; height: 1; color: Theme.line }
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.line }
+            Row {
+                anchors { left: parent.left; leftMargin: 20; verticalCenter: parent.verticalCenter }
+                spacing: 24
+                Repeater {
+                    model: app.devices.length
+                    Row {
+                        id: chip
+                        required property int index
+                        readonly property var dev: app.devices[index]
+                        spacing: 7
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 8; height: 8; radius: 4
+                            color: !chip.dev.access ? Theme.red : chip.dev.online ? Theme.green : Theme.faint
+                        }
+                        Txt { text: chip.dev.name; font.pixelSize: 12; color: Theme.dim }
+                        Txt {
+                            text: chip.dev.battery ? chip.dev.battery.percent + " %" : app.status(chip.dev)
+                            font.family: Theme.mono; font.pixelSize: 12; font.weight: 600
+                            color: chip.dev.battery ? Theme.battery(chip.dev.battery.percent, chip.dev.battery.charging) : Theme.dim
+                        }
+                    }
+                }
+                Txt { visible: app.devices.length === 0; text: "Suche Geräte …"; font.pixelSize: 12; color: Theme.dim }
+            }
+            Txt {
+                anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
+                text: (Theme.statics.demo ? "Demo · " : "") + "Version " + Theme.statics.version
+                font.pixelSize: 12
+                color: Theme.faint
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
+
+            // Navigation
+            Flickable {
+                Layout.preferredWidth: 252
+                Layout.fillHeight: true
+                contentHeight: nav.implicitHeight + 32
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: nav
+                    x: 16
+                    y: 18
+                    width: parent.width - 20
+                    spacing: 16
+                    Repeater {
+                        model: app.devices.length
+                        Glass {
+                            id: group
+                            required property int index
+                            readonly property var dev: app.devices[index]
+                            width: nav.width
+                            height: groupColumn.implicitHeight + 16
+                            Column {
+                                id: groupColumn
+                                x: 8
+                                y: 8
+                                width: parent.width - 16
+                                spacing: 2
+                                Item {
+                                    width: parent.width
+                                    height: 44
+                                    Icon { id: kindIcon; x: 8; anchors.verticalCenter: parent.verticalCenter; name: group.dev.kind === "mouse" ? "mouse" : "keyboard"; color: Theme.accent }
+                                    Column {
+                                        anchors { left: kindIcon.right; leftMargin: 10; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                                        Txt { width: parent.width; text: group.dev.name; font.weight: 600; font.pixelSize: 13; elide: Text.ElideRight }
+                                        Txt { text: app.status(group.dev); font.pixelSize: 11; color: Theme.dim }
+                                    }
+                                }
+                                Repeater {
+                                    model: app.pagesOf(group.dev).length
+                                    Rectangle {
+                                        id: item
+                                        required property int index
+                                        readonly property var info: app.pagesOf(group.dev)[index] || ({ page: "", icon: "info", label: "" })
+                                        readonly property bool on: app.page === info.page && app.deviceId === group.dev.id
+                                        width: groupColumn.width
+                                        height: 38
+                                        radius: 12
+                                        color: on ? Theme.tint(Theme.accent, 0.2) : area.containsMouse ? Theme.panelStrong : "transparent"
+                                        border.width: on || activeFocus ? 1 : 0
+                                        border.color: Theme.tint(Theme.accent, 0.55)
+                                        activeFocusOnTab: true
+                                        Accessible.role: Accessible.PageTab
+                                        Accessible.name: info.label
+                                        Keys.onSpacePressed: app.open(info.page, group.dev.id)
+                                        Icon { id: itemIcon; x: 12; anchors.verticalCenter: parent.verticalCenter; size: 17; name: item.info.icon; color: item.on ? Theme.accent : Theme.dim }
+                                        Txt { anchors { left: itemIcon.right; leftMargin: 11; verticalCenter: parent.verticalCenter } text: item.info.label; font.weight: item.on ? 600 : 400; color: item.on ? Theme.text : Theme.dim }
+                                        MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.open(item.info.page, group.dev.id) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Loader {
+                id: loader
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                source: "pages/" + app.page + ".qml"
+                onLoaded: appear.restart()
+                NumberAnimation { id: appear; target: loader; property: "opacity"; from: 0; to: 1; duration: 180 }
+            }
+        }
+    }
+
+    // Kurzmeldung unten
+    Rectangle {
+        id: note
+        property bool failed: false
+        anchors { bottom: parent.bottom; bottomMargin: 26; horizontalCenter: parent.horizontalCenter }
+        width: Math.min(noteRow.implicitWidth + 40, app.width - 80)
+        height: noteText.implicitHeight + 24
+        radius: 16
+        color: Theme.popup
+        border.color: failed ? Theme.red : Theme.green
+        opacity: noteTimer.running ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 200 } }
+        Row {
+            id: noteRow
+            anchors.centerIn: parent
+            spacing: 10
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: note.failed ? "info" : "check"; size: 18; color: note.failed ? Theme.red : Theme.green }
+            Txt { id: noteText; width: Math.min(implicitWidth, app.width - 160); wrapMode: Text.Wrap }
+        }
+        Timer { id: noteTimer; interval: note.failed ? 7000 : 2600 }
+        TapHandler { onTapped: noteTimer.stop() }
+        Connections {
+            target: backend
+            function onToast(text, failed) {
+                noteText.text = text
+                note.failed = failed
+                noteTimer.restart()
+            }
+        }
+    }
+}
