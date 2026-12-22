@@ -139,3 +139,53 @@ def test_volles_headset():
     battery = hidpp.parse_adc(b"\x0f\xa0\x07")
     assert battery.full and not battery.charging and battery.percent == 100
     assert hidpp.parse_adc(b"\x0f\x00\x03").charging
+
+
+# ---- Eine Funktion versagt ----
+
+FAILING = [(hidpp.BATTERY_VOLTAGE, 0), (hidpp.HOSTS, 0), (hidpp.BRIGHTNESS, 0), (hidpp.BRIGHTNESS, 1),
+           (hidpp.REPORT_RATE, 0), (hidpp.REPORT_RATE, 1), (hidpp.RGB_EFFECTS, 0), (hidpp.ONBOARD, 4), (hidpp.ONBOARD, 5),
+           (hidpp.FIRMWARE, 0), (hidpp.DISABLE_KEYS, 3), (hidpp.M_KEYS, 1)]
+
+
+@pytest.mark.parametrize("broken", FAILING)
+def test_eine_kaputte_funktion_haelt_die_tastatur_nicht_auf(start, broken):
+    port = demo.G915Sim()
+    call = port._call
+    port._call = lambda feature, function, args: 5 if (feature, function) == broken else call(feature, function, args)
+
+    def prepare(config):
+        config.device(KEYBOARD).update(disabled_keys=[57], g_keys={"enabled": True, "layer": 1, "map": {}},
+                                       lighting={"source": "app", "effect": "static", "color": "#00ff00"})
+
+    rig = start(*demo.g915_nodes(port), prepare=prepare)
+    caps = rig.ready(KEYBOARD)["caps"]
+    assert caps["g_keys"] == 5 and wait(lambda: port.diverted)
+    if broken[0] != hidpp.RGB_EFFECTS:
+        wait(lambda: port.zones.get(0, b"")[:4] == b"\x01\x00\xff\x00")
+
+
+def test_ein_kaputter_regler_haelt_die_maus_nicht_auf(start):
+    """Der Regler antwortet beim Bauen, danach nicht mehr."""
+    port = demo.mx_master()
+    read, count = port.table[hidpp.THUMB_WHEEL, 1], []
+
+    def once(args):
+        count.append(1)
+        return read(args) if len(count) == 1 else 5
+
+    port.table[hidpp.THUMB_WHEEL, 1] = once
+    rig = start(bolt(port))
+    state = rig.ready(MOUSE)
+    assert "thumb_invert" not in [c["key"] for c in state["caps"]["controls"]] and state["settings"]["dpi"] == 1000
+
+
+def test_kaputter_nachbar_macht_aus_erfolg_keinen_fehler(start):
+    port = demo.mx_master()
+    rig = start(bolt(port))
+    rig.ready(MOUSE)
+    port.table[hidpp.THUMB_WHEEL, 1] = 5
+    assert rig.send(MOUSE, "smartshift", 20) == ""
+    port.table[hidpp.DPI, 3](bytes([0, 0x07, 0xD0]))
+    port.inbox.append(bytes([0x11, 2, port.order.index(hidpp.DPI) + 1, 0]).ljust(20, b"\0"))
+    wait(lambda: rig.state(MOUSE)["settings"]["dpi"] == 2000)
