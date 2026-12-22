@@ -131,7 +131,13 @@ ColumnLayout {
             font.family: Theme.mono
             font.pixelSize: 12
             maximumLength: 7
-            onEditingFinished: if (/^#[0-9a-f]{6}$/i.test(text) && !Qt.colorEqual(text, root.value)) root.picked(text.toLowerCase())
+            function finish() {
+                const color = (text[0] === "#" ? "" : "#") + text.toLowerCase()
+                if (/^#[0-9a-f]{6}$/.test(color) && !Qt.colorEqual(color, root.live)) root.picked(color)
+                text = Qt.binding(() => root.live)
+            }
+            onEditingFinished: finish()
+            onActiveFocusChanged: if (!activeFocus) finish()
         }
     }
 }

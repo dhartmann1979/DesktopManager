@@ -161,8 +161,9 @@ class Ui:
 def ui():
     ui = Ui()
     yield ui
+    problems = [m for m in ui.messages if ".qml" in m]
     ui.close()
-    assert [m for m in ui.messages if ".qml" in m] == []
+    assert problems == []
 
 
 def test_dpi_regler_bei_logitech_und_razer(ui):
@@ -187,3 +188,112 @@ def test_abgezogen_waehrend_ein_wert_unterwegs_ist(ui):
     ui.manager.rescan()
     ui.spin(lambda: any(d["id"] == RAZER and d["configurable"] for d in ui.backend.devices))
     assert ui.settings(RAZER)["idle"] == before
+
+
+def press(ui, scan, key, modifiers=NONE):
+    """Tastendruck mit Scancode, wie ihn X11 und Wayland liefern (Linux-Code + 8)"""
+    for kind in (QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.KeyRelease):
+        event = QtGui.QKeyEvent(kind, key.value if hasattr(key, "value") else key, modifiers, scan + 8, 0, 0)
+        QtCore.QCoreApplication.sendEvent(ui.window, event)
+    ui.wait(0.05)
+
+
+def command_field(ui):
+    ui.open("KeyMacros", KEYBOARD)
+    ui.find("KeyMacros").setProperty("chosen", 3)
+    ui.wait(0.05)
+    field = ui.find("Field", text="gnome-calculator")
+    ui.click(field)
+    QtCore.QMetaObject.invokeMethod(field, "selectAll")
+    ui.type("firefox")
+    return field
+
+
+def command(ui, number="3"):
+    return ui.settings(KEYBOARD)["g_keys"]["map"]["0"].get(number)
+
+
+def test_befehl_bleibt_stehen_wenn_das_geraet_etwas_meldet(ui):
+    field = command_field(ui)
+    ui.nudge()
+    assert field.property("text") == "firefox"
+
+
+def test_befehl_gilt_auch_ohne_enter(ui):
+    command_field(ui)
+    ui.click(ui.find("Txt", text="G2"))  # Klick daneben: gehört noch zu G3
+    assert ui.find("KeyMacros").property("chosen") == 2
+    assert command(ui) == {"type": "command", "command": "firefox"} and command(ui, "2")["type"] == "keys"
+
+
+def test_befehl_gilt_auch_beim_seitenwechsel(ui):
+    command_field(ui)
+    ui.open("Controls", RAZER)  # so öffnet auch das Tray ein anderes Gerät
+    ui.idle()
+    assert command(ui)["command"] == "firefox" and {device_id for device_id, *_ in ui.sent} == {KEYBOARD}
+
+
+def test_getippte_dpi(ui):
+    ui.open("MousePower", MOUSE)
+    field = ui.find("Field")
+    ui.click(field)
+    QtCore.QMetaObject.invokeMethod(field, "selectAll")
+    ui.type("3000")
+    ui.click(ui.find("Txt", text="800"))  # die Kachel der ersten Stufe
+    ui.idle()
+    settings = ui.settings(MOUSE)
+    assert settings["stages"][:2] == [800, 3000] and settings["stage"] == 0
+    ui.click(field)
+    QtCore.QMetaObject.invokeMethod(field, "selectAll")
+    ui.key(Key.Key_Backspace)
+    ui.click(ui.find("Txt", text="Leistung"))
+    assert field.property("text") == "800"  # leer ist keine DPI
+
+
+def test_unfertiger_farbwert_bleibt_nicht_stehen(ui):
+    ui.open("KeyLight", HEADSET)
+    field = ui.find("Field", text="#bf5af2")
+    for typed, shown in (("#12", "#bf5af2"), ("00ff00", "#00ff00")):
+        ui.click(field)
+        QtCore.QMetaObject.invokeMethod(field, "selectAll")
+        ui.type(typed)
+        ui.key(Key.Key_Return)
+        assert field.property("text") == shown
+    ui.idle()
+    assert ui.settings(HEADSET)["lighting"]["color"] == "#00ff00"
+
+
+def test_tastenkuerzel_aufnehmen(ui):
+    ui.open("KeyMacros", KEYBOARD)
+    ui.find("KeyMacros").setProperty("chosen", 2)
+    ui.wait(0.05)
+    ui.sent.clear()
+    label = [i for i in ui.items() if i.property("text") == "Strg + Alt + T"][-1]  # davor steht die Liste der Tasten
+    box = label.parentItem()
+
+    def capturing():
+        return label.property("text") == "Kürzel jetzt drücken"
+
+    # Mit Tab vorbeigehen ändert nichts
+    box.forceActiveFocus()
+    press(ui, 15, Key.Key_Tab)
+    assert ui.sent == [] and not box.property("activeFocus")
+    # Ein Klick woanders hin bricht die Aufnahme ab
+    ui.click(box)
+    assert capturing()
+    ui.click(ui.find("Txt", text="G-Tasten über DesktopManager"))
+    press(ui, 30, Key.Key_A)
+    assert ui.sent == [] and not capturing()
+    # Aufgenommen werden auch Tab, Escape und AltGr; ein Umschalter allein zählt noch nicht
+    shift, altgr = Qt.KeyboardModifier.ShiftModifier, Qt.KeyboardModifier.GroupSwitchModifier
+    for scan, key, modifiers, mods, usage in ((15, Key.Key_Tab, NONE, 0, 0x2B), (1, Key.Key_Escape, shift, 2, 0x29), (16, Key.Key_At, altgr, 64, 0x14)):
+        ui.click(box)
+        press(ui, 42, Key.Key_Shift, shift)
+        assert capturing()
+        press(ui, scan, key, modifiers)
+        assert command(ui, "2") == {"type": "keys", "mods": mods, "usage": usage}
+    # Ohne Maus beginnt die Aufnahme mit der Leertaste
+    box.forceActiveFocus()
+    press(ui, 57, Key.Key_Space)
+    press(ui, 25, Key.Key_P)
+    assert command(ui, "2") == {"type": "keys", "mods": 0, "usage": 0x13}

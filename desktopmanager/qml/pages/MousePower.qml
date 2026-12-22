@@ -89,11 +89,13 @@ PageArea {
                 font.family: Theme.mono
                 text: dpiSlide.live
                 validator: IntValidator { bottom: 1; top: 99999 }
-                onEditingFinished: {
-                    const dpi = dpiSlide.snap(Number(text))
+                function finish() {
+                    const dpi = acceptableInput ? dpiSlide.snap(Number(text)) : dpiSlide.live
                     if (dpi !== page.set.stages[page.set.stage]) page.setStage(page.set.stage, dpi)
                     text = Qt.binding(() => dpiSlide.live)
                 }
+                onEditingFinished: finish()
+                onActiveFocusChanged: if (!activeFocus) finish()
             }
         }
     }

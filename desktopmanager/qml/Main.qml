@@ -49,7 +49,13 @@ ApplicationWindow {
             : p.page === "KeyGame" ? !!caps.disable_keys
             : p.page === "Controls" ? (caps.controls || []).length > 0 || !!caps.stages : true)
     }
+    // Schließt eine angefangene Eingabe ab: Textfelder übernehmen ihren Inhalt, Kürzelfelder hören auf zu warten
+    function settle() {
+        const item = activeFocusItem
+        if (item && (item.cursorPosition !== undefined || item.capturing)) item.focus = false
+    }
     function open(pageName, id) {
+        settle()
         // Dieselbe Seite für ein anderes Gerät: neu aufbauen, sonst zeigt sie noch das vorige
         const rebuild = !!id && id !== deviceId && pageName === page
         if (id) {
@@ -299,6 +305,17 @@ ApplicationWindow {
                 source: "pages/" + app.page + ".qml"
                 onLoaded: appear.restart()
                 NumberAnimation { id: appear; target: loader; property: "opacity"; from: 0; to: 1; duration: 180 }
+            }
+        }
+    }
+
+    // Ein Klick neben das Eingabefeld beendet die Eingabe, bevor er selbst etwas auslöst
+    Item {
+        anchors.fill: parent
+        PointHandler {
+            onActiveChanged: {
+                const item = app.activeFocusItem
+                if (active && item && !item.contains(item.mapFromItem(null, point.scenePosition.x, point.scenePosition.y))) app.settle()
             }
         }
     }
