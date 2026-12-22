@@ -418,6 +418,7 @@ class Unit:
         self.id = device_id
         self.device = device
         self.pid = pid
+        self.twin = ""  # Zusatz zum Namen, wenn am selben Empfänger ein zweites Gerät desselben Modells hängt
         self.model = G915_IDS.get(pid, "")
         self.lighting = Lighting(device, tkl=self.model == "g915-tkl")
         self.controls: dict[str, controls.Control] = {}
@@ -461,11 +462,15 @@ class LogitechWorker(Worker):
         device_id = logitech_id(self.manager.config, pid)
         link = "bluetooth" if self.node.bluetooth else "radio" if self.receiver else "cable"
         known = {"logitech-g915": "Logitech G915", "logitech-g915-tkl": "Logitech G915 TKL"}.get(device_id)
+        twin = ""
+        if any(u.id == device_id for number, u in self.units.items() if number != target.number):
+            device_id, twin = f"{device_id}-{target.number}", f" ({target.number})"
         self.devices[device_id] = self.state(
             device_id, vendor="logitech", kind="keyboard" if known else target.kind, link=link,
-            name=known or brand(target.name), usb=f"{self.node.vid:04x}:{pid:04x}",
+            name=(known or brand(target.name)) + twin, usb=f"{self.node.vid:04x}:{pid:04x}",
         )
         unit = Unit(device_id, hidpp.HidppDevice(self.channel, target.number), pid)
+        unit.twin = twin
         self.units[target.number] = unit
         return unit
 
@@ -487,9 +492,11 @@ class LogitechWorker(Worker):
     def _look(self) -> None:
         """Nimmt neu angemeldete Geräte auf. Empfänger mit Kernel-Unterstützung starten den Worker stattdessen neu."""
         self.next_pairing = time.monotonic() + PAIRING_INTERVAL
-        for target in self._targets():
+        for target in sorted(self._targets(), key=lambda t: t.number):  # damit Zwillinge ihre Namen behalten
             unit = self.units.get(target.number)
             if unit is None or unit.pid != target.pid:
+                if unit:
+                    self.publish(unit.id, online=False)
                 self.publish(self._add(target).id)
 
     def tick(self) -> None:
@@ -501,6 +508,8 @@ class LogitechWorker(Worker):
             unit = self.units.get(event.device) or self.units.get(event.device ^ 0xFF)
             if unit:
                 self._guard(unit, self._event, unit, event)
+            elif event.index == hidpp.CONNECTION:
+                self.next_pairing = 0  # frisch gekoppelt
         now = time.monotonic()
         for unit in self.units.values():
             if now >= unit.next_check:
@@ -558,9 +567,10 @@ class LogitechWorker(Worker):
         battery = self._part(unit, device.battery)
         kind = "keyboard" if unit.model else self._part(unit, device.kind, default="other")
         kind = state["kind"] if kind == "other" else kind
-        name = state["name"] if unit.model else brand(self._part(unit, device.name, default="")) or state["name"]
+        name = "" if unit.model else brand(self._part(unit, device.name, default=""))
+        name = name + unit.twin if name else state["name"]
         keyboard = kind == "keyboard"
-        if hidpp.FIRMWARE in features and not unit.model:
+        if hidpp.FIRMWARE in features and not unit.model and not unit.twin:
             self._part(unit, self._remember_ids, unit)
         unit.lighting = Lighting(device, tkl=unit.model == "g915-tkl", host_mode=keyboard)
         if self._part(unit, unit.lighting.discover, default=False) is False:
@@ -737,6 +747,9 @@ class LogitechWorker(Worker):
 
     def _event(self, unit: Unit, event: hidpp.Event) -> None:
         if event.index == hidpp.CONNECTION:
+            pid = int.from_bytes(event.data[1:3], "little")
+            if self.receiver and not self.children and pid not in (0, unit.pid):
+                self._look()  # auf diesem Platz sitzt jetzt ein anderes Gerät
             unit.ready, unit.next_check = False, 0
             return
         feature = unit.device.feature_of(event)

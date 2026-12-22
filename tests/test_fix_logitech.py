@@ -302,3 +302,60 @@ def test_m_tasten_ohne_auftrag_aendern_nichts(start):
     port.push(hidpp.M_KEYS, 0, b"\2")
     time.sleep(0.3)
     assert sent(port, hidpp.M_KEYS, 1) == [] and "g_keys" not in rig.manager.config.device(KEYBOARD)
+
+
+# ---- Mehrere Geräte an einem Empfänger ----
+
+class Hub(demo.SimPort):
+    """Zwei Mäuse hinter einem Bolt-Empfänger"""
+
+    def __init__(self, *devices):
+        super().__init__()
+        self.devices = devices
+        for device in devices:
+            device.inbox = self.inbox
+
+    def write(self, frame):
+        paired = frame[1] == hidpp.DIRECT and frame[2] == hidpp.GET_LONG_REGISTER
+        number = frame[4] & 0x0F if paired else frame[1]
+        next((d for d in self.devices if d.number == number), self.devices[0]).write(frame)
+
+
+def test_zwei_gleiche_maeuse_sind_zwei_geraete(start):
+    first, second = demo.mx_master(), demo.mx_master()
+    second.number = 3
+    rig = start(demo.hidpp_node(Hub(first, second), hidpp.BOLT, "/dev/bolt", "Logitech USB Receiver"))
+    rig.ready(MOUSE)
+    twin = rig.ready(MOUSE + "-3")
+    assert twin["name"] == "Logitech MX Master 3S (3)"
+    assert rig.send(MOUSE + "-3", "dpi", 1600) == ""
+    assert sent(second, hidpp.DPI, 3) and not sent(first, hidpp.DPI, 3)
+    assert rig.state(MOUSE)["settings"]["dpi"] == 1000
+    assert "-3" not in "".join(rig.manager.config.data["aliases"].values())
+
+
+def test_neues_geraet_auf_altem_platz_erbt_nichts(start):
+    port = demo.mx_master()
+    rig = start(bolt(port), prepare=lambda c: c.device(MOUSE).update(controls={"dpi": 1600}))
+    rig.ready(MOUSE)
+    wait(lambda: sent(port, hidpp.DPI, 3))
+    port.calls.clear()
+    port.pid, port.label = 0xB042, b"MX Master 4"
+    port.table[hidpp.NAME, 0] = bytes([len(port.label)])
+    port.table[hidpp.FIRMWARE, 0] = bytes(16)
+    port.table[hidpp.DPI, 3](bytes([0, 0x03, 0xE8]))
+    port.inbox.append(connection(0xB042))
+    assert rig.ready("logitech-b042")["name"] == "Logitech MX Master 4"
+    assert not rig.state(MOUSE)["online"] and sent(port, hidpp.DPI, 3) == []
+
+
+def test_frisch_gekoppeltes_geraet_erscheint_sofort(start):
+    port = demo.mx_master()
+    pairing, paired = port._pairing, []
+    port._pairing = lambda part: pairing(part) if paired else None
+    rig = start(bolt(port))
+    wait(lambda: rig.manager.workers and next(iter(rig.manager.workers.values())).next_pairing)
+    time.sleep(0.2)
+    paired.append(1)
+    port.inbox.append(connection(0xB034))
+    rig.ready(MOUSE)
