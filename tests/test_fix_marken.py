@@ -5,7 +5,7 @@ import time
 import pytest
 from test_devices import start, wait  # noqa: F401
 
-from desktopmanager.core import demo, razer, saiggi, steelseries
+from desktopmanager.core import beyer, demo, razer, saiggi, steelseries
 
 
 def device(pid):
@@ -277,3 +277,10 @@ def test_saiggi_schlaf_wird_angezeigt(start):  # noqa: F811
     assert not now["online"] and now["battery"]["percent"] == 66 and now["settings"]["stage"] == 2
     port.asleep = False
     wait(lambda: state(SAIGGI)["online"])
+
+
+def test_beyer_meldung_ohne_namen():
+    """Der Adapter schickt den Namen nicht immer mit, die Meldung ist dann an Byte 1 zu erkennen."""
+    assert beyer.linked(bytes([0x55, 0x6B, 1]).ljust(32, b"\0")) is False
+    assert beyer.linked(bytes([0x55, 0x6B, 0]).ljust(32, b"\0")) is True
+    assert beyer.linked(bytes([0x55, 0x10, 1]).ljust(32, b"\0")) is None
