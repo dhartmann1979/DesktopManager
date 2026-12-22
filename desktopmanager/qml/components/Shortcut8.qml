@@ -20,24 +20,32 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: 44
         radius: 12
-        color: activeFocus ? Theme.tint(Theme.accent, 0.14) : Theme.field
+        color: capturing ? Theme.tint(Theme.accent, 0.14) : Theme.field
         border.color: activeFocus ? Theme.accent : Theme.line
         activeFocusOnTab: true
+        property bool capturing: false // erst nach Klick oder Leertaste, sonst käme man mit Tab nicht vorbei
+        onActiveFocusChanged: capturing = false
         Txt {
             anchors.centerIn: parent
-            text: box.activeFocus ? "Kürzel jetzt drücken" : root.label || "Hier klicken und Kürzel drücken"
+            text: box.capturing ? "Kürzel jetzt drücken" : root.label || "Hier klicken und Kürzel drücken"
             font.weight: 600
-            color: box.activeFocus ? Theme.accent : root.label ? Theme.text : Theme.dim
+            color: box.capturing ? Theme.accent : root.label ? Theme.text : Theme.dim
         }
-        MouseArea { anchors.fill: parent; onClicked: box.forceActiveFocus() }
+        MouseArea { anchors.fill: parent; onClicked: { box.forceActiveFocus(); box.capturing = true } }
         Keys.onPressed: event => {
+            if (!box.capturing) {
+                event.accepted = event.key === Qt.Key_Space || event.key === Qt.Key_Return
+                box.capturing = event.accepted && !event.isAutoRepeat
+                return
+            }
             event.accepted = true
+            if (event.isAutoRepeat) return
             const usage = backend.usageOf(event.nativeScanCode)
             if (!usage) return
             const m = event.modifiers
             const mods = (m & Qt.ControlModifier ? 1 : 0) | (m & Qt.ShiftModifier ? 2 : 0) | (m & Qt.AltModifier ? 4 : 0)
                        | (m & Qt.MetaModifier ? 8 : 0) | (m & Qt.GroupSwitchModifier ? 64 : 0)
-            box.focus = false
+            box.capturing = false
             root.changed(mods, usage)
         }
     }

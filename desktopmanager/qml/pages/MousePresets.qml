@@ -9,9 +9,17 @@ PageArea {
     readonly property var presets: JSON.parse(backend.presetsJson)[app.deviceId] || ({})
     readonly property var names: Object.keys(presets)
 
+    property bool replacing: false
+    Timer { running: page.replacing; interval: 4000; onTriggered: page.replacing = false }
+
     function store() {
-        if (!name.text.trim()) return
-        backend.savePreset(app.deviceId, name.text)
+        const wanted = name.text.trim()
+        if (!wanted) return
+        if (presets[wanted] && !replacing) {
+            replacing = true
+            return
+        }
+        backend.savePreset(app.deviceId, wanted)
         name.clear()
     }
 
@@ -21,8 +29,8 @@ PageArea {
         RowLayout {
             Layout.fillWidth: true
             spacing: 10
-            Field { id: name; placeholderText: "Name, zum Beispiel Shooter oder Büro"; maximumLength: 40; onAccepted: page.store() }
-            Pill { text: "Speichern"; primary: true; enabled: name.text.trim() !== ""; onClicked: page.store() }
+            Field { id: name; placeholderText: "Name, zum Beispiel Shooter oder Büro"; maximumLength: 40; onTextChanged: page.replacing = false; onAccepted: page.store() }
+            Pill { text: page.replacing ? "Wirklich ersetzen?" : "Speichern"; primary: true; enabled: name.text.trim() !== ""; onClicked: page.store() }
         }
     }
     Card {
@@ -43,8 +51,10 @@ PageArea {
                     spacing: 10
                     Column {
                         Layout.fillWidth: true
-                        Txt { text: entry.modelData; font.weight: 600 }
+                        Txt { width: parent.width; elide: Text.ElideRight; text: entry.modelData; font.weight: 600 }
                         Txt {
+                            width: parent.width
+                            elide: Text.ElideRight
                             text: entry.preset ? entry.preset.dpi.stages.slice(0, entry.preset.dpi.stage_count).join(" / ") + " DPI · " + entry.preset.rate + " Hz" : ""
                             color: Theme.dim
                             font.family: Theme.mono
@@ -52,7 +62,16 @@ PageArea {
                         }
                     }
                     Pill { text: "Übernehmen"; onClicked: backend.applyPreset(app.deviceId, entry.modelData) }
-                    Pill { icon: "trash"; danger: true; onClicked: backend.deletePreset(app.deviceId, entry.modelData) }
+                    Pill {
+                        id: trash
+                        property bool armed: false
+                        icon: "trash"
+                        text: armed ? "Wirklich löschen?" : ""
+                        danger: true
+                        Accessible.name: "Vorlage löschen"
+                        onClicked: armed ? backend.deletePreset(app.deviceId, entry.modelData) : armed = true
+                        Timer { running: trash.armed; interval: 4000; onTriggered: trash.armed = false }
+                    }
                 }
             }
         }

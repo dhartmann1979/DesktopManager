@@ -88,7 +88,7 @@ class Updates(QtCore.QObject):
             if not problem:
                 self.release, self.checked = release, True
             if release and self.source.kind() == "installed" and self.ready != release.version and (
-                    not quiet or self.backend.app["updates"] == "auto"):
+                    self.backend.app["updates"] == "auto"):
                 self._load(release)
             elif problem and not quiet:
                 self.toast.emit(problem, True)

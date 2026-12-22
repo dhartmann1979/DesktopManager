@@ -118,8 +118,10 @@ ColumnLayout {
                 height: 26
                 radius: 13
                 color: modelData
-                border.width: Qt.colorEqual(root.value, modelData) ? 3 : 1
-                border.color: Qt.colorEqual(root.value, modelData) ? Theme.text : Theme.line
+                border.width: activeFocus || Qt.colorEqual(root.value, modelData) ? 3 : 1
+                border.color: activeFocus ? Theme.accent2 : Qt.colorEqual(root.value, modelData) ? Theme.text : Theme.line
+                activeFocusOnTab: true
+                Keys.onSpacePressed: root.picked(modelData)
                 Accessible.role: Accessible.Button
                 Accessible.name: "Farbe " + modelData
                 MouseArea {
@@ -137,7 +139,13 @@ ColumnLayout {
             font.family: Theme.mono
             font.pixelSize: 12
             maximumLength: 7
-            onEditingFinished: if (/^#[0-9a-f]{6}$/i.test(text) && !Qt.colorEqual(text, root.value)) root.picked(text.toLowerCase())
+            function finish() {
+                const color = (text[0] === "#" ? "" : "#") + text.toLowerCase()
+                if (/^#[0-9a-f]{6}$/.test(color) && !Qt.colorEqual(color, root.live)) root.picked(color)
+                text = Qt.binding(() => root.live)
+            }
+            onEditingFinished: finish()
+            onActiveFocusChanged: if (!activeFocus) finish()
         }
     }
 }

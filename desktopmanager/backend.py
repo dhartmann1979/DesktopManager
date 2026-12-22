@@ -80,6 +80,9 @@ class Backend(QtCore.QObject):
 
     def _take(self, devices: list[dict]) -> None:
         self._real = devices
+        # Verschwindet ein Gerät mitten im Schreiben, bestätigt niemand mehr die offenen Werte
+        present = {device["id"] for device in devices}
+        self._pending = {key: entry for key, entry in self._pending.items() if key[0] in present}
         self._refresh()
 
     def _refresh(self) -> None:
@@ -198,6 +201,9 @@ class Backend(QtCore.QObject):
 
     @Slot(str, str)
     def savePreset(self, device_id: str, name: str) -> None:
+        if name.strip() == config_module.FIRST_PRESET:
+            self.toast.emit(f"„{config_module.FIRST_PRESET}“ ist für den gesicherten Ausgangszustand reserviert", True)
+            return
         self.manager.save_preset(device_id, name.strip())
         self.presetsChanged.emit()
         self.toast.emit(f"Vorlage „{name.strip()}“ gespeichert", False)
