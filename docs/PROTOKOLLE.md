@@ -17,6 +17,7 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [seerge/g-helper](https://github.com/seerge/g-helper) | GPL-3.0 | Befehle und Modellliste der ASUS-Mäuse |
 | [eruption-project/eruption](https://github.com/eruption-project/eruption) | GPL-3.0 | Mäuse und Tastaturen von Roccat |
 | [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) | GPL-2.0 oder neuer | Lage der Leuchten, Profile und Vulcan-Tastaturen |
+| [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) | GPL-2.0-or-later | Netzwerkprotokoll des OpenRGB-Servers, kein Quelltext übernommen |
 | [flozz/rivalcfg](https://github.com/flozz/rivalcfg) | WTFPL | SteelSeries, Quelltext in `desktopmanager/vendor/rivalcfg` |
 | [Sapd/HeadsetControl](https://github.com/Sapd/HeadsetControl) | GPL-3.0 | Headsets, als eigenes Programm aufgerufen, dazu die Produkt-IDs |
 | [ckb-next/ckb-next](https://github.com/ckb-next/ckb-next) | GPL-2.0 | Bragi-Protokoll von Corsair |
@@ -159,6 +160,15 @@ Die App ruft `headsetcontrol -o json` auf, höchstens einmal je Minute, und baut
 - Meldet das Programm keinen Akkustand, gilt das Headset als ausgeschaltet. Dann fragt die App alle 20 Sekunden nach.
 - Logitech-Headsets mit HID++ bedient DesktopManager selbst.
 - Der parametrische Equalizer, der Benachrichtigungston und die Belegung der ANC-Taste sind nicht eingebaut.
+
+## OpenRGB
+
+Licht, das die App nicht selbst steuern kann, kommt vom OpenRGB-Server auf `127.0.0.1:6742`. Jedes Paket beginnt mit `ORGB`, Gerät, Befehl und Länge. Beide Seiten nennen ihre Fassung, die App spricht höchstens Fassung 5. Der Server antwortet auch in neueren Versionen in der gewünschten Fassung.
+
+- Zugeordnet wird über den hidraw-Knoten, den OpenRGB nennt. Beleuchtet die App ein Gerät selbst, übergeht sie den Eintrag von OpenRGB. Dasselbe gilt für alles an einem Empfänger mit mehreren Geräten und für Geräte, die gerade ein Firmware-Update bekommen.
+- Nach jeder Änderung liest die App nach, ob OpenRGB sie übernommen hat. Der Befehl zum dauerhaften Speichern (`1102`) kommt nicht vor. Manche Effekte speichert ein Gerät trotzdem von selbst.
+- Einzeln gefärbt wird nur in Modi, die nicht jedes Bild im Gerät speichern. Danach stellt die App den vorigen Effekt wieder her.
+- Die Tests laufen gegen einen Server, der nach dem Quelltext (Stand `a4d6ce2`) nachgebaut ist, in den Fassungen 1, 3, 4, 5 und 6.
 
 ## Ton
 
