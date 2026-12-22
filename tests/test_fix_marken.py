@@ -116,3 +116,9 @@ def test_razer_zubehoer_braucht_treibermodus(pid, wanted):
 def test_razer_orochi_2011_bekommt_keine_befehle():
     """Diese Maus hat ein eigenes Protokoll, die Befehle der anderen passen nicht."""
     assert not razer.catalog()[0x0013].configurable
+
+
+def test_razer_verbindung():
+    links = {pid: model.link for pid, model in razer.catalog().items()}
+    assert {links[pid] for pid in (0x0083, 0x009C, 0x00B8, 0x00B9, 0x006F, 0x0072)} == {"radio"}
+    assert links[0x0070] == links[0x0073] == "cable"
