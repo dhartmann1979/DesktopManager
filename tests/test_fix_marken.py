@@ -111,3 +111,8 @@ def test_razer_zubehoer_braucht_treibermodus(pid, wanted):
     subject.show(light("cycle"))
     subject.set_brightness(9)
     assert frames(port).count("3f 02 0004 03") == 2 * wanted
+
+
+def test_razer_orochi_2011_bekommt_keine_befehle():
+    """Diese Maus hat ein eigenes Protokoll, die Befehle der anderen passen nicht."""
+    assert not razer.catalog()[0x0013].configurable
