@@ -38,7 +38,7 @@ RapooDesktop spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite h
 
 ### Offen
 
-- **VT0 Pro 4K:** Das Schreiben von DPI, Abtastrate und Tasten ist noch nicht an der echten Maus geprüft, ebenso das Kabel.
+- **VT0 Pro 4K:** Das Schreiben von Entprellen, Motion Sync, Glasmodus, Sensorwinkel, Linien, Zittern und Warnlicht ist noch nicht an der echten Maus geprüft, ebenso das Kabel.
 - **Abtastrate am Kabel, `GEN_A`:** Die echte Maus hält in Byte 2 den Wert `81`, laut Tabelle 8000 Hz. Das passt nicht zu den 1000 Hz, die der Katalog für das Kabel nennt.
 - **Entprellen bei `GEN_A`:** Der Rohwert `08` der echten Maus ergibt nach der Tabelle 4 ms. Das ist plausibel, aber nicht gemessen.
 - **Entprellen bei `GEN_B`:** Eine Quelle nennt „Rohwert minus 2“ Millisekunden, eine andere den Rohwert. Die App rechnet minus 2.
@@ -95,7 +95,7 @@ Feature-Reports mit 90 Byte: Kennung, Länge, Klasse, Befehl, Daten und eine XOR
 
 - Der Katalog führt sie als Revision B, sie antwortet aber mit den Befehlen von `GEN_A`. Die App erkennt das selbst.
 - Akkustand und Speicher lassen sich lesen. DPI-Stufen, Abtastrate, Tasten und Sensorwerte liegen an den erwarteten Stellen.
-- Schlafzeit und Abhebehöhe lassen sich schreiben und zurückstellen.
+- DPI-Stufen, aktive Stufe, Abtastrate, Schlafzeit, Abhebehöhe und Tastenbelegung (geprüft an der DPI-Taste) lassen sich schreiben und zurückstellen. Geprüft ist, dass die Maus den Wert speichert, nicht wie er sich beim Benutzen auswirkt.
 - Hinter der zweiten DPI-Tabelle steht `00` statt der Stufenzahl. Die App lässt dieses Byte bei `GEN_A` unverändert.
 
 **Alles andere** ist noch nicht an echter Hardware bestätigt. Alle Funktionen laufen in Tests gegen Simulatoren, die auf Byte-Ebene nach den Quellen oben gebaut sind. Bei Razer durchlaufen alle 278 einstellbaren Modelle jede Einstellung im Simulator. Das belegt die richtige Bauform der Befehle, nicht die Reaktion eines echten Geräts.
