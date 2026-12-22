@@ -86,7 +86,12 @@ PageArea {
                     implicitHeight: 50
                     radius: 14
                     color: on ? Theme.tint(Theme.accent, 0.18) : Theme.panel
-                    border.color: on ? Theme.tint(Theme.accent, 0.6) : Theme.line
+                    border.color: activeFocus ? Theme.accent2 : on ? Theme.tint(Theme.accent, 0.6) : Theme.line
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: "G" + number
+                    Accessible.checked: on
+                    Keys.onSpacePressed: page.chosen = number
                     Rectangle {
                         id: cap
                         x: 9

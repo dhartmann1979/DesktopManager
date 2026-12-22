@@ -112,8 +112,10 @@ ColumnLayout {
                 height: 26
                 radius: 13
                 color: modelData
-                border.width: Qt.colorEqual(root.value, modelData) ? 3 : 1
-                border.color: Qt.colorEqual(root.value, modelData) ? Theme.text : Theme.line
+                border.width: activeFocus || Qt.colorEqual(root.value, modelData) ? 3 : 1
+                border.color: activeFocus ? Theme.accent2 : Qt.colorEqual(root.value, modelData) ? Theme.text : Theme.line
+                activeFocusOnTab: true
+                Keys.onSpacePressed: root.picked(modelData)
                 Accessible.role: Accessible.Button
                 Accessible.name: "Farbe " + modelData
                 MouseArea {

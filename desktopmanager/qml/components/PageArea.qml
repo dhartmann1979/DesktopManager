@@ -12,6 +12,8 @@ Flickable {
     Component.onCompleted: dev = app.current
     Connections {
         target: app
+        // Mit Tab erreichte Elemente ins Bild rollen
+        function onActiveFocusItemChanged() { app.reveal(root) }
         function onCurrentChanged() {
             if (root.dev && app.current && app.current.id === root.dev.id) root.dev = app.current
         }

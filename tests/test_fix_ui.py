@@ -4,6 +4,7 @@ import importlib
 import json
 import os
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -45,6 +46,7 @@ class Ui:
         self.manager.submit = spy
         self.backend.toast.connect(lambda text, failed: self.toasts.append((text, failed)))
         self.updates = Updates(self.backend, fwupd=DemoFwupd(), app=DemoSource)
+        self.updates.toast.connect(lambda text, failed: self.toasts.append((text, failed)))
         self.engine = QtQml.QQmlApplicationEngine()
         self.engine.rootContext().setContextProperty("backend", self.backend)
         self.engine.rootContext().setContextProperty("updates", self.updates)
@@ -61,7 +63,8 @@ class Ui:
         self.backend.manager.message = lambda *_: None
         self.manager.stop()
         self.window.close()
-        self.app.processEvents()
+        self.engine.deleteLater()
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
         QtCore.qInstallMessageHandler(None)
 
     def spin(self, check, seconds=8):
@@ -297,3 +300,181 @@ def test_tastenkuerzel_aufnehmen(ui):
     press(ui, 57, Key.Key_Space)
     press(ui, 25, Key.Key_P)
     assert command(ui, "2") == {"type": "keys", "mods": 0, "usage": 0x13}
+
+
+def popups(ui):
+    return [i for i in ui.items() if i.metaObject().className().startswith("QQuickListView") and i.isVisible()]
+
+
+def test_auswahlliste_schliesst_beim_zweiten_klick(ui):
+    ui.open("MouseButtons", MOUSE)
+    pick = ui.find("Pick")
+    ui.click(pick)
+    ui.spin(lambda: popups(ui))
+    ui.click(pick)
+    ui.wait(0.4)
+    assert not popups(ui)
+
+
+def test_auswahlliste_mit_der_tastatur(ui):
+    ui.open("MouseButtons", MOUSE)
+    ui.click(ui.find("Txt", text="Mausrad-Klick"))
+    ui.wait(0.05)
+    pick = ui.find("Pick")
+    pick.forceActiveFocus()
+    ui.key(Key.Key_Space)
+    ui.spin(lambda: popups(ui))
+    for _ in range(2):
+        ui.key(Key.Key_Down)
+    ui.key(Key.Key_Return)
+    ui.idle()
+    assert ui.settings(MOUSE)["buttons"]["2"] == [3, 0, 16, 0]  # Mittelklick, Zurück, Vorwärts
+    ui.spin(lambda: not popups(ui))
+    # Die Liste öffnet beim gewählten Eintrag, auch wenn er weiter unten steht
+    ui.backend.set(MOUSE, "buttons", json.dumps({**ui.settings(MOUSE)["buttons"], "2": [7, 0, 0, 0]}))
+    ui.idle()
+    ui.key(Key.Key_Space)
+    ui.spin(lambda: popups(ui))
+    assert popups(ui)[0].property("contentY") > 100
+    ui.key(Key.Key_Escape)
+
+
+def test_vorlagen_ueberschreiben_und_loeschen_nur_mit_rueckfrage(ui):
+    ui.open("MousePresets", MOUSE)
+    ui.backend.set(MOUSE, "sleep", "20")
+    ui.idle()
+    first = json.loads(ui.backend.presetsJson)[MOUSE]["Vor DesktopManager"]
+
+    def saved():
+        return json.loads(ui.backend.presetsJson)[MOUSE]
+
+    def store(name):
+        ui.click(ui.find("Field"))
+        ui.type(name)
+        ui.key(Key.Key_Return)
+
+    store("Arbeit")
+    assert saved()["Arbeit"]["sleep"] == 20
+    ui.backend.set(MOUSE, "sleep", "30")
+    ui.idle()
+    store("Arbeit")
+    assert saved()["Arbeit"]["sleep"] == 20
+    ui.click(ui.find("Pill", text="Wirklich ersetzen?"))
+    assert saved()["Arbeit"]["sleep"] == 30
+    # Den Ausgangszustand kann man nicht überschreiben
+    for _ in range(2):
+        ui.backend.savePreset(MOUSE, "Vor DesktopManager")
+    assert saved()["Vor DesktopManager"] == first and ui.toasts[-1][1]
+    trash = [i for i in ui.items() if i.metaObject().className().startswith("Pill") and i.property("icon") == "trash"]
+    ui.click(trash[1])
+    assert set(saved()) == {"Vor DesktopManager", "Arbeit"}
+    ui.click(ui.find("Pill", text="Wirklich löschen?"))
+    assert set(saved()) == {"Vor DesktopManager"}
+
+
+def test_langer_vorlagenname_laeuft_nicht_in_den_knopf(ui):
+    ui.window.setWidth(980)
+    ui.backend.savePreset(MOUSE, "W" * 40)
+    ui.open("MousePresets", MOUSE)
+    name, button = ui.find("Txt", text="W" * 40), ui.find("Pill", text="Übernehmen")
+    end = name.mapToScene(QtCore.QPointF(min(name.property("width"), name.property("contentWidth")), 0)).x()
+    assert end <= button.mapToScene(QtCore.QPointF(0, 0)).x()
+
+
+def test_leeres_kuerzel_wird_benannt(ui):
+    ui.open("MouseButtons", MOUSE)
+    ui.click(ui.find("Txt", text="Mausrad-Klick"))
+    ui.backend.set(MOUSE, "buttons", json.dumps({**ui.settings(MOUSE)["buttons"], "2": [2, 0, 0, 0]}))
+    ui.idle()
+    ui.wait(0.05)
+    assert ui.find("Card", hint="Aktuell: Kürzel fehlt")
+
+
+def test_alles_mit_tab_erreichbar(ui):
+    """Tasten, Stufen und Farben lassen sich ohne Maus wählen, und die Seite rollt mit."""
+    ui.window.setHeight(640)
+
+    def walk(until, most=80):
+        for _ in range(most):
+            ui.key(Key.Key_Tab)
+            if until(ui.focus()):
+                return ui.focus()
+        raise AssertionError("mit Tab nicht erreichbar")
+
+    ui.open("MousePower", MOUSE)
+    walk(lambda i: i.property("tone") is not None and i.property("index") == 2)
+    ui.key(Key.Key_Space)
+    ui.idle()
+    assert ui.settings(MOUSE)["stage"] == 2
+    ui.open("KeyMacros", KEYBOARD)
+    walk(lambda i: i.property("number") == 4)
+    ui.key(Key.Key_Space)
+    assert ui.find("KeyMacros").property("chosen") == 4
+    ui.open("MouseButtons", MOUSE)
+    last = walk(lambda i: i.property("button") is not None and i.property("index") == 8)
+    ui.key(Key.Key_Space)
+    assert ui.find("MouseButtons").property("chosen") == 12
+    bottom = last.mapToScene(QtCore.QPointF(0, last.property("height"))).y()
+    assert bottom <= ui.window.height()
+    ui.open("KeyLight", HEADSET)
+    walk(lambda i: i.property("modelData") == "#ff453a")
+    ui.key(Key.Key_Space)
+    ui.idle()
+    assert ui.settings(HEADSET)["lighting"]["color"] == "#ff453a"
+
+
+class Source:
+    """Eine App-Version steht bereit."""
+
+    loaded: list = []
+
+    @staticmethod
+    def kind():
+        return "installed"
+
+    @classmethod
+    def staged(cls):
+        return "9.9.9" if cls.loaded else ""
+
+    @staticmethod
+    def latest():
+        return SimpleNamespace(version="9.9.9", notes="Neues")
+
+    @classmethod
+    def fetch(cls, release):
+        cls.loaded.append(release.version)
+
+
+def test_nur_melden_laedt_auch_beim_suchen_nichts(ui):
+    Source.loaded = []
+    ui.updates.source = Source
+    ui.backend.setApp("updates", '"notify"')
+    ui.open("Updates")
+    ui.click(ui.find("Pill", text="Suchen"))
+    ui.spin(lambda: ui.updates.checked and not ui.updates.state)
+    assert Source.loaded == [] and "9.9.9 ist da" in ui.toasts[-1][0]
+    ui.click(ui.find("Pill", text="Laden"))
+    ui.spin(lambda: ui.updates.ready)
+    assert Source.loaded == ["9.9.9"]
+    ui.wait(0.05)
+    assert ui.find("Pill", text="Jetzt neu starten")
+
+
+def test_rueckfrage_gilt_nur_dem_angetippten_geraet(ui):
+    installed = []
+    ui.updates.fwupd.install = installed.append
+    known = [{"vendor": "logitech", "updatable": True, "problem": "", "id": letter * 40, "name": f"Gerät {letter}",
+              "version": "1", "pids": [], "update": "2", "minutes": 1} for letter in "bc"]
+    ui.updates.fwupd.devices = lambda: list(known)
+    ui.open("Updates")
+    ui.spin(lambda: len(ui.updates.known) == 2)
+    ui.wait(0.05)
+    ui.click([i for i in ui.items() if i.property("text") == "Aktualisieren" and i.metaObject().className().startswith("Pill")][0])
+    assert ui.find("Pill", text="Jetzt einspielen")
+    # Das erste hat inzwischen ein anderes Programm aktualisiert, das zweite rückt an seine Stelle
+    ui.updates.known = [{**known[0], "update": ""}, known[1]]
+    ui.updates.changed.emit()
+    ui.wait(0.05)
+    ui.click([i for i in ui.items() if i.metaObject().className().startswith("Pill") and i.isVisible()
+              and i.property("text") in ("Aktualisieren", "Jetzt einspielen")][0])
+    assert not ui.updates.flashing and installed == []

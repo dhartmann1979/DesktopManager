@@ -30,7 +30,7 @@ PageArea {
         if (bytes[0] === 2 && bytes[1] === 0) {
             const names = Object.keys(Theme.statics.modifiers).filter(m => bytes[2] & m).map(m => Theme.statics.modifiers[m])
             if (bytes[3]) names.push(Theme.statics.keys[bytes[3]] || "Taste " + bytes[3])
-            return names.join(" + ")
+            return names.join(" + ") || "Kürzel fehlt"
         }
         if (key === "255,255,255,255") return "Werkseinstellung"
         return "Eigene Funktion der Maus (" + bytes.map(b => b.toString(16).padStart(2, "0")).join(" ") + ")"
@@ -101,6 +101,13 @@ PageArea {
                             width: parent.width
                             height: 34
                             radius: 10
+                            border.width: activeFocus ? 1 : 0
+                            border.color: Theme.accent2
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.RadioButton
+                            Accessible.name: button[1]
+                            Accessible.checked: on
+                            Keys.onSpacePressed: page.chosen = button[0]
                             color: on ? Theme.tint(Theme.accent, 0.18) : area.containsMouse ? Theme.panelStrong : "transparent"
                             Txt { x: 12; anchors.verticalCenter: parent.verticalCenter; text: line.button[1]; font.weight: 600; font.pixelSize: 13 }
                             Txt {

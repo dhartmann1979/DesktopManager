@@ -54,6 +54,16 @@ ApplicationWindow {
         const item = activeFocusItem
         if (item && (item.cursorPosition !== undefined || item.capturing)) item.focus = false
     }
+    function reveal(area) {
+        const item = activeFocusItem
+        let above = item
+        while (above && above !== area.contentItem) above = above.parent
+        if (!above) return
+        const y = item.mapToItem(area.contentItem, 0, 0).y
+        const highest = Math.max(0, area.contentHeight - area.height)
+        if (y - 12 < area.contentY) area.contentY = Math.max(0, y - 12)
+        else if (y + item.height + 12 > area.contentY + area.height) area.contentY = Math.min(highest, y + item.height + 12 - area.height)
+    }
     function open(pageName, id) {
         settle()
         // Dieselbe Seite für ein anderes Gerät: neu aufbauen, sonst zeigt sie noch das vorige
@@ -210,7 +220,9 @@ ApplicationWindow {
             Flickable {
                 Layout.preferredWidth: 252
                 Layout.fillHeight: true
+                id: navArea
                 contentHeight: nav.implicitHeight + 32
+                Connections { target: app; function onActiveFocusItemChanged() { app.reveal(navArea) } }
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 Column {
