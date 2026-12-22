@@ -122,10 +122,8 @@ def _dpi_values(device: HidppDevice, feature: int, function: int, direction: int
     """Liste der möglichen DPI-Werte. Ein Eintrag mit 0b111 vorn ist die Schrittweite zum nächsten Wert."""
     data = b""
     for part in range(40):
-        chunk = device.call(feature, function, bytes([0, direction, part]))[skip:]
-        chunk = chunk[: len(chunk) & ~1]
-        data += chunk
-        if any(chunk[i : i + 2] == b"\0\0" for i in range(0, len(chunk), 2)):
+        data += device.call(feature, function, bytes([0, direction, part]))[skip:]  # ein Wert kann zerschnitten sein
+        if any(data[i : i + 2] == b"\0\0" for i in range(0, len(data), 2)):
             break
     values: list[int] = []
     step = 0
