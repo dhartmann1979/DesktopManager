@@ -232,6 +232,25 @@ def daily(service):
     assert wait(lambda: not service.state)
 
 
+# ---- Firmware ----
+
+def test_firmware_findet_geraete_auch_ohne_die_angaben_fuer_root(monkeypatch):
+    """fwupd nennt InstanceIds nur root und vertrauten Benutzern. Alle anderen bekommen nur die GUIDs."""
+
+    def device(name, letter, instance):
+        return {"Name": name, "DeviceId": letter * 40, "VendorIds": ["HIDRAW:0x046D"], "Version": "2", "Flags": ["updatable"],
+                "Guid": [str(uuid.uuid5(uuid.NAMESPACE_DNS, instance))]}
+
+    known = {"Devices": [device("Bolt Receiver", "a", "HIDRAW\\VEN_046D&DEV_C548"),
+                         device("M650", "b", "HIDRAW\\VEN_046D&MOD_B02A00000000")]}
+    monkeypatch.setattr(firmware.Fwupd, "_json", lambda self, *args: known if args[0] == "get-devices" else {})
+    ours = {"vendor": "logitech", "firmware": "1", "kind": "mouse"}
+    rows = firmware.rows([{**ours, "id": "m", "name": "M650", "usb": "046d:b02a"}, {**ours, "id": "g", "name": "G915", "usb": "046d:407c"}],
+                         [{**ours, "name": "Bolt", "usb": "046d:c548"}], firmware.Fwupd().devices(), usable=True)
+    assert {r["name"]: r["state"] for r in rows} == {"M650": "current", "Bolt": "current", "G915": "elsewhere"}
+    assert len(rows) == 3
+
+
 # ---- Tray ----
 
 def device(**changes):

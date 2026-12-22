@@ -12,6 +12,7 @@ import logging
 import re
 import shutil
 import subprocess
+import uuid
 
 from . import brands
 
@@ -96,7 +97,7 @@ class Fwupd:
             release = next(iter(updates.get(device["DeviceId"], [])), {})
             found.append({
                 "id": device["DeviceId"], "vendor": vendor, "name": device.get("Name", ""),
-                "version": device.get("Version", ""), "pids": _pids(device),
+                "version": device.get("Version", ""), "pids": _pids(device), "guids": device.get("Guid", []),
                 "updatable": "updatable" in device.get("Flags", []),
                 "update": release.get("Version", ""), "minutes": max(1, round(release.get("InstallDuration", 0) / 60)),
                 "problem": device.get("UpdateError", ""),
@@ -133,6 +134,15 @@ def _pids(device: dict) -> list[str]:
     return sorted(p.lower() for p in pids)
 
 
+def _guids(vendor: str, pid: str) -> set[str]:
+    """GUIDs, die fwupd aus der Produkt-ID bildet. Die Kennungen selbst nennt der Dienst nur root."""
+    return {
+        str(uuid.uuid5(uuid.NAMESPACE_DNS, text.format(vid=vid, pid=pid.upper())))
+        for vid in (brands.BRANDS[vendor].vids if vendor in brands.BRANDS else ())
+        for text in ("HIDRAW\\VEN_{vid:04X}&DEV_{pid}", "HIDRAW\\VEN_{vid:04X}&MOD_{pid}00000000", "USB\\VID_{vid:04X}&PID_{pid}")
+    }
+
+
 def rows(devices: list[dict], receivers: list[dict], known: list[dict], *, usable: bool) -> list[dict]:
     """Eine Zeile je Gerät und Empfänger. ``known`` sind die Geräte aus fwupd, ``usable`` sagt, ob es sie prüfen kann."""
     result, used = [], set()
@@ -141,7 +151,9 @@ def rows(devices: list[dict], receivers: list[dict], known: list[dict], *, usabl
     for item in ours:
         # Ein Rapoo- oder Razer-Gerät am Funk zeigt die Kennung seines Empfängers; das ist nicht das Gerät selbst
         pid = item["usb"].rsplit(":", 1)[-1]
-        match = next((k for k in known if k["vendor"] == item["vendor"] and pid in k["pids"] and k["id"] not in used), None)
+        guids = _guids(item["vendor"], pid)
+        match = next((k for k in known if k["vendor"] == item["vendor"] and k["id"] not in used
+                      and (pid in k["pids"] or guids & set(k.get("guids", ())))), None)
         row = {"id": item["id"], "name": item["name"], "kind": item["kind"], "receiver": item["receiver"],
                "usb": item["usb"], "version": item["firmware"], "fwupd": "", "update": "", "minutes": 0, "link": ""}
         if match:
