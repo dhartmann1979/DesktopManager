@@ -302,6 +302,22 @@ def test_klick_auf_die_aktuelle_stufe_laesst_den_haken_stehen(tray):
     assert [a.isChecked() for a in stages(tray)] == [True, False]
 
 
+@pytest.mark.parametrize("style", tray_module.STYLES)
+def test_icon_auf_heller_und_dunkler_leiste_lesbar(tray, style):
+    drawing = tray_module.draw(22, style, "mouse", 73, False, True).toImage()
+    for panel in ("#EFF0F1", "#1B1E20"):
+        canvas = QtGui.QImage(22, 22, QtGui.QImage.Format.Format_RGB32)
+        canvas.fill(QtGui.QColor(panel))
+        painter = QtGui.QPainter(canvas)
+        painter.drawImage(0, 0, drawing)
+        painter.end()
+        light = QtGui.QColor(panel).lightness()
+        # in der oberen Hälfte steht der Umriss der Maus
+        visible = sum(abs(QtGui.QColor(canvas.pixel(x, y)).lightness() - light) > 50 and
+                      QtGui.QColor(canvas.pixel(x, y)).hslSaturation() < 120 for x in range(6, 17) for y in range(11))
+        assert visible >= 8, panel
+
+
 # ---- Der ganze Start ----
 
 DRIVER = """

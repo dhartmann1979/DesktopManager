@@ -131,7 +131,27 @@ def draw(size: int, style: str, kind: str, percent: int | None, charging: bool, 
         painter.drawPath(glyph)
         _details(painter, kind, glyph.boundingRect(), white, 1.1)
     painter.end()
-    return pixmap
+    return _outlined(pixmap, size / 22)
+
+
+def _outlined(drawing: QtGui.QPixmap, width: float) -> QtGui.QPixmap:
+    """Legt einen dunklen Rand unter die Zeichnung. Auf dunklen Leisten fällt er nicht auf, auf hellen macht er sie lesbar."""
+    shadow = QtGui.QPixmap(drawing)
+    painter = QtGui.QPainter(shadow)
+    painter.setCompositionMode(QtGui.QPainter.CompositionMode.CompositionMode_SourceIn)
+    painter.fillRect(shadow.rect(), QtGui.QColor("#1B2230"))
+    painter.end()
+    result = QtGui.QPixmap(drawing.size())
+    result.fill(Qt.GlobalColor.transparent)
+    painter = QtGui.QPainter(result)
+    painter.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform)
+    painter.setOpacity(0.4)
+    for x, y in ((-1, 0), (1, 0), (0, -1), (0, 1), (-0.7, -0.7), (0.7, -0.7), (-0.7, 0.7), (0.7, 0.7)):
+        painter.drawPixmap(QtCore.QPointF(x * width * 0.7, y * width * 0.7), shadow)
+    painter.setOpacity(1)
+    painter.drawPixmap(0, 0, drawing)
+    painter.end()
+    return result
 
 
 def icon(style: str, state: dict) -> QtGui.QIcon:
