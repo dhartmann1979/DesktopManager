@@ -14,11 +14,12 @@
 10. [ASUS](#asus)
 11. [Roccat, Turtle Beach und Corsair](#roccat-turtle-beach-und-corsair)
 12. [Headsets](#headsets)
-13. [Zusatzprogramme](#zusatzprogramme)
-14. [Updates](#updates)
-15. [Einstellungen](#einstellungen)
-16. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
-17. [Entfernen](#entfernen)
+13. [Redragon](#redragon)
+14. [Zusatzprogramme](#zusatzprogramme)
+15. [Updates](#updates)
+16. [Einstellungen](#einstellungen)
+17. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
+18. [Entfernen](#entfernen)
 
 Die Bilder zeigen die App mit nachgebauten Geräten. So kannst du sie auch selbst ansehen: `desktopmanager --demo`
 
@@ -228,6 +229,22 @@ Lautstärke, Mikrofon und Stummschalten gehen bei jedem Headset der unterstützt
 - **Akku am Funk-Adapter:** Die Adapter des MMX 100 wireless und des MMX 200 wireless bieten dem Rechner keinen Akkustand an. Über Bluetooth erscheint er beim selben Gerät.
 - **Klinkenstecker:** Der Rechner kann ein solches Headset nicht erkennen. Wähle es unter „Einstellungen“, „Headset mit Klinkenstecker“ aus.
 - **Equalizer, Tastenbelegung und Geräuschunterdrückung** gehen nur in der App von beyerdynamic auf dem Handy. Das Protokoll dafür ist nicht bekannt.
+
+## Redragon
+
+DesktopManager liest alle Werte aus der Maus und prüft nach jeder Änderung, ob sie angekommen ist. Die DPI-Taste an der Maus zeigt sich sofort in der App.
+
+| Modell | Was geht |
+|---|---|
+| M612 Predator, M724, M808 Storm, M901 Perdition, M908 Impact | fünf DPI-Stufen, Abtastrate, Abhebehöhe, Tasten, Profile und Licht, je nach Modell |
+| M690 PRO, M910-KS | fünf DPI-Stufen, Abtastrate, Tasten, Licht und Akku, über Funk und am Kabel |
+| M719 RGB-PRO | bis zu fünf DPI-Stufen, Abtastrate, Tasten, Licht und Akku in Schritten von 10 Prozent |
+
+- **Linksklick:** Eine Taste muss Linksklick bleiben, damit du die Maus immer bedienen kannst.
+- **Eigene Belegung:** So heißt eine Taste, die du mit dem Programm von Redragon mit etwas belegt hast, das DesktopManager nicht kennt, zum Beispiel einem Makro. Sie bleibt erhalten, solange du nichts anderes wählst.
+- **Akku am Kabel:** M690 PRO und M910-KS nennen beim Laden keinen Prozentwert. Die App zeigt dann nur, wenn der Akku voll ist.
+
+Diese Modelle sind nach der Beschreibung des Protokolls eingebaut und mit nachgebauten Mäusen geprüft, noch nicht mit echten.
 
 ## Zusatzprogramme
 

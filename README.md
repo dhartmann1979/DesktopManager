@@ -42,6 +42,9 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 **ASUS** (ROG, TUF, Strix und ProArt)
 - Akku, DPI-Stufen, Abtastrate, Tasten, Sensor, Schlafzeit und Licht je Zone, je nach Modell
 
+**Redragon**
+- Fünf Kabelmäuse und drei Funkmäuse mit DPI-Stufen, Abtastrate, Tastenbelegung und Licht, bei den Funkmäusen mit Akku
+
 **Roccat, Turtle Beach und Corsair**
 - Vulcan-Tastaturen mit Effekten, Roccat-Mäuse je nach Modell mit DPI, Abtastrate und Licht
 - Akku der kabellosen Mäuse und Tastaturen von Corsair
@@ -69,7 +72,8 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 | **beyerdynamic** | Lautstärke, Mikrofon und Bluetooth-Klang | Akku über Bluetooth. Der Funk-Adapter des MMX 200 meldet, ob es an ist | Equalizer und Geräuschunterdrückung, dafür ist kein Protokoll bekannt |
 | **Roccat, Turtle Beach** | Tastaturen Vulcan und Magma, Mäuse Kone XP, Kone Pro, Burst, Kone Pure Ultra. Kone EMP, Pure und XTD mit [ratbagd](docs/HANDBUCH.md#zusatzprogramme) | Akku von Kone Pro Air und Kain 200, andere Modelle | Makros, Tastenbelegung der neueren Mäuse |
 | **Corsair** | Headsets VOID, HS70, HS80 MAX und Virtuoso mit [HeadsetControl](docs/HANDBUCH.md#zusatzprogramme), Licht mit OpenRGB | Akku der kabellosen Mäuse und Tastaturen | Tasten und DPI |
-| **Redragon, HXSJ, Sharkoon** | Mäuse mit SinoWealth-Chip, die ratbagd kennt, Licht mit OpenRGB | Mäuse und Tastaturen, die sich mit Kennung oder Namen zu erkennen geben | eigenes Protokoll folgt |
+| **Redragon** | M612 Predator, M724, M808 Storm, M901 Perdition, M908 Impact, mit Akku M690 PRO, M910-KS und M719 RGB-PRO. Weitere Mäuse mit SinoWealth-Chip über ratbagd, Licht mit OpenRGB | Mäuse und Tastaturen, die sich mit Kennung oder Namen zu erkennen geben | Makros |
+| **HXSJ, Sharkoon** | Mäuse mit SinoWealth-Chip, die ratbagd kennt, Licht mit OpenRGB | Mäuse und Tastaturen, die sich mit Kennung oder Namen zu erkennen geben | eigenes Protokoll: dafür gibt es bisher keine Beschreibung |
 
 Über Bluetooth lassen sich nur Logitech-Geräte einstellen. Bei Rapoo und Razer zeigt die App dann den Akkustand, wenn das Gerät ihn an das System meldet.
 

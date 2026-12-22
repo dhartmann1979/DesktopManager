@@ -8,7 +8,7 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 
-from . import asus, audio, corsair, headsets, hidpp, razer, roccat, saiggi, steelseries
+from . import asus, audio, corsair, headsets, hidpp, razer, redragon, redragon_radio, roccat, saiggi, steelseries
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, Collection, HidError, HidNode
 from .keys import key_zones
 
@@ -787,6 +787,127 @@ def saiggi_node(port: Tm025Sim, path: str = "/dev/demo7") -> SimNode:
 def asus_node(port: AsusSim, path: str = "/dev/demo10") -> SimNode:
     return SimNode(path, 3, asus.VID, port.model.pid, port.model.name, f"{path}/input{port.model.interface}",
                    collections=(Collection(0xFF01, 1),), port=port)
+
+
+class RedragonSim(SimPort):
+    """Speicher einer Redragon mit Holtek-Chip. Schreiben ohne Sitzung gilt wie beim Vorbild nur für das Profil."""
+
+    def __init__(self, pid: int = 0xFC4D):
+        super().__init__()
+        self.model, self.memory, self.answer = redragon.MODELS[pid], bytearray(0x800), b""
+        self.open, self.committed = False, set()
+        for p, (base, keys) in enumerate(zip(redragon.BASES, redragon.KEYS, strict=True)):
+            self.memory[redragon.POLL + 2 * p] = 2
+            for i, code in enumerate(list(self.model.dpi.values())[:50:10]):
+                self.memory[base + 2 + 6 * i : base + 7 + 6 * i] = bytes([1, *code, *code])
+            for i, slot in enumerate(self.model.slots):
+                self.memory[keys + slot : keys + slot + 4] = bytes([0x81 + min(i, 4), 0, 0, 0])
+            if self.model.light and not self.model.blocks:
+                mode, kind, _ = self.model.light[redragon.STATIC]
+                self.memory[redragon.LIGHT + 8 * p : redragon.LIGHT + 8 * p + 8] = bytes([1, 255, 0, 0, mode, 4, kind, 2])
+        if self.model.blocks:
+            self.memory[redragon.EFFECT] = 0x10
+            for address in range(0x448, 0x470, 8):
+                self.memory[address : address + 8] = bytes([1, 255, 0, 0, 1, 4, 1, 2])
+
+    def set_feature(self, data: bytes) -> None:
+        assert len(data) == 16 and data[0] == redragon.REPORT
+        command, address, size = data[1], int.from_bytes(data[2:4], "little"), data[4]
+        if command == redragon.READ:
+            self.answer = bytes([2, 8, data[2], self.model.reply + data[3], size, 0, 0xFA, 0xFA]) + self.memory[address : address + size]
+        elif command == redragon.WRITE:
+            assert self.open or address == redragon.PROFILE
+            self.memory[address : address + size] = data[8 : 8 + size]
+            self.committed.clear()
+        elif command == redragon.COMMIT:
+            self.committed.add(data[3])
+        else:
+            assert command == redragon.SESSION
+            self.open = data[2] == 0
+
+    def get_feature(self, report: int, length: int) -> bytes:
+        return self.answer.ljust(length, b"\0")
+
+
+def redragon_node(port: RedragonSim, pid: int, path: str = "/dev/demo13") -> SimNode:
+    return SimNode(path, 3, redragon.VID, pid, "USB Gaming Mouse", f"{path}/input2",
+                   collections=(Collection(redragon.PAGE, 1, features=frozenset({2, 3})),), port=port)
+
+
+class M690Sim(SimPort):
+    """Report 5 nimmt Befehle an, Report 8 liefert den zuletzt verlangten Block."""
+
+    def __init__(self, radio: bool = True, ident: bytes = b"2945", percent: int = 64):
+        super().__init__()
+        self.banks = (0x21, 0x22) if radio else (0x11, 0x12)
+        self.radio, self.ident, self.percent, self.linked, self.last, self.writes = radio, ident, percent, True, 0, 0
+        config, keys = bytearray(154), bytearray(88)
+        config[:4], config[9], config[0x0A], config[0x0B], config[152] = bytes([8, self.banks[0], 0, 0]), 0x13, 4, 0x25, 0xA5
+        for i, index in enumerate((2, 4, 8, 13, 24)):
+            config[0x0D + 2 * i] = index
+        config[0x45], config[0x46], config[0x48], config[0x4C] = 1, 0x32, 0x30, 0x32
+        config[0x66:0x69] = b"\xff\0\0"
+        keys[:4] = bytes([8, self.banks[1], 0, 0])
+        for place, (_, data) in zip((1, 2, 3, 4, 5, 6, 7, 8), redragon_radio.M690.actions, strict=False):
+            keys[4 + 4 * place : 8 + 4 * place] = data
+        self.blocks = dict(zip(self.banks, (config, keys), strict=True))
+
+    def set_feature(self, data: bytes) -> None:
+        if data[0] == 5:
+            assert len(data) == 8 and data[1] in (0x01, 0x80, 0x90, *self.banks)
+            self.last = data[1]
+            return
+        block = self.blocks[data[1]]
+        assert len(data) == 520 and data[3] == len(block) - 8 and self.linked
+        assert data[152 if len(block) == 154 else 88] == 0xA5
+        block[4:] = data[4 : len(block)]
+        self.writes += 1
+
+    def get_feature(self, report: int, length: int) -> bytes:
+        if report == 8:
+            return bytes(self.blocks[self.last]).ljust(length, b"\0")
+        value = {0x01: self.ident, 0x80: bytes([self.linked]), 0x90: bytes([1, self.percent] if self.radio else [0, 2])}[self.last]
+        return (bytes([5, self.last]) + value).ljust(8, b"\0")
+
+
+class M719Sim(SimPort):
+    """Pakete zu 17 Byte mit der Quersumme 0x55 und ein Speicher, dessen Einträge alle eine Prüfsumme tragen"""
+
+    def __init__(self, tenths: int = 7):
+        super().__init__()
+        self.memory, self.tenths, self.linked, self.busy = bytearray(0x200), tenths, True, 1
+        maker = redragon_radio.M719
+        stages = [(0x0C + 4 * i, (*[maker.TABLE[dpi][0]] * 2, maker.TABLE[dpi][1])) for i, dpi in enumerate((400, 800, 1600, 3200, 6400))]
+        keys = [(place, tuple(data)) for (_, place), (_, data) in zip(maker.names, maker.actions, strict=False)]
+        for address, values in ((0, (1,)), (2, (5,)), (4, (1,)), *stages, *keys, (0xA0, (2, 255, 0, 0, 0x96, 0xFF))):
+            self.memory[address : address + len(values) + 1] = bytes([*values, (0x55 - sum(values)) & 0xFF])
+
+    def set_feature(self, data: bytes) -> None:
+        assert len(data) == 17 and data[0] == 8 and sum(data) & 0xFF == 0x55
+        command, address, size = data[1], int.from_bytes(data[3:5], "big"), data[5]
+        assert command in (1, 3, 4, 7, 8)
+        if not self.linked and command != 3:
+            return
+        status, reply = 0, b""
+        if command == 3:
+            reply, size = bytes([self.linked]), 1
+        elif command == 4:
+            reply, size = bytes([self.tenths, 0]), 2
+        elif command == 8:
+            reply = bytes(self.memory[address : address + size])
+        elif command == 7:
+            assert sum(data[6 : 6 + size]) & 0xFF == 0x55
+            status, self.busy = self.busy, 0
+            if not status:
+                self.memory[address : address + size] = data[6 : 6 + size]
+        body = (bytes([9, command, status]) + address.to_bytes(2, "big") + bytes([size]) + reply).ljust(16, b"\0")
+        self.inbox.append(body + bytes([(0x55 - sum(body)) & 0xFF]))
+
+
+def redragon_radio_node(port, vid: int = 0x258A, pid: int = 0x002F, path: str = "/dev/demo14") -> SimNode:
+    kind, _ = redragon_radio.KINDS[vid, pid]
+    pages = (Collection(kind.PAGE, 1, inputs=frozenset({9}), features=frozenset({5, 8})),)
+    return SimNode(path, 3, vid, pid, "Wireless Receiver", f"{path}/input1", collections=pages, port=port)
 
 
 def roccat_nodes(port: RoccatSim, vid: int, pid: int, path: str = "/dev/demo11") -> list[SimNode]:
