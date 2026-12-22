@@ -199,12 +199,12 @@ class RapooMouse:
         frame = frame.ljust(self.dialect.size, b"\0")
         self.port.write(frame) if self.dialect is N54 else self.port.set_output(frame)
 
-    def _exchange(self, command: int, args: bytes = b"", *, tries: int = 6) -> bytes:
+    def _exchange(self, command: int, args: bytes = b"", *, need: int = 3, tries: int = 6) -> bytes:
         """Schickt einen Befehl und liefert die Antwort ab dem Statusbyte.
 
         Der Empfänger verschluckt Rahmen, ohne das zu melden; im Puffer steht dann noch die alte Antwort. Sicher
         neu ist eine Antwort nur, wenn vorher „beschäftigt“ zu sehen war. Sonst müssen drei Anläufe hintereinander
-        dasselbe liefern.
+        dasselbe liefern. Eine Antwort unter ``need`` Bytes zählt nicht.
         """
         window = 0.03 if self.model.cable else 0.12
         candidate, agreed, rejected = None, 0, 0
@@ -218,6 +218,7 @@ class RapooMouse:
                 self._sleep(pause)
                 waited += pause
                 reply = self._fetch()
+                reply = reply if len(reply) >= need or reply[:1] == b"\x02" else b""
                 status = reply[0] if reply else 0
                 if status == STATUS_BUSY and not busy:
                     busy, limit = True, 0.6
@@ -241,7 +242,7 @@ class RapooMouse:
         while len(data) < length:
             count = min(MAX_BLOCK, length - len(data))
             args = bytes([count]) + (address + len(data)).to_bytes(4, "little")
-            data += self._exchange(self.dialect.read, args)[4 : 4 + count]
+            data += self._exchange(self.dialect.read, args, need=5)[4 : 4 + count]
         return data
 
     def write_memory(self, address: int, data: bytes) -> None:
@@ -252,7 +253,7 @@ class RapooMouse:
             return
         args = bytes([len(data)]) + address.to_bytes(4, "little") + data
         for _ in range(2):
-            self._exchange(self.dialect.write, args)
+            self._exchange(self.dialect.write, args, need=1)
             if self.read_memory(address, len(data)) == data:
                 return
         raise RapooError("Die Maus hat die Einstellung nicht übernommen.")

@@ -237,3 +237,24 @@ def test_ungueltige_stufe_schreibt_nichts():
     with pytest.raises(rapoo.RapooError):
         mouse.apply("dpi", {"stages": now["stages"], "stage_count": 3, "stage": 9})
     assert port.writes == []
+
+
+# ---- Transport ----
+
+
+@pytest.mark.parametrize("length", [1, 2, 4])
+def test_zu_kurze_antwort_ist_ein_fehler(length):
+    port = RapooSim()
+    mouse = rapoo.RapooMouse(port, rapoo.find_model(RADIO), sleep=lambda _: None)
+    full, calls = port._get, []
+
+    def short():
+        calls.append(1)
+        assert len(calls) < 2000, "hängt"
+        return full()[:length]
+    port._get = short
+    with pytest.raises(rapoo.RapooError):
+        mouse.read_memory(0x600, 24)
+    if length < 3:
+        with pytest.raises(rapoo.RapooError):
+            mouse.battery()
