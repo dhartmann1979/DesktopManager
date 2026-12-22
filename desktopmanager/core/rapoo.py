@@ -383,11 +383,17 @@ class RapooMouse:
         count = _ranged(value["stage_count"], 1, STAGES)
         if len(stages) != STAGES:
             raise RapooError("Es müssen sieben DPI-Stufen sein.")
+        stage = min(_ranged(value["stage"], 0, STAGES - 1), count - 1)
         table = b"".join(v.to_bytes(2, "little") for v in stages)
+        # Die aktive Stufe muss es jederzeit geben, auch wenn die Maus zwischendurch einschläft
+        early = stage <= self.read_memory(self.base + OFF_DPI_X, 16)[14]
+        if early:
+            self._patch(OFF_STAGE, 4, {0: stage})
         self._patch(OFF_DPI_X, 16, {**dict(enumerate(table)), 14: count - 1})
         # Bei GEN_A steht hinter der zweiten Tabelle keine Anzahl, an echter Hardware ist das Byte 0
         self._patch(OFF_DPI_Y, 16, dict(enumerate(table)) | ({} if self.dialect is GEN_A else {14: count - 1}))
-        self._patch(OFF_STAGE, 4, {0: min(_ranged(value["stage"], 0, STAGES - 1), count - 1)})
+        if not early:
+            self._patch(OFF_STAGE, 4, {0: stage})
 
     def _set_stage(self, index: int) -> None:
         count = self.read_memory(self.base + OFF_DPI_X, 16)[14] + 1

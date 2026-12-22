@@ -202,3 +202,38 @@ def test_vorlage_mit_ungewoehnlichen_werten_der_maus_laesst_sich_zurueckspielen(
     assert send(it, "lift", 5) == ""
     assert send(it, "preset", saved) == ""
     assert bytes(port.memory) == before
+
+
+# ---- DPI ----
+
+
+def test_weniger_stufen_mit_abbruch_sperrt_die_maus_nicht():
+    model = rapoo.find_model(RADIO)
+    for after in range(1, 12):
+        port = RapooSim()
+        port.memory[0x896], port.memory[0x8D6], port.memory[0x898] = 6, 6, 6
+        mouse = rapoo.RapooMouse(port, model, sleep=lambda _: None)
+        now = mouse.read_settings()
+        original, start = port._frame, len(port.frames)
+
+        def frame(data, original=original, port=port, end=start + after):
+            port.asleep = len(port.frames) >= end
+            original(data)
+        port._frame = frame
+        try:
+            mouse.apply("dpi", {"stages": now["stages"], "stage_count": 3, "stage": 2})
+        except rapoo.Asleep:
+            pass
+        port._frame, port.asleep, port.busy = original, False, 0
+        fresh = rapoo.RapooMouse(port, model, sleep=lambda _: None)
+        settings = fresh.read_settings()
+        assert settings["stage"] < settings["stage_count"], after
+
+
+def test_ungueltige_stufe_schreibt_nichts():
+    port = RapooSim()
+    mouse = rapoo.RapooMouse(port, rapoo.find_model(RADIO), sleep=lambda _: None)
+    now = mouse.read_settings()
+    with pytest.raises(rapoo.RapooError):
+        mouse.apply("dpi", {"stages": now["stages"], "stage_count": 3, "stage": 9})
+    assert port.writes == []
