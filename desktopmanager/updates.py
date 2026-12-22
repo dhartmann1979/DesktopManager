@@ -14,7 +14,7 @@ from .qt import Property, QtCore, Signal, Slot
 
 log = logging.getLogger(__name__)
 
-FIRST_CHECK, DAILY = 20_000, 24 * 3600 * 1000  # Millisekunden
+FIRST_CHECK, RETRY, DAILY = 20_000, 3600 * 1000, 24 * 3600 * 1000  # Millisekunden
 VIDS = {brand.key: brand.vids[0] for brand in brands.BRANDS.values() if brand.vids}
 
 
@@ -37,6 +37,7 @@ class Updates(QtCore.QObject):
         self.ready = app.staged()
         self.state = ""  # "", checking, loading
         self.checked = False
+        self._told: set[str] = set()  # von selbst meldet die App alles nur einmal
         self.known: list[dict] = []
         self.usable = False
         self.searching = False
@@ -87,30 +88,38 @@ class Updates(QtCore.QObject):
             self.state = ""
             if not problem:
                 self.release, self.checked = release, True
+            if self._timer.isActive():
+                self._timer.start(RETRY if problem else DAILY)
             if release and self.source.kind() == "installed" and self.ready != release.version and (
                     not quiet or self.backend.app["updates"] == "auto"):
-                self._load(release)
+                self._load(release, quiet)
             elif problem and not quiet:
                 self.toast.emit(problem, True)
             elif release and self.ready != release.version:
-                self.toast.emit(f"{APP_NAME} {release.version} ist da", False)
+                self._tell(f"{APP_NAME} {release.version} ist da", False, quiet)
             self.changed.emit()
 
         self._work(self.source.latest, done)
 
+    def _tell(self, text: str, failed: bool, quiet: bool) -> None:
+        if not quiet or text not in self._told:
+            self._told.add(text)
+            self.toast.emit(text, failed)
+
     @Slot()
     def loadApp(self) -> None:
         if self.release and not self.state and self.source.kind() == "installed":
-            self._load(self.release)
+            self._load(self.release, quiet=False)
 
-    def _load(self, release: update.Release) -> None:
+    def _load(self, release: update.Release, quiet: bool) -> None:
         self.state = "loading"
         self.changed.emit()
 
         def done(_result, problem: str) -> None:
             self.state = ""
             self.ready = self.source.staged()
-            self.toast.emit(problem or f"{APP_NAME} {release.version} ist bereit und startet beim nächsten Mal", bool(problem))
+            text = f"{APP_NAME} {release.version} ist bereit und startet beim nächsten Mal"
+            self._tell(f"{APP_NAME} {release.version}: {problem}" if problem else text, bool(problem), quiet)
             self.changed.emit()
 
         self._work(lambda: self.source.fetch(release), done)

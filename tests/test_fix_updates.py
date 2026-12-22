@@ -232,6 +232,26 @@ def daily(service):
     assert wait(lambda: not service.state)
 
 
+@pytest.mark.parametrize("setting", ["notify", "auto"])
+def test_dieselbe_meldung_kommt_nicht_jeden_tag(updates, setting):
+    updates.backend.app["updates"] = setting
+    for _ in range(3):
+        daily(updates)
+    assert len(updates.seen) == 1 and "99.0" in updates.seen[0]
+    updates.checkApp()  # wer selbst sucht, bekommt immer eine Antwort
+    assert wait(lambda: not updates.state) and len(updates.seen) == 2
+
+
+def test_ohne_netz_bei_der_anmeldung_sucht_die_app_bald_noch_einmal(updates):
+    updates.start()
+    updates.backend.app["updates"], updates.source.problem = "notify", "GitHub ist gerade nicht erreichbar."
+    daily(updates)
+    assert updates._timer.interval() <= 3600 * 1000 and updates.seen == []
+    updates.source.problem = ""
+    daily(updates)
+    assert updates._timer.interval() == 24 * 3600 * 1000 and len(updates.seen) == 1
+
+
 # ---- Firmware ----
 
 def test_firmware_findet_geraete_auch_ohne_die_angaben_fuer_root(monkeypatch):
@@ -437,6 +457,43 @@ def test_leiste_kommt_erst_nach_der_app(tmp_path):
 def test_ohne_leiste_kommt_das_fenster(tmp_path):
     _, out, err = finish(start(tmp_path, LATE.replace("{delay}", "99"), ("--demo", "--tray")))
     assert "Fenster True" in out, err
+
+
+FLASH = """
+start = updates.Updates.__init__
+def init(self, backend, **more):
+    start(self, backend, **more)
+    self.flashing = "a" * 40
+    self.toast.connect(lambda text, failed: print(text, flush=True))
+    QtCore.QTimer.singleShot(500, backend.quitRequested.emit)
+    def done():
+        print("fertig", flush=True); self.flashing = ""; backend.quitRequested.emit()
+    QtCore.QTimer.singleShot(1500, done)
+updates.Updates.__init__ = init
+"""
+
+
+def test_beenden_wartet_auf_das_firmware_update(tmp_path):
+    code, out, err = finish(start(tmp_path, FLASH))
+    assert code == 0 and "Firmware-Update läuft noch" in out and out.strip().endswith("fertig"), out + err
+
+
+NOTE = """
+tray.available = lambda: True
+tray.Tray.notify = lambda self, text, failed: print(text, flush=True)
+start = updates.Updates.__init__
+def init(self, backend, **more):
+    start(self, backend, **more)
+    QtCore.QTimer.singleShot(500, lambda: self.toast.emit("Neue Version ist da", False))
+    QtCore.QTimer.singleShot(1000, backend.quitRequested.emit)
+updates.Updates.__init__ = init
+"""
+
+
+@pytest.mark.parametrize("options, expected", [(("--demo", "--tray"), "Neue Version ist da"), (("--demo",), "")])
+def test_meldung_bei_geschlossenem_fenster_kommt_ueber_das_tray(tmp_path, options, expected):
+    code, out, err = finish(start(tmp_path, NOTE, options))
+    assert code == 0 and out.strip() == expected, err
 
 
 def test_warnung_nur_einmal_je_entladung(tray):
