@@ -800,8 +800,8 @@ class LogitechWorker(Worker):
     # ---- Aufträge ----
 
     def handle(self, device_id: str, key: str, value) -> None:
-        unit = next(u for u in self.units.values() if u.id == device_id)
-        if not unit.ready:
+        unit = next((u for u in self.units.values() if u.id == device_id), None)
+        if unit is None or not unit.ready:
             raise hidpp.Unreachable()
         device, settings = unit.device, self.devices[device_id]["settings"]
         if key == "lighting":

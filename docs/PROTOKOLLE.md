@@ -80,6 +80,9 @@ Ein HID++-2.0-Gerät nennt seine Funktionen selbst. Die App baut daraus die Regl
 - Meldet sich ein Gerät mit HID++ 1.0, gibt es Akku, Version und wenige Radoptionen.
 - Speichert eine Gaming-Maus ihre Profile selbst, ändert die App erst dann etwas, wenn du „DesktopManager steuert“ wählst.
 - Manche Einstellungen vergisst das Gerät beim Ausschalten. Die App setzt nach dem Aufwachen nur die Werte wieder, die du geändert hast.
+- `1000` nennt den Akkustand nur beim Entladen. Beim Laden steht dort 0, dann zeigt die App den letzten bekannten Wert.
+- Die DPI-Liste von `2201` und `2202` läuft über mehrere Antworten, ein Wert kann an der Grenze zerschnitten sein.
+- Zwei gleiche Geräte an einem Empfänger bekommen getrennte Einstellungen, das zweite trägt die Nummer seines Platzes im Namen. An zwei verschiedenen Empfängern gelten sie noch als ein Gerät.
 - Der Linksklick lässt sich nicht umlegen, damit die Maus bedienbar bleibt.
 - Neuere Headsets sprechen ein anderes Protokoll und fehlen.
 

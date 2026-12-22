@@ -347,6 +347,7 @@ def test_neues_geraet_auf_altem_platz_erbt_nichts(start):
     port.inbox.append(connection(0xB042))
     assert rig.ready("logitech-b042")["name"] == "Logitech MX Master 4"
     assert not rig.state(MOUSE)["online"] and sent(port, hidpp.DPI, 3) == []
+    assert "nicht erreichbar" in rig.send(MOUSE, "dpi", 800)  # steht noch in der Liste
 
 
 def test_frisch_gekoppeltes_geraet_erscheint_sofort(start):
