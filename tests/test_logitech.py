@@ -1,9 +1,9 @@
 import pytest
 
-from rapoodesktop.core import hidpp
-from rapoodesktop.core.demo import G915Sim
-from rapoodesktop.core.keys import key_zones, layout
-from rapoodesktop.core.lighting import Lighting, effect_params
+from desktopmanager.core import hidpp
+from desktopmanager.core.demo import G915Sim
+from desktopmanager.core.keys import key_zones, layout
+from desktopmanager.core.lighting import Lighting, effect_params
 
 
 @pytest.fixture

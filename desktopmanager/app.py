@@ -116,7 +116,7 @@ def main() -> int:
     for font in sorted((PACKAGE / "assets/fonts").glob("*.ttf")):
         QtGui.QFontDatabase.addApplicationFont(str(font))
     app.setFont(QtGui.QFont("IBM Plex Sans", 10))
-    icon = QtGui.QIcon(str(PACKAGE / "assets/rapoodesktop.svg"))
+    icon = QtGui.QIcon(str(PACKAGE / "assets/desktopmanager.svg"))
     app.setWindowIcon(icon)
 
     backend = Backend(_manager(options.demo), demo=options.demo)

@@ -42,10 +42,10 @@ PageArea {
 
     Card {
         icon: "grid"
-        title: "G-Tasten über RapooDesktop"
+        title: "G-Tasten über DesktopManager"
         Switch8 {
             label: page.conf.enabled ? "Eingeschaltet" : "Ausgeschaltet"
-            hint: page.conf.enabled ? "Die Belegung unten gilt, solange RapooDesktop läuft." : "Die G-Tasten tun das, was im Profil der Tastatur gespeichert ist."
+            hint: page.conf.enabled ? "Die Belegung unten gilt, solange DesktopManager läuft." : "Die G-Tasten tun das, was im Profil der Tastatur gespeichert ist."
             on: page.conf.enabled
             onToggled: value => page.change({ enabled: value })
         }
@@ -54,7 +54,7 @@ PageArea {
             Layout.fillWidth: true
             spacing: 14
             Icon { name: "lock"; color: Theme.orange }
-            Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.dim; text: "Für Kürzel und Medientasten muss Linux erlauben, dass RapooDesktop Tastendrücke sendet. Diese Freigabe gilt danach für alle Programme deines Benutzers." }
+            Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.dim; text: "Für Kürzel und Medientasten muss Linux erlauben, dass DesktopManager Tastendrücke sendet. Diese Freigabe gilt danach für alle Programme deines Benutzers." }
             Pill { text: "Freigeben"; onClicked: backend.installRule(true) }
         }
     }

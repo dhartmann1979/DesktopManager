@@ -35,10 +35,10 @@ PageArea {
         visible: !!page.dev.caps.direct
         icon: "sliders"
         title: "Wer steuert?"
-        hint: page.set.direct ? "RapooDesktop steuert. DPI und Abtastrate gelten sofort. Belegungen aus dem Gerätespeicher, etwa DPI-Tasten, ruhen so lange."
-                              : "Zurzeit gilt das Profil aus dem Speicher des Geräts. DPI und Abtastrate kannst du ändern, sobald RapooDesktop steuert."
+        hint: page.set.direct ? "DesktopManager steuert. DPI und Abtastrate gelten sofort. Belegungen aus dem Gerätespeicher, etwa DPI-Tasten, ruhen so lange."
+                              : "Zurzeit gilt das Profil aus dem Speicher des Geräts. DPI und Abtastrate kannst du ändern, sobald DesktopManager steuert."
         extra: Segments {
-            options: [{ label: "Gerät", value: false }, { label: "RapooDesktop", value: true }]
+            options: [{ label: "Gerät", value: false }, { label: "DesktopManager", value: true }]
             value: !!page.set.direct
             onPicked: value => app.send("direct", value)
         }

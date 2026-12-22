@@ -52,8 +52,8 @@ PageArea {
         visible: page.effects.length > 0
         icon: "light"
         title: "Effekt"
-        hint: page.mine ? (page.light.effect === "keys" ? "Pinselfarbe wählen und über die Tasten ziehen." : "RapooDesktop steuert das Licht.")
-                        : page.logitech ? "Zurzeit läuft das Profil aus dem Speicher des Geräts. Mit einem Effekt übernimmt RapooDesktop." : "Welcher Effekt gerade läuft, verrät das Gerät nicht. Deine Wahl speichert es selbst."
+        hint: page.mine ? (page.light.effect === "keys" ? "Pinselfarbe wählen und über die Tasten ziehen." : "DesktopManager steuert das Licht.")
+                        : page.logitech ? "Zurzeit läuft das Profil aus dem Speicher des Geräts. Mit einem Effekt übernimmt DesktopManager." : "Welcher Effekt gerade läuft, verrät das Gerät nicht. Deine Wahl speichert es selbst."
         extra: Pill { visible: page.mine && page.logitech; text: "Geräteprofil nutzen"; onClicked: app.send("lighting", Object.assign({}, page.light, { source: "keyboard" })) }
         Flow {
             Layout.fillWidth: true

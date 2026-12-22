@@ -121,7 +121,7 @@ class Model:
 
 @lru_cache(maxsize=1)
 def _catalog() -> list[dict]:
-    return json.loads(resources.files("rapoodesktop.data").joinpath("rapoo_models.json").read_text())
+    return json.loads(resources.files("desktopmanager.data").joinpath("rapoo_models.json").read_text())
 
 
 @lru_cache(maxsize=64)

@@ -63,7 +63,7 @@ class Model:
 
 @lru_cache(maxsize=1)
 def catalog() -> dict[int, Model]:
-    entries = json.loads(resources.files("rapoodesktop.data").joinpath("razer_models.json").read_text())
+    entries = json.loads(resources.files("desktopmanager.data").joinpath("razer_models.json").read_text())
     models = {}
     for entry in entries:
         values = {key: tuple(value) if isinstance(value, list) else value for key, value in entry.items()}

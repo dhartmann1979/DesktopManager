@@ -1,4 +1,4 @@
-from rapoodesktop.core.hid import HidNode, enumerate_nodes, parse_descriptor
+from desktopmanager.core.hid import HidNode, enumerate_nodes, parse_descriptor
 
 # Von einer echten VT0 Pro 4K (24ae:1225) am Empfänger und einem Lightspeed-Empfänger (046d:c547)
 RAPOO = bytes.fromhex(

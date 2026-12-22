@@ -7,10 +7,10 @@ from importlib import resources
 
 import pytest
 
-from rapoodesktop.core import controls, demo, hidpp, rapoo, razer
-from rapoodesktop.core.config import Config, History
-from rapoodesktop.core.hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, Collection, HidNode
-from rapoodesktop.core.manager import Manager
+from desktopmanager.core import controls, demo, hidpp, rapoo, razer
+from desktopmanager.core.config import Config, History
+from desktopmanager.core.hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, Collection, HidNode
+from desktopmanager.core.manager import Manager
 
 
 def wait(check, seconds=6):
@@ -117,7 +117,7 @@ def test_schlafende_geraete_stehen_trotzdem_in_der_liste(start):
 
 
 def test_geraetespeicher_oder_app(start):
-    """Gaming-Maus: DPI geht erst, wenn RapooDesktop steuert, und kommt danach wieder zurück."""
+    """Gaming-Maus: DPI geht erst, wenn DesktopManager steuert, und kommt danach wieder zurück."""
     mode, dpi = [1], [800]
 
     def set_mode(args):
@@ -333,8 +333,8 @@ def test_geraete_ohne_protokoll_werden_gezeigt(start):
 
 
 def test_katalog_und_udev_regel():
-    models = json.loads(resources.files("rapoodesktop.data").joinpath("razer_models.json").read_text())
+    models = json.loads(resources.files("desktopmanager.data").joinpath("razer_models.json").read_text())
     assert len({m["pid"] for m in models}) == len(models) == len(razer.catalog())
-    rule = resources.files("rapoodesktop.data").joinpath("70-rapoodesktop.rules").read_text()
+    rule = resources.files("desktopmanager.data").joinpath("70-desktopmanager.rules").read_text()
     assert set(re.findall(r"\*:(\w{4}):\*", rule)) == {f"{v:04X}" for v in (VID_RAPOO, VID_LOGITECH, VID_RAZER)}
     assert not rapoo.unknown_model(1, "x").configurable

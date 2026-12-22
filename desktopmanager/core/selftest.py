@@ -1,4 +1,4 @@
-"""``rapoodesktop pruefen``: testet die angeschlossene Rapoo-Maus und schreibt einen Bericht ohne Seriennummern."""
+"""``desktopmanager pruefen``: testet die angeschlossene Rapoo-Maus und schreibt einen Bericht ohne Seriennummern."""
 
 from __future__ import annotations
 

@@ -28,7 +28,7 @@ PageArea {
     Card {
         icon: "bookmark"
         title: "Deine Vorlagen"
-        hint: page.names.length ? "„Vor RapooDesktop“ ist der Zustand vor deiner ersten Änderung." : "Noch keine Vorlage. Vor deiner ersten Änderung wird der Ausgangszustand automatisch gesichert."
+        hint: page.names.length ? "„Vor DesktopManager“ ist der Zustand vor deiner ersten Änderung." : "Noch keine Vorlage. Vor deiner ersten Änderung wird der Ausgangszustand automatisch gesichert."
         Repeater {
             model: page.names
             Glass {

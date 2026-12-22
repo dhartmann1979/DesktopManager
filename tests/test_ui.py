@@ -8,11 +8,11 @@ import pytest
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["QT_QUICK_BACKEND"] = "software"
-qt = pytest.importorskip("rapoodesktop.qt")
+qt = pytest.importorskip("desktopmanager.qt")
 
-from rapoodesktop import app as app_module
-from rapoodesktop import tray as tray_module
-from rapoodesktop.backend import Backend
+from desktopmanager import app as app_module
+from desktopmanager import tray as tray_module
+from desktopmanager.backend import Backend
 
 QtCore, QtGui, QtQml, QtWidgets = qt.QtCore, qt.QtGui, qt.QtQml, qt.QtWidgets
 MOUSE, KEYBOARD = "rapoo-vt0-pro-4k-b", "logitech-g915"

@@ -17,10 +17,11 @@ from .theme import THEMES
 from .tray import STYLES
 
 PACKAGE = Path(__file__).resolve().parent
-RULE_DEVICES = PACKAGE / "data/70-rapoodesktop.rules"
-RULE_UINPUT = PACKAGE / "data/70-rapoodesktop-uinput.rules"
+RULE_DEVICES = PACKAGE / "data/70-desktopmanager.rules"
+RULE_UINPUT = PACKAGE / "data/70-desktopmanager-uinput.rules"
 INSTALL_RULE = (
-    'install -m644 "$1" "/etc/udev/rules.d/$(basename "$1")" && udevadm control --reload && '
+    'install -m644 "$1" "/etc/udev/rules.d/$(basename "$1")" && '
+    'rm -f "/etc/udev/rules.d/$(basename "$1" | sed s/desktopmanager/rapoodesktop/)" && udevadm control --reload && '
     "{ modprobe uinput 2>/dev/null || true; } && udevadm trigger --subsystem-match=hidraw --subsystem-match=misc && "
     "udevadm settle --timeout=5"
 )

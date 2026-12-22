@@ -1,4 +1,4 @@
-"""Was eine G-Taste auslöst: Tastenkürzel, Medientaste, Programm oder eine Funktion von RapooDesktop."""
+"""Was eine G-Taste auslöst: Tastenkürzel, Medientaste, Programm oder eine Funktion von DesktopManager."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ class VirtualKeyboard:
         codes = [c for _, c in KEYS.values()] + [c for _, c, _ in MODIFIERS.values()] + [c for _, _, c in MEDIA.values()]
         for code in codes:
             fcntl.ioctl(self._fd, _UI_SET_KEYBIT, code)
-        fcntl.ioctl(self._fd, _UI_DEV_SETUP, struct.pack("HHHH80sI", 0x06, 0, 0, 1, b"RapooDesktop G-Tasten", 0))
+        fcntl.ioctl(self._fd, _UI_DEV_SETUP, struct.pack("HHHH80sI", 0x06, 0, 0, 1, b"DesktopManager G-Tasten", 0))
         fcntl.ioctl(self._fd, _UI_DEV_CREATE)
         time.sleep(0.3)  # der Desktop muss die neue Tastatur erst bemerken
 

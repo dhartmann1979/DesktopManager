@@ -16,7 +16,7 @@ EFFECTS = {
     "ripple": (0x0B, 0x17),
 }
 DEFAULTS = {
-    "source": "keyboard",  # keyboard: Profil in der Tastatur, app: RapooDesktop steuert
+    "source": "keyboard",  # keyboard: Profil in der Tastatur, app: DesktopManager steuert
     "effect": "static", "color": "#5ac8fa", "logo": "#5ac8fa", "speed": 50, "direction": 1,
     "keys": {}, "idle_minutes": 5,
 }

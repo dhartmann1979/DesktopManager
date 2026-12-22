@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 BATTERY_INTERVAL = 60
 LOGITECH_INTERVAL = 600  # seltener, damit die Geräte schlafen können; Änderungen melden sie selbst
 ERRORS = (rapoo.RapooError, hidpp.HidppError, hidpp.Unreachable, razer.RazerError, ValueError, KeyError)
-READ_ONLY = ("Für dieses Modell ist kein Einstellprotokoll bekannt. RapooDesktop zeigt den Akkustand, sobald das Gerät ihn "
+READ_ONLY = ("Für dieses Modell ist kein Einstellprotokoll bekannt. DesktopManager zeigt den Akkustand, sobald das Gerät ihn "
              "meldet, und ändert nichts.")
 
 # Dieselbe Tastatur hat je Verbindung eine andere Produkt-ID.
@@ -531,7 +531,7 @@ class LogitechWorker(Worker):
         return {**GKEY_DEFAULTS, **self._config(unit).get("g_keys", {})}
 
     def _restore(self, unit: Unit) -> None:
-        """Stellt nach dem Verbinden her, was in RapooDesktop eingestellt ist."""
+        """Stellt nach dem Verbinden her, was in DesktopManager eingestellt ist."""
         light, g_keys = self._light(unit), self._g_keys(unit)
         caps = self.devices[unit.id]["caps"]
         if self._hosted(unit):
@@ -563,7 +563,7 @@ class LogitechWorker(Worker):
                 log.warning("%s %s nicht wiederhergestellt: %s", unit.id, key, error)
 
     def _hosted(self, unit: Unit) -> bool:
-        """Steuert RapooDesktop das Gerät statt des Profils in seinem Speicher?"""
+        """Steuert DesktopManager das Gerät statt des Profils in seinem Speicher?"""
         config, caps = self._config(unit), self.devices[unit.id]["caps"]
         light = unit.lighting.host_mode and bool(caps.get("effects")) and self._light(unit)["source"] == "app"
         return bool(config.get("direct")) or light or (self._g_keys(unit)["enabled"] and bool(caps.get("g_keys")))
@@ -576,7 +576,7 @@ class LogitechWorker(Worker):
         self.publish(unit.id)
 
     def _app_settings(self, unit: Unit) -> dict:
-        """Was RapooDesktop steuert und deshalb nicht aus dem Gerät gelesen wird."""
+        """Was DesktopManager steuert und deshalb nicht aus dem Gerät gelesen wird."""
         return {
             "lighting": self._light(unit), "g_keys": self._g_keys(unit),
             "disabled_keys": self._config(unit).get("disabled_keys", []), "direct": self._hosted(unit),
@@ -687,7 +687,7 @@ class LogitechWorker(Worker):
         elif key in unit.controls:
             control = unit.controls[key]
             if control.direct and not self._may_set(unit):
-                raise ValueError("Dafür muss zuerst RapooDesktop statt des Gerätespeichers steuern.")
+                raise ValueError("Dafür muss zuerst DesktopManager statt des Gerätespeichers steuern.")
             value = control.clean(value)
             control.write(value)
             saved = self._config(unit).setdefault("controls", {})
@@ -699,7 +699,7 @@ class LogitechWorker(Worker):
                     settings[other.key] = other.read()
         elif key == "rate":
             if not device.host_mode():
-                raise ValueError("Die Abtastrate lässt sich nur ändern, wenn RapooDesktop Licht oder G-Tasten steuert.")
+                raise ValueError("Die Abtastrate lässt sich nur ändern, wenn DesktopManager Licht oder G-Tasten steuert.")
             device.set_report_rate(1000 // int(value))
             settings["rate"] = 1000 // max(1, device.report_rate())
         elif key == "onboard":

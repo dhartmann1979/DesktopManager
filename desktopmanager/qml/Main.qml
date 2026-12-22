@@ -9,7 +9,7 @@ ApplicationWindow {
     height: 840
     minimumWidth: 980
     minimumHeight: 640
-    title: "RapooDesktop"
+    title: "DesktopManager"
     color: Theme.bg
 
     readonly property var devices: JSON.parse(backend.devicesJson)
@@ -126,7 +126,7 @@ ApplicationWindow {
                 anchors { fill: parent; leftMargin: 20; rightMargin: 20 }
                 spacing: 14
                 Image {
-                    source: "../assets/rapoodesktop.svg"
+                    source: "../assets/desktopmanager.svg"
                     sourceSize: Qt.size(88, 88)
                     Layout.preferredWidth: 44
                     Layout.preferredHeight: 44
@@ -134,8 +134,8 @@ ApplicationWindow {
                 Column {
                     Layout.fillWidth: true
                     Row {
-                        Txt { text: "Rapoo"; font.pixelSize: 21; font.weight: 700 }
-                        Txt { text: "Desktop"; font.pixelSize: 21; font.weight: 700; color: Theme.accent }
+                        Txt { text: "Desktop"; font.pixelSize: 21; font.weight: 700 }
+                        Txt { text: "Manager"; font.pixelSize: 21; font.weight: 700; color: Theme.accent }
                     }
                     Txt { text: "Rapoo, Logitech und Razer im Griff"; font.pixelSize: 12; color: Theme.dim }
                 }

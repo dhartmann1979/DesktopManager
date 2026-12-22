@@ -1,7 +1,7 @@
 import pytest
 
-from rapoodesktop.core import rapoo
-from rapoodesktop.core.demo import RapooSim
+from desktopmanager.core import rapoo
+from desktopmanager.core.demo import RapooSim
 
 REV_B, REV_A, VT0_MAX = 0x1225, 0x1202, 0x1420
 

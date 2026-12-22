@@ -79,7 +79,7 @@ PageArea {
     Card {
         icon: "keyboard"
         title: "Tastatur"
-        Switch8 { label: "Beim Beenden freigeben"; hint: "Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du RapooDesktop beendest."; on: page.conf.release_on_quit; onToggled: value => page.store("release_on_quit", value) }
+        Switch8 { label: "Beim Beenden freigeben"; hint: "Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du DesktopManager beendest."; on: page.conf.release_on_quit; onToggled: value => page.store("release_on_quit", value) }
     }
     Card {
         icon: "lock"

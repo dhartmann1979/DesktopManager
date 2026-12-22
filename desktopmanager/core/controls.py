@@ -35,7 +35,7 @@ class Control:
     unit: str = ""
     log: bool = False
     options: list = field(default_factory=list)  # [[Wert, Text], …]
-    direct: bool = False  # wirkt nur, wenn RapooDesktop statt des Gerätespeichers steuert
+    direct: bool = False  # wirkt nur, wenn DesktopManager statt des Gerätespeichers steuert
     names: dict = field(default_factory=dict)  # besondere Werte eines Schiebereglers: {"0": "nie"}
 
     def public(self) -> dict:

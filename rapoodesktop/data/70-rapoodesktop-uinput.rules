@@ -1,2 +1,0 @@
-# RapooDesktop: Tastenkürzel auf G-Tasten. Programme des angemeldeten Benutzers dürfen damit Tastendrücke erzeugen.
-KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

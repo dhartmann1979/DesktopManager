@@ -1,6 +1,6 @@
-<p align="center"><img src="rapoodesktop/assets/rapoodesktop.svg" width="120" alt="RapooDesktop"></p>
+<p align="center"><img src="desktopmanager/assets/desktopmanager.svg" width="120" alt="DesktopManager"></p>
 
-# RapooDesktop
+# DesktopManager
 
 Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Rapoo-, Logitech- und Razer-Geräte im Tray und stellt sie ein.
 
@@ -59,8 +59,8 @@ sudo pacman -S --needed python-pyqt6 qt6-declarative qt6-svg
 # Fedora
 sudo dnf install python3-pyqt6 qt6-qtdeclarative qt6-qtsvg
 
-git clone https://github.com/dhartmann1979/rapoo_tool_linux_gnome.git
-cd rapoo_tool_linux_gnome
+git clone https://github.com/dhartmann1979/DesktopManager.git
+cd DesktopManager
 ./install.sh
 ```
 
@@ -71,23 +71,23 @@ GNOME zeigt Tray-Icons nur mit der Erweiterung [AppIndicator](https://extensions
 Linux sperrt den direkten Zugriff zunächst. Die App bietet dann „Zugriff einrichten“ an und fragt nach deinem Kennwort. Von Hand geht es so:
 
 ```sh
-sudo install -m644 rapoodesktop/data/70-rapoodesktop.rules /etc/udev/rules.d/
+sudo install -m644 desktopmanager/data/70-desktopmanager.rules /etc/udev/rules.d/
 sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw
 ```
 
-Kürzel und Medientasten auf den G-Tasten brauchen zusätzlich `70-rapoodesktop-uinput.rules`. Damit dürfen alle Programme deines Benutzers Tastendrücke erzeugen, deshalb ist das getrennt.
+Kürzel und Medientasten auf den G-Tasten brauchen zusätzlich `70-desktopmanager-uinput.rules`. Damit dürfen alle Programme deines Benutzers Tastendrücke erzeugen, deshalb ist das getrennt.
 
 ## Benutzen
 
 ```sh
-rapoodesktop            # Fenster und Tray
-rapoodesktop --tray     # nur Tray
-rapoodesktop --demo     # mit nachgebauten Geräten ausprobieren
-rapoodesktop pruefen    # Rapoo-Maus testen, vorher die App beenden
-rapoodesktop status     # Akkustände im Terminal, auch mit --json
+desktopmanager            # Fenster und Tray
+desktopmanager --tray     # nur Tray
+desktopmanager --demo     # mit nachgebauten Geräten ausprobieren
+desktopmanager pruefen    # Rapoo-Maus testen, vorher die App beenden
+desktopmanager status     # Akkustände im Terminal, auch mit --json
 ```
 
-Einstellungen liegen in `~/.config/rapoodesktop`. Entfernen: `./install.sh --uninstall`
+Einstellungen liegen in `~/.config/desktopmanager`. Entfernen: `./install.sh --uninstall`
 
 Laufen gleichzeitig Solaar, OpenRGB oder OpenRazer, überschreiben sich die Programme gegenseitig. Benutze je Gerät nur eines davon.
 
@@ -98,9 +98,9 @@ pip install -e '.[test]'
 pytest
 ```
 
-- `rapoodesktop/core`: Geräteschicht ohne Qt, mit Simulatoren in `demo.py`
-- `rapoodesktop/qml`: Oberfläche
-- `rapoodesktop/tray.py`: Tray
+- `desktopmanager/core`: Geräteschicht ohne Qt, mit Simulatoren in `demo.py`
+- `desktopmanager/qml`: Oberfläche
+- `desktopmanager/tray.py`: Tray
 
 ## Lizenz
 

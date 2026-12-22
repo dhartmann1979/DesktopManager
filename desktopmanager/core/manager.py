@@ -11,7 +11,7 @@ from collections.abc import Callable
 
 from . import power
 from .actions import VirtualKeyboard, key_codes, run_command
-from .config import Config, History
+from .config import FIRST_PRESET, Config, History
 from .hid import HidNode, enumerate_nodes
 from .keys import MEDIA
 from .workers import Worker, create_worker, logitech_id, passive_states
@@ -138,8 +138,8 @@ class Manager:
     def backup(self, device_id: str, settings: dict) -> None:
         """Hebt den Zustand vor der allerersten Änderung auf."""
         presets = self.config.data["presets"].setdefault(device_id, {})
-        if "Vor RapooDesktop" not in presets:
-            presets["Vor RapooDesktop"] = mouse_preset(settings)
+        if FIRST_PRESET not in presets:
+            presets[FIRST_PRESET] = mouse_preset(settings)
             self.save()
 
     def save(self) -> None:

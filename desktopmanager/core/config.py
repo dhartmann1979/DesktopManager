@@ -5,11 +5,14 @@ from __future__ import annotations
 import copy
 import json
 import os
+import shutil
 import sys
 import time
 from pathlib import Path
 
 from .. import APP_ID, APP_NAME
+
+OLD_ID, OLD_PRESET, FIRST_PRESET = "rapoodesktop", "Vor RapooDesktop", f"Vor {APP_NAME}"  # hieß bis Dezember 2026 so
 
 DEFAULTS = {
     "theme": "n8",
@@ -24,7 +27,11 @@ DEFAULTS = {
 
 def _dir(variable: str, fallback: str) -> Path:
     base = os.environ.get(variable)
-    return (Path(base) if base else Path.home() / fallback) / APP_ID
+    parent = Path(base) if base else Path.home() / fallback
+    folder = parent / APP_ID
+    if not folder.exists() and (parent / OLD_ID).is_dir():
+        shutil.copytree(parent / OLD_ID, folder)
+    return folder
 
 
 def _write(path: Path, text: str) -> None:
@@ -51,6 +58,13 @@ class Config:
                 self.data[key].update(value)
             else:
                 self.data[key] = value
+        for presets in self.data["presets"].values():
+            if OLD_PRESET in presets:
+                presets.setdefault(FIRST_PRESET, presets.pop(OLD_PRESET))
+        old_autostart = autostart_file(OLD_ID)
+        if path is None and old_autostart.exists():
+            old_autostart.unlink()
+            set_autostart(True)
 
     def save(self) -> None:
         _write(self.path, json.dumps(self.data, ensure_ascii=False))
@@ -99,9 +113,9 @@ class History:
         return run[0][1] * hours / used if used >= 3 and hours > 0 else None
 
 
-def autostart_file() -> Path:
+def autostart_file(app: str = APP_ID) -> Path:
     base = os.environ.get("XDG_CONFIG_HOME")
-    return (Path(base) if base else Path.home() / ".config") / "autostart" / f"{APP_ID}.desktop"
+    return (Path(base) if base else Path.home() / ".config") / "autostart" / f"{app}.desktop"
 
 
 def set_autostart(on: bool) -> None:

@@ -2,7 +2,7 @@
 
 import os
 
-_wanted = os.environ.get("RAPOODESKTOP_QT", "")
+_wanted = os.environ.get("DESKTOPMANAGER_QT", "")
 
 try:
     if _wanted == "pyside6":

@@ -2,11 +2,11 @@ import time
 
 import pytest
 
-from rapoodesktop.core import hidpp, power
-from rapoodesktop.core.config import Config, History, autostart_file, set_autostart
-from rapoodesktop.core.demo import G915Sim, RapooSim, g915_nodes, rapoo_node
-from rapoodesktop.core.hid import NoAccess
-from rapoodesktop.core.manager import Manager, _merge_system
+from desktopmanager.core import hidpp, power
+from desktopmanager.core.config import Config, History, autostart_file, set_autostart
+from desktopmanager.core.demo import G915Sim, RapooSim, g915_nodes, rapoo_node
+from desktopmanager.core.hid import NoAccess
+from desktopmanager.core.manager import Manager, _merge_system
 
 MOUSE, KEYBOARD = "rapoo-vt0-pro-4k-b", "logitech-g915"
 
@@ -60,7 +60,7 @@ def test_maus_einstellen_und_sichern(rig):
     rig.ready(MOUSE)
     assert rig.send(MOUSE, "sleep", 25) == ""
     assert rig.state(MOUSE)["settings"]["sleep"] == 25
-    original = rig.manager.config.data["presets"][MOUSE]["Vor RapooDesktop"]
+    original = rig.manager.config.data["presets"][MOUSE]["Vor DesktopManager"]
     assert original["sleep"] == 10
     assert rig.send(MOUSE, "preset", original) == ""
     assert rig.state(MOUSE)["settings"]["sleep"] == 10

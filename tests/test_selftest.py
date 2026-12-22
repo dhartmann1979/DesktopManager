@@ -1,8 +1,8 @@
 import pytest
 
-from rapoodesktop.core import rapoo
-from rapoodesktop.core.demo import RapooSim, rapoo_node
-from rapoodesktop.core.selftest import check_mice
+from desktopmanager.core import rapoo
+from desktopmanager.core.demo import RapooSim, rapoo_node
+from desktopmanager.core.selftest import check_mice
 
 
 @pytest.mark.parametrize("pid, generation_b", [(0x1225, True), (0x4425, True), (0x1202, False), (0x4402, False)])

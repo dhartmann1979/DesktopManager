@@ -28,7 +28,7 @@ PageArea {
         visible: !!page.caps.rates
         icon: "bolt"
         title: "Abtastrate"
-        hint: page.hosted ? "" : "Einstellbar, sobald RapooDesktop das Licht oder die G-Tasten steuert. Sonst gilt das Profil des Geräts."
+        hint: page.hosted ? "" : "Einstellbar, sobald DesktopManager das Licht oder die G-Tasten steuert. Sonst gilt das Profil des Geräts."
         Segments {
             enabled: page.hosted
             mono: true
@@ -41,7 +41,7 @@ PageArea {
         visible: (page.caps.onboard || []).length > 1
         icon: "bookmark"
         title: "Profil im Gerät"
-        hint: page.hosted ? "Gilt wieder, sobald RapooDesktop nicht mehr steuert." : "Im Speicher des Geräts abgelegte Profile."
+        hint: page.hosted ? "Gilt wieder, sobald DesktopManager nicht mehr steuert." : "Im Speicher des Geräts abgelegte Profile."
         Segments {
             enabled: !page.hosted
             options: (page.caps.onboard || []).map((sector, i) => ({ label: "Profil " + (i + 1), value: sector }))

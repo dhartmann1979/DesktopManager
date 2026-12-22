@@ -1,6 +1,6 @@
 # Protokolle, Quellen und offene Punkte
 
-RapooDesktop spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite hält fest, woher das Wissen stammt und was noch niemand an echter Hardware bestätigt hat.
+DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite hält fest, woher das Wissen stammt und was noch niemand an echter Hardware bestätigt hat.
 
 ## Quellen
 
@@ -33,7 +33,7 @@ RapooDesktop spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite h
 
 1. Zuerst wird nur gelesen. Passt der Inhalt nicht zur erwarteten Aufteilung, bleibt das Schreiben gesperrt.
 2. Vor jeder Änderung wird der Block gelesen, nur das betroffene Byte ersetzt und danach durch Zurücklesen geprüft.
-3. Vor der ersten Änderung sichert die App den Zustand als Vorlage „Vor RapooDesktop“.
+3. Vor der ersten Änderung sichert die App den Zustand als Vorlage „Vor DesktopManager“.
 4. Zurücksetzen auf Werk, Firmware-Update und Koppeln sind nicht eingebaut.
 
 ### Offen
@@ -56,7 +56,7 @@ Büromäuse, Tastaturen und Modelle außerhalb des Katalogs bekommen nie einen B
 Benutzt werden diese HID++-2.0-Funktionen: `0003` Firmware, `0005` Name, `1000`/`1001`/`1004` Akku, `1814` Verbindungen, `1D4B` Aufwachen, `4522` gesperrte Tasten, `8010` G-Tasten, `8020` M-Tasten, `8040` Helligkeit, `8060` Abtastrate, `8071` Effekte, `8081` Farbe je Taste, `8100` Profile.
 
 - Licht und G-Tasten brauchen den Host-Modus. In dieser Zeit ruht das Profil in der Tastatur, auch dessen eigene Tastenbelegung. Beim Beenden gibt die App die Tastatur wieder frei.
-- Den Akkustand in Prozent nimmt die App vom Kernel, wenn er ihn kennt. So zeigen GNOME und RapooDesktop dieselbe Zahl.
+- Den Akkustand in Prozent nimmt die App vom Kernel, wenn er ihn kennt. So zeigen GNOME und DesktopManager dieselbe Zahl.
 - Profile im Speicher der Tastatur lassen sich auswählen, aber nicht bearbeiten.
 - Bluetooth und Kabel nutzen dieselben Befehle, sind aber noch nicht an echter Hardware geprüft.
 
@@ -75,7 +75,7 @@ Ein HID++-2.0-Gerät nennt seine Funktionen selbst. Die App baut daraus die Regl
 
 - Geräte hinter einem Empfänger findet die App über den Kernel. Kennt er sie nicht, liest sie die Liste der gekoppelten Geräte aus dem Empfänger. Koppeln ist nicht eingebaut.
 - Meldet sich ein Gerät mit HID++ 1.0, gibt es Akku, Version und wenige Radoptionen.
-- Speichert eine Gaming-Maus ihre Profile selbst, ändert die App erst dann etwas, wenn du „RapooDesktop steuert“ wählst.
+- Speichert eine Gaming-Maus ihre Profile selbst, ändert die App erst dann etwas, wenn du „DesktopManager steuert“ wählst.
 - Manche Einstellungen vergisst das Gerät beim Ausschalten. Die App setzt nach dem Aufwachen nur die Werte wieder, die du geändert hast.
 - Der Linksklick lässt sich nicht umlegen, damit die Maus bedienbar bleibt.
 - Neuere Headsets sprechen ein anderes Protokoll und fehlen.
