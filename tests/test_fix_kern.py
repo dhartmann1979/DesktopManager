@@ -73,6 +73,19 @@ def test_g_taste_ohne_befehl_wirft_die_tastatur_nicht_raus(rig):
     assert worker.is_alive()
 
 
+def test_g_taste_dpi_nimmt_die_wache_maus(rig):
+    """Die Rapoo steht in der Liste vorn, liegt aber ausgeschaltet daneben."""
+    razer = RazerSim()
+    rig.ready(MOUSE)
+    rig.mouse.asleep = True
+    rig.nodes.append(razer_node(razer))
+    rig.ready(RAZER)
+    wait(lambda: not rig.state(MOUSE)["online"])
+    before = rig.state(RAZER)["settings"]["stage"]
+    rig.manager.trigger(KEYBOARD, {"type": "dpi"})
+    wait(lambda: rig.state(RAZER)["settings"]["stage"] == (before + 1) % 3)
+
+
 # ---- Oberfläche, Start und Ende ----
 
 def test_dpi_einer_logitech_maus_in_der_oberflaeche():

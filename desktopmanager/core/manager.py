@@ -237,7 +237,7 @@ class Manager:
             self.report(device_id, "g_keys", f"Aktion fehlgeschlagen: {error}")
 
     def _next_stage(self) -> None:
-        for state in self.devices():
+        for state in sorted(self.devices(), key=lambda s: not s["online"]):
             settings = state["settings"]
             if state["configurable"] and "stages" in settings:
                 self.submit(state["id"], "stage", (settings["stage"] + 1) % settings["stage_count"])
