@@ -1,5 +1,6 @@
 """Lichtstudio und Displays: Rechnen, Anordnen und die Bilder, die bei den nachgebauten Geräten ankommen."""
 
+import itertools
 import time
 
 import pytest
@@ -98,7 +99,7 @@ def test_geraete_ohne_platz_ueberlappen_nicht():
     places = studio.arrange(devices, {"b": [3, 9]})
     assert places["b"] == (3.0, 9.0)
     spans = sorted((places[d][0], places[d][0] + studio.extent(devices[d])[0]) for d in devices)
-    assert all(a[1] < b[0] for a, b in zip(spans, spans[1:], strict=False))
+    assert all(a[1] < b[0] for a, b in itertools.pairwise(spans))
 
 
 # ---- Logitech ----

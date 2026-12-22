@@ -10,13 +10,7 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["QT_QUICK_BACKEND"] = "software"
 qt = pytest.importorskip("desktopmanager.qt")
 
-from desktopmanager import app as app_module
 from desktopmanager import tray as tray_module
-from desktopmanager.backend import Backend
-from desktopmanager.core.demo import DemoFwupd, DemoSource
-from desktopmanager.displays import Displays
-from desktopmanager.studio import StudioBridge
-from desktopmanager.updates import Updates
 
 QtCore, QtGui, QtQml, QtWidgets = qt.QtCore, qt.QtGui, qt.QtQml, qt.QtWidgets
 MOUSE, KEYBOARD = "rapoo-vt0-pro-4k-b", "logitech-g915"
@@ -34,24 +28,8 @@ PAGES = [("Studio", ""), ("Screen", APEX), ("KeyLight", APEX), ("Overview", ""),
 
 
 @pytest.fixture(scope="module")
-def ui():
-    application = QtWidgets.QApplication.instance() or QtWidgets.QApplication(["test"])
-    messages = []
-    QtCore.qInstallMessageHandler(lambda kind, context, text: messages.append(text))
-    backend = Backend(app_module._manager(True), demo=True)
-    engine = QtQml.QQmlApplicationEngine()
-    engine.rootContext().setContextProperty("backend", backend)
-    updates = Updates(backend, fwupd=DemoFwupd(), app=DemoSource)
-    engine.rootContext().setContextProperty("updates", updates)
-    backend.updates = updates
-    backend.studio, backend.displays = StudioBridge(backend), Displays(backend)
-    engine.rootContext().setContextProperty("studio", backend.studio)
-    engine.rootContext().setContextProperty("displays", backend.displays)
-    engine.load(QtCore.QUrl.fromLocalFile(str(app_module.PACKAGE / "qml/Main.qml")))
-    assert engine.rootObjects(), messages
-    window = engine.rootObjects()[0]
-    window.show()
-    backend.manager.start()
+def ui(oberflaeche):
+    application, backend, window, messages = oberflaeche.application, oberflaeche.backend, oberflaeche.window, oberflaeche.messages
 
     def spin(check, seconds=8):
         end = time.monotonic() + seconds
@@ -68,11 +46,7 @@ def ui():
         spin(lambda: time.monotonic() > end)
 
     spin(lambda: sum(d["configurable"] for d in backend.devices) == 10 and len(backend.devices) == 11)
-    yield backend, open_page, spin, messages
-    backend.manager.changed = lambda devices: None
-    backend.manager.message = lambda *_: None
-    backend.manager.stop()
-    QtCore.qInstallMessageHandler(None)
+    return backend, open_page, spin, messages
 
 
 def items(item):

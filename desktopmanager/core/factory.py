@@ -2,7 +2,24 @@
 
 from __future__ import annotations
 
-from . import apex, asus, beyer, brands, corsair, headsets, hidpp, lcd, rapoo, ratbag, razer, roccat, saiggi, steelseries
+from . import (
+    apex,
+    asus,
+    beyer,
+    brands,
+    corsair,
+    headsets,
+    hidpp,
+    lcd,
+    rapoo,
+    ratbag,
+    razer,
+    redragon,
+    redragon_radio,
+    roccat,
+    saiggi,
+    steelseries,
+)
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, HidNode
 from .panel import PanelWorker
 from .workers import READ_ONLY, LogitechWorker, RapooWorker, RazerWorker, Worker, kind_of, slug
@@ -25,6 +42,14 @@ def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None
         return _asus_worker(manager, node)
     if node.vid == steelseries.VID:
         return _steelseries_worker(manager, node)
+    if node.vid == redragon.VID and node.pid in redragon.MODELS:
+        if not node.has(page=redragon.PAGE, feature=redragon.REPORT):
+            return None
+        name = redragon.MODELS[node.pid].name
+        return PanelWorker(manager, node, lambda port, memory: redragon.RedragonMouse(port, memory, node.pid),
+                           device_id="redragon-" + slug(name), vendor="redragon", kind="mouse", name=f"Redragon {name}", link="cable")
+    if (node.vid, node.pid) in redragon_radio.KINDS:
+        return redragon_radio.worker_for(manager, node, nodes)
     if (node.vid, node.pid) in ratbag.MODELS:
         return _ratbag_worker(manager, node, nodes)
     if model := roccat.model_of(node.vid, node.pid):

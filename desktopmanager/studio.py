@@ -78,5 +78,5 @@ class StudioBridge(QtCore.QObject):
     @Slot(result=str)
     def frame(self) -> str:
         """Das aktuelle Bild: {Gerät: {LED: Farbe}}, dasselbe, das die Geräte bekommen"""
-        return json.dumps({device: {led: "#%02x%02x%02x" % color for led, color in colors.items()}
+        return json.dumps({device: {led: "#" + bytes(color).hex() for led, color in colors.items()}
                            for device, colors in self.studio.preview().items()})

@@ -12,15 +12,10 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["QT_QUICK_BACKEND"] = "software"
 qt = pytest.importorskip("desktopmanager.qt")
 
-from desktopmanager import app as app_module
-from desktopmanager.backend import Backend
 from desktopmanager.core import studio as core
-from desktopmanager.core.demo import DemoFwupd, DemoSource
-from desktopmanager.displays import DEFAULTS, Displays, unpack
-from desktopmanager.studio import StudioBridge
-from desktopmanager.updates import Updates
+from desktopmanager.displays import DEFAULTS, unpack
 
-QtCore, QtQml, QtWidgets = qt.QtCore, qt.QtQml, qt.QtWidgets
+QtCore = qt.QtCore
 QTest = importlib.import_module(qt.BINDING + ".QtTest").QTest
 LEFT, RIGHT = QtCore.Qt.MouseButton.LeftButton, QtCore.Qt.MouseButton.RightButton
 PLAIN, SHIFT = QtCore.Qt.KeyboardModifier.NoModifier, QtCore.Qt.KeyboardModifier.ShiftModifier
@@ -87,6 +82,7 @@ class Bedienung:
             goal = self.page.property("contentY") + middle - (self.page.height() - 50 if below else self.page.height() / 2)
             self.page.setProperty("contentY", 0 if covered else max(0, min(room, goal)))
             self.spin()
+            self.spin()  # die Bühne rückt erst danach nach
             if covered:
                 self.show(item)
 
@@ -187,36 +183,17 @@ class Bedienung:
 
 
 @pytest.fixture(scope="module")
-def app():
-    application = QtWidgets.QApplication.instance() or QtWidgets.QApplication(["test"])
-    messages = []
-    QtCore.qInstallMessageHandler(lambda kind, context, text: messages.append(text))
+def app(oberflaeche):
+    messages = oberflaeche.messages
     hook, sys.excepthook = sys.excepthook, lambda kind, error, trace: messages.append(f"qml-Aufruf: {error!r}")
-    manager = app_module._manager(True)
-    nodes = manager.scan_nodes()  # dieselbe Liste, die die Suche liest
-    backend = Backend(manager, demo=True)
-    engine = QtQml.QQmlApplicationEngine()
-    updates = Updates(backend, fwupd=DemoFwupd(), app=DemoSource)
-    backend.studio, backend.displays, backend.updates = StudioBridge(backend), Displays(backend), updates
-    for name, value in (("backend", backend), ("updates", updates), ("studio", backend.studio), ("displays", backend.displays)):
-        engine.rootContext().setContextProperty(name, value)
-    engine.load(QtCore.QUrl.fromLocalFile(str(app_module.PACKAGE / "qml/Main.qml")))
-    assert engine.rootObjects(), messages
-    window = engine.rootObjects()[0]
-    window.show()
-    manager.start()
-    ui = Bedienung(application, window, backend, nodes, messages)
-    ui.spin(lambda: sum(d["configurable"] for d in backend.devices) == 10, 10)
+    ui = Bedienung(oberflaeche.application, oberflaeche.window, oberflaeche.backend, oberflaeche.nodes, messages)
+    ui.spin(lambda: sum(d["configurable"] for d in ui.backend.devices) == 10, 10)
+    note = next(i for i in items(ui.window.contentItem()) if i.property("failed") is not None)
+    ui.spin(lambda: not note.isVisible(), 9)  # eine Meldung der vorigen Prüfdatei läge sonst über den Knöpfen
     yield ui
-    manager.changed = lambda devices: None
-    manager.message = lambda *_: None
-    manager.stop()
-    backend.displays.timer.stop()
-    window.hide()
-    engine.deleteLater()  # sonst fängt dieses Fenster die Maus der nächsten Prüfdatei ab
-    application.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete.value)
+    ui.backend.studio.set(json.dumps(core.defaults()))
+    ui.open("About")
     sys.excepthook = hook
-    QtCore.qInstallMessageHandler(None)
 
 
 @pytest.fixture

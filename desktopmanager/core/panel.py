@@ -30,6 +30,7 @@ class Panel:
     title = ""  # Name, falls er sich erst beim Öffnen herausstellt
     zones: tuple = ()
     gap = 400  # Millisekunden zwischen zwei Werten beim Ziehen eines Reglers, weil das Gerät jeden speichert
+    watched = True  # Ist das Gerät gerade in der App zu sehen? Dann lohnt es sich, öfter nachzusehen.
     live = False  # gerade wird gezogen: noch nicht dauerhaft speichern
     leds_kind, fps = "matrix", 10  # siehe leds(); "keys" heißt: die Nummern sind Zonen aus keys.zone_of
 
@@ -92,6 +93,7 @@ class PanelWorker(Worker):
         self.publish(self.id)
 
     def tick(self) -> None:
+        self.panel.watched = self.watched(self.id)
         try:
             changes = self.panel.poll()
         except PanelError:

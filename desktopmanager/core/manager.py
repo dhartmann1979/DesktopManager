@@ -9,13 +9,12 @@ import threading
 import time
 from collections.abc import Callable
 
-from . import art, audio, brands, openrgb, power
+from . import art, audio, brands, openrgb, power, studio
 from .actions import VirtualKeyboard, key_codes, run_command
 from .config import FIRST_PRESET, Config, History
 from .factory import create_worker, passive_states
 from .hid import HidNode, enumerate_nodes
 from .keys import MEDIA
-from . import studio
 from .workers import Worker, logitech_id
 
 log = logging.getLogger(__name__)

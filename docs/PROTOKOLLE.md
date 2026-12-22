@@ -9,7 +9,7 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [pedro3z0/rapoo-software-linux](https://github.com/pedro3z0/rapoo-software-linux) | MIT | Speicheraufteilung und Befehle der Mäuse |
 | [matheusgomes062/rvt](https://github.com/matheusgomes062/rvt) | MIT | N54-Dialekt, an einer VT7 MAX geprüft |
 | [nico2525nn/rapoo-control](https://github.com/nico2525nn/rapoo-control) | MIT | 4K-Serie, an einer VT9 Pro 4K geprüft, Modellliste |
-| [OpenMouse-Project/mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) | AGPL-3.0 | Gegenprobe |
+| [OpenMouse-Project/mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) | AGPL-3.0, nur Fakten | Mäuse von Redragon (Stand `f9aa90b`), Gegenprobe für Rapoo |
 | [weaponmasterjax/rapoo-mouse-GUI](https://github.com/weaponmasterjax/rapoo-mouse-GUI) | keine | Gegenprobe |
 | [pwr-Solaar/Solaar](https://github.com/pwr-Solaar/Solaar) | GPL-2.0 oder neuer | HID++ 1.0 und 2.0 der Logitech-Geräte |
 | [openrazer/openrazer](https://github.com/openrazer/openrazer) | GPL-2.0 oder neuer | Befehle und Modellliste der Razer-Geräte |
@@ -117,6 +117,12 @@ Die Mäuse nehmen Befehle an und lassen sich nicht auslesen. Nur Akku und Firmwa
 ## ASUS
 
 Rahmen von 64 Byte. `12 xx` liest, `51 xx` ändert, `50 03` speichert, `FF AA` heißt abgelehnt. `asus_models.json` entstand aus den Modellklassen von G-Helper (Stand `ddece35`), Abweichungen älterer Modelle stehen dort als `quirks`. Meldet die Maus mit `12 xx` von selbst etwas, liest die App neu. Am Omni-Empfänger `1ACE` nennt der Report `01 A0` die gekoppelte Maus. In den Tests nimmt jedes Modell jeden Wert an und liefert ihn beim Auslesen wieder.
+
+## Redragon
+
+- **Kabelmäuse mit Holtek-Chip (`04D9`):** Feature-Report 2 mit 16 Byte. `F3` schreibt, `F2` liest, `F5` öffnet und schließt die Sitzung, `F1` übernimmt die Werte. Die Zahl der DPI-Stufen liegt fest.
+- **M690 PRO und M910-KS (`258A:002E`, `258A:002F`):** Feature-Report 5 nimmt Befehle an, Report 8 liefert Blöcke von 154 Byte (Werte) und 88 Byte (Tasten). Befehl `01` nennt das Modell. Nur bei bekannter Antwort wird geschrieben.
+- **M719 RGB-PRO (`25A7:FA7E`, `25A7:FAB0`):** Pakete von 17 Byte mit der Quersumme `55`. Befehl `08` liest und `07` schreibt den Speicher, `04` nennt den Akkustand. Befehl `09` setzt die Maus zurück und kommt in der App nicht vor.
 
 ## Roccat und Turtle Beach
 
