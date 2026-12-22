@@ -8,8 +8,10 @@ import queue
 import re
 import threading
 import time
+from pathlib import Path
 
 from . import controls, hidpp, rapoo, razer
+from .config import Journal
 from .hid import HidError, HidNode, NoAccess
 from .lighting import DEFAULTS as LIGHT_DEFAULTS
 from .lighting import Lighting
@@ -53,6 +55,8 @@ def slug(text: str) -> str:
 
 
 class Worker(threading.Thread):
+    grace = 3  # so viele Sekunden darf das Beenden dauern
+
     def __init__(self, manager, node: HidNode):
         super().__init__(name=f"hid-{node.path}", daemon=True)
         self.manager = manager
@@ -144,6 +148,54 @@ def battery_state(battery) -> dict:
     }
 
 
+class Ear:
+    """Hört an einem Knoten auf Tasten. ``held`` sind die Tasten, die gerade unten sind."""
+
+    def __init__(self, port, node: HidNode, *, own: bool = False):
+        self.port, self.own = port, own
+        descriptor = getattr(node, "descriptor", b"")
+        if not descriptor and node.sysfs:
+            try:
+                descriptor = (Path(node.sysfs) / "report_descriptor").read_bytes()
+            except OSError:
+                pass
+        ids = frozenset().union(*(c.inputs for c in node.collections if (c.page, c.usage) == (1, 6)))
+        self.reports = rapoo.KeyReports(descriptor, ids)
+        self._down: dict[int, set[int]] = {}
+
+    @property
+    def held(self) -> set[int]:
+        return set().union(*self._down.values()) & set(rapoo.SIDE_KEYS.values())
+
+    def pressed(self, raw: bytes) -> list[int]:
+        """Neu gedrückte Testtasten als Speicherplätze"""
+        found = self.reports.pressed(raw)
+        if found is None:
+            return []
+        number, keys = found
+        fresh, self._down[number] = keys - self._down.get(number, set()), keys
+        return [slot for slot, key in rapoo.SIDE_KEYS.items() if key in fresh]
+
+
+class SideCheck:
+    """Stand einer laufenden Prüfung des Seitenrads"""
+
+    LIMIT = 20  # Sekunden je Richtung
+
+    def __init__(self, before: dict[int, bytes], ears: list[Ear]):
+        self.before, self.ears = before, ears
+        self.todo = list(before)
+        self.touched: list[int] = []
+        self.phase = "prepare"
+        self.found: list[int] = []
+        self.until = 0.0
+
+    def close(self) -> None:
+        for ear in self.ears:
+            if not ear.own:
+                ear.port.close()
+
+
 class RapooWorker(Worker):
     SETTLE = 4  # so lange nach einer Meldung warten, bevor neu gelesen wird (Sekunden)
 
@@ -157,6 +209,10 @@ class RapooWorker(Worker):
         self.next_look = 0.0
         self.performance = b""
         self.ready = False
+        self.check: SideCheck | None = None
+        self.journal = Journal(manager.history.folder, f"seitenrad-{self.id}")
+        self.outcome: dict = {}  # Ergebnis, das erst nach dem Zurückstellen gezeigt wird
+        self.next_repair = 0.0
         self.devices[self.id] = self.state(
             self.id, vendor="rapoo", kind=kind, name=f"Rapoo {model.name}",
             link="cable" if model.cable else "bluetooth" if node.bluetooth else "radio", sensor=model.sensor,
@@ -170,13 +226,34 @@ class RapooWorker(Worker):
         self.mouse = rapoo.RapooMouse(self.port, self.model)
         self.publish(self.id)
 
+    @property
+    def grace(self) -> int:
+        return 15 if self.journal.held else 3  # das Zurückstellen über Funk kann dauern
+
+    def run(self) -> None:
+        try:
+            super().run()
+        finally:
+            if self.check:
+                self.check.close()
+            self.journal.release()
+
+    def finish(self) -> None:
+        if self.check:
+            self._side_end("cancelled")
+
     def tick(self) -> None:
+        if self.check:
+            self._side_tick()
+            return
         raw = self.port.read(0.1)
         now = time.monotonic()
         if raw and (status := rapoo.parse_status(raw)):
             self._status(status, now)
         if not self.model.configurable or self.devices[self.id]["error"]:
             return
+        if self.ready and self.next_repair and now >= self.next_repair:
+            self.ready, self.next_read = False, now
         if now >= self.next_read and not self.ready:
             self._load(now)
         elif self.ready and now >= self.next_battery:
@@ -216,7 +293,11 @@ class RapooWorker(Worker):
         try:
             if not self.devices[self.id]["configurable"]:
                 mouse.detect()
+            if self.model.side_wheel:
+                mouse.side = rapoo.side_places(self.manager.config.device(self.id).get("side_wheel"))
             settings = mouse.read_settings()
+            if self._side_repair(now):
+                settings = mouse.read_settings()
             battery = mouse.battery()
             firmware = self.devices[self.id]["firmware"] or self._firmware()
         except rapoo.Asleep:
@@ -226,20 +307,23 @@ class RapooWorker(Worker):
         except rapoo.RapooError as error:
             self.next_read = now + 30
             self.failures = getattr(self, "failures", 0) + 1
-            if self.failures >= 3:
+            if self.failures >= 3 and not self.journal.pending:  # Zurückstellen wird nie aufgegeben
                 self.publish(self.id, error=str(error))
             return
         self.ready, self.failures = True, 0
         self.next_battery = now + BATTERY_INTERVAL
         changes = {"battery": battery_state(battery)} if battery else {}
+        if self.outcome and not self.journal.pending:
+            changes["side_wheel"], self.outcome = self.outcome, {}
         model = self.model
         self.publish(
             self.id, online=True, configurable=True, settings=settings, firmware=firmware, **changes,
             caps={
                 "rates": model.rates, "dpi": [model.dpi[0], model.dpi[1], model.dpi[2]],
-                "buttons": [[b, rapoo.BUTTONS[b][1]] for b in model.buttons], "lift_base": model.lift_base,
+                "buttons": [[b, model.label(b)] for b in mouse.buttons], "lift_base": model.lift_base,
                 "debounce": mouse.debounce_choices(), "profiles": rapoo.PROFILE_COUNT if mouse.dialect is rapoo.N54 else 0,
                 "wheel_fixed": mouse.dialect is rapoo.N54,
+                "side_wheel": model.side_wheel, "side_slots": list(mouse.side.values()),
             },
         )
 
@@ -264,10 +348,24 @@ class RapooWorker(Worker):
     def handle(self, device_id: str, key: str, value) -> None:
         if not self.devices[self.id]["configurable"]:
             raise rapoo.RapooError("Die Maus ist noch nicht gelesen. Bewege sie kurz.")
+        if key == "side_wheel":
+            if value == "cancel":
+                if self.check:
+                    self._side_end("cancelled")
+            else:
+                self._side_start()
+            return
+        if self.check:
+            raise rapoo.RapooError("Beende zuerst die Prüfung des Seitenrads.")
+        if self.journal.pending:
+            self.ready, self.next_read = False, 0
+            raise rapoo.RapooError("Die Maus wird gerade zurückgestellt. Bewege sie kurz und versuche es noch einmal.")
         self.manager.backup(self.id, self.devices[self.id]["settings"])
         try:
             if key == "preset":
                 for name, part in value.items():
+                    if name == "buttons":  # ältere Vorlagen nennen Tasten, die es an dieser Maus nicht gibt
+                        part = {b: action for b, action in part.items() if int(b) in self.mouse.buttons}
                     self.mouse.apply(name, part)
             else:
                 self.mouse.apply(key, value)
@@ -276,6 +374,173 @@ class RapooWorker(Worker):
             self.devices[self.id]["settings"] = settings
             self.performance = b""
         self.publish(self.id, online=True)
+
+    # ---- Prüfung des Seitenrads ----
+    #
+    # Vier Plätze bekommen kurz je eine andere Taste. Welche davon beim Drehen ankommt, verrät den Platz. Die Prüfung
+    # läuft in kleinen Schritten aus ``tick``, damit Abbrechen und Beenden jederzeit durchkommen.
+
+    def _side_show(self, phase: str, text: str = "") -> None:
+        self.publish(self.id, side_wheel={"phase": phase, "text": text, "seconds": SideCheck.LIMIT})
+
+    def _side_start(self) -> None:
+        if not self.model.side_wheel:
+            raise rapoo.RapooError("Diese Maus hat kein Seitenrad, das DesktopManager kennt.")
+        if self.check:
+            return
+        if not self.ready or self.journal.pending:
+            raise rapoo.RapooError("Die Maus wird gerade gelesen. Bewege sie kurz und versuche es noch einmal.")
+        ears = []
+        try:
+            if not self.journal.hold():
+                raise rapoo.RapooError("Die Prüfung läuft schon.")
+            self.mouse.read_settings()  # passt der Speicher noch zur erwarteten Aufteilung?
+            before = self.mouse.side_bytes()
+            if any(data[0] not in rapoo.KNOWN_ACTIONS for data in before.values()):
+                raise rapoo.RapooError("In den Speicherplätzen steht etwas Unbekanntes. Es wird nichts verändert.")
+            self._side_listen(ears)
+            self.manager.backup(self.id, self.devices[self.id]["settings"])
+            self.journal.write({str(slot): data.hex() for slot, data in before.items()})
+        except BaseException as error:
+            SideCheck({}, ears).close()
+            self.journal.release()
+            if isinstance(error, OSError) and not isinstance(error, HidError):
+                raise rapoo.RapooError("Der jetzige Zustand ließ sich nicht sichern. Es wurde nichts verändert.") from error
+            raise
+        self.outcome = {}
+        self.check = SideCheck(before, ears)
+        self._side_show("prepare")
+
+    def _side_listen(self, ears: list[Ear]) -> None:
+        """Alle Knoten derselben Maus. Fehlt einer, wäre „nichts gefunden“ nicht glaubwürdig."""
+        node = self.node
+        ears.append(Ear(self.port, node, own=True))
+        for other in self.manager.scan_nodes() if node.place else ():
+            if (other.vid, other.pid, other.place) == (node.vid, node.pid, node.place) and other.path != node.path:
+                try:
+                    ears.append(Ear(other.open(), other))
+                except HidError as error:
+                    raise rapoo.RapooError("Ein Anschluss der Maus lässt sich nicht mithören. Es wurde nichts verändert.") from error
+
+    def _side_tick(self) -> None:
+        check = self.check
+        try:
+            self._side_step(check, time.monotonic())
+        except rapoo.RapooError as error:
+            self._side_end("error", str(error))
+        except HidError as error:
+            log.info("%s: %s", self.id, error)
+            self._side_end("error", "Die Verbindung zur Maus brach während der Prüfung ab.")
+
+    def _side_step(self, check: SideCheck, now: float) -> None:
+        turned = self._side_hear(check)
+        if check.phase == "prepare":
+            if check.todo:
+                slot = check.todo.pop(0)
+                check.touched.append(slot)  # vor dem Schreiben: auch ein halb geglückter Versuch wird zurückgestellt
+                self.mouse.write_side(slot, rapoo.side_key(slot))
+            else:
+                self._side_phase(check, "up", now)
+        elif check.phase in ("up", "down"):
+            fresh = [slot for slot in turned if slot not in check.found]
+            if fresh:
+                check.found.append(fresh[0])
+                self._side_phase(check, "down" if check.phase == "up" else "restore", now)
+            elif now >= check.until:
+                self._side_end("half" if check.found else "nothing")
+        elif now >= check.until or not any(ear.held for ear in check.ears):
+            # Erst wenn die letzte Taste losgelassen ist, sonst bliebe sie für den Rechner gedrückt
+            self._side_end("done")
+
+    def _side_phase(self, check: SideCheck, phase: str, now: float) -> None:
+        check.phase, check.until = phase, now + (0.5 if phase == "restore" else SideCheck.LIMIT)
+        self._side_show(phase)
+
+    def _side_hear(self, check: SideCheck) -> list[int]:
+        turned = []
+        for ear in check.ears:
+            for place in range(256):  # begrenzt, damit eine bewegte Maus die Prüfung nicht aufhält
+                raw = ear.port.read(0.005 if ear.own and not place else 0)
+                if not raw:
+                    break
+                turned += ear.pressed(raw)
+                if ear.own and (status := rapoo.parse_status(raw)):
+                    if status.asleep:
+                        raise rapoo.Asleep()
+                    if status.battery:
+                        self.publish(self.id, online=True, battery=battery_state(status.battery))
+        return turned
+
+    def _side_end(self, phase: str, text: str = "") -> None:
+        """Stellt auf jeden Fall zurück. Klappt das jetzt nicht, holt es ``_side_repair`` nach."""
+        check, self.check = self.check, None
+        self.outcome = {"phase": phase, "text": text, "seconds": 0}
+        self.ready, self.next_read = False, 0
+        self._side_show("restore")
+        try:
+            problem = self._side_restore(check)
+            if problem is None:
+                self.journal.clear()
+            if phase == "done":
+                up, down = check.found
+                self.manager.config.device(self.id)["side_wheel"] = {"up": up, "down": down}
+                self.manager.save()
+        finally:
+            check.close()
+            self.journal.release()
+        if isinstance(problem, HidError):
+            raise problem
+        if problem:
+            log.warning("%s: Seitenrad noch nicht zurückgestellt: %s", self.id, problem)
+            self.next_read = time.monotonic() + 1
+            self._side_show("waiting")
+            if isinstance(problem, rapoo.Asleep):
+                self.publish(self.id, online=False)
+        elif not self.stopping.is_set():
+            self._load(time.monotonic())
+
+    def _side_restore(self, check: SideCheck) -> Exception | None:
+        left, problem = list(check.touched), None
+        for _ in range(3):
+            for slot in list(left):
+                try:
+                    self.mouse.write_side(slot, check.before[slot])
+                    left.remove(slot)
+                except rapoo.Asleep as error:
+                    return error
+                except (rapoo.RapooError, HidError) as error:
+                    problem = error
+            if not left:
+                return None
+        return problem
+
+    def _side_repair(self, now: float) -> bool:
+        """Stellt nach Absturz, Schlaf oder Abziehen zurück, was eine Prüfung hinterlassen hat."""
+        self.next_repair = 0.0
+        if not self.model.side_wheel or not self.journal.pending:
+            return False
+        try:
+            if not self.journal.hold():  # die Prüfung läuft noch, am Kabel oder in einem zweiten Programm
+                self.next_repair = now + 2
+                return False
+            there, repaired = self.mouse.side_bytes(), False
+            for slot, data in self.journal.read().items():
+                slot, data = int(slot), bytes.fromhex(data)
+                # Nur eigene Testtasten ersetzen. Alles andere hat inzwischen jemand bewusst eingestellt.
+                if there.get(slot) == rapoo.side_key(slot):
+                    self.mouse.write_side(slot, data)
+                    repaired = True
+            self.journal.clear()
+        except HidError:
+            raise
+        except (OSError, ValueError, TypeError) as error:
+            log.error("%s: Merkzettel zum Seitenrad unlesbar: %s", self.id, error)
+            return False
+        finally:
+            self.journal.release()
+        if repaired and not self.outcome:
+            self.outcome = {"phase": "repaired", "text": "", "seconds": 0}
+        return repaired
 
 
 class RazerWorker(Worker):

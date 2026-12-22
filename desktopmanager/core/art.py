@@ -7,7 +7,7 @@ import re
 # Erste Regel, die im Namen vorkommt, gewinnt. Die Formen stehen in qml/components/shapes.js.
 _MICE = {
     "rapoo": (
-        (r"VT3|VT6|V300|V30\b|VPR8|MT750|MT760", "ergo"), (r"VT0|VT1|VT9 PRO MINI|ESM6", "slim"),
+        (r"VT3|VT6|V300|V30\b|VPR8|MT750|MT760", "ergo"), (r"VT0 PRO 4K", "vt0pro"), (r"VT0|VT1|VT9 PRO MINI|ESM6", "slim"),
         (r"VT2|VT4|VT7|VT8|VT9|V20", "long"), (r"MT5|B10|C10|M\d", "pebble"),
     ),
     "logitech": (

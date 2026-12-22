@@ -26,14 +26,17 @@ Glass {
                 Layout.preferredWidth: 40
                 Layout.preferredHeight: 40
                 radius: 12
-                color: Theme.tint(Theme.accent, 0.16)
                 border.color: Theme.tint(Theme.accent, 0.35)
-                Icon { anchors.centerIn: parent; name: root.icon; color: Theme.accent }
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Theme.tint(Theme.accent, 0.28) }
+                    GradientStop { position: 1; color: Theme.tint(Theme.accent, 0.08) }
+                }
+                Icon { anchors.centerIn: parent; name: root.icon; color: Theme.accentText }
             }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 1
-                Txt { text: root.title; font.pixelSize: 16; font.weight: 600 }
+                Txt { Layout.fillWidth: true; text: root.title; font.pixelSize: 17; font.weight: 600; wrapMode: Text.Wrap }
                 Txt {
                     Layout.fillWidth: true
                     visible: root.hint !== ""

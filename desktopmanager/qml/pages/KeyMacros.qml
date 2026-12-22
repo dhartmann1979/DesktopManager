@@ -24,14 +24,22 @@ PageArea {
         if (action.type === "none") delete map[mLayer][chosen]
         change({ map: map })
     }
+    readonly property var kinds: [
+        { value: "keys", icon: "keyboard", label: "Tastenkürzel" }, { value: "media", icon: "sound", label: "Medientaste" },
+        { value: "command", icon: "right", label: "Programm starten" }, { value: "dpi", icon: "gauge", label: "Nächste DPI-Stufe der Maus" },
+        { value: "light", icon: "light", label: "Licht an/aus" }, { value: "none", icon: "close", label: "Frei" }
+    ]
+    function kindOf(a) { return kinds.find(k => k.value === (a ? a.type : "none")) }
+    function caps(a) {
+        if (!a || a.type !== "keys") return []
+        const names = Object.keys(Theme.statics.modifiers).filter(m => a.mods & m).map(m => Theme.statics.modifiers[m])
+        if (a.usage) names.push(Theme.statics.keys[a.usage])
+        return names
+    }
     function describe(a) {
         if (!a) return "frei"
         switch (a.type) {
-        case "keys": {
-            const names = Object.keys(Theme.statics.modifiers).filter(m => a.mods & m).map(m => Theme.statics.modifiers[m])
-            if (a.usage) names.push(Theme.statics.keys[a.usage])
-            return names.join(" + ") || "Kürzel fehlt"
-        }
+        case "keys": return caps(a).join(" + ") || "Kürzel fehlt"
         case "media": return Theme.statics.media[a.name]
         case "command": return a.command || "Befehl fehlt"
         case "dpi": return "Nächste DPI-Stufe"
@@ -40,22 +48,36 @@ PageArea {
         return "frei"
     }
 
-    Card {
-        icon: "grid"
-        title: "G-Tasten über DesktopManager"
-        Switch8 {
-            label: page.conf.enabled ? "Eingeschaltet" : "Ausgeschaltet"
-            hint: page.conf.enabled ? "Die Belegung unten gilt, solange DesktopManager läuft." : "Die G-Tasten tun das, was im Profil der Tastatur gespeichert ist."
-            on: page.conf.enabled
-            onToggled: value => page.change({ enabled: value })
-        }
-        RowLayout {
-            visible: page.conf.enabled && !page.canSend
-            Layout.fillWidth: true
+    Glass {
+        Layout.fillWidth: true
+        implicitHeight: master.implicitHeight + 32
+        border.color: page.conf.enabled ? Theme.tint(Theme.accent, 0.5) : Theme.line
+        ColumnLayout {
+            id: master
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 20 }
             spacing: 14
-            Icon { name: "lock"; color: Theme.orange }
-            Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.dim; text: "Für Kürzel und Medientasten muss Linux erlauben, dass DesktopManager Tastendrücke sendet. Diese Freigabe gilt danach für alle Programme deines Benutzers." }
-            Pill { text: "Freigeben"; onClicked: backend.installRule(true) }
+            Switch8 {
+                label: "G-Tasten über DesktopManager"
+                hint: page.conf.enabled ? "Die Belegung unten gilt, solange DesktopManager läuft." : "Die G-Tasten tun das, was im Profil der Tastatur gespeichert ist."
+                on: page.conf.enabled
+                onToggled: value => page.change({ enabled: value })
+            }
+            Rectangle {
+                visible: page.conf.enabled && !page.canSend
+                Layout.fillWidth: true
+                implicitHeight: allow.implicitHeight + 24
+                radius: 14
+                color: Theme.tint(Theme.orange, 0.12)
+                border.color: Theme.tint(Theme.orange, 0.5)
+                RowLayout {
+                    id: allow
+                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 14 }
+                    spacing: 14
+                    Icon { name: "lock"; color: Theme.orange }
+                    Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 13; text: "Für Kürzel und Medientasten muss Linux erlauben, dass DesktopManager Tastendrücke sendet. Diese Freigabe gilt danach für alle Programme deines Benutzers." }
+                    Pill { text: "Freigeben"; onClicked: backend.installRule(true) }
+                }
+            }
         }
     }
     RowLayout {
@@ -64,10 +86,10 @@ PageArea {
         enabled: page.conf.enabled
         opacity: enabled ? 1 : 0.45
         Card {
-            Layout.preferredWidth: 1
+            Layout.preferredWidth: 5
             Layout.alignment: Qt.AlignTop
-            icon: "keyboard"
-            title: "Ebene M" + (page.mLayer + 1)
+            icon: "grid"
+            title: page.dev.caps.m_keys ? "Ebene M" + (page.mLayer + 1) : "Belegung"
             extra: Segments {
                 visible: page.dev.caps.m_keys
                 options: [{ label: "M1", value: 0 }, { label: "M2", value: 1 }, { label: "M3", value: 2 }]
@@ -81,43 +103,85 @@ PageArea {
                     required property int index
                     readonly property int number: index + 1
                     readonly property bool on: page.chosen === number
+                    readonly property var action: page.actions[number]
+                    readonly property var keys: page.caps(action)
                     Layout.fillWidth: true
-                    implicitHeight: 50
+                    implicitHeight: 56
                     radius: 14
-                    color: on ? Theme.tint(Theme.accent, 0.18) : Theme.panel
-                    border.color: on ? Theme.tint(Theme.accent, 0.6) : Theme.line
-                    Rectangle {
-                        id: cap
-                        x: 9
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 38; height: 32; radius: 8
-                        color: "#0d1322"
-                        border.color: line.on ? Theme.accent : Qt.rgba(1, 1, 1, 0.3)
-                        Txt { anchors.centerIn: parent; text: "G" + line.number; font.weight: 700; font.pixelSize: 13; color: line.on ? Theme.accent : "#ffffff" }
+                    color: on ? Theme.tint(Theme.accent, 0.18) : hover.containsMouse ? Theme.panelStrong : action ? Theme.panel : "transparent"
+                    border.width: activeFocus ? 2 : 1
+                    border.color: activeFocus ? Theme.accent2 : on ? Theme.tint(Theme.accent, 0.6) : Theme.line
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "G" + number + ", " + page.describe(action)
+                    Accessible.onPressAction: page.chosen = number
+                    Keys.onSpacePressed: page.chosen = number
+                    MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.chosen = line.number }
+                    RowLayout {
+                        anchors { fill: parent; leftMargin: 10; rightMargin: 14 }
+                        spacing: 14
+                        Rectangle {
+                            Layout.preferredWidth: 42
+                            Layout.preferredHeight: 38
+                            radius: 9
+                            color: "#0d1322"
+                            border.color: line.on ? Theme.accent2 : line.action ? Qt.rgba(1, 1, 1, 0.4) : Qt.rgba(1, 1, 1, 0.2)
+                            Txt { anchors.centerIn: parent; text: "G" + line.number; font.weight: 700; font.pixelSize: 14; color: "#ffffff"; opacity: line.action ? 1 : 0.7 }
+                        }
+                        KeyCaps { visible: line.keys.length > 0; keys: line.keys; strong: line.on }
+                        Txt {
+                            visible: line.keys.length === 0
+                            Layout.fillWidth: true
+                            text: page.describe(line.action)
+                            font.family: line.action && line.action.type === "command" ? Theme.mono : Theme.sans
+                            font.weight: line.action ? 600 : 400
+                            color: line.action ? Theme.text : Theme.dim
+                            elide: Text.ElideRight
+                        }
+                        Item { visible: line.keys.length > 0; Layout.fillWidth: true }
+                        Icon { visible: !!line.action; name: page.kindOf(line.action).icon; size: 18; color: line.on ? Theme.accent : Theme.dim }
                     }
-                    Txt {
-                        anchors { left: cap.right; leftMargin: 14; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                        text: page.describe(page.actions[line.number])
-                        color: page.actions[line.number] ? Theme.text : Theme.faint
-                        elide: Text.ElideRight
-                    }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.chosen = line.number }
                 }
             }
         }
         Card {
-            Layout.preferredWidth: 1
+            Layout.preferredWidth: 4
             Layout.alignment: Qt.AlignTop
             icon: "bolt"
             title: "G" + page.chosen + " belegen"
-            Pick {
-                options: [
-                    { label: "Frei", value: "none" }, { label: "Tastenkürzel", value: "keys" }, { label: "Medientaste", value: "media" },
-                    { label: "Programm starten", value: "command" }, { label: "Nächste DPI-Stufe der Maus", value: "dpi" }, { label: "Licht an/aus", value: "light" }
-                ]
-                value: page.action.type
-                onPicked: value => page.assign({ none: { type: "none" }, keys: { type: "keys", mods: 0, usage: 0 }, media: { type: "media", name: "play" },
-                                                 command: { type: "command", command: "" }, dpi: { type: "dpi" }, light: { type: "light" } }[value])
+            hint: "Was soll die Taste tun?"
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                Repeater {
+                    model: page.kinds
+                    Rectangle {
+                        id: kind
+                        required property var modelData
+                        readonly property bool on: page.action.type === modelData.value
+                        Layout.fillWidth: true
+                        implicitHeight: 40
+                        radius: 12
+                        color: on ? Theme.tint(Theme.accent, 0.18) : over.containsMouse ? Theme.panelStrong : "transparent"
+                        border.width: on || activeFocus ? 1 : 0
+                        border.color: activeFocus ? Theme.accent2 : Theme.tint(Theme.accent, 0.6)
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: modelData.label
+                        Accessible.checked: on
+                        Accessible.onPressAction: choose()
+                        Keys.onSpacePressed: choose()
+                        function choose() {
+                            if (on) return   // sonst wäre das eingestellte Kürzel weg
+                            page.assign({ none: { type: "none" }, keys: { type: "keys", mods: 0, usage: 0 }, media: { type: "media", name: "play" },
+                                          command: { type: "command", command: "" }, dpi: { type: "dpi" }, light: { type: "light" } }[modelData.value])
+                        }
+                        Icon { id: sign; x: 12; anchors.verticalCenter: parent.verticalCenter; name: kind.modelData.icon; size: 18; color: kind.on ? Theme.accent : Theme.dim }
+                        Txt { anchors { left: sign.right; leftMargin: 12; right: parent.right; rightMargin: 34; verticalCenter: parent.verticalCenter } text: kind.modelData.label; font.weight: kind.on ? 600 : 400; elide: Text.ElideRight }
+                        Icon { visible: kind.on; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } name: "check"; size: 16; color: Theme.accent }
+                        MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: kind.choose() }
+                    }
+                }
             }
             Shortcut8 {
                 visible: page.action.type === "keys"

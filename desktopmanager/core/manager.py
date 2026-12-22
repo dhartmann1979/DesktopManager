@@ -68,7 +68,7 @@ class Manager:
             worker.stop()
         for worker in workers:
             if worker.is_alive():
-                worker.join(timeout=3)
+                worker.join(timeout=worker.grace)
         self.keyboard.close()
         self.save()
 
@@ -126,7 +126,7 @@ class Manager:
         for worker in stopped:
             worker.stop()
         for worker in stopped:
-            worker.join(timeout=10)
+            worker.join(timeout=max(10, worker.grace))
             with self._lock:
                 self.states.pop(worker, None)
         self.rescan()
@@ -211,6 +211,10 @@ class Manager:
     def submit(self, device_id: str, key: str, value) -> None:
         with self._lock:
             owners = [(w, s[device_id]) for w, s in self.states.items() if device_id in s]
+        if (key, value) == ("side_wheel", "cancel"):  # Seit dem Start kann ein Kabel dazugekommen sein
+            for worker, _ in owners:
+                worker.submit(device_id, key, value)
+            return
         if not owners:
             self.report(device_id, key, "Das Gerät ist nicht verbunden.")
             return

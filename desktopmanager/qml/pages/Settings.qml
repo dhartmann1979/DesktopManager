@@ -13,78 +13,87 @@ PageArea {
         icon: "drop"
         title: "Farbprofil"
         hint: "Die Farbwelten des N8 Designs."
-        Flow {
+        GridLayout {
             Layout.fillWidth: true
-            spacing: 12
+            columns: page.width > 900 ? 7 : 4
+            columnSpacing: 12
+            rowSpacing: 14
             Repeater {
                 model: Object.keys(page.themes)
-                Rectangle {
-                    id: tile
+                ThemeTile {
                     required property string modelData
-                    readonly property var look: page.themes[modelData]
-                    readonly property bool on: page.conf.theme === modelData
-                    width: 134
-                    height: 92
-                    radius: 16
-                    color: look.bg
-                    border.width: on ? 2 : 1
-                    border.color: on ? look.accent : Theme.line
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.RadioButton
-                    Accessible.name: look.name
-                    Accessible.checked: on
-                    Keys.onSpacePressed: page.store("theme", modelData)
-                    Row {
-                        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 18 }
-                        spacing: -8
-                        Repeater {
-                            model: [tile.look.accent, tile.look.glow1, tile.look.glow2, tile.look.glow3]
-                            Rectangle { required property string modelData; width: 30; height: 30; radius: 15; color: modelData; border.width: 2; border.color: tile.look.bg }
-                        }
-                    }
-                    Txt { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 12 } text: tile.look.name; color: tile.look.text; font.pixelSize: 13; font.weight: 600 }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.store("theme", tile.modelData) }
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    look: page.themes[modelData]
+                    on: page.conf.theme === modelData
+                    onClicked: page.store("theme", modelData)
                 }
             }
         }
     }
+
+    GridLayout {
+        Layout.fillWidth: true
+        columns: page.width > 700 ? 2 : 1
+        columnSpacing: 16
+        rowSpacing: 16
+        Card {
+            Layout.fillHeight: true
+            Layout.preferredWidth: 1
+            icon: "display"
+            title: "Akku im Tray"
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                Repeater {
+                    model: Object.keys(Theme.statics.tray_styles)
+                    TrayStyle {
+                        required property string modelData
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        style: modelData
+                        label: Theme.statics.tray_styles[modelData]
+                        on: page.conf.tray.style === modelData
+                        onClicked: page.store("tray", { style: modelData })
+                    }
+                }
+            }
+            Switch8 { label: "Ein Icon je Gerät"; hint: "Ausgeschaltet zeigt ein einzelnes Icon das Gerät mit dem niedrigsten Akkustand."; on: page.conf.tray.per_device; onToggled: value => page.store("tray", { per_device: value }) }
+            Item { Layout.fillHeight: true }
+        }
+        Card {
+            Layout.fillHeight: true
+            Layout.preferredWidth: 1
+            icon: "bell"
+            title: "Warnung bei schwachem Akku"
+            Switch8 { label: "Benachrichtigen"; on: page.conf.warn.enabled; onToggled: value => page.store("warn", { enabled: value }) }
+            Slide {
+                enabled: page.conf.warn.enabled
+                label: "Warnen ab"
+                from: 5; to: 50; step: 5
+                value: page.conf.warn.percent
+                format: v => v + " %"
+                onCommit: value => page.store("warn", { percent: value })
+            }
+            Item { Layout.fillHeight: true }
+        }
+    }
     Card {
-        icon: "bolt"
-        title: "Tray"
+        icon: "gear"
+        title: "Start und Zugriff"
+        Switch8 { label: "Beim Anmelden starten"; hint: "Startet still im Tray."; on: page.conf.autostart; onToggled: value => page.store("autostart", value) }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
+        Switch8 { label: "Tastatur beim Beenden freigeben"; hint: "Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du DesktopManager beendest."; on: page.conf.release_on_quit; onToggled: value => page.store("release_on_quit", value) }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
         RowLayout {
             Layout.fillWidth: true
-            Txt { Layout.fillWidth: true; text: "Akku im Tray zeigen als"; font.weight: 600 }
-            Segments {
-                options: Object.keys(Theme.statics.tray_styles).map(k => ({ label: Theme.statics.tray_styles[k], value: k }))
-                value: page.conf.tray.style
-                onPicked: value => page.store("tray", { style: value })
+            spacing: 16
+            Column {
+                Layout.fillWidth: true
+                Txt { text: "Gerätezugriff"; font.weight: 600 }
+                Txt { width: parent.width; text: "Richtet die udev-Regel ein oder erneuert sie. Das System fragt nach deinem Kennwort."; color: Theme.dim; font.pixelSize: 12; wrapMode: Text.Wrap }
             }
+            Pill { icon: "lock"; text: "Einrichten"; onClicked: backend.installRule(false) }
         }
-        Switch8 { label: "Ein Icon je Gerät"; hint: "Ausgeschaltet zeigt ein einzelnes Icon das Gerät mit dem niedrigsten Akkustand."; on: page.conf.tray.per_device; onToggled: value => page.store("tray", { per_device: value }) }
-        Switch8 { label: "Beim Anmelden starten"; hint: "Startet still im Tray."; on: page.conf.autostart; onToggled: value => page.store("autostart", value) }
-    }
-    Card {
-        icon: "bell"
-        title: "Warnung bei schwachem Akku"
-        Switch8 { label: "Benachrichtigen"; on: page.conf.warn.enabled; onToggled: value => page.store("warn", { enabled: value }) }
-        Slide {
-            enabled: page.conf.warn.enabled
-            label: "Warnen ab"
-            from: 5; to: 50; step: 5
-            value: page.conf.warn.percent
-            format: v => v + " %"
-            onCommit: value => page.store("warn", { percent: value })
-        }
-    }
-    Card {
-        icon: "keyboard"
-        title: "Tastatur"
-        Switch8 { label: "Beim Beenden freigeben"; hint: "Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du DesktopManager beendest."; on: page.conf.release_on_quit; onToggled: value => page.store("release_on_quit", value) }
-    }
-    Card {
-        icon: "lock"
-        title: "Gerätezugriff"
-        hint: "Richtet die udev-Regel ein oder erneuert sie. Das System fragt nach deinem Kennwort."
-        extra: Pill { text: "Einrichten"; onClicked: backend.installRule(false) }
     }
 }

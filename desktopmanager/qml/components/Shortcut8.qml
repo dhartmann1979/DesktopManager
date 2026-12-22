@@ -9,27 +9,62 @@ ColumnLayout {
     signal changed(int mods, int usage)
     spacing: 10
 
-    readonly property string label: {
+    readonly property var caps: {
         const names = [[1, "Strg"], [2, "Umschalt"], [4, "Alt"], [8, "Super"], [64, "AltGr"]].filter(m => root.mods & m[0]).map(m => m[1])
         if (usage) names.push(Theme.statics.keys[usage] || "Taste " + usage)
-        return names.join(" + ")
+        return names
     }
+    readonly property string label: caps.join(" + ")
 
     Rectangle {
         id: box
         Layout.fillWidth: true
-        implicitHeight: 44
-        radius: 12
+        implicitHeight: 52
+        radius: 14
         color: activeFocus ? Theme.tint(Theme.accent, 0.14) : Theme.field
-        border.color: activeFocus ? Theme.accent : Theme.line
+        border.width: activeFocus ? 2 : 1
+        border.color: activeFocus ? Theme.accent : boxArea.containsMouse ? Theme.tint(Theme.accent, 0.45) : Theme.line
         activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: root.label || "Kürzel aufnehmen"
         Txt {
             anchors.centerIn: parent
-            text: box.activeFocus ? "Kürzel jetzt drücken" : root.label || "Hier klicken und Kürzel drücken"
+            visible: box.activeFocus || !root.label
+            text: box.activeFocus ? "Kürzel jetzt drücken" : "Hier klicken und Kürzel drücken"
             font.weight: 600
-            color: box.activeFocus ? Theme.accent : root.label ? Theme.text : Theme.dim
+            color: box.activeFocus ? Theme.accentText : Theme.dim
         }
-        MouseArea { anchors.fill: parent; onClicked: box.forceActiveFocus() }
+        // Das Kürzel als Tastenkappen
+        Row {
+            anchors.centerIn: parent
+            visible: !box.activeFocus && root.label !== ""
+            spacing: 7
+            Repeater {
+                model: root.caps
+                Row {
+                    id: cap
+                    required property string modelData
+                    required property int index
+                    spacing: 7
+                    Txt { visible: cap.index > 0; anchors.verticalCenter: parent.verticalCenter; text: "+"; color: Theme.faint }
+                    Rectangle {
+                        width: Math.max(32, capText.implicitWidth + 20)
+                        height: 32
+                        radius: 8
+                        color: Theme.tint(Theme.text, 0.28)
+                        Rectangle {
+                            width: parent.width
+                            height: 29
+                            radius: 8
+                            color: Theme.light ? "#ffffff" : Qt.tint(Theme.bg, Theme.tint(Theme.text, 0.14))
+                            border.color: Theme.line
+                            Txt { id: capText; anchors.centerIn: parent; text: cap.modelData; font.pixelSize: 13; font.weight: 600 }
+                        }
+                    }
+                }
+            }
+        }
+        MouseArea { id: boxArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: box.forceActiveFocus() }
         Keys.onPressed: event => {
             event.accepted = true
             const usage = backend.usageOf(event.nativeScanCode)

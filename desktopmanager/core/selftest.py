@@ -42,6 +42,8 @@ def _check(node: HidNode, model: rapoo.Model, say: Callable[[str], None]) -> boo
             say(f"  {name}: {block.hex(' ')}")
         for key, value in settings.items():
             say(f"  {key} = {value}")
+        if model.side_wheel:
+            say("  Seitenrad-Plätze: " + ", ".join(f"{slot}: {data.hex(' ')}" for slot, data in mouse.side_bytes().items()))
         results = [_probe(mouse, image, key, value, say) for key, value in _changes(mouse.model, settings)]
         return all(results)
     except (rapoo.RapooError, HidError) as error:

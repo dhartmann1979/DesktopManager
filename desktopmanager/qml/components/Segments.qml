@@ -6,6 +6,9 @@ Rectangle {
     property var options: []
     property var value
     property bool mono: false
+    readonly property int at: options.findIndex(o => o.value === value)
+    readonly property Item chosen: at >= 0 && at < repeater.count ? repeater.itemAt(at) : null
+    property bool settled: false   // erst danach gleitet die Markierung, sonst käme sie beim Öffnen angeflogen
     signal picked(var value)
 
     implicitWidth: row.implicitWidth + 8
@@ -13,45 +16,80 @@ Rectangle {
     radius: 19
     color: Theme.field
     border.color: Theme.line
-    opacity: enabled ? 1 : 0.4
+    opacity: enabled ? 1 : 0.5
+    Timer { running: true; interval: 80; onTriggered: root.settled = true }
 
+    Rectangle {
+        id: mark
+        visible: !!root.chosen
+        x: row.x + (root.chosen ? root.chosen.x : 0)
+        y: 4
+        width: root.chosen ? root.chosen.width : 0
+        height: root.height - 8
+        radius: height / 2
+        color: Theme.accent
+        Behavior on x { enabled: root.settled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        Behavior on width { enabled: root.settled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        Rectangle {
+            z: -1
+            anchors { fill: parent; margins: -2 }
+            radius: height / 2
+            color: Theme.tint(Theme.accent, 0.22)
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.26) }
+                GradientStop { position: 0.6; color: "#00ffffff" }
+            }
+        }
+    }
     Row {
         id: row
         anchors.centerIn: parent
         spacing: 2
         Repeater {
-            model: root.options
+            id: repeater
+            // Nach der Anzahl, damit Tastaturfokus und Markierung neue Gerätedaten überstehen
+            model: root.options.length
             Rectangle {
                 id: segment
-                required property var modelData
-                readonly property bool on: root.value === modelData.value
+                required property int index
+                readonly property var entry: root.options[index] || ({ label: "" })
+                readonly property bool on: root.at === index
                 width: label.implicitWidth + 26
                 height: 30
                 radius: 15
-                color: on ? Theme.accent : area.containsMouse ? Theme.panelStrong : "transparent"
-                border.width: activeFocus ? 1 : 0
-                border.color: Theme.accent2
+                color: !on && area.containsMouse ? Theme.panelStrong : "transparent"
+                scale: area.pressed ? 0.96 : 1
                 activeFocusOnTab: true
                 Accessible.role: Accessible.RadioButton
-                Accessible.name: modelData.label
+                Accessible.name: entry.label
                 Accessible.checked: on
-                Keys.onSpacePressed: root.picked(modelData.value)
+                Accessible.onPressAction: root.picked(entry.value)
+                Keys.onSpacePressed: root.picked(entry.value)
+                Keys.onReturnPressed: root.picked(entry.value)
+                Keys.onLeftPressed: if (index > 0) repeater.itemAt(index - 1).forceActiveFocus()
+                Keys.onRightPressed: if (index < repeater.count - 1) repeater.itemAt(index + 1).forceActiveFocus()
                 Behavior on color { ColorAnimation { duration: 120 } }
+                Behavior on scale { NumberAnimation { duration: 90 } }
+                FocusRing { }
                 Txt {
                     id: label
                     anchors.centerIn: parent
-                    text: segment.modelData.label
+                    text: segment.entry.label
                     font.family: root.mono ? Theme.mono : Theme.sans
                     font.pixelSize: 13
                     font.weight: 600
-                    color: segment.on ? Theme.accentInk : Theme.text
+                    color: segment.on ? Theme.accentInk : area.containsMouse ? Theme.text : Theme.dim
                 }
                 MouseArea {
                     id: area
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.picked(segment.modelData.value)
+                    onClicked: root.picked(segment.entry.value)
                 }
             }
         }

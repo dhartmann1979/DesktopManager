@@ -33,11 +33,17 @@ _MOUSE_ACTIONS = [
     ("DPI", [("DPI höher", [8, 0, 5, 0]), ("DPI niedriger", [8, 0, 6, 0]), ("DPI reihum", [8, 0, 3, 0]),
              ("Sniper (DPI halten)", [9, 0, 1, 0])]),
     ("Medien", [(label, [4, 0, usage >> 8, usage & 0xFF]) for label, usage, _ in MEDIA.values()]),
-    ("Sonstiges", [("Keine Funktion", [7, 0, 0, 0])]),
+    ("Sonstiges", [("Abtastrate umschalten", [10, 0, 0, 0]), ("Keine Funktion", [7, 0, 0, 0])]),
 ]
 _WHEEL_ACTIONS = [
     ("Mausrad", [("Werkseinstellung", [0xFF] * 4), ("Scrollen", [0x0B, 0xFF, 0, 0xFF]), ("Scrollen, umgekehrt", [0x0B, 0xFF, 1, 0xFF]),
                  ("Seitlich scrollen", [0x0C, 0xFF, 0, 0xFF]), ("Seitlich, umgekehrt", [0x0C, 0xFF, 1, 0xFF])]),
+]
+
+
+_SIDE_ACTIONS = [
+    ("Seitenrad", [("Seitlich scrollen (Werk)", [0xFF] * 4), ("Seitlich, umgekehrt", [0x0C, 0xFF, 1, 0xFF]),
+                   ("Hoch und runter scrollen", [0x0B, 0xFF, 0, 0xFF]), ("Hoch und runter, umgekehrt", [0x0B, 0xFF, 1, 0xFF])]),
 ]
 
 
@@ -135,6 +141,7 @@ class Backend(QtCore.QObject):
             "modifiers": {bit: label for bit, (label, _, _) in MODIFIERS.items()},
             "media": {name: label for name, (label, _, _) in MEDIA.items()},
             "mouse_actions": _choices(_MOUSE_ACTIONS), "wheel_actions": _choices(_WHEEL_ACTIONS),
+            "side_actions": _choices(_SIDE_ACTIONS),
             "system": f"{platform.system()} {platform.release()} · Python {platform.python_version()} · "
                       f"{BINDING} {QtCore.qVersion()}",
         })
@@ -144,6 +151,11 @@ class Backend(QtCore.QObject):
     @Slot(str, str, str)
     def set(self, device_id: str, key: str, value: str) -> None:
         self.submit(device_id, key, json.loads(value))
+
+    @Slot(str, bool)
+    def checkSideWheel(self, device_id: str, start: bool) -> None:
+        """Startet die geführte Prüfung des Seitenrads oder bricht sie ab. Der Stand steht am Gerät."""
+        self.manager.submit(device_id, "side_wheel", "start" if start else "cancel")
 
     @Slot(str, str)
     def setApp(self, key: str, value: str) -> None:

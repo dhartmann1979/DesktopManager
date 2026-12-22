@@ -11,64 +11,93 @@ PageArea {
     readonly property bool keyboard: page.dev.kind === "keyboard"
     readonly property bool logitech: page.dev.vendor === "logitech"
     readonly property bool mine: light.source === "app"
-    readonly property var names: ({
-        keys: ["Je Taste", "key"], static: ["Eine Farbe", "drop"], breathe: ["Atmen", "moon"], cycle: ["Farbkreis", "refresh"],
-        wave: ["Welle", "radio"], ripple: ["Echo", "target"], reactive: ["Tastendruck", "bolt"], starlight: ["Sterne", "light"], off: ["Aus", "close"]
-    })
     property string brush: "#ff453a"
 
     function change(values) {
         app.send("lighting", Object.assign({}, light, { source: "app" }, values))
     }
 
-    Glass {
+    // Tastatur über die ganze Breite, alles andere steht neben der Effektwahl auf der Bühne
+    GridLayout {
         Layout.fillWidth: true
-        implicitHeight: page.keyboard ? art.implicitHeight + 40 : 300
-        DeviceArt {
-            visible: !page.keyboard
-            anchors { fill: parent; margins: 16 }
-            dev: page.dev
-        }
-        KeyboardArt {
-            id: art
-            visible: page.keyboard
-            x: 20
-            y: 20
-            width: parent.width - 40
-            height: implicitHeight
-            board: page.dev.art
-            light: page.light
-            mode: page.mine && page.light.effect === "keys" ? "paint" : "view"
-            brushColor: page.brush
-            onPainted: zones => {
-                const keys = Object.assign({}, page.light.keys)
-                zones.forEach(zone => keys[zone] = page.brush)
-                page.change({ keys: keys })
-            }
-        }
-    }
+        columns: !page.keyboard && page.width > 760 ? 2 : 1
+        columnSpacing: 16
+        rowSpacing: 16
 
-    Card {
-        visible: page.effects.length > 0
-        icon: "light"
-        title: "Effekt"
-        hint: page.mine ? (page.light.effect === "keys" ? "Pinselfarbe wählen und über die Tasten ziehen." : "DesktopManager steuert das Licht.")
-                        : page.logitech ? "Zurzeit läuft das Profil aus dem Speicher des Geräts. Mit einem Effekt übernimmt DesktopManager." : "Welcher Effekt gerade läuft, verrät das Gerät nicht. Deine Wahl speichert es selbst."
-        extra: Pill { visible: page.mine && page.logitech; text: "Geräteprofil nutzen"; onClicked: app.send("lighting", Object.assign({}, page.light, { source: "keyboard" })) }
-        Flow {
+        Glass {
             Layout.fillWidth: true
-            spacing: 10
-            Repeater {
-                model: ["keys", "static", "breathe", "cycle", "wave", "ripple", "reactive", "starlight", "off"].filter(e => page.effects.indexOf(e) >= 0)
-                Pill {
-                    required property string modelData
-                    height: 40
-                    icon: page.names[modelData][1]
-                    text: page.names[modelData][0]
-                    selected: page.mine && page.light.effect === modelData
-                    onClicked: page.change({ effect: modelData })
+            Layout.fillHeight: true
+            Layout.preferredWidth: 2
+            implicitHeight: page.keyboard ? art.implicitHeight + 56 : 316
+            LightStage {
+                anchors.fill: parent
+                tone: !page.keyboard ? device.glow : page.mine && ["static", "breathe", "ripple", "reactive", "starlight"].indexOf(page.light.effect) >= 0 ? page.light.color : Theme.accent
+                lit: page.dev.online && !(page.mine && page.light.effect === "off")
+                floor: page.keyboard ? height - 40 : height / 2 + 128
+                reach: page.keyboard ? width * 0.55 : Math.min(width * 0.5, 210)
+            }
+            DeviceArt {
+                id: device
+                visible: !page.keyboard
+                anchors { fill: parent; margins: 16 }
+                dev: page.dev
+            }
+            KeyboardArt {
+                id: art
+                visible: page.keyboard
+                x: 24
+                y: 28
+                width: parent.width - 48
+                height: implicitHeight
+                board: page.dev.art
+                light: page.light
+                mode: page.mine && page.light.effect === "keys" ? "paint" : "view"
+                brushColor: page.brush
+                onPainted: zones => {
+                    const keys = Object.assign({}, page.light.keys)
+                    zones.forEach(zone => keys[zone] = page.brush)
+                    page.change({ keys: keys })
                 }
             }
+        }
+
+        Card {
+            visible: page.effects.length > 0
+            Layout.fillHeight: true
+            Layout.preferredWidth: 3
+            icon: "light"
+            title: "Effekt"
+            hint: page.mine ? (page.light.effect === "keys" ? "Pinselfarbe wählen und über die Tasten ziehen." : "DesktopManager steuert das Licht.")
+                            : page.logitech ? "Zurzeit läuft das Profil aus dem Speicher des Geräts. Mit einem Effekt übernimmt DesktopManager." : "Welcher Effekt gerade läuft, verrät das Gerät nicht. Deine Wahl speichert es selbst."
+            extra: Pill { visible: page.mine && page.logitech; text: "Geräteprofil nutzen"; onClicked: app.send("lighting", Object.assign({}, page.light, { source: "keyboard" })) }
+            Flow {
+                id: tiles
+                Layout.fillWidth: true
+                spacing: 10
+                readonly property var list: ["keys", "static", "breathe", "cycle", "wave", "ripple", "reactive", "starlight", "off"].filter(e => page.effects.indexOf(e) >= 0)
+                readonly property int fit: Math.max(1, Math.min(list.length, Math.floor((width + spacing) / (112 + spacing))))
+                Repeater {
+                    model: tiles.list
+                    EffectTile {
+                        required property string modelData
+                        width: Math.min(190, Math.floor((tiles.width - (tiles.fit - 1) * tiles.spacing) / tiles.fit))
+                        effect: modelData
+                        tone: page.light.color || Theme.accent
+                        selected: page.mine && page.light.effect === modelData
+                        onClicked: page.change({ effect: modelData })
+                    }
+                }
+            }
+            Slide {
+                visible: !!page.dev.caps.brightness
+                from: page.dev.caps.brightness ? page.dev.caps.brightness[0] : 0
+                to: page.dev.caps.brightness ? page.dev.caps.brightness[1] : 100
+                label: "Helligkeit"
+                value: page.dev.settings.brightness || 0
+                format: v => Math.round(v / to * 100) + " %"
+                onCommit: value => app.send("brightness", value)
+            }
+            Item { visible: !page.keyboard; Layout.fillHeight: true }
         }
     }
 
@@ -146,8 +175,9 @@ PageArea {
             }
         }
     }
+    // Nur Helligkeit, keine Effekte
     Card {
-        visible: !!page.dev.caps.brightness
+        visible: !!page.dev.caps.brightness && page.effects.length === 0
         icon: "light"
         title: "Helligkeit"
         Slide {

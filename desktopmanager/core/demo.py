@@ -38,8 +38,13 @@ class SimPort:
 class RapooSim(SimPort):
     """Eine Maus der 4K-Serie (Report 0xBA) oder der N54-Serie (Report 0x06)."""
 
-    def __init__(self, *, n54: bool = False, generation_b: bool = True, percent: int = 73, drop: tuple[int, ...] = ()):
+    def __init__(self, *, n54: bool = False, generation_b: bool = True, percent: int = 73, drop: tuple[int, ...] = (),
+                 side: tuple[int, int] | None = (11, 12), turning: float = 0):
+        """``side``: Speicherplätze des Seitenrads für hoch und runter, None: keiner wirkt. ``turning``: Sobald Testtasten
+        darin stehen, dreht jemand nach so vielen Sekunden erst hoch und dann runter."""
         super().__init__()
+        self.side, self.turning = side, turning
+        self.keyboard = RapooKeys(self)
         self.n54 = n54
         self.high = 0xB0 if generation_b and not n54 else 0xA0
         self.percent = percent
@@ -59,9 +64,9 @@ class RapooSim(SimPort):
         def put(offset: int, data: bytes) -> None:
             self.memory[base + offset : base + offset + len(data)] = data
 
-        slots = {0x00: "03000100", 0x04: "03000400", 0x08: "03000200", 0x0C: "08000500", 0x10: "08000600",
+        slots = {0x00: "03000100", 0x04: "03000400", 0x08: "03000200", 0x0C: "08000300", 0x10: "08000600",
                  0x14: "03001000", 0x18: "03000800", 0x1C: "07000800", 0x20: "07000800", 0x24: "0bff00ff",
-                 0x28: "0bff00ff", 0x34: "0a000000"}
+                 0x28: "0bff00ff", 0x2C: "ffffffff", 0x30: "ffffffff", 0x34: "0a000000"}
         for offset, data in slots.items():
             put(offset, bytes.fromhex(data))
         stages = b"".join(v.to_bytes(2, "little") for v in (800, 1600, 2400, 3200, 5000, 12000, 26000))
@@ -132,6 +137,47 @@ class RapooSim(SimPort):
             self.inbox.append(bytes(report))
         else:
             self.inbox.append(bytes([0xBB, 0, 0, not self.asleep, 0, 2 if self.charging else 1, self.percent, 0, 0]))
+
+
+class RapooKeys(SimPort):
+    """Die Tastatur-Schnittstelle derselben Maus: meldet die Kürzel, die auf ihren Tasten liegen."""
+
+    # Übliche Tastatur (Report 1: Umschalttasten, sechs Codes) und eine mit einem Bit je Taste (Report 2)
+    DESCRIPTOR = bytes.fromhex(
+        "05010906a1018501050719e029e71500250175019508810295017508810195067508150026a4001900"
+        "29a48100c0" "05010906a101850205071900297715002501750195788102c0")
+
+    def __init__(self, mouse: RapooSim, *, bitmap: bool = False):
+        super().__init__()
+        self.mouse, self.bitmap = mouse, bitmap
+        self.armed_at = 0.0
+        self.turned = 0
+
+    def turn(self, up: bool, notches: int = 1) -> None:
+        """Dreht das Seitenrad. Eine Taste kommt nur an, wenn auf dem Platz eine liegt."""
+        if not self.mouse.side:
+            return
+        at = 0x600 + 4 * self.mouse.side[0 if up else 1]
+        kind, _, mods, key = self.mouse.memory[at : at + 4]
+        if kind != 2 or not key:
+            return
+        for _ in range(notches):
+            if self.bitmap:
+                self.inbox.extend((b"\2" + (1 << key).to_bytes(15, "little"), b"\2" + bytes(15)))
+            else:
+                self.inbox.extend((bytes([1, mods, 0, key, 0, 0, 0, 0, 0]), b"\1" + bytes(8)))
+
+    def idle(self) -> None:
+        if not self.mouse.turning:
+            return
+        if any(self.mouse.memory[0x600 + 4 * slot] != 2 for slot in (7, 8, 11, 12)):
+            self.armed_at, self.turned = 0.0, 0
+            return
+        now = time.monotonic()
+        self.armed_at = self.armed_at or now
+        if self.turned < 2 and now >= self.armed_at + self.mouse.turning * (self.turned + 1):
+            self.turned += 1
+            self.turn(self.turned == 1, 3)
 
 
 class G915Sim(SimPort):
@@ -543,6 +589,7 @@ class SteelSeriesSim(SimPort):
 @dataclass(frozen=True)
 class SimNode(HidNode):
     port: SimPort | None = field(default=None, repr=False, compare=False)
+    descriptor: bytes = field(default=b"", repr=False)
 
     def open(self) -> SimPort:
         self.port.closed = False
@@ -553,6 +600,14 @@ def rapoo_node(port: RapooSim, pid: int = 0x1225, path: str = "/dev/demo0") -> S
     vendor = (Collection(0xFF00, 8, frozenset({8}), frozenset({6}), frozenset({8})) if port.n54
               else Collection(0xFF00, 14, frozenset({0xBA, 0xBB}), frozenset({0xBA})))
     return SimNode(path, 3, VID_RAPOO, pid, "Rapoo Gaming Device", "demo/input1", collections=(vendor,), port=port)
+
+
+def rapoo_nodes(port: RapooSim, pid: int = 0x1225, path: str = "/dev/demo0") -> list[SimNode]:
+    """Maus mit Seitenrad: zum Hersteller-Kanal gehört ein zweiter Knoten für Tasten"""
+    keys = Collection(1, 6, frozenset({1, 2}))
+    return [rapoo_node(port, pid, path),
+            SimNode(path + "k", 3, VID_RAPOO, pid, "Rapoo Gaming Device Keyboard", "demo/input0", collections=(keys,),
+                    port=port.keyboard, descriptor=RapooKeys.DESCRIPTOR)]
 
 
 def g915_nodes(port: G915Sim, path: str = "/dev/demo1") -> list[SimNode]:
@@ -638,7 +693,7 @@ class DemoSource:
 def demo_nodes() -> list[SimNode]:
     office = RapooSim(percent=58)
     return [
-        rapoo_node(RapooSim()), *g915_nodes(G915Sim()), hidpp_node(mx_master(), hidpp.BOLT, "/dev/demo3", "Logitech USB Receiver"),
+        *rapoo_nodes(RapooSim(turning=2.5)), *g915_nodes(G915Sim()), hidpp_node(mx_master(), hidpp.BOLT, "/dev/demo3", "Logitech USB Receiver"),
         hidpp_node(headset(), 0x0AB5, "/dev/demo4", "G733 Gaming Headset"), razer_node(RazerSim()),
         rapoo_node(office, 0x1870, "/dev/demo6"), saiggi_node(Tm025Sim()), steelseries_node(SteelSeriesSim()),
     ]
