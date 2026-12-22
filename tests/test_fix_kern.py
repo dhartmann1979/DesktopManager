@@ -105,6 +105,28 @@ def test_licht_umschalten_bei_razer_kommt_zurueck():
         rig.manager.stop()
 
 
+# ---- Verbindungen ----
+
+def test_nie_zwei_threads_an_einem_empfaenger(rig):
+    """Meldet sich ein weiteres Gerät am Empfänger, startet der Thread neu. Der alte gibt vorher das Licht ab."""
+    rig.ready(KEYBOARD)
+    rig.send(KEYBOARD, "lighting", {"source": "app", "effect": "static", "color": "#00ff00"})
+    old = next(w for w, s in rig.manager.states.items() if KEYBOARD in s)
+    finish, gate = old.finish, threading.Event()
+    old.finish = lambda: (gate.wait(1), finish())  # der alte Thread hängt noch in einer Antwort des Geräts
+    child = rig.nodes[2]
+    rig.nodes.append(type(child)(child.path + "2", 3, child.vid, 0x4099, "Logitech Maus", "demo/input2:2",
+                                 sysfs=child.sysfs.replace("0002", "0003"), collections=child.collections, port=child.port))
+    rig.manager.rescan()
+    wait(lambda: old not in rig.manager.states)
+    wait(lambda: any(w.node.path == old.node.path and w is not old and w.port for w in rig.manager.workers.values()))
+    assert not old.is_alive()
+    rig.ready(KEYBOARD)
+    wait(lambda: not old.is_alive())
+    time.sleep(0.2)
+    assert rig.keyboard.host_mode and rig.keyboard.controlled
+
+
 # ---- Oberfläche, Start und Ende ----
 
 def test_dpi_einer_logitech_maus_in_der_oberflaeche():

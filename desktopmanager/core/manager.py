@@ -94,6 +94,7 @@ class Manager:
         for node in nodes:
             children = [n.key for n in nodes if n.behind_receiver and n.phys.startswith(node.phys + ":")]
             current[(node.key, *children)] = node
+        old = []
         with self._lock:
             # Auch Knoten ohne Zugriff noch einmal versuchen, sobald die udev-Regel greift
             allowed = [k for k, w in self.workers.items() if not w.is_alive() and os.access(w.node.path, os.R_OK | os.W_OK)]
@@ -101,7 +102,10 @@ class Manager:
                 worker = self.workers.pop(key)
                 worker.stop()
                 self.states.pop(worker, None)
+                old.append(worker)
             fresh = [(key, node) for key, node in current.items() if key not in self.workers]
+        for worker in old:  # gibt erst noch das Licht ab, sonst träfe das den Nachfolger am selben Knoten
+            worker.join(timeout=3)
         for key, node in fresh:
             if node.vid == self._held:  # während der Suche begann ein Firmware-Update
                 continue
