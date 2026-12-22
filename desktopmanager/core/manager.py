@@ -58,6 +58,9 @@ class Manager:
         self._stopping = False
         self._held = 0  # Hersteller, dessen Geräte gerade ein Firmware-Update bekommen
         self._next_system = 0.0
+        self._slept = _slept()
+        self._unsaved = False
+        self._found: set[tuple] = set()  # Knoten der letzten Suche
         self._thread = threading.Thread(target=self._run, name="geräte", daemon=True)
 
     def start(self) -> None:
@@ -110,6 +113,17 @@ class Manager:
         for node in nodes:
             children = [n.key for n in nodes if n.behind_receiver and n.phys.startswith(node.phys + ":")]
             current[(node.key, *children)] = node
+        old = []
+        slept = _slept()
+        if slept > self._slept + 1:
+            with self._lock:
+                awake = list(self.workers.values())
+            for worker in awake:
+                worker.resumed()
+            self._next_system = 0
+        self._slept = slept
+        if set(current) != self._found:
+            self._found, self._next_system = set(current), 0  # sonst bliebe ein abgezogenes Gerät als Systemakku stehen
         with self._lock:
             # Auch Knoten ohne Zugriff noch einmal versuchen, sobald die udev-Regel greift
             allowed = [k for k, w in self.workers.items() if not w.is_alive() and os.access(w.node.path, os.R_OK | os.W_OK)]
@@ -117,15 +131,18 @@ class Manager:
                 worker = self.workers.pop(key)
                 worker.stop()
                 self.states.pop(worker, None)
+                old.append(worker)
             fresh = [(key, node) for key, node in current.items() if key not in self.workers]
+        for worker in old:  # gibt erst noch das Licht ab, sonst träfe das den Nachfolger am selben Knoten
+            worker.join(timeout=3)
         for key, node in fresh:
-            if node.vid == self._held:  # während der Suche begann ein Firmware-Update
-                continue
             if worker := create_worker(self, node, nodes):
                 with self._lock:
+                    if node.vid == self._held:  # während der Suche begann ein Firmware-Update
+                        continue
                     self.workers[key] = worker
                     self.states[worker] = {}
-                worker.start()
+                    worker.start()
         self.passive = passive_states(nodes, self._served(current))
         if self.use_system and time.monotonic() >= self._next_system:
             self._next_system = time.monotonic() + SYSTEM_INTERVAL
@@ -171,6 +188,13 @@ class Manager:
             self.states[worker][state["id"]] = state
         self._announce()
 
+    def changed_by(self, worker: Worker, device_id: str) -> None:
+        """Dasselbe Gerät kann zugleich am Kabel und am Empfänger hängen. Der andere Thread muss dann neu lesen."""
+        with self._lock:
+            others = [w for w, states in self.states.items() if w is not worker and device_id in states]
+        for other in others:
+            other.outdated()
+
     def report(self, device_id: str, key: str, text: str) -> None:
         self.message(device_id, key, text)
 
@@ -193,8 +217,12 @@ class Manager:
         with self._lock:
             try:
                 self.config.save()
+                self._unsaved = False
             except OSError as error:
                 log.error("Einstellungen nicht gespeichert: %s", error)
+                if not self._unsaved:
+                    self._unsaved = True
+                    self.report("", "", f"Einstellungen nicht gespeichert: {error.strerror}")
 
     # ---- Zustand ----
 
@@ -266,7 +294,7 @@ class Manager:
             self.report(device_id, "g_keys", f"Aktion fehlgeschlagen: {error}")
 
     def _next_stage(self) -> None:
-        for state in self.devices():
+        for state in sorted(self.devices(), key=lambda s: not s["online"]):
             settings = state["settings"]
             if state["configurable"] and "stages" in settings:
                 self.submit(state["id"], "stage", (settings["stage"] + 1) % settings["stage_count"])
@@ -281,6 +309,8 @@ class Manager:
         if light["source"] == "app" and light["effect"] == "off":
             previous = light.pop("before_off", {"source": "app", "effect": "static"})
             light.update(previous)
+            if state["vendor"] == "razer":  # hat kein eigenes Profil, zu dem es zurückkehren könnte
+                light["source"] = "app"
         else:
             light["before_off"] = {"source": light["source"], "effect": light["effect"]}
             light.update(source="app", effect="off")
@@ -294,6 +324,11 @@ class Manager:
     def delete_preset(self, device_id: str, name: str) -> None:
         self.config.data["presets"].get(device_id, {}).pop(name, None)
         self.save()
+
+
+def _slept() -> float:
+    """Wie lange der Rechner seit dem Start im Ruhezustand war (Sekunden)"""
+    return time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic()
 
 
 def _plugged() -> list[str]:

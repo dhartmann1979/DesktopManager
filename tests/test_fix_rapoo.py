@@ -26,6 +26,8 @@ class FakeManager:
 
     def backup(self, device_id, settings): ...
 
+    def changed_by(self, worker, device_id): ...
+
 
 def worker(pid=RADIO, **sim):
     model = rapoo.find_model(pid)

@@ -193,6 +193,7 @@ def main() -> int:
         print(f"{APP_NAME} läuft{' im Tray' if options.tray and has_tray() else ''}. Beenden mit Strg+C.")
     backend.manager.start()
     code = app.exec()
+    server.close()  # ein neuer Start soll nicht mehr hier anklopfen, das Beenden kann ein paar Sekunden dauern
     backend.manager.changed = lambda devices: None
     backend.manager.message = lambda *_: None
     for item in tray.icons.values():
@@ -200,6 +201,5 @@ def main() -> int:
     backend.manager.stop()
     del engine
     if code == RESTART:
-        server.close()
         _again()
     return code

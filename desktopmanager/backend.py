@@ -90,7 +90,8 @@ class Backend(QtCore.QObject):
             shown = {place: value for place, (value, _) in self._pending.items()} | self._waiting
             for (device_id, key), value in shown.items():
                 if device_id == device["id"]:
-                    device["settings"].update(value if key == "dpi" else {key: value})
+                    # Rapoo fasst die Stufen unter „dpi“ zusammen, bei anderen ist es ein einzelner Wert
+                    device["settings"].update(value if key == "dpi" and isinstance(value, dict) else {key: value})
         text = json.dumps(devices)
         if text != self._json:
             self.devices, self._json = devices, text

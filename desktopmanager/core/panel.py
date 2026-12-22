@@ -93,6 +93,9 @@ class PanelWorker(Worker):
         self.panel = self.build(self.port, self.manager.config.device(self.id).setdefault("memory", {}))
         self.publish(self.id)
 
+    def outdated(self) -> None:
+        self.ready, self.next_check = False, 0
+
     def tick(self) -> None:
         self.panel.watched = self.watched(self.id)
         try:
