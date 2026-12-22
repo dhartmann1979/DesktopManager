@@ -31,6 +31,7 @@ class Panel:
     zones: tuple = ()
     gap = 400  # Millisekunden zwischen zwei Werten beim Ziehen eines Reglers, weil das Gerät jeden speichert
     watched = True  # Ist das Gerät gerade in der App zu sehen? Dann lohnt es sich, öfter nachzusehen.
+    from_memory = False  # Alle Werte stehen in ``memory``, Lesen fragt also nicht das Gerät
     live = False  # gerade wird gezogen: noch nicht dauerhaft speichern
     leds_kind, fps = "matrix", 10  # siehe leds(); "keys" heißt: die Nummern sind Zonen aus keys.zone_of
 
@@ -41,9 +42,14 @@ class Panel:
     def start(self) -> None:
         """Prüft das Gerät, bevor etwas geschrieben wird. ``Asleep``: später noch einmal."""
 
+    def check(self) -> None:
+        """Vor jedem Schreiben. ``Asleep``, wenn das Gerät gerade nichts mitbekommt."""
+
     def poll(self) -> dict:
         """Wartet kurz auf Meldungen und liefert, was sich geändert hat."""
-        self.port.read(0.1)
+        time.sleep(0.1)  # nicht auf Meldungen warten, eine bewegte Maus schickt Tausende je Sekunde
+        while self.port.read(0):
+            pass
         return {}
 
     def battery(self):
@@ -68,7 +74,7 @@ class Panel:
 
 
 class PanelWorker(Worker):
-    INTERVAL = 300
+    INTERVAL, RETRY = 300, 5
 
     def __init__(self, manager, node: HidNode, build, *, device_id: str, **fields):
         super().__init__(manager, node)
@@ -96,16 +102,29 @@ class PanelWorker(Worker):
         now = time.monotonic()
         if changes and self.ready:
             self._apply(changes)
+        if self.ready and self.panel.from_memory:
+            self._refresh()
         if self.refused or now < self.next_check:
             return
-        self.next_check = now + (self.INTERVAL if self.ready else 5)
+        self.next_check = now + (self.INTERVAL if self.ready else self.RETRY)
         try:
             self._poll() if self.ready else self._load()
         except Asleep:
-            self.publish(self.id, online=False)
+            self._sleep()
         except PanelError as error:
             self.refused = True
             self.publish(self.id, error=str(error))
+
+    def _sleep(self) -> None:
+        self.next_check = time.monotonic() + self.RETRY
+        self.publish(self.id, online=False)
+
+    def _refresh(self) -> None:
+        """Kabel und Empfänger derselben Maus teilen sich das Gedächtnis. Den Sensor nennt manche Maus erst später."""
+        state, settings = self.devices[self.id], self._settings()
+        dpi = {"dpi": list(self.panel.dpi)} if self.panel.max_stages else {}
+        if settings != state["settings"] or dpi.get("dpi") != state["caps"].get("dpi"):
+            self.publish(self.id, settings=settings, caps={**state["caps"], **dpi})
 
     def _apply(self, changes: dict) -> None:
         state = self.devices[self.id]
@@ -123,17 +142,17 @@ class PanelWorker(Worker):
     def _poll(self) -> None:
         if battery := self.panel.battery():
             self.publish(self.id, online=True, battery=battery_state(battery))
+        else:
+            self.panel.check()
 
     def _load(self) -> None:
         panel = self.panel
         panel.start()
         battery = panel.battery()
         caps = {"controls": [c.public() for c in panel.controls], "effects": [], "note": panel.note}
-        settings = {c.key: c.read() for c in panel.controls}
         if panel.max_stages:
             caps["stages"], caps["dpi"] = panel.max_stages, list(panel.dpi)
             caps["fixed_stages"] = panel.fixed_stages
-            settings.update(self._stages())
         if leds := panel.leds():
             caps["leds"] = {"kind": panel.leds_kind, "list": leds, "fps": panel.fps}
         if panel.title:
@@ -141,8 +160,11 @@ class PanelWorker(Worker):
         self.devices[self.id]["gap"] = panel.gap
         self.ready = True
         usable = bool(panel.controls or panel.max_stages)
-        self.publish(self.id, online=True, configurable=usable, error="" if usable else panel.note, caps=caps, settings=settings, firmware=panel.firmware(),
+        self.publish(self.id, online=True, configurable=usable, error="" if usable else panel.note, caps=caps, settings=self._settings(), firmware=panel.firmware(),
                      battery=battery_state(battery) if battery else self.devices[self.id]["battery"])
+
+    def _settings(self) -> dict:
+        return {c.key: c.read() for c in self.panel.controls} | (self._stages() if self.panel.max_stages else {})
 
     def _stages(self) -> dict:
         values, active = self.panel.stages()
@@ -151,6 +173,11 @@ class PanelWorker(Worker):
     def handle(self, device_id: str, key: str, value) -> None:
         if not self.ready:
             raise Asleep()
+        try:
+            self.panel.check()
+        except Asleep:
+            self._sleep()
+            raise
         settings = self.devices[self.id]["settings"]
         self.panel.live = self.live
         if key in ("stage", "stages") and self.panel.max_stages:

@@ -104,6 +104,8 @@ Feature-Reports mit 90 Byte: Kennung, Länge, Klasse, Befehl, Daten und eine XOR
 
 - Ein Modell außerhalb der Liste bekommt keinen Befehl.
 - Läuft der OpenRazer-Dienst, greifen beide auf dasselbe Gerät zu. Dann bitte nur ein Programm benutzen.
+- Die Helligkeit einiger Modelle lässt sich nicht abfragen. Dann steht dort, was zuletzt in der App gewählt wurde.
+- Matten, Sockel und anderes Zubehör nehmen Farben laut OpenRazer erst im Treibermodus an. Er wird beim ersten Ändern eingeschaltet.
 - Headsets nutzen andere Protokolle und werden nur angezeigt.
 - Farbe je Taste, Makros und Tastenbelegung sind nicht eingebaut.
 
@@ -205,4 +207,4 @@ Geschrieben wird nur über [fwupd](https://github.com/fwupd/fwupd). Dessen Logit
 - DPI-Stufen, aktive Stufe, Abtastrate, Schlafzeit, Abhebehöhe und Tastenbelegung (geprüft an der DPI-Taste) lassen sich schreiben und zurückstellen. Geprüft ist, dass die Maus den Wert speichert, nicht wie er sich beim Benutzen auswirkt.
 - Hinter der zweiten DPI-Tabelle steht `00` statt der Stufenzahl. Die App lässt dieses Byte bei `GEN_A` unverändert.
 
-**Alles andere** ist noch nicht an echter Hardware bestätigt. Alle Funktionen laufen in Tests gegen Simulatoren, die auf Byte-Ebene nach den Quellen oben gebaut sind. Bei Razer durchlaufen alle 278 einstellbaren Modelle jede Einstellung im Simulator. Das belegt die richtige Bauform der Befehle, nicht die Reaktion eines echten Geräts.
+**Alles andere** ist noch nicht an echter Hardware bestätigt. Alle Funktionen laufen in Tests gegen Simulatoren, die auf Byte-Ebene nach den Quellen oben gebaut sind. Bei Razer durchlaufen alle 269 einstellbaren Modelle jede Einstellung im Simulator. Das belegt die richtige Bauform der Befehle, nicht die Reaktion eines echten Geräts.

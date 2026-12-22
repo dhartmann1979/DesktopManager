@@ -50,6 +50,7 @@ def frame(sequence: int, command: int, payload: bytes, size: int) -> bytes:
 
 
 class Tm025(Panel):
+    from_memory = True
     max_stages = 7
     dpi = (100, 8000, 100)
 
@@ -110,6 +111,8 @@ class Tm025(Panel):
         if not data or len(data) < 10 or data[0] != 0x04:
             return {}
         self.awake = data[1] == 1
+        if not self.awake:
+            return {"online": False}
         if data[4] <= 100:
             self.level = Battery(data[4], data[5] in (1, 2))
         if data[9] in SENSORS:
@@ -123,7 +126,7 @@ class Tm025(Panel):
         return changes
 
     def battery(self) -> Battery | None:
-        return self.level
+        return self.level if self.awake else None
 
     def stages(self) -> tuple[list[int], int]:
         values = self.memory.get("stages") or FACTORY_DPI
