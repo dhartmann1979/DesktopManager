@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import os
 import shutil
 import sys
@@ -11,6 +12,8 @@ import time
 from pathlib import Path
 
 from .. import APP_ID, APP_NAME
+
+log = logging.getLogger(__name__)
 
 OLD_ID, OLD_PRESET, FIRST_PRESET = "rapoodesktop", "Vor RapooDesktop", f"Vor {APP_NAME}"  # hieß bis Dezember 2026 so
 
@@ -99,7 +102,10 @@ class History:
             return
         points.append([int(now), percent, charging])
         points[:] = [p for p in points if p[0] > now - self.KEEP]
-        _write(self.folder / f"akku-{device_id}.json", json.dumps(points))
+        try:
+            _write(self.folder / f"akku-{device_id}.json", json.dumps(points))
+        except OSError as error:  # voll oder schreibgeschützt: der Verlauf gilt dann nur bis zum Beenden
+            log.warning("Akku-Verlauf nicht gespeichert: %s", error)
 
     def hours_left(self, device_id: str) -> float | None:
         """Schätzt die Restlaufzeit aus dem Verbrauch seit dem letzten Laden. Braucht 3 Prozent Unterschied."""

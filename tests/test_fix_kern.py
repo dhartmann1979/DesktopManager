@@ -219,6 +219,31 @@ def test_firmware_update_beginnt_waehrend_ein_geraet_dazukommt(rig, monkeypatch)
     assert office.calls == []
 
 
+# ---- Ablage ----
+
+def test_voller_datentraeger_laesst_die_geraete_da(voll):
+    rig = Rig()
+    rig.manager.start()
+    try:
+        rig.ready(MOUSE), rig.ready(KEYBOARD)
+        worker = next(w for w, s in rig.manager.states.items() if MOUSE in s)
+        rig.mouse.percent = 71
+        rig.mouse.next_push = 0
+        wait(lambda: rig.state(MOUSE)["battery"]["percent"] == 71)
+        assert worker.is_alive()
+    finally:
+        rig.manager.stop()
+
+
+def test_voller_datentraeger_wird_einmal_gemeldet(rig, voll):
+    rig.ready(MOUSE)
+    for minutes in (25, 26):
+        rig.manager.submit(MOUSE, "sleep", minutes)
+        wait(lambda minutes=minutes: rig.state(MOUSE)["settings"]["sleep"] == minutes)
+    rig.manager.save()
+    assert [m[2] for m in rig.messages if "nicht gespeichert" in m[2]] == ["Einstellungen nicht gespeichert: Kein Platz"]
+
+
 # ---- Oberfläche, Start und Ende ----
 
 def test_dpi_einer_logitech_maus_in_der_oberflaeche():

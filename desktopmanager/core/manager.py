@@ -54,6 +54,7 @@ class Manager:
         self._held = 0  # Hersteller, dessen Geräte gerade ein Firmware-Update bekommen
         self._next_system = 0.0
         self._slept = _slept()
+        self._unsaved = False
         self._found: set[tuple] = set()  # Knoten der letzten Suche
         self._thread = threading.Thread(target=self._run, name="geräte", daemon=True)
 
@@ -200,8 +201,12 @@ class Manager:
         with self._lock:
             try:
                 self.config.save()
+                self._unsaved = False
             except OSError as error:
                 log.error("Einstellungen nicht gespeichert: %s", error)
+                if not self._unsaved:
+                    self._unsaved = True
+                    self.report("", "", f"Einstellungen nicht gespeichert: {error.strerror}")
 
     # ---- Zustand ----
 
