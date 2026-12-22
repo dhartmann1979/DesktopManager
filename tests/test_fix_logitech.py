@@ -86,3 +86,21 @@ def test_lange_dpi_liste_geht_ueber_zwei_antworten():
     device, _ = sim({(hidpp.DPI_EXTENDED, 2): lambda a: pages[a[2]]})
     values = controls._dpi_values(device, hidpp.DPI_EXTENDED, 2, 0, 3)
     assert values == [0x64, 0x74, 0x84, 0xA4, 0xC4, 0xE4, 0x124, 0x164, 0x1C4]
+
+
+# ---- Suche und Laden ----
+
+def test_stummer_empfaenger_wirft_die_maus_nicht_hinaus(start):
+    port = demo.mx_master()
+    answer, asked = port._register, []
+
+    def mute(number, action, address, args):
+        if address == 0xF1:
+            asked.append(1)
+        else:
+            answer(number, action, address, args)
+
+    port._register = mute
+    rig = start(bolt(port))
+    rig.ready(MOUSE)
+    assert len(asked) == 1  # der Worker lief durch und wurde nicht neu gestartet
