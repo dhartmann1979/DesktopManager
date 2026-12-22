@@ -27,6 +27,9 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [eruption-project/eruption](https://github.com/eruption-project/eruption) | GPL-3.0 | Mäuse und Tastaturen von Roccat |
 | [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) | GPL-2.0 oder neuer | Lage der Leuchten, Profile und Vulcan-Tastaturen |
 | [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) | GPL-2.0-or-later | Netzwerkprotokoll des OpenRGB-Servers, kein Quelltext übernommen |
+| [kevincardwell/apex-oled](https://github.com/kevincardwell/apex-oled) | keine Angabe geprüft | Gegenprobe zum OLED der Apex 7, kein Quelltext übernommen |
+| [milescoviello/apex-oled](https://github.com/milescoviello/apex-oled) | MIT | Bildformat der Apex Pro Gen 3 |
+| [g13-linux](https://pypi.org/project/g13-linux/) | keine Angabe geprüft | Bildformat der LCDs von G13, G15 und G510, kein Quelltext übernommen |
 | [flozz/rivalcfg](https://github.com/flozz/rivalcfg) | WTFPL | SteelSeries, Quelltext in `desktopmanager/vendor/rivalcfg` |
 | [Sapd/HeadsetControl](https://github.com/Sapd/HeadsetControl) | GPL-3.0 | Headsets, als eigenes Programm aufgerufen, dazu die Produkt-IDs |
 | [ckb-next/ckb-next](https://github.com/ckb-next/ckb-next) | GPL-2.0 | Bragi-Protokoll von Corsair |
@@ -203,6 +206,32 @@ Licht, das die App nicht selbst steuern kann, kommt vom OpenRGB-Server auf `127.
 - Nach jeder Änderung liest die App nach, ob OpenRGB sie übernommen hat. Der Befehl zum dauerhaften Speichern (`1102`) kommt nicht vor. Manche Effekte speichert ein Gerät trotzdem von selbst.
 - Einzeln gefärbt wird nur in Modi, die nicht jedes Bild im Gerät speichern. Danach stellt die App den vorigen Effekt wieder her.
 - Die Tests laufen gegen einen Server, der nach dem Quelltext (Stand `a4d6ce2`) nachgebaut ist, in den Fassungen 1, 3, 4, 5 und 6.
+
+## Lichtstudio
+
+Jede Geräteklasse nennt in `caps["leds"]` ihre LEDs mit Lage in Tastenbreiten und nimmt über `draw()` ein Bild entgegen. `core/studio.py` rechnet, `Manager.show_frame()` verteilt. Es zählt immer nur das neueste Bild, und nur an Geräte aus den Modelllisten.
+
+| Geräte | Befehl | Gespeichert |
+| --- | --- | --- |
+| Logitech je Taste | HID++ 0x8081: Funktion 1 (vier Tasten), 6 (dreizehn Tasten einer Farbe), 7 (anzeigen) | nein |
+| Logitech je Zone | 0x8071 oder 0x8070, Byte 12 der Nachricht ist 0 | nein |
+| Razer | eigene Bilder je Reihe: 0x0F/0x03, 0x03/0x0B oder 0x03/0x0C, danach einschalten mit 0x0F/0x02 oder 0x03/0x0A. Raster aller Modelle in `razer_matrix.json`, erzeugt aus openrazer 3.7.0 | nein |
+| SteelSeries-Mäuse | Farbbefehl aus rivalcfg ohne den Speicherbefehl danach | nein |
+| SteelSeries Apex | Feature-Report 0x3A, 0x40 oder 0x61 mit Taste und Farbe, 0x3B oder 0x41 gibt zurück | nein |
+| ASUS | Farbe je Zone ohne 0x50 0x03 | nein |
+
+Ändert man bei SteelSeries oder ASUS während des Lichtstudios etwas anderes, speichert das Gerät alles, was gerade gilt. Deshalb zeigt die App davor kurz das eigene Licht und danach wieder das Bild.
+
+## Displays
+
+| Geräte | Befehl |
+| --- | --- |
+| Apex mit OLED | Feature-Report 0x61 mit 640 Byte, Zeile für Zeile, links das höchste Bit. Apex Pro Gen 3 in Seiten zu acht Zeilen, oben das niedrigste Bit |
+| G13, G15, G510 | Ausgabe-Report 0x03 mit 992 Byte: 32 Byte Kopf, danach Seiten zu acht Zeilen |
+
+Offen: Apex Pro TKL 2023 und Gen 3, Apex Pro TKL ab Firmware 1.19.7, Arctis Nova Pro, Logitech G19. Für sie fehlt eine belegte Quelle, deshalb sendet die App ihren Displays nichts.
+
+Lichtstudio und Displays sind bisher nur mit nachgebauten Geräten geprüft.
 
 ## Ton
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from . import (
+    apex,
     asus,
     beyer,
     brands,
@@ -10,6 +11,7 @@ from . import (
     headsets,
     hidpp,
     hxsj,
+    lcd,
     nari,
     rapoo,
     ratbag,
@@ -39,6 +41,8 @@ def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None
         if model is None or not model.configurable or node.interface != model.index:
             return None
         return RazerWorker(manager, node, model)
+    if node.vid == steelseries.VID and node.pid in apex.MODELS:
+        return apex.ApexWorker(manager, node) if apex.usable(node) else None
     if node.vid == asus.VID:
         return _asus_worker(manager, node)
     if node.vid == steelseries.VID:
@@ -65,6 +69,8 @@ def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None
         return beyer.BeyerWorker(manager, node) if node.has(input=0x55) else None
     if node.pid in brands.TM025_PIDS and node.vid in brands.BRANDS["saiggi"].vids:
         return _saiggi_worker(manager, node, nodes)
+    if node.vid == VID_LOGITECH and node.pid in lcd.MODELS:
+        return lcd.LcdWorker(manager, node) if lcd.usable(node) else None
     if node.vid != VID_LOGITECH or node.behind_receiver or not (node.has(output=hidpp.LONG) and node.has(input=hidpp.LONG)):
         return None
     children = [n for n in nodes if n.behind_receiver and n.phys.startswith(node.phys + ":")] if node.phys else []

@@ -8,19 +8,21 @@ Item {
     property string mode: "view" // view, paint, pick
     property var marked: []       // HID-Codes, die hervorgehoben werden (mode pick)
     property bool animate: true
+    property var colors: null    // Karte Zone → Farbe aus dem Lichtstudio, geht vor ``light``
+    property real pad: 14
     signal painted(var zones)
     signal picked(int usage)
 
     readonly property var plan: Theme.statics.boards[board] || Theme.statics.boards.full
     readonly property var keys: plan.keys
     readonly property real cols: keys.reduce((m, k) => Math.max(m, k.x + k.w), 0)
-    readonly property real unit: (width - 28) / cols
+    readonly property real unit: (width - 2 * pad) / cols
     property real phase: 0
     property var stroke: ({})
     readonly property real rows: keys.reduce((m, k) => Math.max(m, k.y + k.h), 0)
-    implicitHeight: unit * (plan.head + rows) + 28
+    implicitHeight: unit * (plan.head + rows) + 2 * pad
 
-    readonly property bool moving: animate && visible && light.source === "app"
+    readonly property bool moving: animate && visible && !colors && light.source === "app"
                                    && ["breathe", "cycle", "wave", "ripple"].indexOf(light.effect) >= 0
     Timer {
         interval: 40
@@ -30,6 +32,7 @@ Item {
     }
 
     function shade(key) {
+        if (colors) return colors[key.zone] || "#000000"
         if (light.source !== "app") return Theme.tint(Theme.accent2, 0.75)
         switch (light.effect) {
         case "off": return "#00000000"
@@ -65,10 +68,10 @@ Item {
         Rectangle {
             id: extra
             required property var modelData
-            readonly property color led: modelData.kind === "logo" && root.light.source === "app" && root.light.effect !== "off"
+            readonly property color led: modelData.kind === "logo" && root.colors ? root.colors[210] || Theme.faint : modelData.kind === "logo" && root.light.source === "app" && root.light.effect !== "off"
                                          ? root.light.logo || Theme.accent2 : Theme.accent2
-            x: 14 + modelData.x * root.unit
-            y: 14 + modelData.y * root.unit
+            x: root.pad + modelData.x * root.unit
+            y: root.pad + modelData.y * root.unit
             width: modelData.w * root.unit
             height: modelData.h * root.unit
             radius: modelData.kind === "roller" ? root.unit * 0.12 : height / 2
@@ -97,9 +100,9 @@ Item {
     }
     Item {
         id: field
-        x: 14
-        y: 14 + root.plan.head * root.unit
-        width: parent.width - 28
+        x: root.pad
+        y: root.pad + root.plan.head * root.unit
+        width: parent.width - 2 * root.pad
         height: root.rows * root.unit
 
         Repeater {

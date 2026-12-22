@@ -10,16 +10,13 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["QT_QUICK_BACKEND"] = "software"
 qt = pytest.importorskip("desktopmanager.qt")
 
-from desktopmanager import app as app_module
 from desktopmanager import tray as tray_module
-from desktopmanager.backend import Backend
-from desktopmanager.core.demo import DemoFwupd, DemoSource
-from desktopmanager.updates import Updates
 
 QtCore, QtGui, QtQml, QtWidgets = qt.QtCore, qt.QtGui, qt.QtQml, qt.QtWidgets
 MOUSE, KEYBOARD = "rapoo-vt0-pro-4k-b", "logitech-g915"
+APEX = "steelseries-apex-pro"
 OFFICE, HEADSET, RAZER = "logitech-b034", "logitech-0ab5", "razer-basilisk-v3-pro"
-PAGES = [("Overview", ""), ("Settings", ""), ("About", ""), ("Updates", ""), ("MousePower", MOUSE), ("MouseButtons", MOUSE),
+PAGES = [("Studio", ""), ("Screen", APEX), ("KeyLight", APEX), ("Overview", ""), ("Settings", ""), ("About", ""), ("Updates", ""), ("MousePower", MOUSE), ("MouseButtons", MOUSE),
          ("MouseSensor", MOUSE), ("MousePresets", MOUSE), ("KeyLight", KEYBOARD), ("KeyMacros", KEYBOARD),
          ("KeyGame", KEYBOARD), ("KeyLink", KEYBOARD),
          ("Controls", OFFICE), ("KeyLink", OFFICE), ("Controls", HEADSET), ("KeyLight", HEADSET), ("KeyLink", HEADSET),
@@ -31,21 +28,8 @@ PAGES = [("Overview", ""), ("Settings", ""), ("About", ""), ("Updates", ""), ("M
 
 
 @pytest.fixture(scope="module")
-def ui():
-    application = QtWidgets.QApplication.instance() or QtWidgets.QApplication(["test"])
-    messages = []
-    QtCore.qInstallMessageHandler(lambda kind, context, text: messages.append(text))
-    backend = Backend(app_module._manager(True), demo=True)
-    engine = QtQml.QQmlApplicationEngine()
-    engine.rootContext().setContextProperty("backend", backend)
-    updates = Updates(backend, fwupd=DemoFwupd(), app=DemoSource)
-    engine.rootContext().setContextProperty("updates", updates)
-    backend.updates = updates
-    engine.load(QtCore.QUrl.fromLocalFile(str(app_module.PACKAGE / "qml/Main.qml")))
-    assert engine.rootObjects(), messages
-    window = engine.rootObjects()[0]
-    window.show()
-    backend.manager.start()
+def ui(oberflaeche):
+    application, backend, window, messages = oberflaeche.application, oberflaeche.backend, oberflaeche.window, oberflaeche.messages
 
     def spin(check, seconds=8):
         end = time.monotonic() + seconds
@@ -61,12 +45,8 @@ def ui():
         end = time.monotonic() + 0.15
         spin(lambda: time.monotonic() > end)
 
-    spin(lambda: sum(d["configurable"] for d in backend.devices) == 9 and len(backend.devices) == 10)
-    yield backend, open_page, spin, messages
-    backend.manager.changed = lambda devices: None
-    backend.manager.message = lambda *_: None
-    backend.manager.stop()
-    QtCore.qInstallMessageHandler(None)
+    spin(lambda: sum(d["configurable"] for d in backend.devices) == 10 and len(backend.devices) == 11)
+    return backend, open_page, spin, messages
 
 
 def items(item):
@@ -176,7 +156,7 @@ def test_vorlagen(ui):
 def test_tray(ui):
     backend, _, _, _ = ui
     tray = tray_module.Tray(backend, QtGui.QIcon())
-    assert set(tray.icons) == {d["id"] for d in backend.devices} and len(tray.icons) == 10
+    assert set(tray.icons) == {d["id"] for d in backend.devices if d["id"] != APEX} and len(tray.icons) == 10
     assert "73 %" in tray.icons[MOUSE].toolTip()
     backend.setApp("tray", '{"per_device": false}')
     assert set(tray.icons) == {"app"}

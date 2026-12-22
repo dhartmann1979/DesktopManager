@@ -8,7 +8,7 @@
 
 # DesktopManager
 
-Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tastaturen und Headsets im Tray und stellt sie ein. Dabei sind Rapoo, Logitech, Razer, ASUS, SteelSeries, Saiggi und beyerdynamic, weitere Marken folgen.
+Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tastaturen und Headsets im Tray und stellt sie ein. Dabei sind Rapoo, Logitech, Razer, ASUS, SteelSeries, Roccat, Turtle Beach, Corsair, Redragon, Sharkoon, HXSJ, Saiggi und beyerdynamic.
 
 ![Übersicht](docs/bilder/uebersicht.webp)
 
@@ -19,6 +19,13 @@ Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tasta
 - Menü mit Restlaufzeit, DPI-Stufen und Lichtschalter
 - Warnung, wenn ein Akku schwach wird
 - Was du am Gerät umstellst, steht sofort in der App
+
+**Lichtstudio** ([Anleitung](docs/HANDBUCH.md#lichtstudio))
+- Zwölf Effekte in Ebenen übereinander, über alle Geräte mit RGB hinweg, mit Live-Vorschau
+- Einzelne Tasten und LEDs bemalen, Szenen speichern, Geräte wie auf dem Tisch anordnen
+
+**Displays** ([Anleitung](docs/HANDBUCH.md#displays))
+- Uhr, Akkustände, Auslastung, Text, Bilder und Zeichnungen auf Tastaturen der Reihe SteelSeries Apex und auf Logitech G13, G15 und G510
 
 **Rapoo-Gaming-Mäuse** (VT- und V-Serie, 115 einstellbare Modelle, darunter alle VT0)
 - Bis zu sieben DPI-Stufen, Abtastrate, Abhebehöhe, Motion Sync, Glasmodus, Sensorwinkel

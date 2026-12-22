@@ -194,7 +194,7 @@ def test_einstellen_in_jeder_fassung(run, version):
     found = wait(lambda: (s := state()) and s["configurable"] and s)
     assert found["vendor"] == "corsair" and found["kind"] == "keyboard"
     assert found["caps"]["controls"][0]["options"] == [[0, "Direkt"], [1, "Regenbogenwelle"], [2, "Atmen"]]
-    assert found["caps"]["leds"] == {"kind": "matrix", "fps": 20, "list": [
+    assert found["caps"]["leds"] == {"kind": "matrix", "fps": 20, "size": [3.0, 4.0], "list": [
         [0, 0.5, 0.5], [1, 1.5, 0.5], [2, 0.5, 1.5], [3, 2.5, 1.5], [4, 0.5, 2.5], [5, 1.5, 2.5], [6, 2.5, 2.5], [7, 0.5, 3.5]]}
     assert send("rgb_color", "#ff8000") == "#ff8000" and real["colors"] == [0x0080FF] * 8
     assert send("rgb_mode", 1) == 1 and real["active"] == 1

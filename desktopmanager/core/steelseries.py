@@ -7,6 +7,7 @@ import re
 import time
 
 from ..vendor.rivalcfg import color_helpers, devices, handlers, helpers, usbhid
+from . import studio
 from .controls import Control
 from .hidpp import Battery
 from .panel import Asleep, Panel, remembered
@@ -178,15 +179,36 @@ class SteelSeriesMouse(Panel):
         (self.port.set_feature if info["report_type"] == usbhid.HID_REPORT_TYPE_FEATURE else self.port.write)(b"\0" + body)
         self.sleep(0.05)
 
-    def _send(self, info: dict, *values) -> None:
+    def _send(self, info: dict, *values, keep: bool = True) -> None:
         payload = getattr(handlers, info["value_type"]).process_value(info, *values)
         self._write(info, helpers.merge_bytes(info["command"], payload, info.get("command_suffix", [])))
         if info.get("readback_length"):
             self.port.read(0.2)
-        if (save := self.profile.get("save_command")) and not self.live:
+        if keep and not self.live and (save := self.profile.get("save_command")):
             self._write(save, save["command"])
             if save.get("readback_length"):
                 self.port.read(0.2)
+
+    def leds(self) -> dict | None:
+        self.colors = [c for c in self.controls if c.type == "color" and not c.key.startswith("reactive")]
+        self.painted: dict[int, tuple[int, int, int]] = {}
+        spots = [studio.EXTRA + i for i in range(len(self.colors))]
+        return studio.around("mouse", spots, max(1, min(10, 14 // len(spots)))) if spots else None
+
+    def forget(self) -> None:
+        self.painted = {}
+
+    def draw(self, colors: dict[int, tuple[int, int, int]] | None) -> None:
+        for i, control in enumerate(self.colors):
+            info = self.profile["settings"][control.key]
+            if colors is None:
+                chosen = control.read()
+                self._send(info, info["default"] if chosen == "rainbow" else chosen, keep=False)
+            elif (color := colors.get(studio.EXTRA + i)) and color != self.painted.get(i):
+                self._send(info, "#" + bytes(color).hex(), keep=False)
+                self.painted[i] = color
+        if colors is None:
+            self.painted = {}
 
     def _ask(self, key: str) -> bytes:
         info = self.profile[key]

@@ -97,7 +97,7 @@ class RedragonMouse(Panel):
         values = list(self.model.dpi)
         self.dpi = (values[0], values[-1], 10 if self.model.dpi is M612 else 100)
         self.changes: dict = {}
-        self.next_look = 0.0
+        self.looked = float("-inf")
 
     # ---- Speicher ----
 
@@ -149,8 +149,8 @@ class RedragonMouse(Panel):
 
     def poll(self) -> dict:
         super().poll()
-        if time.monotonic() >= self.next_look:  # DPI- und Profiltaste melden sich nicht, deshalb kurz nachsehen
-            self.next_look = time.monotonic() + (2 if self.watched else 60)
+        if time.monotonic() - self.looked >= (2 if self.watched else 60):  # DPI- und Profiltaste melden sich nicht, deshalb kurz nachsehen
+            self.looked = time.monotonic()
             if self.controls:
                 old, self.profile = self.profile, self._read(PROFILE, 1)[0]
                 values, active = self.stages()
