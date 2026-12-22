@@ -178,3 +178,27 @@ def test_abgezogen_beim_schreiben_laesst_keinen_auftrag_offen():
 def preset(it):
     from desktopmanager.core.manager import mouse_preset
     return mouse_preset(state(it)["settings"])
+
+
+def test_vorlage_vom_empfaenger_gilt_am_kabel_bis_auf_die_abtastrate():
+    radio, _ = worker(RADIO)
+    radio.tick()
+    saved = preset(radio) | {"sleep": 33}
+    saved["dpi"] = saved["dpi"] | {"stage": 2}
+    cable, port = worker(CABLE)
+    cable.tick()
+    text = send(cable, "preset", saved)
+    assert "4000 Hz" in text and "nicht ganz" in text
+    assert (port.memory[0x8C2], port.memory[0x898], port.memory[0x882]) == (33, 2, 0x01)
+
+
+def test_vorlage_mit_ungewoehnlichen_werten_der_maus_laesst_sich_zurueckspielen():
+    it, port = worker(CABLE)
+    port.memory[0x882] = 0x81  # so steht es in der echten Maus, obwohl das Kabel nur 1000 Hz kann
+    port.memory[0x8C0] = 7
+    port.memory[0x8C2] = 0  # Schlafzeit außerhalb dessen, was die App anbietet
+    it.tick()
+    saved, before = preset(it), bytes(port.memory)
+    assert send(it, "lift", 5) == ""
+    assert send(it, "preset", saved) == ""
+    assert bytes(port.memory) == before

@@ -279,8 +279,7 @@ class RapooWorker(Worker):
         self.manager.backup(self.id, self.devices[self.id]["settings"])
         try:
             if key == "preset":
-                for name, part in value.items():
-                    self.mouse.apply(name, part)
+                self._apply_preset(value)
             else:
                 self.mouse.apply(key, value)
         finally:
@@ -294,6 +293,23 @@ class RapooWorker(Worker):
             self.devices[self.id].update(settings=settings, error="")
             self.performance = self.mouse.seen
         self.publish(self.id, online=True)
+
+    def _apply_preset(self, preset: dict) -> None:
+        """Ein Wert, den die Maus hier nicht annimmt (4000 Hz am Kabel), hält den Rest nicht auf."""
+        now = self.mouse.read_settings()
+        now["dpi"] = {key: now[key] for key in ("stages", "stage_count", "stage")}
+        refused = []
+        for name, part in preset.items():
+            if part == now.get(name):
+                continue
+            try:
+                self.mouse.apply(name, part)
+            except rapoo.Asleep:
+                raise
+            except rapoo.RapooError as error:
+                refused.append(str(error))
+        if refused:
+            raise rapoo.RapooError("Die Vorlage wurde nicht ganz übernommen. " + " ".join(dict.fromkeys(refused)))
 
 
 class RazerWorker(Worker):
