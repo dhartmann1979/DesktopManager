@@ -86,6 +86,25 @@ def test_g_taste_dpi_nimmt_die_wache_maus(rig):
     wait(lambda: rig.state(RAZER)["settings"]["stage"] == (before + 1) % 3)
 
 
+def test_licht_umschalten_bei_razer_kommt_zurueck():
+    razer = RazerSim()
+    rig = Rig()
+    rig.nodes = [razer_node(razer)]
+    rig.manager.start()
+    try:
+        rig.ready(RAZER)
+        for effect in ("off", "static"):
+            rig.messages.clear()
+            razer.sent.clear()
+            rig.manager.toggle_light(RAZER)
+            wait(lambda: rig.messages)
+            light = rig.state(RAZER)["settings"]["lighting"]
+            assert (light["source"], light["effect"]) == ("app", effect)
+            assert any(r[6] == 0x0F and not r[7] & 0x80 for r in razer.sent)  # wirklich an die Maus geschickt
+    finally:
+        rig.manager.stop()
+
+
 # ---- Oberfläche, Start und Ende ----
 
 def test_dpi_einer_logitech_maus_in_der_oberflaeche():

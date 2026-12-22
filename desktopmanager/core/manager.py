@@ -252,6 +252,8 @@ class Manager:
         if light["source"] == "app" and light["effect"] == "off":
             previous = light.pop("before_off", {"source": "app", "effect": "static"})
             light.update(previous)
+            if state["vendor"] == "razer":  # hat kein eigenes Profil, zu dem es zurückkehren könnte
+                light["source"] = "app"
         else:
             light["before_off"] = {"source": light["source"], "effect": light["effect"]}
             light.update(source="app", effect="off")
