@@ -38,8 +38,8 @@ class Panel:
 
     @property
     def source(self):
-        """Der Knoten, über den ``poll`` die Meldungen liest"""
-        return self.port
+        """Der Knoten, dessen Meldungen ``poll`` auswertet. None: keiner, dann wecken auch Mausbewegungen niemanden."""
+        return None
 
     def poll(self, timeout: float = 0.1) -> dict:
         """Wartet auf Meldungen und liefert, was sich geändert hat."""
@@ -82,7 +82,8 @@ class PanelWorker(Worker):
         self.publish(self.id)
 
     def tick(self) -> None:
-        changes = self.panel.poll(self.pause(port=self.panel.source))
+        source = self.panel.source
+        changes = self.panel.poll(self.pause(port=source, only_errors=source is None))
         now = time.monotonic()
         if changes and self.ready:
             self._apply(changes)

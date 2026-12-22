@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from desktopmanager.core import demo, hid, power, wake, workers
+from desktopmanager.core import demo, hid, hidpp, power, wake, workers
 from desktopmanager.core import manager as manager_module
 from desktopmanager.core.config import Config, History
 from desktopmanager.core.manager import Manager
@@ -146,6 +146,17 @@ def test_meldung_der_maus_kommt_sofort_an(rig):
     assert time.monotonic() - began < 1
 
 
+def test_g_taste_waehrend_einer_abfrage_geht_nicht_verloren(rig, monkeypatch):
+    """Die Meldung kommt vor der Antwort auf einen Auftrag und liegt dann schon im Kanal, nicht mehr im Knoten."""
+    port, pressed = demo.G915Sim(), []
+    manager, ready, _, _ = rig(*demo.g915_nodes(port))
+    ready(KEYBOARD)
+    monkeypatch.setattr(workers.LogitechWorker, "_g_key", lambda self, unit, number: pressed.append(number))
+    port.foreign.append(bytes([0x11, 1, port.ORDER.index(hidpp.G_KEYS) + 1, 0, 2]).ljust(20, b"\0"))
+    manager.submit(KEYBOARD, "brightness", 40)
+    wait(lambda: pressed == [2], 1)
+
+
 def test_seite_oeffnen_fragt_die_maus_sofort(rig):
     """Der Thread schläft da gerade fünf Minuten lang."""
     port = demo.RazerSim()
@@ -184,14 +195,19 @@ def test_offene_seite_fragt_weiter_aber_nicht_ewig(rig, monkeypatch, device_id, 
     wait(lambda: len(asked) > idle, 1)
 
 
-def test_mausbewegung_kostet_nichts_und_trennen_faellt_auf(rig):
-    manager, ready, ports, ticks = rig(demo.razer_node(demo.RazerSim()))
-    ready(RAZER)
+@pytest.mark.parametrize(("device_id", "build"), [
+    (RAZER, lambda: demo.razer_node(demo.RazerSim())),
+    ("steelseries-aerox-3-wireless", lambda: demo.steelseries_node(demo.SteelSeriesSim()))])
+def test_mausbewegung_kostet_nichts_und_trennen_faellt_auf(rig, device_id, build):
+    node = build()
+    manager, ready, ports, ticks = rig(node)
+    ready(device_id)
     assert rest(ticks, 0.2) == 0
-    port = ports["/dev/demo5"]
+    port, before = ports[node.path], sum(ticks.values())
     for _ in range(20):
         port.far.send(b"\1\2\3\4\5\6\7\x08")
-    assert rest(ticks, 0.3) == 0
+    time.sleep(0.3)
+    assert sum(ticks.values()) == before
     port.sim.gone = True
     port.far.close()
     wait(lambda: not manager.devices(), 1)

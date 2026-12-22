@@ -206,9 +206,10 @@ class RapooWorker(Worker):
             self._poll(now)
 
     def due(self) -> float:
-        if not self.model.configurable or self.devices[self.id]["error"]:
+        if not self.model.configurable:
             return math.inf
-        return self.next_battery if self.ready else self.next_read
+        soon = self.next_battery if self.ready else self.next_read
+        return max(soon, time.monotonic() + BATTERY_INTERVAL) if self.devices[self.id]["error"] else soon
 
     def _status(self, status: rapoo.Status, now: float) -> None:
         if status.asleep:
@@ -357,7 +358,7 @@ class RazerWorker(Worker):
                     self.publish(self.id, error=str(error))
 
     def due(self) -> float:
-        check = self.next_check if self.failures < 3 else math.inf
+        check = self.next_check if self.failures < 3 else max(self.next_check, time.monotonic() + self.INTERVAL)
         return min(check, self.next_look) if self.ready and self.watched(self.id) else check
 
     def _look(self) -> None:
@@ -551,6 +552,8 @@ class LogitechWorker(Worker):
                 self._guard(unit, unit.lighting.dim)
 
     def due(self) -> float:
+        if self.channel.events:  # kamen, während auf eine Antwort gewartet wurde
+            return 0
         times = [self.next_pairing] if self.receiver and not self.children else []
         for unit in self.units.values():
             times += [unit.next_check, unit.dim_at or math.inf, unit.look_at if unit.ready and unit.look_at else math.inf]
