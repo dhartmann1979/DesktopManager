@@ -122,10 +122,8 @@ def _dpi_values(device: HidppDevice, feature: int, function: int, direction: int
     """Liste der möglichen DPI-Werte. Ein Eintrag mit 0b111 vorn ist die Schrittweite zum nächsten Wert."""
     data = b""
     for part in range(40):
-        chunk = device.call(feature, function, bytes([0, direction, part]))[skip:]
-        chunk = chunk[: len(chunk) & ~1]
-        data += chunk
-        if any(chunk[i : i + 2] == b"\0\0" for i in range(0, len(chunk), 2)):
+        data += device.call(feature, function, bytes([0, direction, part]))[skip:]  # ein Wert kann zerschnitten sein
+        if any(data[i : i + 2] == b"\0\0" for i in range(0, len(data), 2)):
             break
     values: list[int] = []
     step = 0
@@ -241,9 +239,10 @@ def _wheel_modes(feature: int, read_fn: int, write_fn: int, torque: bool = False
                     hint="Je kleiner der Wert, desto früher löst sich das Rad aus der Rasterung."),
         ]
         if torque and device.call(feature, 0)[0] & 1:
+            # Die MX Master 4 nimmt die Kraft nur zusammen mit der Betriebsart an
             controls.append(Control("wheel_force", "range", "Mausrad", "Kraft der Rasterung",
-                                    lambda: device.call(feature, read_fn)[2], lambda v: write(force=v), min=1, max=100,
-                                    unit="%"))
+                                    lambda: device.call(feature, read_fn)[2],
+                                    lambda v: write(device.call(feature, read_fn)[0], force=v), min=1, max=100, unit="%"))
         return controls
 
     return make
