@@ -206,6 +206,10 @@ class RapooMouse:
         neu ist eine Antwort nur, wenn vorher „beschäftigt“ zu sehen war. Sonst müssen drei Anläufe hintereinander
         dasselbe liefern. Eine Antwort unter ``need`` Bytes zählt nicht.
         """
+        with self.port.exclusive():
+            return self._ask(command, args, need, tries)
+
+    def _ask(self, command: int, args: bytes, need: int, tries: int) -> bytes:
         window = 0.03 if self.model.cable else 0.12
         candidate, agreed, rejected = None, 0, 0
         for _ in range(tries):

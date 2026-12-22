@@ -258,3 +258,27 @@ def test_zu_kurze_antwort_ist_ein_fehler(length):
     if length < 3:
         with pytest.raises(rapoo.RapooError):
             mouse.battery()
+
+
+def test_zwei_programme_an_einer_maus_lesen_sich_nicht_die_antworten_weg(tmp_path, monkeypatch):
+    """App und ``desktopmanager status`` oder ``pruefen`` zugleich: Der Empfänger hat nur einen Antwortpuffer."""
+    path = tmp_path / "hidraw0"
+    path.touch()
+    sim = RapooSim()
+    monkeypatch.setattr(HidrawPort, "set_output", lambda self, data: sim.set_output(data))
+    monkeypatch.setattr(HidrawPort, "get_input", lambda self, report, length: sim.get_input(report, length))
+    model = rapoo.find_model(RADIO)
+    other = rapoo.RapooMouse(HidrawPort(str(path)), model, sleep=lambda _: None)
+    threads, naps = [], []
+
+    def meanwhile(_):
+        naps.append(1)
+        if len(naps) == 2:  # „beschäftigt“ war schon zu sehen, die nächste Antwort gilt also
+            threads.append(threading.Thread(target=other.read_memory, args=(0x8C0, 24)))
+            threads[0].start()
+            threads[0].join(0.3)
+
+    mine = rapoo.RapooMouse(HidrawPort(str(path)), model, sleep=meanwhile)
+    assert mine.read_memory(0x600, 24) == bytes(sim.memory[0x600:0x618])
+    threads[0].join(5)
+    assert not threads[0].is_alive()

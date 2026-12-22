@@ -11,6 +11,7 @@ import fcntl
 import os
 import select
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -182,6 +183,15 @@ class HidrawPort:
         if self._fd >= 0:
             os.close(self._fd)
             self._fd = -1
+
+    @contextmanager
+    def exclusive(self):
+        """Hält andere Programme, die diese Sperre auch benutzen, für die Dauer einer Anfrage vom Gerät fern."""
+        fcntl.flock(self._fd, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(self._fd, fcntl.LOCK_UN)
 
     def _ioctl(self, number: int, buffer: bytearray) -> bytes:
         try:
