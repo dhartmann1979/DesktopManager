@@ -53,6 +53,7 @@ class Manager:
         self._stopping = False
         self._held = 0  # Hersteller, dessen Geräte gerade ein Firmware-Update bekommen
         self._next_system = 0.0
+        self._found: set[tuple] = set()  # Knoten der letzten Suche
         self._thread = threading.Thread(target=self._run, name="geräte", daemon=True)
 
     def start(self) -> None:
@@ -95,6 +96,8 @@ class Manager:
             children = [n.key for n in nodes if n.behind_receiver and n.phys.startswith(node.phys + ":")]
             current[(node.key, *children)] = node
         old = []
+        if set(current) != self._found:
+            self._found, self._next_system = set(current), 0  # sonst bliebe ein abgezogenes Gerät als Systemakku stehen
         with self._lock:
             # Auch Knoten ohne Zugriff noch einmal versuchen, sobald die udev-Regel greift
             allowed = [k for k, w in self.workers.items() if not w.is_alive() and os.access(w.node.path, os.R_OK | os.W_OK)]

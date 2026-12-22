@@ -164,6 +164,23 @@ def test_panel_uebernimmt_aenderung_von_der_anderen_verbindung():
         rig.manager.stop()
 
 
+def test_abgezogenes_geraet_bleibt_nicht_als_systemakku_stehen(monkeypatch):
+    rig = Rig()
+    rig.manager.use_system = True
+    found = [power.SystemBattery("hidpp_battery_0", "G915", "logitech", "keyboard", 60, False, False, 0x407C)]
+    monkeypatch.setattr(power, "kernel_batteries", lambda: list(found))
+    monkeypatch.setattr(power, "bluetooth_batteries", lambda: [])
+    rig.manager.start()
+    try:
+        assert rig.ready(KEYBOARD)["battery"]["percent"] == 60
+        found.clear()
+        rig.nodes = rig.nodes[:1]
+        rig.keyboard.gone = True
+        wait(lambda: rig.state(KEYBOARD) is None)
+    finally:
+        rig.manager.stop()
+
+
 def test_firmware_update_beginnt_waehrend_ein_geraet_dazukommt(rig, monkeypatch):
     """Der frisch gefundene Knoten darf dem Update nicht mehr dazwischenfunken."""
     rig.ready(KEYBOARD)
