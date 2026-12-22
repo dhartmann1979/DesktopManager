@@ -348,6 +348,63 @@ def finish(process, seconds=15):
         return None, *process.communicate()
 
 
+def test_zwei_starts_zugleich_ergeben_eine_app(tmp_path):
+    apps = [start(tmp_path) for _ in range(3)]
+    try:
+        wait(lambda: sum(a.poll() is None for a in apps) == 1, 10)
+        time.sleep(0.5)
+        assert sum(a.poll() is None for a in apps) == 1
+    finally:
+        for process in apps:
+            process.kill()
+            process.communicate()
+
+
+def test_neustart_waehrend_die_alte_app_noch_endet(tmp_path):
+    slow = """
+from desktopmanager.core.manager import Manager
+stop = Manager.stop
+def slow(self):
+    print("endet", flush=True)
+    import time; time.sleep(2)
+    stop(self)
+Manager.stop = slow
+"""
+    old = start(tmp_path, slow)
+    assert wait(lambda: list((tmp_path / "t").glob("desktopmanager-*-demo")))
+    time.sleep(1.5)
+    old.send_signal(signal.SIGTERM)
+    assert old.stdout.readline() == "endet\n"
+    new = start(tmp_path)
+    try:
+        assert finish(old)[0] == 0
+        time.sleep(1.5)
+        assert new.poll() is None  # und nicht mit der alten zusammen verschwunden
+    finally:
+        new.kill()
+        new.communicate()
+
+
+def test_zweiter_start_laesst_die_laufende_app_nicht_abstuerzen(tmp_path):
+    """Räumt Python zwischen Verbindung und Nachricht auf, endete die App mit einem Speicherzugriffsfehler"""
+    app = start(tmp_path, "import gc; collect = QtCore.QTimer(); collect.timeout.connect(gc.collect)\n"
+                          "from desktopmanager import backend\nbackend.Backend.collect = collect\n"
+                          "app.signal.signal = lambda *_: collect.start(20)")
+    try:
+        assert wait(lambda: list((tmp_path / "t").glob("desktopmanager-*-demo")))
+        time.sleep(2)
+        for _ in range(3):
+            with socket.socket(socket.AF_UNIX) as client:
+                client.connect(str(next((tmp_path / "t").glob("desktopmanager-*-demo"))))
+                time.sleep(0.15)
+                client.send(b"show")
+            time.sleep(0.2)
+        assert app.poll() is None
+    finally:
+        app.kill()
+        app.communicate()
+
+
 def test_warnung_nur_einmal_je_entladung(tray):
     """auch mit einem Icon für alle und nach dem Schlafen"""
     tray.backend.app["tray"]["per_device"] = False

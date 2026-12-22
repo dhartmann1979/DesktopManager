@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import logging
 import os
@@ -10,6 +11,7 @@ import signal
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from . import APP_ID, APP_NAME, __version__
@@ -72,6 +74,25 @@ def _again() -> None:
     os.execv(sys.executable, [sys.executable, "-m", APP_ID, *sys.argv[1:]])
 
 
+def _first(lock, hand_over: Callable[[], bool]) -> bool:
+    """Ob diese App die einzige ist. Wartet, solange eine andere startet, sich beendet oder eine neue Version einspielt."""
+    end = time.monotonic() + 30
+    waited = False
+    while not hand_over():
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            if time.monotonic() > end:  # die andere hängt
+                return True
+            waited = True
+            time.sleep(0.2)
+            continue
+        if waited:
+            _again()  # inzwischen können andere Dateien installiert sein
+        return True
+    return False
+
+
 def main() -> int:
     options = _arguments()
     logging.basicConfig(level=logging.DEBUG if options.verbose else logging.WARNING, format="%(name)s: %(message)s")
@@ -109,12 +130,20 @@ def main() -> int:
     app.setApplicationVersion(__version__)
 
     server_name = f"{APP_ID}-{os.getuid()}" + ("-demo" if options.demo else "")
-    socket = QtNetwork.QLocalSocket()
-    socket.connectToServer(server_name)
-    if socket.waitForConnected(300):
+
+    def hand_over() -> bool:
+        socket = QtNetwork.QLocalSocket()
+        socket.connectToServer(server_name)
+        if not socket.waitForConnected(300):
+            return False
         socket.write(b"" if options.tray else b"show")
         socket.waitForBytesWritten(300)
         socket.disconnectFromServer()
+        return True
+
+    runtime = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.RuntimeLocation)
+    lock = open(Path(runtime or tempfile.gettempdir()) / f"{server_name}.lock", "w")  # noqa: SIM115 – gilt bis zum Ende
+    if not _first(lock, hand_over):
         return 0
     # Erst jetzt steht fest, dass keine zweite App läuft, der man die Dateien wegtauschen würde
     if not options.demo and update.activate():
@@ -161,15 +190,14 @@ def main() -> int:
         window.requestActivate()
 
     def incoming() -> None:
+        # Ohne Rückruf an der Verbindung: Den räumt Python weg, bevor die Nachricht da ist, und PyQt stürzt damit ab
         connection = server.nextPendingConnection()
-
-        def read() -> None:
-            if bytes(connection.readAll()).startswith(b"show"):
-                show()
-
-        connection.readyRead.connect(read)
-        connection.disconnected.connect(connection.deleteLater)
-        read()
+        if not connection.bytesAvailable():
+            connection.waitForReadyRead(300)
+        wanted = bytes(connection.readAll()).startswith(b"show")
+        connection.deleteLater()
+        if wanted:
+            show()
 
     server.newConnection.connect(incoming)
     backend.openRequested.connect(show)
@@ -191,6 +219,7 @@ def main() -> int:
         print(f"{APP_NAME} läuft{' im Tray' if options.tray and has_tray() else ''}. Beenden mit Strg+C.")
     backend.manager.start()
     code = app.exec()
+    server.close()  # wer jetzt neu startet, soll warten statt sich an eine App zu wenden, die gerade endet
     backend.manager.changed = lambda devices: None
     backend.manager.message = lambda *_: None
     for item in tray.icons.values():
@@ -198,6 +227,5 @@ def main() -> int:
     backend.manager.stop()
     del engine
     if code == RESTART:
-        server.close()
         _again()
     return code
