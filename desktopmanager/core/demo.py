@@ -8,7 +8,7 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 
-from . import asus, audio, hidpp, razer, saiggi, steelseries
+from . import asus, audio, hidpp, razer, roccat, saiggi, steelseries
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, Collection, HidError, HidNode
 from .keys import key_zones
 
@@ -613,6 +613,61 @@ class AsusSim(SimPort):
             self.pointer[place[what]] = args[0]
 
 
+class RoccatSim(SimPort):
+    """Eine Maus oder Tastatur von Roccat. ``light`` ist der zweite Knoten der Tastaturen."""
+
+    def __init__(self, model: roccat.Mouse | roccat.Board, *, percent: int = 80, layout: int = 1):
+        super().__init__()
+        self.model, self.percent = model, percent
+        self.direct = self.asleep = self.stubborn = False
+        self.sent: list[bytes] = []
+        self.light = SimLight()
+        self.reports = {0x04: bytearray([4, 1, 0, 0]), 0x05: bytearray([5, 4, 2, 0]), 0x09: bytearray([9, 9, 123, 0, 0, 0, layout, 0, 0]),
+                        0x0F: bytearray([15, 8, 123, 0, 0, 0, layout, 0])}
+        profile = getattr(model, "profile", None)
+        if profile:
+            data = bytearray(profile.length)
+            data[:7] = [6, profile.length, 0, 6, 6, 0x1F, 1]
+            for i in range(10):
+                data[7 + 2 * i] = (8, 16, 24, 32, 64)[i % 5]
+            data[29:33] = [3, 1, 6, 255]
+            self.reports[0x06] = data
+        if getattr(model, "family", "") == "ultra":
+            self.reports |= {0x06: bytearray([6, 31, 0, 0, 0, 31, 2] + [0] * 24), 0x11: bytearray([17, 64] + [0] * 27 + [3] + [0] * 34)}
+
+    def get_feature(self, report: int, length: int) -> bytes:
+        if report not in self.reports:
+            raise HidError(32, "Broken pipe")
+        return bytes(self.reports[report][:length])
+
+    def set_feature(self, data: bytes) -> None:
+        self.sent.append(data)
+        if data[0] in (0x0E, 0x15):
+            self.direct = bool(data[2 if isinstance(self.model, roccat.Board) else 3])
+        elif data[0] in (0x06, 0x11) and data[0] in self.reports and not self.stubborn:
+            assert data[0] != 0x06 or not self.model.profile or sum(data[:-2]) & 0xFFFF == int.from_bytes(data[-2:], "little")
+            self.reports[data[0]] = bytearray(data)
+        elif data[0] == 0x08:
+            answer = {0x53: b"\7\7\x53\0\0\0" + bytes([not self.asleep]) + b"\x20\0", 0x40: b"\7\4\x40\0\0\x41\0\0\0"}[data[2]]
+            self.inbox += [b"\1\0\0\0", answer]
+
+    def write(self, data: bytes) -> None:
+        assert data[:2] == b"\0\x90" and len(data) == 65
+        answer = bytearray(64)
+        answer[0], answer[1] = 0x90, data[2]
+        answer[4 if data[2] == 0x70 else 10] = (236 if self.asleep else 60) if data[2] == 0x70 else self.percent
+        self.inbox.append(bytes(answer))
+
+
+class SimLight(SimPort):
+    def __init__(self) -> None:
+        super().__init__()
+        self.frames: list[bytes] = []
+
+    def write(self, data: bytes) -> None:
+        self.frames.append(data)
+
+
 class BeyerSim(SimPort):
     """Funk-Adapter von beyerdynamic: spricht nur, wenn das Headset an- oder ausgeht."""
 
@@ -681,6 +736,16 @@ def saiggi_node(port: Tm025Sim, path: str = "/dev/demo7") -> SimNode:
 def asus_node(port: AsusSim, path: str = "/dev/demo10") -> SimNode:
     return SimNode(path, 3, asus.VID, port.model.pid, port.model.name, f"{path}/input{port.model.interface}",
                    collections=(Collection(0xFF01, 1),), port=port)
+
+
+def roccat_nodes(port: RoccatSim, vid: int, pid: int, path: str = "/dev/demo11") -> list[SimNode]:
+    board = isinstance(port.model, roccat.Board)
+    nodes = [SimNode(path, 3, vid, pid, port.model.name, f"{path}/input{1 if board else port.model.interface}",
+                     collections=(Collection(0xFF01, 1, features=frozenset({4, 6, 9, 0x0D, 0x0E, 0x11})),), port=port)]
+    if board:
+        nodes.append(SimNode(path + "b", 3, vid, pid, port.model.name, f"{path}/input{port.model.led_interface}",
+                             collections=(Collection(0xFF00, 1, frozenset({0}), frozenset({0})),), port=port.light))
+    return nodes
 
 
 def beyer_node(port: BeyerSim, path: str = "/dev/demo9") -> SimNode:

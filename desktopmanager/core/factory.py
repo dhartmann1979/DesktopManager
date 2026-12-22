@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from . import asus, beyer, brands, hidpp, rapoo, razer, saiggi, steelseries
+from . import asus, beyer, brands, hidpp, rapoo, razer, roccat, saiggi, steelseries
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, HidNode
 from .panel import PanelWorker
 from .workers import READ_ONLY, LogitechWorker, RapooWorker, RazerWorker, Worker, kind_of, slug
@@ -21,6 +21,8 @@ def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None
         return _asus_worker(manager, node)
     if node.vid == steelseries.VID:
         return _steelseries_worker(manager, node)
+    if model := roccat.model_of(node.vid, node.pid):
+        return _roccat_worker(manager, node, nodes, model)
     if node.vid in brands.BRANDS["beyerdynamic"].vids and node.pid in beyer.ADAPTERS:
         return beyer.BeyerWorker(manager, node) if node.has(input=0x55) else None
     if node.pid in brands.TM025_PIDS and node.vid in brands.BRANDS["saiggi"].vids:
@@ -59,6 +61,22 @@ def _steelseries_worker(manager, node: HidNode) -> Worker | None:
         manager, node, lambda port, memory: steelseries.SteelSeriesMouse(port, memory, node.pid),
         device_id="steelseries-" + slug(name), vendor="steelseries", kind="mouse", name=f"SteelSeries {name}",
         link="radio" if steelseries.wireless(node.pid) else "cable",
+    )
+
+
+def _roccat_worker(manager, node: HidNode, nodes: list[HidNode], model) -> Worker | None:
+    family = [n for n in nodes if (n.vid, n.pid, n.place) == (node.vid, node.pid, node.place)]
+    if node is not roccat.control_node(model, family):
+        return None
+    board = isinstance(model, roccat.Board)
+    light = roccat.light_node(model, family) if board else None
+    if board and light is None:
+        return None
+    vendor = "roccat" if node.vid == roccat.ROCCAT else "turtlebeach"
+    return PanelWorker(
+        manager, node, lambda port, memory: roccat.build(port, memory, model, light.open() if light else None),
+        device_id=f"{vendor}-{slug(model.name)}", vendor=vendor, kind="keyboard" if board else "mouse",
+        name=f"{brands.title(vendor)} {model.name}", link="radio" if not board and model.wireless else "cable",
     )
 
 

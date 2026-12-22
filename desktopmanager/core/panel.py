@@ -29,6 +29,7 @@ class Panel:
     fixed_stages = False  # die Zahl der Stufen liegt fest
     title = ""  # Name, falls er sich erst beim Öffnen herausstellt
     zones: tuple = ()
+    leds_kind, fps = "matrix", 10  # siehe leds(); "keys" heißt: die Nummern sind Zonen aus keys.zone_of
 
     def __init__(self, port, memory: dict):
         self.port, self.memory = port, memory
@@ -130,11 +131,12 @@ class PanelWorker(Worker):
             caps["fixed_stages"] = panel.fixed_stages
             settings.update(self._stages())
         if leds := panel.leds():
-            caps["leds"] = {"kind": "matrix", "list": leds, "fps": 10}
+            caps["leds"] = {"kind": panel.leds_kind, "list": leds, "fps": panel.fps}
         if panel.title:
             self.devices[self.id]["name"] = panel.title
         self.ready = True
-        self.publish(self.id, online=True, configurable=True, caps=caps, settings=settings, firmware=panel.firmware(),
+        usable = bool(panel.controls or panel.max_stages)
+        self.publish(self.id, online=True, configurable=usable, error="" if usable else panel.note, caps=caps, settings=settings, firmware=panel.firmware(),
                      battery=battery_state(battery) if battery else self.devices[self.id]["battery"])
 
     def _stages(self) -> dict:

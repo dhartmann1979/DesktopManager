@@ -15,6 +15,8 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [openrazer/openrazer](https://github.com/openrazer/openrazer) | GPL-2.0 oder neuer | Befehle und Modellliste der Razer-Geräte |
 | [silverrrsurferrr/TM-025-Control-Center](https://github.com/silverrrsurferrr/TM-025-Control-Center) | MIT, Copyright (c) 2026 Trevor D | Befehle der Saiggi TM-025 |
 | [seerge/g-helper](https://github.com/seerge/g-helper) | GPL-3.0 | Befehle und Modellliste der ASUS-Mäuse |
+| [eruption-project/eruption](https://github.com/eruption-project/eruption) | GPL-3.0 | Mäuse und Tastaturen von Roccat |
+| [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) | GPL-2.0 oder neuer | Lage der Leuchten, Profile und Vulcan-Tastaturen |
 | [flozz/rivalcfg](https://github.com/flozz/rivalcfg) | WTFPL | SteelSeries, Quelltext in `desktopmanager/vendor/rivalcfg` |
 | [MoridaDE/mmx200-battery-tray](https://github.com/MoridaDE/mmx200-battery-tray) | MIT | Meldungen des Funk-Adapters von beyerdynamic |
 
@@ -108,6 +110,33 @@ Die Mäuse nehmen Befehle an und lassen sich nicht auslesen. Nur Akku und Firmwa
 ## ASUS
 
 Rahmen von 64 Byte. `12 xx` liest, `51 xx` ändert, `50 03` speichert, `FF AA` heißt abgelehnt. `asus_models.json` entstand aus den Modellklassen von G-Helper (Stand `ddece35`), Abweichungen älterer Modelle stehen dort als `quirks`. Meldet die Maus mit `12 xx` von selbst etwas, liest die App neu. Am Omni-Empfänger `1ACE` nennt der Report `01 A0` die gekoppelte Maus. In den Tests nimmt jedes Modell jeden Wert an und liefert ihn beim Auslesen wieder.
+
+## Roccat und Turtle Beach
+
+Quellen sind Eruption (Stand `4884ace`) und OpenRGB (Stand `a4d6ce2`). Eingestellt wird über Feature-Reports.
+
+| Report | Bedeutung |
+| --- | --- |
+| `04` | Byte 1 ist `01`, sobald das Gerät bereit ist |
+| `06` | Profil der Maus, die letzten zwei Bytes sind die Summe aller anderen |
+| `09`, erste Vulcan-Reihe `0F` | Firmware, bei Tastaturen in Byte 6 das Layout |
+| `0D` | Farben der Maus, werden nicht gespeichert |
+| `0E`, erste Vulcan-Reihe `15` | eigenes Licht oder Farben vom Rechner |
+| `11`, erste Vulcan-Reihe `0D` | gespeicherter Effekt der Tastatur |
+
+- **Tastaturen:** Die Farben je Taste gehen in Paketen zu 64 Byte mit `A1` an einen zweiten Knoten. Welche Leuchte zu welcher Taste gehört, steht in `roccat_keys.json`. Die Tastatur verrät ihren Effekt nicht, die App merkt ihn sich.
+- **Profil der Mäuse:** Die App liest es, ersetzt nur die betroffenen Bytes und prüft danach, ob die Maus sie übernommen hat. Hat es eine andere Länge als erwartet, schreibt die App nichts.
+- **Kone Pro Air:** `90 0A` liefert den Akku in Byte 10, `90 70` den Funk. **Kain 200:** `08 03 40` liefert ihn in Fünfteln.
+- **Licht der Funkmäuse:** Es ist kein Befehl bekannt, der ihnen ihr eigenes Licht zurückgibt. Deshalb bleibt es unverändert.
+- **Kova:** Farben gehen nur über das gespeicherte Profil. Die Modelle werden deshalb nur angezeigt.
+- **Kone EMP, Pure und XTD** übernimmt libratbag.
+
+Nicht an echter Hardware geprüft:
+
+- **DPI der Kone XP:** Einheit 50 DPI, abgeleitet aus den Werten ab Werk.
+- **Zurückgeben des Lichts** mit `0E` bei Kone AIMO, Kone Pure Ultra und Kain 100: belegt ist es nur für Burst, Kone Pro und Kone XP.
+- **Kone Pure Ultra:** Eruption schreibt ohne Prüfsumme. Die App rechnet sie nur nach, wenn die Maus eine benutzt.
+- **Tempo der Burst und Kone Pro:** Die Quelle nennt 11 als schnellsten Wert, bei der Kone XP ist es 1.
 
 ## Ton
 
