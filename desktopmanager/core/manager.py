@@ -159,6 +159,13 @@ class Manager:
             self.states[worker][state["id"]] = state
         self._announce()
 
+    def changed_by(self, worker: Worker, device_id: str) -> None:
+        """Dasselbe Gerät kann zugleich am Kabel und am Empfänger hängen. Der andere Thread muss dann neu lesen."""
+        with self._lock:
+            others = [w for w, states in self.states.items() if w is not worker and device_id in states]
+        for other in others:
+            other.outdated()
+
     def report(self, device_id: str, key: str, text: str) -> None:
         self.message(device_id, key, text)
 

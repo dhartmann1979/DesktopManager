@@ -127,6 +127,43 @@ def test_nie_zwei_threads_an_einem_empfaenger(rig):
     assert rig.keyboard.host_mode and rig.keyboard.controlled
 
 
+def test_aenderung_am_kabel_gilt_danach_auch_am_funk(rig):
+    """Maus am Kabel umgestellt und abgezogen: Am Empfänger erscheint der neue Stand, nicht der vor dem Kabel."""
+    rig.ready(MOUSE)
+    cable = RapooSim()
+    cable.memory = rig.mouse.memory  # dieselbe Maus
+    node = rapoo_node(cable, pid=0x4425, path="/dev/demo9")
+    rig.nodes.append(node)
+    rig.manager.rescan()
+    wait(lambda: (s := rig.state(MOUSE))["link"] == "cable" and s["configurable"])
+    assert rig.send(MOUSE, "sleep", 25) == ""
+    rig.nodes.remove(node)
+    cable.gone = True
+    wait(lambda: rig.state(MOUSE)["link"] == "radio")
+    wait(lambda: rig.state(MOUSE)["settings"]["sleep"] == 25, 3)
+
+
+def test_panel_uebernimmt_aenderung_von_der_anderen_verbindung():
+    rig = Rig()
+    radio, cable = SteelSeriesSim(0x1838), SteelSeriesSim(0x183A)
+    rig.nodes = [steelseries_node(radio)]
+    rig.manager.start()
+    try:
+        rig.ready(AEROX)
+        node = steelseries_node(cable, "/dev/demo9")
+        rig.nodes = [*rig.nodes, node]
+        rig.manager.rescan()
+        wait(lambda: (s := rig.state(AEROX))["link"] == "cable" and s["configurable"])
+        assert rig.send(AEROX, "stages", [400, 900]) == ""
+        rig.nodes = rig.nodes[:1]
+        cable.gone = True
+        rig.manager.rescan()
+        wait(lambda: rig.state(AEROX)["link"] == "radio")
+        wait(lambda: rig.state(AEROX)["settings"]["stages"] == [400, 900], 3)
+    finally:
+        rig.manager.stop()
+
+
 def test_firmware_update_beginnt_waehrend_ein_geraet_dazukommt(rig, monkeypatch):
     """Der frisch gefundene Knoten darf dem Update nicht mehr dazwischenfunken."""
     rig.ready(KEYBOARD)

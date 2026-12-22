@@ -120,6 +120,7 @@ class Worker(threading.Thread):
                 continue
             try:
                 self.handle(device_id, key, value)
+                self.manager.changed_by(self, device_id)
                 self.manager.report(device_id, key, "")
             except ERRORS as error:
                 log.info("%s %s: %s", device_id, key, error)
@@ -147,6 +148,8 @@ class Worker(threading.Thread):
     def tick(self) -> None: ...
     def handle(self, device_id: str, key: str, value) -> None: ...
     def finish(self) -> None: ...
+    def outdated(self) -> None:
+        """Das Gerät wurde über seine andere Verbindung umgestellt."""
 
     def watched(self, device_id: str, *, overview: bool = True) -> bool:
         return self.manager.watched == device_id or (overview and self.manager.watched == "*")
@@ -204,6 +207,9 @@ class RapooWorker(Worker):
             self._load(now)
         elif self.ready and now >= self.next_battery:
             self._poll(now)
+
+    def outdated(self) -> None:
+        self.ready, self.next_read = False, 0
 
     def _status(self, status: rapoo.Status, now: float) -> None:
         if status.asleep:
