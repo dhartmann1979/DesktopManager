@@ -385,6 +385,7 @@ def test_ohne_bluetooth_verbindung_kein_busctl(tmp_path, monkeypatch):
 
 def test_wecken_vor_dem_schlafen_geht_nicht_verloren():
     bell = wake.Wake()
+    assert not bell.wait(-math.inf)  # längst fällig
     bell.set()
     assert bell.wait(math.inf)
     assert not bell.wait(0)

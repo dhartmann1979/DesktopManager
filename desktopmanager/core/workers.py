@@ -65,6 +65,7 @@ def rapoo_id(model: rapoo.Model) -> str:
 class Worker(threading.Thread):
     grace = 3  # so viele Sekunden darf das Beenden dauern
     GAP = 0  # Pause zwischen zwei Schreibvorgängen in Millisekunden, solange ein Regler gezogen wird
+    searching = False  # Der erste Akkustand lässt noch auf sich warten
     live = False  # Der Auftrag stammt aus einer laufenden Bewegung: noch nichts dauerhaft speichern
 
     def __init__(self, manager, node: HidNode):

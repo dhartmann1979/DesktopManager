@@ -81,6 +81,7 @@ def advertised(reply: dict, name: str) -> Battery | None:
 class SenderWorker(Worker):
     """Hört dem Headset alle paar Minuten kurz über Bluetooth zu. Es wird weder gekoppelt noch verbunden."""
 
+    searching = True
     INTERVAL, WATCHED, SEARCH, STEP = 300, 60, 12, 3  # Sekunden, beide Pausen beginnen nach dem Zuhören
 
     def __init__(self, manager, node: HidNode, objects=None):
@@ -108,7 +109,7 @@ class SenderWorker(Worker):
         if time.monotonic() < self.due():
             return
         battery = self._search()
-        self.last_search = time.monotonic()
+        self.last_search, self.searching = time.monotonic(), False
         self.missed = 0 if battery else self.missed + 1
         if battery:
             self.publish(self.id, battery=battery_state(battery))

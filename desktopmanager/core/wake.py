@@ -31,7 +31,7 @@ class Wake:
         poll.register(self._fd, select.POLLIN)
         for file in files:
             poll.register(file, 0 if only_errors else select.POLLIN)
-        found = poll.poll(None if timeout == math.inf else max(0, math.ceil(timeout * 1000)))
+        found = poll.poll(None if timeout == math.inf else math.ceil(max(0, timeout) * 1000))
         if not any(fd == self._fd for fd, _ in found):
             return False
         os.eventfd_read(self._fd)

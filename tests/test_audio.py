@@ -1,5 +1,7 @@
 """Headsets über den Soundserver: erkennen, zuordnen und regeln."""
 
+import os
+
 import pytest
 from test_devices import wait
 
@@ -117,6 +119,17 @@ def test_mmx_100_akku_aus_der_aussendung():
     assert read(aussendung(0)) is None and read(aussendung(0x80)) is None and read(aussendung(120)) is None
 
 
+class RealPort(demo.SimPort):
+    """Mit Dateideskriptor wie ein echter Knoten: Dann schläft der Worker wirklich, statt nur kurz zu warten."""
+
+    def __init__(self):
+        super().__init__()
+        self.ends = os.pipe()
+
+    def fileno(self):
+        return self.ends[0]
+
+
 def test_mmx_100_worker_hoert_zu(ton, monkeypatch):
     _, nodes, state, _ = ton
     calls, level = [], [0x94]
@@ -133,8 +146,8 @@ def test_mmx_100_worker_hoert_zu(ton, monkeypatch):
     monkeypatch.setattr(beyer.SenderWorker, "INTERVAL", 0.05)
     monkeypatch.setattr(beyer.SenderWorker, "STEP", 0.01)
     monkeypatch.setattr(beyer.SenderWorker, "SEARCH", 0.02)
-    nodes.append(demo.SimNode("/dev/hidraw13", 3, 0x2E50, 0x003C, "Dongle MMX 100 wireless", "usb-1/input3", port=demo.SimPort()))
+    nodes.append(demo.SimNode("/dev/hidraw13", 3, 0x2E50, 0x003C, "Dongle MMX 100 wireless", "usb-1/input3", port=RealPort()))
     wait(lambda: (s := state("beyerdynamic-003c")) and s["battery"] and s["battery"]["percent"] == 20 and s["battery"]["charging"])
     level[0] = 0
     wait(lambda: state("beyerdynamic-003c")["battery"] is None)
-    assert all(command[0] == "bluetoothctl" and command[-2:] == ["scan", "le"] for command in calls)
+    assert state("beyerdynamic-003c")["online"] and all(command[0] == "bluetoothctl" and command[-2:] == ["scan", "le"] for command in calls)

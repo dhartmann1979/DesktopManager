@@ -67,8 +67,9 @@ def _status(manager: Manager, as_json: bool) -> int:
         if now != seen:
             seen, changed = now, time.monotonic()
         # Manche Geräte melden nie einen Akku. Dann genügt es, dass sich zwei Sekunden lang nichts mehr tut
+        searching = any(w.searching and w.is_alive() for w in list(manager.workers.values()))
         complete = all(d["battery"] or not d["access"] for d in devices)
-        if devices and time.monotonic() > max(start + 3, changed + (0 if complete else 2)):
+        if devices and not searching and time.monotonic() > max(start + 3, changed + (0 if complete else 2)):
             break
     manager.stop()
     if as_json:
