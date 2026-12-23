@@ -345,7 +345,7 @@ class Manager:
     def submit(self, device_id: str, key: str, value, *, live: bool = False) -> None:
         self.watched_at = time.monotonic()
         if key.startswith("audio_") and device_id in self._audio_keys:
-            self.audio.submit(self._audio_keys[device_id], device_id, key, value)
+            self.audio.submit(self._audio_keys[device_id], device_id, key, value, live)
             return
         if key.startswith("rgb_") and device_id in self._light_keys:
             self.openrgb.submit(self._light_keys[device_id], device_id, key, value)

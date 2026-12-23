@@ -19,7 +19,7 @@ OFFICE, HEADSET, RAZER = "logitech-b034", "logitech-0ab5", "razer-basilisk-v3-pr
 PAGES = [("Studio", ""), ("Templates", ""), ("Screen", APEX), ("KeyLight", APEX), ("Overview", ""), ("Settings", ""), ("About", ""), ("Updates", ""), ("MousePower", MOUSE), ("MouseButtons", MOUSE),
          ("MouseSensor", MOUSE), ("MousePresets", MOUSE), ("KeyLight", KEYBOARD), ("KeyMacros", KEYBOARD),
          ("KeyGame", KEYBOARD), ("KeyLink", KEYBOARD),
-         ("Controls", OFFICE), ("KeyLink", OFFICE), ("Controls", HEADSET), ("KeyLight", HEADSET), ("KeyLink", HEADSET),
+         ("Controls", OFFICE), ("KeyLink", OFFICE), ("Controls", HEADSET), ("Tone", HEADSET), ("KeyLight", HEADSET), ("KeyLink", HEADSET),
          ("Controls", RAZER), ("KeyLight", RAZER), ("KeyLink", RAZER),
          ("Controls", "audio-beyerdynamic-mmx-150-wireless"), ("KeyLink", "audio-beyerdynamic-mmx-150-wireless"), ("Controls", "saiggi-tm-025"), ("KeyLink", "saiggi-tm-025"), ("Controls", "steelseries-aerox-3-wireless"),
          # direkter Wechsel zwischen den Geräten
@@ -275,3 +275,36 @@ def test_formen_ragen_nicht_aus_der_navigation(ui):
     inside = [i for i in shapes if 0 <= i.mapToItem(view, QtCore.QPointF(0, 0)).y() < view.height() - 40]
     assert outside and all(i.opacity() == 0 for i in outside) and all(i.opacity() > 0 for i in inside)
     window.resize(*size)
+
+
+def test_equalizer_folgt_beim_ziehen_und_speichert_kurven(ui):
+    from PyQt6 import QtCore, QtTest
+
+    backend, open_page, spin, _ = ui
+    device_id = "audio-beyerdynamic-mmx-150-wireless"
+    open_page("Tone", device_id)
+    window = next(w for w in QtGui.QGuiApplication.topLevelWindows() if w.property("deviceId") == device_id)
+    end = time.monotonic() + 0.4
+    spin(lambda: time.monotonic() > end)
+    curve = next(i for i in items(window.contentItem()) if i.objectName() == "curve")
+    left, none = QtCore.Qt.MouseButton.LeftButton, QtCore.Qt.KeyboardModifier.NoModifier
+
+    def at(value):
+        margin, head, foot = curve.property("margin"), curve.property("head"), curve.property("foot")
+        x = margin + (curve.width() - margin) * 0.25  # drittes von zehn Bändern
+        return curve.mapToScene(QtCore.QPointF(x, foot - (value + 12) / 24 * (foot - head))).toPoint()
+
+    shown = lambda: next(iter(backend.manager.audio.filters.values())).shown if backend.manager.audio.filters else None
+    QtTest.QTest.mousePress(window, left, none, at(0))
+    for step in range(1, 7):
+        QtTest.QTest.mouseMove(window, at(step))
+    spin(lambda: shown() and shown()[2] == 6)
+    QtTest.QTest.mouseMove(window, at(-3))
+    QtTest.QTest.mouseRelease(window, left, none, at(-3))
+    spin(lambda: shown() == [0, 0, -3, 0, 0, 0, 0, 0, 0, 0] and not backend._pending)
+    view = next(i for i in items(window.contentItem()) if i.isVisible() and i.property("title") == "Equalizer" and i.property("contentY") is not None)
+    next(i for i in items(view) if i.property("placeholderText")).setProperty("text", "Test")
+    QtCore.QMetaObject.invokeMethod(view, "store")
+    assert backend.app["equalizer"]["curves"]["Test"][2] == [125, -3]
+    next(i for i in items(view) if i.property("name") == "Mehr Bass" and i.property("points") is not None).apply.emit()
+    spin(lambda: shown()[0] == 6 and not backend._pending)

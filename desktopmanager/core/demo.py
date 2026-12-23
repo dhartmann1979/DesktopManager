@@ -1230,6 +1230,19 @@ def _sound(name: str, card: str, bus: str, **properties) -> dict:
             "properties": {"device.name": card, "device.bus": bus, **properties}}
 
 
+class DemoFilter:
+    """Equalizer auf dem Rechner, der sich nur merkt, was er zeigen soll"""
+
+    def __init__(self, sink: str, channels: list[str]):
+        self.place, self.shown, self.stopped = (sink, channels), None, False
+
+    def show(self, gains: list[float]) -> None:
+        self.shown = list(gains)
+
+    def stop(self) -> None:
+        self.stopped = True
+
+
 class DemoAudio(audio.Audio):
     """Soundserver mit einem Headset an Bluetooth und dem eingebauten Klang des Rechners"""
 
@@ -1245,6 +1258,11 @@ class DemoAudio(audio.Audio):
         }
         self.default = "alsa_output.pci"
         self.orders: list[tuple[str, ...]] = []
+
+    _supported = staticmethod(lambda server: True)
+
+    def _filter(self, headset: audio.Headset) -> DemoFilter:
+        return DemoFilter(headset.sink["name"], headset.channels)
 
     def _pactl(self, *args: str) -> str:
         match args:

@@ -55,6 +55,7 @@ def _status(manager: Manager, as_json: bool) -> int:
     from .tray import LINKS, battery_text
 
     manager.config.data["devices"] = {}
+    manager.config.data["equalizer"]["headsets"] = {}  # den Filter betreibt die laufende App
     manager.studio.config["on"] = False
     manager.config.save = lambda: None
     manager.start()

@@ -19,12 +19,16 @@ from .tasks import task_name
 log = logging.getLogger(__name__)
 
 
+def hertz(hz: float) -> str:
+    return f"{hz / 1000:g} kHz".replace(".", ",") if hz >= 1000 else f"{hz:g} Hz"
+
+
 @dataclass
 class Control:
     """Ein Schalter, Schieberegler oder eine Auswahl. ``group`` ist die Karte, in der er erscheint."""
 
     key: str
-    type: str  # switch, range, choice, color
+    type: str  # switch, range, choice, color, curve (Liste von Werten, ``options`` nennt je Band Frequenz und Text)
     group: str
     label: str
     read: Callable[[], object] = field(repr=False)
@@ -32,7 +36,7 @@ class Control:
     hint: str = ""
     min: int = 0
     max: int = 100
-    step: int = 1
+    step: float = 1
     unit: str = ""
     log: bool = False
     options: list = field(default_factory=list)  # [[Wert, Text], …]
@@ -51,6 +55,11 @@ class Control:
             if value not in [option[0] for option in self.options] and not re.fullmatch(r"#[0-9a-fA-F]{6}", str(value)):
                 raise ValueError(f"{self.label}: Das ist keine Farbe.")
             return value
+        if self.type == "curve":
+            if not isinstance(value, list) or len(value) != len(self.options):
+                raise ValueError(f"{self.label}: Es müssen {len(self.options)} Werte sein.")
+            steps = [round((max(self.min, min(self.max, float(v))) - self.min) / self.step) * self.step + self.min for v in value]
+            return [int(v) if v == int(v) else v for v in steps]
         value = int(value)
         if self.type == "choice":
             if value not in [option[0] for option in self.options]:
@@ -59,7 +68,7 @@ class Control:
         return max(self.min, min(self.max, value))
 
 
-GROUPS = ("Zeiger", "Mausrad", "Tasten", "Tastatur", "Beleuchtung", "Display", "Ton", "Mikrofon", "Energie")
+GROUPS = ("Zeiger", "Mausrad", "Tasten", "Tastatur", "Beleuchtung", "Display", "Ton", "Equalizer", "Mikrofon", "Energie")
 
 
 def build(device: HidppDevice, *, skip: tuple[int, ...] = ()) -> list[Control]:
@@ -457,16 +466,13 @@ def _equalizer(device: HidppDevice) -> list[Control]:
     def levels() -> list[int]:
         return [b - 256 if b > 127 else b for b in device.call(feature, 2, b"\0")[:count]]
 
-    def write(index: int, value: int) -> None:
-        now = levels()
-        now[index] = value
-        device.call(feature, 3, b"\x02" + bytes(v & 0xFF for v in now))
+    def write(values: list[int]) -> None:
+        device.call(feature, 3, b"\x02" + bytes(v & 0xFF for v in values))
 
     if not 0 < count <= 15:
         raise HidppError(9)
-    return [Control(f"equalizer_{i}", "range", "Ton", f"{hz / 1000:g} kHz".replace(".", ",") if hz >= 1000 else f"{hz} Hz",
-                    lambda i=i: levels()[i], lambda v, i=i: write(i, v), min=low, max=high, unit="dB")
-            for i, hz in enumerate(bands)]
+    return [Control("equalizer", "curve", "Equalizer", "Klang im Headset", levels, write, min=low, max=high, unit="dB",
+                    options=[[hz, hertz(hz)] for hz in bands])]
 
 
 def _power_off(device: HidppDevice) -> list[Control]:

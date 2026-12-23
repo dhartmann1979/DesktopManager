@@ -30,8 +30,8 @@ def test_regler(start, programm):  # noqa: F811
     assert send(NOVA, "CAP_SIDETONE", 20)["CAP_SIDETONE"] == 20 and programm.orders[-1] == ("--sidetone", "20")
     assert send(NOVA, "CAP_LIGHTS", False)["CAP_LIGHTS"] is False and programm.orders[-1] == ("--light", "0")
     assert send(NOVA, "CAP_LIGHT_COLOR", "#ff0010")["CAP_LIGHT_COLOR"] == "#ff0010" and programm.orders[-1] == ("--light-color", "ff0010")
-    send(NOVA, "band0", 5)
-    assert send(NOVA, "band2", -3)["band2"] == -3 and programm.orders[-1] == ("--equalizer", "5,0,-3")
+    assert send(NOVA, "curve", [5, 0.6, -30])["curve"] == [5, 0.5, -10] and programm.orders[-1] == ("--equalizer", "5,0.5,-10")
+    assert "3 Werte" in send(NOVA, "curve", [1, 2])
     programm.refuse = True
     assert "eingeschaltet" in send(NOVA, "CAP_INACTIVE_TIME", 10) and state(NOVA)["settings"]["CAP_INACTIVE_TIME"] == 30
     programm.device["sidetone"]["level"] = 100  # am Gerät geändert
@@ -43,7 +43,7 @@ def test_jeder_regler_nimmt_jeden_wert(programm):
     headset.start()
     for control in headset.controls:
         values = {"switch": [True, False], "color": ["#123456"], "choice": [o[0] for o in control.options],
-                  "range": [control.min, control.max]}[control.type]
+                  "range": [control.min, control.max], "curve": [[control.min] * 3, [control.max] * 3]}[control.type]
         for value in values:
             control.write(control.clean(value))
             assert control.read() == value, control.key

@@ -209,7 +209,7 @@ Klicke auf Tasten, die im Spiel nichts tun sollen, zum Beispiel die Super-Taste.
 
 ![Funktionen einer Logitech-Maus](bilder/logitech.webp)
 
-Logitech-Geräte sagen selbst, was sie können. Deshalb sieht die Seite „Funktionen“ bei jedem Modell anders aus. Bei Headsets stehen dort zum Beispiel der Equalizer und das Mithören der eigenen Stimme.
+Logitech-Geräte sagen selbst, was sie können. Deshalb sieht die Seite „Funktionen“ bei jedem Modell anders aus. Bei Headsets steht dort zum Beispiel das Mithören der eigenen Stimme, der [Equalizer](#equalizer) hat eine eigene Seite.
 
 ![Funktionen eines Headsets](bilder/headset.webp)
 
@@ -271,6 +271,28 @@ Mäuse der Reihen ROG, TUF, Strix und ProArt zeigen, was in ihnen gespeichert is
 
 Lautstärke, Mikrofon und Stummschalten gehen bei jedem Headset der unterstützten Marken. Es sind dieselben Regler wie in den Systemeinstellungen, Änderungen dort erscheinen sofort. Bei Bluetooth wählst du dazu, ob das Mikrofon mitläuft. Mit Mikrofon klingt Musik dumpfer.
 
+### Equalizer
+
+![Seite Equalizer mit Kurve und Klangbildern](bilder/equalizer.webp)
+
+1. **Wo gerechnet wird:** „Klang im Headset“ oder „Klang auf dem Rechner“.
+2. **An und Aus.** Hat das Headset einen eigenen Equalizer, wählst du hier zwischen „Im Headset“ und „Auf dem Rechner“.
+3. **Kurve:** Zieh an einem Punkt, du hörst es sofort. Ein Doppelklick stellt das Band auf null. Mit der Tastatur gehen Pfeil hoch, Pfeil runter und Entf.
+4. **Klangbilder:** acht fertige Kurven, die du danach weiter anpassen kannst.
+5. **Eigene Klangbilder** gelten für alle Headsets und lassen sich wieder löschen.
+6. **Speichern** hebt die aktuelle Kurve unter einem Namen auf.
+
+| Headset | Im Headset | Auf dem Rechner |
+| --- | --- | --- |
+| **Logitech G** mit eigenem Equalizer, zum Beispiel G733 | ja | ja |
+| **SteelSeries, Corsair und andere über HeadsetControl** | wenn HeadsetControl es für das Modell kann | ja |
+| **beyerdynamic, Razer Nari und alle übrigen** | nein | ja |
+
+- **Auf dem Rechner** hört jedes Programm die Kurve, solange DesktopManager läuft, auch nur im Tray. Standardausgabe und Lautstärke ändern sich nicht. Andere Ausgänge bleiben unverändert.
+- **Leiser bei angehobenen Bändern:** Damit nichts verzerrt, senkt die App den Ton insgesamt so weit ab, wie die Kurve ihn anhebt.
+- **Voraussetzung** ist PipeWire mit WirePlumber ab Version 0.5. In den Klangeinstellungen des Systems erscheint dann ein Ausgang „Equalizer für …“, den du nicht auswählen musst.
+- **beyerdynamic:** Das MMX 100 wireless hat einen eigenen Equalizer, der sich bisher nur mit der App von beyerdynamic auf dem Handy einstellen lässt. Was du dort wählst, kommt zur Kurve auf dem Rechner dazu.
+
 ### Razer Nari
 
 | Modell | Was geht |
@@ -299,7 +321,7 @@ Eingebaut nach beschriebenen Protokollen und mit nachgebauten Headsets geprüft,
 
 - **Akku am Funk-Adapter:** Die Adapter selbst nennen keinen Akkustand. Das MMX 100 wireless sendet ihn aber nebenher über Bluetooth aus, dazu, ob das Ladekabel steckt. Neben dem Akkustand steht deshalb „am Kabel, lädt“, „voll, am Ladekabel“ oder „ohne Kabel“, dazu die Uhrzeit, seit der das so ist. Die Uhrzeit fehlt, wenn die App den Wechsel nicht selbst gesehen hat, etwa direkt nach dem Start. Die App hört dafür alle 30 Sekunden kurz zu, bei offenem Fenster alle 5 Sekunden. Ist gerade ein anderes Audiogerät über Bluetooth verbunden, hört sie seltener zu, um den Ton nicht zu stören. Bei den anderen Modellen ist das noch nicht geprüft. Meldet dein Headset ihn über Bluetooth an Linux, zeigt ihn die App.
 - **Klinkenstecker:** Der Rechner kann ein solches Headset nicht erkennen. Wähle es unter „Einstellungen“, „Headset mit Klinkenstecker“ aus.
-- **Equalizer, Tastenbelegung und Geräuschunterdrückung** gehen nur in der App von beyerdynamic auf dem Handy. Das Protokoll dafür ist nicht bekannt.
+- **Tastenbelegung, Geräuschunterdrückung und der Equalizer im Headset** gehen nur in der App von beyerdynamic auf dem Handy. Das Protokoll dafür ist nicht bekannt. Den Klang stellst du stattdessen [auf dem Rechner](#equalizer) ein.
 
 ## Redragon, Sharkoon und HXSJ
 

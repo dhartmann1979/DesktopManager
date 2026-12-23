@@ -36,6 +36,7 @@ PAGES = {
     "gtasten": ("KeyMacros", KEYBOARD), "spielmodus": ("KeyGame", KEYBOARD), "verbindung": ("KeyLink", KEYBOARD),
     "logitech": ("Controls", MASTER), "headset": ("Controls", HEADSET), "razer": ("Controls", RAZER),
     "asus": ("Controls", "asus-rog-keris-wireless-aimpoint"), "mmx": ("Controls", "audio-beyerdynamic-mmx-150-wireless"),
+    "equalizer": ("Tone", "audio-beyerdynamic-mmx-150-wireless"),
     "saiggi": ("Controls", SAIGGI), "steelseries": ("Controls", STEELSERIES), "razerlicht": ("KeyLight", RAZER), "updates": ("Updates", ""), "einstellungen": ("Settings", ""), "info": ("About", ""),
 }
 
@@ -45,6 +46,7 @@ PAINTED = {str(zone): color for zones, color in ((WASD, "#ff453a"), (ARROWS, "#f
 # Was vor dem Bild auf der Seite passiert: Aufrufe ihrer Funktionen und gesetzte Eigenschaften
 STEPS = {
     "seitenrad": ([("pick", 9)], {}),
+    "equalizer": ([("send", "audio_eq_curve", [-4, -3, -2, 0, 0.5, 2, 4.5, 5, 2.5, 0]), ("fill", "Shooter")], {}),
     "vorlagen": ([("fill", "Shooter"), ("send", "rate", 1000), ("fill", "Büro")], {}),
     "lichtstudio": ([("set", {"on": True, "current": 1})], {}),
     "studiobereich": ([("set", {"current": 2}), ("addLayer", "static"), ("choose", {KEYBOARD: WASD + ARROWS}, False)], {}),
@@ -64,6 +66,7 @@ MARKS: dict[str, list[tuple]] = {
     "leistung": [("DPI-Stufen",), ("5 Stufen", 64), ("Stufe 2 von 5",), ("1920 Pixel weit*", "left"), ("Abtastrate",), ("In 8 ms*",)],
     "tasten": [("Alle Tasten",), ("Aktuell: *",), ("Seitenrad",), ("auf der Unterseite",)],
     "sensor": [("Abhebehöhe",), ("Sensorwinkel",), ("Motion Sync",), ("Linien begradigen",), ("Zittern glätten",), ("Glasmodus",), ("Entprellen",), ("Schlafen nach",), ("Licht bei schwachem Akku",)],
+    "equalizer": [("Klang auf dem Rechner",), ("An", "below"), ("1 kHz", "left"), ("Schritte hören",), ("Shooter",), ("Speichern", "below")],
     "vorlagen": [("Aktuellen Stand speichern",), ("Shooter",), ("Übernehmen", "below")],
     "licht": [("Effekt",), ("Geräteprofil nutzen", "left"), ("Helligkeit",), ("Lichtstudio öffnen", "below"), ("Pinselfarbe",), ("Logo und Pause*",)],
     "gtasten": [("G-Tasten über DesktopManager",), ("Freigeben", "below"), ("Ebene M1",), ("Wiedergabe/Pause",), ("G1 belegen",)],

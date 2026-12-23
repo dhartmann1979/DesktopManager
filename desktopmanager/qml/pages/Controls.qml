@@ -8,7 +8,7 @@ PageArea {
     title: "Funktionen"
     hint: page.dev.caps.note || "Alles, was dieses Gerät an Einstellungen anbietet."
     readonly property var set: page.dev.settings
-    readonly property var controls: page.dev.caps.controls || []
+    readonly property var controls: (page.dev.caps.controls || []).filter(c => c.group !== "Equalizer")   // steht auf einer eigenen Seite
     readonly property bool locked: !!page.dev.caps.direct && !page.set.direct
     readonly property var stages: page.set.stages || []
     readonly property var icons: ({
@@ -27,15 +27,9 @@ PageArea {
             const side = heights[0] <= heights[1] ? 0 : 1
             result[side].push(group)
             const own = controls.filter(c => c.group === group)
-            heights[side] += 2 + (bands(own).length ? 4 : 0) + own.length - bands(own).length
+            heights[side] += 2 + own.length
         })
         return result
-    }
-
-    // Mehrere Regler in Dezibel sind ein Klangregler
-    function bands(list) {
-        const found = list.filter(c => c.type === "range" && c.unit === "dB")
-        return found.length > 2 ? found : []
     }
 
     Card {
@@ -91,10 +85,8 @@ PageArea {
                     Card {
                         id: group
                         required property string modelData
-                        readonly property var own: page.controls.filter(c => c.group === modelData)
-                        readonly property var tones: page.bands(own)
-                        readonly property var entries: own.filter(c => tones.indexOf(c) < 0)
-                        readonly property int picks: own.filter(c => c.type === "choice").length
+                        readonly property var entries: page.controls.filter(c => c.group === modelData)
+                        readonly property int picks: entries.filter(c => c.type === "choice").length
                         icon: page.icons[modelData] || "sliders"
                         title: modelData
                         Repeater {
@@ -128,15 +120,6 @@ PageArea {
                                     onPicked: value => app.send(control.key, value)
                                 }
                             }
-                        }
-                        Txt { visible: group.tones.length > 0; text: "Klang in Dezibel"; font.weight: 600 }
-                        Equalizer {
-                            visible: group.tones.length > 0
-                            Layout.fillWidth: true
-                            enabled: !page.locked || !group.tones.some(c => c.direct)
-                            bands: group.tones
-                            values: page.set
-                            onPicked: (key, value) => app.send(key, value)
                         }
                     }
                 }

@@ -169,7 +169,7 @@ def test_headset(start):
     _, _, ready, send = start(demo.hidpp_node(port, 0x0AB5, "/dev/kopf"))
     state = ready("logitech-0ab5")
     assert state["kind"] == "headset" and state["link"] == "radio" and 50 <= state["battery"]["percent"] <= 60
-    assert send("logitech-0ab5", "equalizer_0", -4)["equalizer_0"] == -4
+    assert send("logitech-0ab5", "equalizer", [-4, 1, 0, 0, 3])["equalizer"] == [-4, 1, 0, 0, 3]
     assert sent(port, hidpp.EQUALIZER, 3)[-1][:6] == bytes([2, 0xFC, 1, 0, 0, 3])
     light = {**state["settings"]["lighting"], "source": "app", "effect": "static", "color": "#102030", "logo": "#405060"}
     send("logitech-0ab5", "lighting", light)

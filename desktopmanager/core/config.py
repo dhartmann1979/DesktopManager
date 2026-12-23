@@ -9,6 +9,7 @@ import logging
 import os
 import shutil
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -27,6 +28,7 @@ DEFAULTS = {
     "analog_headset": "",  # Headset am Klinkenanschluss, das sich nicht selbst zu erkennen gibt
     "devices": {},
     "presets": {},
+    "equalizer": {"headsets": {}, "curves": {}},  # Kurven auf dem Rechner je Headset, eigene Klangbilder nach Namen
     "aliases": {},  # Produkt-ID -> Gerät, damit Kabel, Funk und Bluetooth als ein Gerät erscheinen
 }
 
@@ -55,6 +57,7 @@ class Config:
     def __init__(self, path: Path | None = None):
         self.path = path or _dir("XDG_CONFIG_HOME", ".config") / "config.json"
         self.data = copy.deepcopy(DEFAULTS)
+        self._saving = threading.Lock()
         try:
             stored = json.loads(self.path.read_text())
             if not isinstance(stored, dict):
@@ -91,7 +94,8 @@ class Config:
                 log.error("Autostart nicht übernommen: %s", error)
 
     def save(self) -> None:
-        _write(self.path, json.dumps(self.data, ensure_ascii=False))
+        with self._saving:  # auch der Ton speichert aus seinem eigenen Thread
+            _write(self.path, json.dumps(self.data, ensure_ascii=False))
 
     def device(self, device_id: str) -> dict:
         return self.data["devices"].setdefault(device_id, {})

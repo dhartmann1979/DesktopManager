@@ -158,7 +158,7 @@ class Headset(Panel):
                                     self._writer("preset", "equalizer-preset"), options=options))
         bands = info.get("equalizer")
         if "CAP_EQUALIZER" in able and bands:
-            controls += [self._band(i, bands) for i in range(bands["bands"])]
+            controls.append(self._curve(bands))
         return controls
 
     def _writer(self, key: str, option: str):
@@ -168,17 +168,21 @@ class Headset(Panel):
 
         return write
 
-    def _band(self, place: int, bands: dict) -> Control:
-        def write(value: int) -> None:
-            curve = [self.memory.get(f"band{i}", bands["baseline"]) for i in range(bands["bands"])]
-            curve[place] = value
-            self._send("equalizer", ",".join(map(str, curve)))
-            self.memory[f"band{place}"] = value
+    def _curve(self, bands: dict) -> Control:
+        count = bands["bands"]
+        ends = {0: "tief", count - 1: "hoch"}  # Die Frequenzen nennt das Programm nicht
 
-        ends = {0: " (tief)", bands["bands"] - 1: " (hoch)"}
-        return Control(f"band{place}", "range", "Equalizer", f"Band {place + 1}{ends.get(place, '')}",
-                       remembered(self.memory, f"band{place}", bands["baseline"]), write, min=bands["min"], max=bands["max"], unit="dB",
-                       hint="" if place else "Ersetzt das Klangbild durch deine eigene Kurve.")
+        def write(values: list) -> None:
+            self._send("equalizer", ",".join(f"{v:g}" for v in values))
+            self.memory["curve"] = values
+
+        old = [self.memory.get(f"band{i}", bands["baseline"]) for i in range(count)]  # bis Fassung 1.0.3 einzeln gemerkt
+        stored = self.memory.get("curve")
+        if stored is not None and len(stored) != count:
+            del self.memory["curve"]
+        return Control("curve", "curve", "Equalizer", "Klang im Headset", remembered(self.memory, "curve", old), write, min=bands["min"], max=bands["max"],
+                       step=bands.get("step") or 1, unit="dB", hint="Ersetzt das Klangbild durch deine eigene Kurve.",
+                       options=[[0, ends.get(i, str(i + 1))] for i in range(count)])
 
     def _send(self, option: str, value: str) -> None:
         actions = call(*self.filter, f"--{option}", value).get("actions", [])

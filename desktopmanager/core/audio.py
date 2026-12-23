@@ -1,7 +1,7 @@
 """Lautstärke, Mikrofon und Bluetooth-Klang von Headsets über den Soundserver (PipeWire oder PulseAudio).
 
 Das geht bei jedem Headset, auch wenn sein eigenes Protokoll nicht bekannt ist. Gesteuert wird mit ``pactl``,
-Änderungen meldet ``pactl subscribe``.
+Änderungen meldet ``pactl subscribe``. Den Klang ändert ``equalizer``.
 """
 
 from __future__ import annotations
@@ -12,11 +12,13 @@ import os
 import queue
 import re
 import subprocess
+import tempfile
 import threading
 from dataclasses import dataclass, field
+from pathlib import Path
 
-from . import beyer, brands
-from .controls import Control
+from . import beyer, brands, equalizer
+from .controls import Control, hertz
 from .workers import PanelError
 
 log = logging.getLogger(__name__)
@@ -40,6 +42,8 @@ class Headset:
     source: dict = field(default_factory=dict)
     card: dict = field(default_factory=dict)
     default: bool = False
+    tone: dict | None = None  # Equalizer auf dem Rechner: an und Werte, None: geht hier nicht
+    trouble: str = ""  # warum er gerade nicht läuft
 
     def controls(self, run) -> list[Control]:
         found = [Control("audio_volume", "range", "Ton", "Lautstärke", lambda: _percent(self.sink),
@@ -60,7 +64,18 @@ class Headset:
                                  lambda v: run("set-card-profile", self.card["name"], names[v]),
                                  hint="Mit Mikrofon klingt Musik über Bluetooth dumpfer. Zum Hören das Profil ohne Mikrofon nehmen.",
                                  options=[[i, text] for i, (_, text) in enumerate(profiles)]))
+        if self.tone is not None:
+            found += [Control("audio_eq", "switch", "Equalizer", "Equalizer auf dem Rechner", lambda: self.tone["on"],
+                              lambda v: self.tone.update(on=v)),
+                      Control("audio_eq_curve", "curve", "Equalizer", "Klang auf dem Rechner", lambda: self.tone["gains"],
+                              lambda v: self.tone.update(on=True, gains=v), min=-equalizer.RANGE, max=equalizer.RANGE, step=equalizer.STEP, unit="dB",
+                              options=[[hz, hertz(hz)] for hz in equalizer.BANDS])]
         return found
+
+    @property
+    def channels(self) -> list[str]:
+        names = [equalizer.CHANNELS.get(name.strip()) for name in self.sink.get("channel_map", "").split(",")]
+        return names if all(names) else ["FL", "FR"]
 
     def _default(self, run):
         def write(on: bool) -> None:
@@ -134,6 +149,9 @@ class Audio(threading.Thread):
         self.jobs: queue.Queue = queue.Queue()
         self.stopping = False
         self.watcher: subprocess.Popen | None = None
+        self.server: str | None = None
+        self.able = False  # Equalizer auf dem Rechner möglich
+        self.filters: dict[str, equalizer.Filter] = {}  # je Ausgang
 
     # ---- pactl ----
 
@@ -151,9 +169,52 @@ class Audio(threading.Thread):
         return json.loads(self._pactl("-f", "json", "list", what) or "[]")
 
     def refresh(self) -> None:
-        default = json.loads(self._pactl("-f", "json", "info"))["default_sink_name"]
-        self.headsets = find(self._list("sinks"), self._list("sources"), self._list("cards"), default, self.config.data["analog_headset"])
+        info = json.loads(self._pactl("-f", "json", "info"))
+        if (server := info.get("server_name", "")) != self.server:
+            self.server, self.able = server, self._supported(server)
+        headsets = find(self._list("sinks"), self._list("sources"), self._list("cards"), info["default_sink_name"], self.config.data["analog_headset"])
+        if self.able:
+            for headset in headsets:
+                headset.tone = self._stored(headset.key)
+        self.headsets = headsets
+        self._tune()
         self.changed()
+
+    # ---- Equalizer ----
+
+    _supported = staticmethod(equalizer.supported)
+
+    def _stored(self, key: str) -> dict:
+        saved = self.config.data["equalizer"]["headsets"].get(key)
+        saved = saved if isinstance(saved, dict) else {}
+        return {"on": saved.get("on") is True, "gains": equalizer.clean(saved.get("gains"))}
+
+    def _filter(self, headset: Headset) -> equalizer.Filter:
+        folder = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / f"desktopmanager-{os.getuid()}"
+        return equalizer.Filter(folder, f"{headset.key}.{headset.link}", f"Equalizer für {headset.name}", headset.sink["name"], headset.channels)
+
+    def _tune(self) -> None:
+        """Bringt die Filter auf den Stand der Einstellungen."""
+        wanted = {h.sink["name"]: h for h in self.headsets if h.tone and h.tone["on"]}
+        for sink, running in list(self.filters.items()):
+            if sink not in wanted or running.place != (sink, wanted[sink].channels):
+                self.filters.pop(sink).stop()
+        for sink, headset in wanted.items():
+            if sink not in self.filters:
+                self.filters[sink] = self._filter(headset)
+            try:
+                self.filters[sink].show(headset.tone["gains"])
+                headset.trouble = ""
+            except PanelError as error:
+                headset.trouble = str(error)
+
+    def _keep(self, headset: Headset, live: bool) -> None:
+        self.config.data["equalizer"]["headsets"][headset.key] = dict(headset.tone)
+        if not live:
+            try:
+                self.config.save()
+            except OSError as error:
+                raise PanelError(f"Einstellungen nicht gespeichert: {error.strerror}") from error
 
     # ---- Thread ----
 
@@ -165,7 +226,10 @@ class Audio(threading.Thread):
             except (PanelError, ValueError, KeyError) as error:
                 log.info("Ton: %s", error)
                 self.headsets = []
-            self._work(RETRY)
+            if not self.stopping:
+                self._work(RETRY)
+        for running in self.filters.values():
+            running.stop()
 
     def _watch(self) -> None:
         self.watcher = subprocess.Popen(["pactl", "subscribe"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
@@ -186,11 +250,13 @@ class Audio(threading.Thread):
         try:
             jobs = [self.jobs.get(timeout=seconds)]
         except queue.Empty:
+            if any(h.trouble for h in self.headsets):  # noch einmal versuchen
+                self.refresh()
             return
         while not self.jobs.empty():
             jobs.append(self.jobs.get_nowait())
         orders = [job for job in jobs if job]
-        for place, (key, device_id, name, value) in enumerate(orders):
+        for place, (key, device_id, name, value, live) in enumerate(orders):
             if any(later[:3] == (key, device_id, name) for later in orders[place + 1 :]):
                 self.report(device_id, name, "")
                 continue
@@ -198,7 +264,14 @@ class Audio(threading.Thread):
                 headset = next(h for h in self.headsets if h.key == key)
                 control = next(c for c in headset.controls(self._pactl) if c.key == name)
                 control.write(control.clean(value))
-                self.refresh()
+                if name.startswith("audio_eq"):
+                    self._keep(headset, live)
+                    self._tune()
+                    self.changed()
+                    if headset.trouble:
+                        raise PanelError(headset.trouble)
+                else:
+                    self.refresh()
                 self.report(device_id, name, "")
             except StopIteration:
                 self.report(device_id, name, "Das Headset ist nicht mehr da.")
@@ -207,14 +280,16 @@ class Audio(threading.Thread):
         if not self.stopping and not orders:
             self.refresh()
 
-    def submit(self, key: str, device_id: str, name: str, value) -> None:
-        self.jobs.put((key, device_id, name, value))
+    def submit(self, key: str, device_id: str, name: str, value, live: bool = False) -> None:
+        self.jobs.put((key, device_id, name, value, live))
 
     def stop(self) -> None:
         self.stopping = True
         if self.watcher:
             self.watcher.terminate()
         self.jobs.put(None)
+        if self.is_alive():  # die Filter sollen vor der App enden
+            self.join(timeout=4)
 
 
 def merge(devices: dict[str, dict], headsets: list[Headset], model) -> dict[str, str]:
@@ -232,8 +307,9 @@ def merge(devices: dict[str, dict], headsets: list[Headset], model) -> dict[str,
         controls = headset.controls(None)
         caps = dict(state["caps"])
         if not state["configurable"]:
-            caps |= {"note": state["error"] or "Diese Regler gehören zum Ton deines Rechners. Einen Equalizer im Headset stellen sie nicht ein.",
+            caps |= {"note": state["error"] or "Diese Regler gehören zum Ton deines Rechners.",
                      "effects": []}
+        caps["eq_note"] = headset.trouble or ("" if headset.tone else equalizer.OLD)
         caps["controls"] = [*caps.get("controls", []), *(c.public() for c in controls)]
         state.update(caps=caps, settings={**state["settings"], **{c.key: c.read() for c in controls}}, configurable=True, error="")
         devices[state["id"]] = state

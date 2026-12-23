@@ -272,6 +272,13 @@ Lichtstudio und Displays sind bisher nur mit nachgebauten Geräten geprüft.
 
 Lautstärke und Mikrofon laufen über `pactl`, also PipeWire oder PulseAudio. Ein Headset zählt, wenn Marke und Bauform oder Name passen, denn ASUS baut unter derselben Kennung auch den Klang von Mainboards.
 
+## Equalizer auf dem Rechner
+
+Je Headset startet die App `pipewire -c` mit dem Modul filter-chain: ein Vorverstärker und zehn Glockenfilter (`bq_peaking`, 31 Hz bis 16 kHz, Güte 1,41). `filter.smart` und `filter.smart.target` sorgen dafür, dass WirePlumber (ab 0.5) den Filter nur vor den Ausgang dieses Headsets hängt. Änderungen gehen mit `pw-cli s <Name> Props` an den laufenden Filter. Der Vorverstärker senkt um den höchsten Punkt der berechneten Gesamtkurve ab.
+
+- Gemessen am 23.12.2026 mit PipeWire 1.6.2 und WirePlumber 0.5.13 an einem nachgebauten Ausgang mit dem Namen des MMX-100-Adapters: 1-kHz-Ton mit drei Kurven auf 0,01 dB wie berechnet, eine Änderung braucht rund 20 ms, ausgeschaltet kommt der Ton unverändert an. Nach einem Absturz des Filters startet ihn die App neu, nach einem Absturz der App bleibt keiner übrig.
+- Unter PulseAudio und älterem WirePlumber bietet die App ihn nicht an.
+
 ## beyerdynamic
 
 Der Funk-Adapter des MMX 200 wireless (`2E50:002F`) meldet im Report `55`, ob das Headset verbunden ist (Byte 2: `00` ja, `01` nein). Am Kabel meldet es sich als `2E50:002D`. Einen Akkustand nennt der Adapter nicht. Die App sendet ihm nichts.
@@ -285,6 +292,7 @@ Der Funk-Adapter des MMX 100 wireless (`2E50:003C`) bietet nur Ton und Medientas
 - Byte 11: Prozent in den unteren sieben Bits, Bit 7 heißt „Ladekabel steckt“ und ist auch bei vollem Akku gesetzt: `64` ohne Kabel, `e4` mit, auch bei grüner Ladeleuchte. Unter 100 Prozent zeigt die App dann „am Kabel, lädt“, bei 100 „voll, am Ladekabel“. Gefunden am 23.12.2026 an einem echten Headset: ohne Kabel fiel der Wert von `14` auf `0a`, mit Ladekabel wurde daraus `8a` und in 35 Minuten nach und nach `b2`, also 50 Prozent. Das Headset nennt nur Zehnerschritte.
 - Die letzten acht Bytes ändern sich mit dem Akkustand, Byte 14 selten und nicht mit dem Kabel. Ihre Bedeutung ist offen.
 - Google Fast Pair (`FE2C`) sendet es ebenfalls, dessen Akkufeld bleibt aber auf 0. Einen Akku-Dienst (`180F`) gibt es nicht.
+- Equalizer: Die App von beyerdynamic stellt ihn über Bluetooth ein, gespeichert wird er laut Testbericht im Headset. Am Adapter gibt es dafür nichts: Die USB-Audio-Beschreibung nennt nur Lautstärke und Stummschalten, der HID-Teil nur Tasten und Leuchten. Wie die Handy-App ihn über Bluetooth überträgt, ist offen. Öffentliche Beschreibungen gibt es nur für ältere Modelle von beyerdynamic mit anderer Technik.
 - Die App hört alle 30 Sekunden etwa eine Sekunde lang mit `bluetoothctl scan le` zu, bei offenem Fenster alle 5 Sekunden. Läuft Ton eines anderen Geräts über Bluetooth, sind es fünf Minuten und eine Minute, damit das Suchen ihn nicht stört. Am echten Headset kamen Abziehen und Einstecken des Kabels jeweils bei der nächsten Suche an, 75 von 76 Suchen fanden es nach einer Sekunde, die eine ohne Fund lag beim Ausschalten. Rein passives Mithören (`AdvertisementMonitor`) geht nur, wenn BlueZ mit `Experimental` läuft. Sie koppelt und verbindet nichts.
 
 ## Firmware-Updates

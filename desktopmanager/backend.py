@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from . import __version__
-from .core import audio, brands
+from .core import audio, brands, equalizer
 from .core import config as config_module
 from .core.actions import VirtualKeyboard
 from .core.keys import KEYS, MEDIA, MODIFIERS, boards
@@ -157,7 +157,7 @@ class Backend(QtCore.QObject):
 
     @Property(str, notify=appChanged)
     def appJson(self) -> str:
-        return json.dumps({key: self.app[key] for key in ("theme", "tray", "warn", "release_on_quit", "updates", "analog_headset")}
+        return json.dumps({key: self.app[key] for key in ("theme", "tray", "warn", "release_on_quit", "updates", "analog_headset", "equalizer")}
                           | {"autostart": config_module.autostart_file().exists()})
 
     @Property(str, notify=presetsChanged)
@@ -169,7 +169,7 @@ class Backend(QtCore.QObject):
         """Was sich zur Laufzeit nicht ändert."""
         return json.dumps({
             "version": __version__, "themes": THEMES, "tray_styles": STYLES, "demo": self.demo,
-            "boards": boards(), "analog_headsets": audio.ANALOG, "lettering": {b.key: b.lettering for b in brands.BRANDS.values()},
+            "boards": boards(), "analog_headsets": audio.ANALOG, "sounds": equalizer.PRESETS, "lettering": {b.key: b.lettering for b in brands.BRANDS.values()},
             "keys": {usage: label for usage, (label, _) in KEYS.items()},
             "modifiers": {bit: label for bit, (label, _, _) in MODIFIERS.items()},
             "media": {name: label for name, (label, _, _) in MEDIA.items()},
