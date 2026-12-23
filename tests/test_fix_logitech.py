@@ -392,7 +392,7 @@ def test_zwei_gleiche_geraete_bleiben_zwei(start):
     base = "logitech-c08b"
     first, second = exemplar("00000001", "/dev/a"), exemplar("00000002", "/dev/b")
     nodes = [first]
-    rig = start(*nodes, prepare=lambda config: config.device(base).update(marke=1))
+    rig = start(*nodes, prepare=lambda config: config.device(base).update(marke=1, profiles={"a": {}}, profile_write={"1": "00"}))
     rig.ready(base)
     rig.manager.scan_nodes = lambda: [first, second]
     rig.manager.rescan()

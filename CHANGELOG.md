@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.2.0
+
+- Neue Seite „Profile“ für Logitech-Geräte mit eigenem Speicher, zum Beispiel G915 und Gaming-Mäuse: Profile umbenennen, aktivieren, ein- und ausschalten, auf einen anderen Platz kopieren und auf Werk zurücksetzen
+- Tasten (auch mit G-Shift), Licht, Abtastrate und bei Mäusen DPI lassen sich direkt im Profil ändern
+- Vor der ersten Änderung sichert die App alle Profile auf dem Rechner. Eigene Sicherungen lassen sich benennen und zurückladen
+- Der Effekt „Welle“ der G915 läuft jetzt mit dem eingestellten Tempo und in der eingestellten Richtung
+- An einer echten G915 ist bisher nur das Lesen der Profile geprüft. Das Schreiben und die korrigierte Welle liefen nur an nachgebauten Geräten
+
 ## 1.1.1
 
 - Logitech G915 und andere Tastaturen mit Licht je Taste: „Licht aus“ macht die Tasten jetzt dunkel. Bisher blieb bei laufender Animation das letzte Bild stehen. Dasselbe gilt für das Ausschalten des Lichtstudios und die Pause ohne Eingabe. Geprüft mit einer nachgebauten Tastatur

@@ -284,7 +284,8 @@ class Manager:
                 chosen = next(name for n in itertools.count(2) if (name := f"{device_id}-b{n}") not in units.values())
                 units[serial] = chosen
                 devices = self.config.data["devices"]
-                devices[chosen] = copy.deepcopy(devices.get(device_id, {}))  # bisher galt für beide dasselbe
+                # Bisher galt für beide dasselbe. Sicherungen aus dem Speicher des ersten Geräts gehören aber nicht zum zweiten
+                devices[chosen] = {k: copy.deepcopy(v) for k, v in devices.get(device_id, {}).items() if k not in ("profiles", "profile_write")}
             self._claims.setdefault(worker, {})[chosen] = serial, link
             if chosen != device_id and worker in self.states:
                 self.states[worker].pop(device_id, None)
