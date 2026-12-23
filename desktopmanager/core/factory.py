@@ -66,6 +66,8 @@ def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None
         return _roccat_worker(manager, node, nodes, model)
     if node.vid == corsair.VID:
         return corsair.worker_for(manager, node)
+    if node.vid in brands.BRANDS["beyerdynamic"].vids and node.pid in beyer.SENDERS:
+        return beyer.SenderWorker(manager, node)
     if node.vid in brands.BRANDS["beyerdynamic"].vids and node.pid in beyer.ADAPTERS:
         return beyer.BeyerWorker(manager, node) if node.has(input=0x55) else None
     if node.pid in brands.TM025_PIDS and node.vid in brands.BRANDS["saiggi"].vids:

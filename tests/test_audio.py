@@ -3,7 +3,7 @@
 import pytest
 from test_devices import wait
 
-from desktopmanager.core import audio, demo, power
+from desktopmanager.core import audio, beyer, demo, power
 from desktopmanager.core.config import Config, History
 from desktopmanager.core.manager import Manager
 
@@ -96,3 +96,43 @@ def test_mmx_100_am_funk_adapter(ton):
     found = wait(lambda: (s := state("beyerdynamic-003c")) and s["settings"] and s)
     assert found["name"] == "beyerdynamic MMX 100 wireless" and found["link"] == "radio" and len(manager.devices()) == 1
     assert "Akkustand" in found["caps"]["note"] and send("beyerdynamic-003c", "audio_volume", 15) == 15
+
+
+def aussendung(level, rssi=-46, name="MMX 100 wireless", company="1012"):
+    """Nach einer echten Aussendung, Adressen genullt"""
+    data = [*bytes.fromhex("5b1200000022bb00000000"), level, *bytes.fromhex("0000d30100000060aea6c6adae1782")]
+    entry = {"Name": name, "RSSI": rssi, "ManufacturerData": {company: {"type": "ay", "data": data}}}
+    return {"org.bluez.Device1": {key: {"type": "?", "data": value} for key, value in entry.items()}}
+
+
+def test_mmx_100_akku_aus_der_aussendung():
+    def read(*entries):
+        return beyer.advertised({"data": [dict(enumerate(entries))]}, "MMX 100 wireless")
+
+    assert read() is None and read({"org.bluez.Adapter1": {}}) is None
+    assert read(aussendung(20), aussendung(90, rssi=-80)) == 20  # das nähere von zweien
+    assert read(aussendung(20, name="MMX 100 wireless(BLE)"), aussendung(20, company="76")) is None
+    assert read(aussendung(0)) is None and read(aussendung(180)) is None
+
+
+def test_mmx_100_worker_hoert_zu(ton, monkeypatch):
+    _, nodes, state, _ = ton
+    calls, level = [], [20]
+
+    class Scan:
+        def __init__(self, command, **_):
+            calls.append(command)
+
+        def terminate(self): ...
+        def wait(self): ...
+
+    monkeypatch.setattr(beyer.subprocess, "Popen", Scan)
+    monkeypatch.setattr(beyer.power, "bluez_objects", lambda: {"data": [{"/x": aussendung(level[0])} if level[0] else {}]})
+    monkeypatch.setattr(beyer.SenderWorker, "INTERVAL", 0.05)
+    monkeypatch.setattr(beyer.SenderWorker, "STEP", 0.01)
+    monkeypatch.setattr(beyer.SenderWorker, "SEARCH", 0.02)
+    nodes.append(demo.SimNode("/dev/hidraw13", 3, 0x2E50, 0x003C, "Dongle MMX 100 wireless", "usb-1/input3", port=demo.SimPort()))
+    wait(lambda: (s := state("beyerdynamic-003c")) and s["battery"] and s["battery"]["percent"] == 20)
+    level[0] = 0
+    wait(lambda: state("beyerdynamic-003c")["battery"] is None)
+    assert all(command[0] == "bluetoothctl" and command[-2:] == ["scan", "le"] for command in calls)

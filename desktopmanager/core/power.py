@@ -52,15 +52,20 @@ def kernel_batteries(root: Path = Path("/sys/class/power_supply")) -> list[Syste
 def bluetooth_batteries(root: Path = Path("/sys/class/bluetooth")) -> list[SystemBattery]:
     if not any(root.glob("hci*:*")):  # hci0 ist der Adapter, hci0:12 eine Verbindung
         return []
+    return parse_bluez(bluez_objects())
+
+
+def bluez_objects() -> dict:
+    """Alles, was BlueZ gerade kennt. Leer ohne systemd, ohne Bluetooth oder wenn BlueZ nicht läuft."""
     try:
         result = subprocess.run(
             ["busctl", "--system", "--json=short", "--timeout=3", "call", "org.bluez", "/",
              "org.freedesktop.DBus.ObjectManager", "GetManagedObjects"],
             capture_output=True, text=True, timeout=5, check=True,
         )
-        return parse_bluez(json.loads(result.stdout))
+        return json.loads(result.stdout)
     except (OSError, ValueError, subprocess.SubprocessError):
-        return []  # kein systemd, kein Bluetooth oder BlueZ nicht gestartet
+        return {"data": [{}]}
 
 
 def parse_bluez(reply: dict) -> list[SystemBattery]:
