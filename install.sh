@@ -23,7 +23,7 @@ if [ "${1:-}" = "--uninstall" ]; then
     rm -f "$config/autostart/rapoodesktop.desktop"
     rm -f "$launcher" "$desktop" "$icons"/*/apps/desktopmanager.png "$icons/scalable/apps/desktopmanager.svg" \
         "$icons/symbolic/apps/desktopmanager-symbolic.svg" "$config/autostart/desktopmanager.desktop"
-    if ! rm -rf "$app/desktopmanager" "$app/update" "$app"/neu* 2>/dev/null; then
+    if ! rm -rf "$app/desktopmanager" "$app/update" "$app/vorher" "$app/frisch" "$app/gesperrt" "$app"/neu* 2>/dev/null; then
         echo "Einige Dateien gehören root. Entferne sie mit: sudo rm -rf \"$app\"" >&2
         exit 1
     fi
@@ -51,7 +51,7 @@ if ! (cd "$here" && python3 -c 'import desktopmanager.qt') 2>/dev/null; then
 fi
 
 mkdir -p "$app" "$(dirname "$launcher")" "$(dirname "$desktop")" "$icons"
-rm -rf "$app"/neu* 2>/dev/null || true
+rm -rf "$app"/neu* "$app/frisch" "$app/gesperrt" 2>/dev/null || true
 # Erst vollständig kopieren, dann tauschen. Bricht etwas ab, kommt die alte App zurück.
 new=$(mktemp -d "$app/neu.XXXXXX")
 restore() {

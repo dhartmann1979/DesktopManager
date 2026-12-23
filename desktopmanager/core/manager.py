@@ -385,8 +385,7 @@ class Manager:
                 case "light":
                     self.toggle_light(device_id)
         except PermissionError:
-            self.report(device_id, "g_keys", "Für Tastenkürzel auf G-Tasten fehlt die Freigabe von uinput. "
-                                             "Du findest sie unter Einstellungen.")
+            self.report(device_id, "g_keys", "Für Tastenkürzel fehlt noch eine Freigabe. Du findest sie auf der Seite „G-Tasten“.")
         except (OSError, ValueError, KeyError) as error:
             self.report(device_id, "g_keys", f"Aktion fehlgeschlagen: {error}")
 
