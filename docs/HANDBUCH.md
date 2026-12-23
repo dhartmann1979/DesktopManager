@@ -23,7 +23,7 @@
 19. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
 20. [Entfernen](#entfernen)
 
-Die Bilder zeigen die App mit nachgebauten Geräten. So kannst du sie auch selbst ansehen: `desktopmanager --demo`
+Die Bilder zeigen die App mit nachgebauten Geräten. Die gelben Nummern gehören zur Liste darunter. So kannst du dir alles ohne eigene Geräte ansehen: `desktopmanager --demo`
 
 ## Installieren
 
@@ -54,6 +54,12 @@ GNOME zeigt Tray-Icons mit der Erweiterung [AppIndicator](https://extensions.gno
 
 Linux sperrt den direkten Zugriff auf Mäuse und Tastaturen zunächst. Die App zeigt dann „Zugriff einrichten“. Ein Klick, dein Kennwort, fertig. Das ist nur einmal nötig.
 
+**5. Loslegen**
+
+1. Öffne die App. In der Übersicht erscheinen deine Geräte nach wenigen Sekunden. Schläft eines, bewege es kurz.
+2. Klicke bei einem Gerät auf „Einstellen“ und ändere, was du möchtest. Einen Knopf zum Speichern gibt es nicht, alles gilt sofort.
+3. Schalte unter „Einstellungen“ „Beim Anmelden starten“ ein. Dann hast du die Akkustände immer im Blick.
+
 ## Tray
 
 ![Drei Arten, den Akku im Tray zu zeigen](bilder/tray.webp)
@@ -66,17 +72,21 @@ Jedes Gerät bekommt sein eigenes Icon. Unter „Einstellungen“ wählst du, ob
 - **Blau:** lädt gerade
 - **Blass:** das Gerät schläft oder ist aus, der Wert ist der letzte bekannte
 
-Ein Klick auf das Icon öffnet die App. Im Menü stehen alle Geräte mit Akkustand, dazu die DPI-Stufen der Maus und ein Schalter für das Licht.
+Ein Klick auf das Icon öffnet die App. Im Menü stehen alle Geräte mit Akkustand, dazu die DPI-Stufen der Maus und ein Schalter für das Licht. Schließt du das Fenster, läuft die App im Tray weiter. Ganz beenden kannst du sie im Menü.
+
+Im Tray braucht die App fast keine Rechenzeit. Schlafende Geräte fragt sie nur selten ab, damit sie Akku sparen. Der Wert eines Geräts, das gerade aufwacht, kann deshalb einen Moment alt sein.
 
 ## Übersicht
 
 ![Übersicht](bilder/uebersicht.webp)
 
-- **Links** stehen alle gefundenen Geräte. Ein Klick klappt ihre Seiten auf.
-- **Die Leiste oben** zeigt die Akkustände auf jeder Seite.
-- **Die Kurve** zeigt, wie sich der Akku in den letzten Tagen geleert hat.
-- **Der Ring rechts** zeigt den Stand und, sobald genug Werte da sind, die geschätzte Restzeit.
-- **Die DPI-Knöpfe** schalten die Maus sofort um.
+1. **Geräte:** Hier stehen alle gefundenen Geräte. Ein Klick klappt ihre Seiten auf.
+2. **Akkuleiste:** Sie zeigt die Akkustände auf jeder Seite der App.
+3. **Verlauf:** So hat sich der Akku in den letzten Tagen geleert.
+4. **Akkustand:** der Stand jetzt und, sobald genug Werte da sind, die geschätzte Restzeit.
+5. **DPI-Stufen:** Ein Klick schaltet die Maus sofort um.
+6. **Einstellen:** öffnet die Seiten dieses Geräts.
+7. **Hauptmenü:** Lichtstudio, Updates und Einstellungen gelten für die ganze App. „Info“ listet alle Geräte mit Kennung und Firmware und sucht sie auf Wunsch neu.
 
 „Nur Anzeige“ heißt: Die App kennt das Gerät, darf es aber nicht einstellen, weil sein Protokoll nicht bekannt ist.
 
@@ -86,6 +96,14 @@ Stellst du etwas am Gerät um, zum Beispiel mit der DPI-Taste, ändert sich die 
 
 Schieberegler und Farbfelder wirken schon beim Ziehen. Geräte, die jeden Wert dauerhaft speichern, bekommen dabei höchstens alle 0,4 Sekunden einen neuen. Das schont ihren Speicher. Beim Loslassen gilt immer der letzte Wert.
 
+### Mit der Tastatur bedienen
+
+| Taste | Wirkung |
+| --- | --- |
+| Tab und Umschalt + Tab | zum nächsten oder vorigen Bedienelement |
+| Leertaste | drücken, umschalten, auswählen oder eine Liste öffnen |
+| Pfeil links und rechts | Regler verstellen |
+
 ## Rapoo-Maus
 
 Alle Änderungen landen im Speicher der Maus und gelten auch an anderen Rechnern. Vor der ersten Änderung sichert die App den Ausgangszustand als Vorlage „Vor DesktopManager“.
@@ -94,25 +112,34 @@ Alle Änderungen landen im Speicher der Maus und gelten auch an anderen Rechnern
 
 ![Leistung](bilder/leistung.webp)
 
-- **DPI-Stufen:** Ein Klick auf eine Stufe benutzt sie und öffnet den Regler darunter. Mit − und + änderst du die Anzahl, bis zu sieben sind möglich.
-- **Abtastrate:** So oft meldet die Maus ihre Position. Hohe Werte reagieren schneller und leeren den Akku früher. Es erscheinen nur Raten, die deine Maus an diesem Empfänger kann.
+1. **DPI-Stufen:** Ein Klick auf eine Stufe benutzt sie und öffnet den Regler darunter. Mehr DPI heißt, der Zeiger ist schneller.
+2. **Anzahl:** Mit − und + änderst du, wie viele Stufen die DPI-Taste durchschaltet. Bis zu sieben sind möglich.
+3. **Wert der Stufe:** Ziehe den Regler oder tippe rechts eine Zahl ein.
+4. **Abtastrate:** So oft meldet die Maus ihre Position. Hohe Werte reagieren schneller und leeren den Akku früher. Es erscheinen nur Raten, die deine Maus an diesem Empfänger kann.
 
 ### Tasten
 
 ![Tasten](bilder/tasten.webp)
 
-Klicke in der Zeichnung oder in der Liste auf eine Taste und wähle rechts ihre neue Aufgabe: Klicks, DPI, Medientasten oder ein Tastenkürzel.
+1. **Zeichnung:** Klicke auf die Taste, die du ändern willst.
+2. **Liste:** Hier geht dasselbe. Rechts steht, was die Taste gerade tut.
+3. **Neue Aufgabe:** Wähle Klicks, DPI, Medientasten oder ein Tastenkürzel. Bei einem Kürzel klickst du in das Feld und drückst die Tasten.
+
+Eine Taste muss Linksklick bleiben, damit du die Maus immer bedienen kannst.
 
 ### Sensor und Energie
 
 ![Sensor und Energie](bilder/sensor.webp)
 
-- **Abhebehöhe:** Ab dieser Höhe reagiert die Maus beim Anheben nicht mehr.
-- **Sensorwinkel:** gleicht aus, wenn du die Maus schräg hältst.
-- **Motion Sync:** gleichmäßigere Bewegung bei minimal mehr Verzögerung.
-- **Glasmodus:** für Glas und spiegelnde Flächen.
-- **Entprellen:** Klickt die Maus manchmal doppelt, erhöhe den Wert.
-- **Schlafen nach:** kürzere Zeiten sparen Akku.
+1. **Abhebehöhe:** Ab dieser Höhe reagiert die Maus beim Anheben nicht mehr. Hebst du sie beim Spielen oft an, nimm einen kleinen Wert.
+2. **Sensorwinkel:** Läuft der Zeiger schräg, obwohl du gerade ziehst, gleiche es hier aus.
+3. **Motion Sync:** gleichmäßigere Bewegung bei minimal mehr Verzögerung.
+4. **Linien begradigen:** hilft beim Zeichnen gerader Linien. Beim Spielen besser aus.
+5. **Zittern glätten:** beruhigt den Zeiger bei sehr hoher DPI.
+6. **Glasmodus:** für Glas und spiegelnde Flächen.
+7. **Entprellen:** Klickt die Maus manchmal doppelt, erhöhe den Wert. Kleine Werte reagieren schneller.
+8. **Schlafen nach:** Kürzere Zeiten sparen Akku.
+9. **Licht bei schwachem Akku:** Die Maus oder der Empfänger zeigt an, wenn der Akku leer wird.
 
 Was dein Modell nicht kann, wird nicht angezeigt.
 
@@ -120,7 +147,9 @@ Was dein Modell nicht kann, wird nicht angezeigt.
 
 ![Vorlagen](bilder/vorlagen.webp)
 
-Speichere die komplette Einstellung unter einem Namen, zum Beispiel „Büro“ und „Shooter“, und hole sie mit einem Klick zurück.
+1. **Speichern:** Gib einen Namen ein, zum Beispiel „Büro“ oder „Shooter“. Gibt es ihn schon, fragt der Knopf mit „Wirklich ersetzen?“ nach.
+2. **Deine Vorlagen:** Unter dem Namen stehen DPI-Stufen und Abtastrate. „Vor DesktopManager“ ist der Zustand vor deiner ersten Änderung.
+3. **Übernehmen:** schreibt die ganze Vorlage in die Maus. Der Papierkorb daneben löscht sie nach einer Rückfrage.
 
 ## Logitech G915
 
@@ -128,17 +157,22 @@ Speichere die komplette Einstellung unter einem Namen, zum Beispiel „Büro“ 
 
 ![Beleuchtung der G915](bilder/licht.webp)
 
-- **Je Taste:** Wähle eine Pinselfarbe und ziehe über die Tasten. Logo und Pause-Licht haben eine eigene Farbe.
-- **Eine Farbe, Atmen, Farbkreis, Welle, Echo:** fertige Effekte mit Tempo und Helligkeit.
-- **Geräteprofil nutzen:** gibt das Licht an die Tastatur zurück.
+1. **Lichtstudio öffnen:** für Effekte über mehrere Geräte hinweg, siehe [Lichtstudio](#lichtstudio).
+2. **Effekt:** „Je Taste“ färbt jede Taste einzeln. Die anderen sind fertige Effekte, je nach Effekt mit Farbe und Tempo.
+3. **Geräteprofil nutzen:** gibt das Licht an die Tastatur zurück.
+4. **Pinselfarbe:** Farbe wählen und oben über die Tasten ziehen. Die Knöpfe darunter färben ganze Gruppen, zum Beispiel WASD.
+5. **Logo und Pause:** eigene Farbe für das Logo. „Licht aus bei Pause“ spart Akku.
+6. **Helligkeit:** gilt für die ganze Tastatur.
 
 ### G-Tasten
 
 ![G-Tasten](bilder/gtasten.webp)
 
-G1 bis G5 lösen Tastenkürzel, Medientasten, Programme oder einen DPI-Wechsel aus. M1 bis M3 schalten zwischen drei Ebenen um. Das gilt, solange DesktopManager läuft.
-
-Für Kürzel und Medientasten muss die App Tastendrücke senden dürfen. Der Knopf „Freigeben“ richtet das ein. Danach dürfen das alle Programme deines Benutzers, deshalb fragt die App vorher.
+1. **Eingeschaltet:** Die Belegung gilt, solange DesktopManager läuft. Danach tun die Tasten wieder, was in der Tastatur gespeichert ist.
+2. **Freigeben:** Für Kürzel und Medientasten muss die App Tastendrücke senden dürfen. Danach dürfen das alle Programme deines Benutzers, deshalb fragt die App vorher.
+3. **Ebenen M1 bis M3:** drei Belegungen, zwischen denen du an der Tastatur umschaltest.
+4. **G1 bis G5:** Klicke auf die Taste, die du belegen willst.
+5. **Belegen:** Wähle erst die Art, zum Beispiel Tastenkürzel, Medientaste, Programm oder DPI-Wechsel, dann den Wert.
 
 ### Spielmodus
 
@@ -150,7 +184,10 @@ Klicke auf Tasten, die im Spiel nichts tun sollen, zum Beispiel die Super-Taste.
 
 ![Verbindung](bilder/verbindung.webp)
 
-Hier stehen Firmware und Abtastrate, das Profil im Gerät und der Wechsel zu einem anderen gekoppelten Rechner. Nach dem Wechsel holst du die Tastatur nur mit ihren eigenen Tasten zurück.
+1. **Verbindung:** Zustand, Firmware und Kennung.
+2. **Abtastrate:** änderbar, solange DesktopManager Licht oder G-Tasten steuert.
+3. **Profil im Gerät:** Es gilt, sobald DesktopManager nicht mehr steuert. Solange die App steuert, ist die Auswahl gesperrt.
+4. **Zu anderem Gerät wechseln:** Danach gehört die Tastatur dem anderen Rechner. Zurück holst du sie nur mit ihren eigenen Tasten.
 
 ## Andere Logitech-Geräte
 
@@ -283,9 +320,12 @@ Diese Modelle sind nach der Beschreibung des Protokolls eingebaut und mit nachge
 
 Hier leuchten alle Geräte zusammen. Eine Szene besteht aus Ebenen, die übereinander liegen, zum Beispiel ein Verlauf mit funkelnden Sternen darauf. Die Vorschau läuft immer mit, auch wenn das Lichtstudio aus ist. Du kannst also alles in Ruhe vorbereiten.
 
-1. Oben eine **Szene** wählen: Polarlicht, Regenbogen, Glut, Tiefsee oder Datenregen. „Neue Szene“ legt eine eigene an, leer oder nach einer Vorlage.
-2. Den **Schalter** oben rechts einschalten. Erst jetzt geht das Bild an die Geräte.
-3. Darunter die Ebenen nach deinem Geschmack ändern. „Rückgängig“ nimmt bis zu 30 Schritte zurück.
+1. **Schalter:** Erst wenn er an ist, geht das Bild an die Geräte.
+2. **Rückgängig:** nimmt bis zu 30 Schritte zurück.
+3. **Szenen:** Polarlicht, Regenbogen, Glut, Tiefsee oder Datenregen. „Neue Szene“ legt eine eigene an, leer oder nach einer Vorlage.
+4. **Bereich wählen:** bestimmt, wo eine Ebene wirkt.
+5. **Malen:** färbt einzelne Tasten und LEDs.
+6. **Anordnen:** schiebt die Geräte so hin, wie sie auf deinem Tisch stehen.
 
 ### Bereich wählen
 
@@ -303,16 +343,14 @@ Mit „Malen“ ziehst du die Pinselfarbe über Tasten und LEDs. Die rechte Maus
 
 ![Effekt einstellen, die Vorschau bleibt oben stehen](bilder/studioebenen.webp)
 
-Beim Rollen bleibt die Vorschau oben stehen, damit du jede Änderung sofort siehst.
+1. **Ebenen:** Obere Ebenen verdecken die unteren. Hier fügst du neue hinzu, schiebst sie nach vorn oder hinten oder schaltest sie ab.
+2. **Effekt:** Eine Farbe, Malen, Verlauf, Welle, Farbrad, Farbkreis, Atmen, Ringe, Sterne, Regen, Feuer oder Akkustand.
+3. **Farben:** bis zu acht je Effekt, mit Plus und Minus.
+4. **Tempo, Größe, Dichte, Richtung:** je nach Effekt.
+5. **Deckkraft:** wie stark die Ebene die unteren verdeckt.
+6. **Mischmodus:** „Normal“ deckt ab, „Aufhellen“ zählt das Licht dazu, „Abdunkeln“ filtert die Farben darunter.
 
-| Einstellung | Bedeutung |
-| --- | --- |
-| Effekt | Eine Farbe, Malen, Verlauf, Welle, Farbrad, Farbkreis, Atmen, Ringe, Sterne, Regen, Feuer, Akkustand |
-| Farben | bis zu acht je Effekt, mit Plus und Minus |
-| Tempo, Größe, Dichte, Richtung | je nach Effekt |
-| Deckkraft | wie stark die Ebene die unteren verdeckt |
-| Mischmodus | „Normal“ deckt ab, „Aufhellen“ zählt das Licht dazu, „Abdunkeln“ filtert die Farben darunter |
-| Akku von | nur beim Akkustand: Jedes Gerät zeigt seinen eigenen Akku oder alle den eines bestimmten Geräts, zum Beispiel die Tastatur den der Maus |
+Beim Akkustand kommt „Akku von“ dazu: Jedes Gerät zeigt seinen eigenen Akku oder alle den eines bestimmten Geräts, zum Beispiel die Tastatur den der Maus. Beim Rollen bleibt die Vorschau oben stehen, damit du jede Änderung sofort siehst.
 
 ### Geräte anordnen
 
@@ -333,6 +371,12 @@ Mit „Anordnen“ schiebst du die Geräte so hin, wie sie auf deinem Tisch steh
 
 Hat eine Tastatur ein Display, das die App kennt, steht bei ihr die Seite „Display“. Die Vorschau zeigt jedes Pixel so, wie es am Gerät ankommt.
 
+1. **Schalter:** Ist er aus, zeigt das Gerät wieder sein eigenes Bild.
+2. **Seiten:** Klicke eine an, um sie zu bearbeiten. „Alle im Wechsel“ zeigt sie reihum.
+3. **Seite wechseln nach:** So lange bleibt jede Seite stehen.
+4. **Farben umkehren:** dunkle Schrift auf hellem Grund. Auf OLED-Displays altern leuchtende Flächen schneller.
+5. **Gewählte Seite:** Hier änderst du ihren Inhalt und ihre Reihenfolge.
+
 | Seite | Inhalt |
 | --- | --- |
 | Uhr | Uhrzeit und Datum |
@@ -344,7 +388,7 @@ Hat eine Tastatur ein Display, das die App kennt, steht bei ihr die Seite „Dis
 
 ![Eigener Text auf dem Display](bilder/displaytext.webp)
 
-Klicke eine Seite an, um sie zu bearbeiten. „Alle im Wechsel“ zeigt sie reihum. In ein Bild oder eine Zeichnung malst du direkt in der Vorschau, die rechte Maustaste radiert.
+In ein Bild oder eine Zeichnung malst du direkt in der Vorschau, die rechte Maustaste radiert.
 
 | Gerät | Display |
 | --- | --- |
@@ -371,19 +415,28 @@ Manche Geräte bedient DesktopManager über ein anderes freies Programm. Es erke
 
 ![Updates](bilder/updates.webp)
 
-**Die App** sieht einmal am Tag auf GitHub nach, lädt eine neue Version, prüft ihre Prüfsumme und startet beim nächsten Mal mit ihr. Mit „Nur melden“ entscheidest du jedes Mal selbst.
+1. **Deine Version:** „Suchen“ sieht sofort nach einer neuen. Von selbst geschieht das einmal am Tag.
+2. **Neue Versionen:** „Selbst einspielen“ lädt sie, prüft sie und benutzt sie ab dem nächsten Start. Bei „Nur melden“ wird nichts geladen, bis du „Laden“ klickst.
+3. **Firmware:** zeigt den Stand aller Geräte und Empfänger, soweit sie ihn verraten.
+4. **Aktualisieren:** erscheint nur, wenn der Hersteller die Datei für Linux bereitstellt. Der Dienst fwupd prüft dabei die Signatur. Lass den Empfänger stecken und das Gerät an. Der Akku sollte geladen sein.
+5. **Beim Hersteller:** „Öffnen“ führt zu dessen Seite. Dort brauchst du meist Windows.
 
-**Die Firmware** von Geräten und Empfängern zeigt die App mit Version an. Das Einspielen geht nur, wenn der Hersteller die Datei für Linux bereitstellt. Dann erscheint „Aktualisieren“, und der Dienst fwupd prüft die Signatur des Herstellers. Lass den Empfänger dabei stecken und das Gerät an. Bei „Beim Hersteller“ öffnet der Knopf dessen Seite, dort brauchst du meist Windows.
+**Wenn eine neue Version der App nicht läuft:** Die App probiert jede neue Version vor dem Einspielen aus. Startet sie danach zweimal nicht richtig, holt der dritte Start die vorige zurück. Deine Einstellungen bleiben erhalten. Die fehlerhafte Version lässt die App aus und wartet auf die nächste.
 
 ## Einstellungen
 
 ![Einstellungen](bilder/einstellungen.webp)
 
-- **Farbprofil:** sieben Farbwelten, „Daylight“ ist hell.
-- **Tray:** Art der Anzeige, ein Icon je Gerät oder nur eines für das Gerät mit dem niedrigsten Akku.
-- **Beim Anmelden starten:** startet still im Tray.
-- **Warnung bei schwachem Akku:** ab welchem Stand du eine Nachricht bekommst.
+1. **Farbprofil:** sieben Farbwelten, „Daylight“ ist hell.
+2. **Akku im Tray:** als Zahl, Füllstand oder Ring.
+3. **Ein Icon je Gerät:** Ausgeschaltet bleibt ein einziges Icon für das Gerät mit dem niedrigsten Akku.
+4. **Beim Anmelden starten:** startet still im Tray.
+5. **Warnung bei schwachem Akku:** ab welchem Stand du eine Nachricht bekommst.
+
+Weiter unten:
+
 - **Beim Beenden freigeben:** Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du die App beendest.
+- **Headset mit Klinkenstecker:** Der Rechner erkennt ein solches Headset nicht. Wähle hier dein Modell.
 - **Gerätezugriff:** erneuert die Zugriffsregel, zum Beispiel wenn neue Marken dazukommen.
 
 ## Wenn etwas nicht klappt
@@ -391,12 +444,20 @@ Manche Geräte bedient DesktopManager über ein anderes freies Programm. Es erke
 | Was du siehst | Was hilft |
 | --- | --- |
 | Kein Icon im Tray bei GNOME | Erweiterung AppIndicator einschalten |
+| Statt des Icons erscheint nach dem Anmelden das Fenster | Es gibt keinen Tray. Bei GNOME fehlt die Erweiterung AppIndicator |
 | „Zugriff fehlt“ | „Zugriff einrichten“ klicken, danach das Gerät oder den Empfänger einmal neu einstecken |
 | „Schläft oder ist aus“ | Maus bewegen oder eine Taste drücken |
 | Gerät fehlt | Empfänger prüfen, dann unter „Info“ auf „Geräte neu suchen“ |
 | Gerät einer neuen Marke fehlt nach einem App-Update | „Einstellungen“, „Gerätezugriff“ erneuern |
 | Einstellungen springen zurück | Solaar, OpenRGB oder OpenRazer beenden. Je Gerät darf nur ein Programm steuern |
 | Über Bluetooth nur der Akkustand | Bei Rapoo und Razer geht Einstellen nur mit Empfänger oder Kabel |
+| „Die Funkverbindung zur Maus ist gerade zu schlecht“ | Empfänger näher an die Maus, am besten mit dem Verlängerungskabel. Danach noch einmal versuchen |
+| „Diese Maus wurde noch nicht geprüft“ | Das Modell ist der App nicht sicher bekannt. Sie schreibt dann absichtlich nichts hinein |
+| „Der Speicher dieser Maus ist anders aufgebaut als erwartet“ | Die Maus wird nicht verändert. Melde bitte Modell und Firmware aus „Info“ |
+| Abtastrate der G915 lässt sich nicht ändern | Zuerst Licht oder G-Tasten über DesktopManager einschalten |
+| Kürzel auf G-Tasten tun nichts | Auf der Seite „G-Tasten“ auf „Freigeben“ klicken |
+| Licht reagiert nicht auf die Seite „Beleuchtung“ | Das Lichtstudio ist an. Schalte es aus oder nimm das Gerät dort heraus |
+| „GitHub ist gerade nicht erreichbar“ | Später noch einmal „Suchen“ klicken. Die App läuft normal weiter |
 | Rapoo-Maus verhält sich seltsam | Vorlage „Vor DesktopManager“ laden |
 
 Eine Rapoo-Maus prüft `desktopmanager pruefen`. Beende vorher die App. Der Test verstellt kurz einige Werte und stellt sie zurück.

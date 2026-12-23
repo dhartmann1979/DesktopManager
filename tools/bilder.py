@@ -1,21 +1,25 @@
 """Macht die Bildschirmfotos für Handbuch und README mit den nachgebauten Geräten.
 
-Aufruf: QT_SCALE_FACTOR=2 python tools/bilder.py [Name ...]
-Ohne Bildschirm davor: dbus-run-session -- xvfb-run -a -s "-screen 0 2700x1800x24"
+Aufruf: QT_SCALE_FACTOR=2 python tools/bilder.py [--nach Ordner] [Name ...]
+Ohne Bildschirm davor: dbus-run-session -- xvfb-run -a -s "-screen 0 2700x3000x24"
+
+Die Nummern in den Bildern stehen in MARKS. Sie gehören zur nummerierten Liste unter dem Bild im
+Handbuch, tests/test_handbuch.py vergleicht die Anzahl. Steht ein Text nicht mehr auf der Seite,
+bricht das Skript mit seinem Namen ab.
 """
 
 from __future__ import annotations
 
+import argparse
 import sys
 import tempfile
+from fnmatch import fnmatchcase
 from os import environ
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs/bilder"
 sys.path.insert(0, str(ROOT))
-for name in ("XDG_CONFIG_HOME", "XDG_STATE_HOME"):  # die eigenen Einstellungen bleiben unberührt
-    environ[name] = tempfile.mkdtemp()
 
 from desktopmanager.qt import QtCore, QtGui, QtQuick, QtWidgets
 
@@ -35,17 +39,36 @@ PAGES = {
 }
 
 
-SCROLL = ("saiggi",)  # Bilder vom unteren Ende der Seite
 WASD, ARROWS = [23, 1, 19, 4], [76, 77, 78, 79]
 PAINTED = {str(zone): color for zones, color in ((WASD, "#ff453a"), (ARROWS, "#ffd60a"), ((180, 181, 182, 183, 184), "#bf5af2")) for zone in zones}
 # Was vor dem Bild auf der Seite passiert: Aufrufe ihrer Funktionen und gesetzte Eigenschaften
 STEPS = {
+    "vorlagen": ([("fill", "Shooter"), ("fill", "Büro")], {}),
     "lichtstudio": ([("set", {"on": True, "current": 1})], {}),
     "studiobereich": ([("set", {"current": 2}), ("addLayer", "static"), ("choose", {KEYBOARD: WASD + ARROWS}, False)], {}),
     "studiomalen": ([("set", {"current": 3}), ("usePaint",), ("change", {"keys": {KEYBOARD: PAINTED}})], {}),
-    "studioebenen": ([("set", {"current": 0})], {"tool": "area", "contentY": 520}),
+    "studioebenen": ([("set", {"current": 0})], {"tool": "area", "chosen": 1, "contentY": 265}),
     "display": ([("set", {"on": True}), ("choose", 1)], {}),
     "displaytext": ([("set", {"pages": [{"type": "clock"}, {"type": "text", "text": "Bin gleich zurück"}]}), ("choose", 1)], {}),
+}
+LOW = ("uebersicht", "updates")  # bleiben so hoch wie das Fenster beim Öffnen, alle anderen Seiten sind ganz zu sehen
+HIGHEST = 1500
+PLAIN = ("uebersicht", "licht", "tasten")  # für das README auch ohne Nummern
+# Nummern im Bild: Text auf der Seite (mit * am Ende für einen Anfang), wo die Nummer steht und der wievielte Treffer von oben
+MARKS: dict[str, list[tuple]] = {
+    "uebersicht": [("Rapoo VT0 Pro 4K", "right", 1), ("Logitech MX Master 3S", "below"), ("vor 3 Tagen",), ("noch ca. *",), ("1600", "below"), ("Einstellen", "below"), ("Info", "below")],
+    "leistung": [("DPI-Stufen",), ("5 Stufen", "left"), ("Stufe 2",), ("Abtastrate",)],
+    "tasten": [("rapoo", "below"), ("Alle Tasten",), ("Aktuell: *",)],
+    "sensor": [("Abhebehöhe",), ("Sensorwinkel",), ("Motion Sync",), ("Linien begradigen",), ("Zittern glätten",), ("Glasmodus",), ("Entprellen",), ("Schlafen nach",), ("Licht bei schwachem Akku",)],
+    "vorlagen": [("Aktuellen Stand speichern",), ("Deine Vorlagen",), ("Übernehmen", "left")],
+    "licht": [("Lichtstudio öffnen", "below"), ("Effekt",), ("Geräteprofil nutzen", "left"), ("Pinselfarbe",), ("Logo und Pause*",), ("Helligkeit",)],
+    "gtasten": [("Eingeschaltet",), ("Freigeben", "below"), ("M3",), ("Wiedergabe/Pause",), ("G1 belegen",)],
+    "verbindung": [("Funk-Empfänger",), ("Abtastrate",), ("Profil im Gerät",), ("Zu anderem Gerät wechseln",)],
+    "lichtstudio": [("Das Lichtstudio steuert deine Geräte",), ("Rückgängig", "below"), ("Datenregen",), ("Bereich wählen", "below"), ("Malen", "below"), ("Anordnen", "below")],
+    "studioebenen": [("Ebenen",), ("Effekt dieser Ebene",), ("Farbe",), ("Tempo",), ("Deckkraft",), ("Mischmodus",)],
+    "display": [("DesktopManager zeigt das Bild auf dem Gerät",), ("Seiten",), ("Seite wechseln nach",), ("Farben umkehren",), ("Seite 2: *",)],
+    "updates": [("DesktopManager 0*",), ("Neue Versionen",), ("Firmware",), ("Aktualisieren", "below"), ("Beim Hersteller", "below")],
+    "einstellungen": [("Farbprofil",), ("Akku im Tray zeigen als",), ("Ein Icon je Gerät",), ("Beim Anmelden starten",), ("Warnung bei schwachem Akku",)],
 }
 
 
@@ -53,6 +76,41 @@ def items(item: QtQuick.QQuickItem):
     yield item
     for child in item.childItems():
         yield from items(child)
+
+
+def spot(window: QtQuick.QQuickWindow, name: str, text: str, side: str = "right", nth: int = 0) -> QtCore.QPointF:
+    """Wo die Nummer zu einem Text auf der Seite steht"""
+    found = []
+    for item in items(window.contentItem()):
+        shown = item.property("text")
+        width = item.property("contentWidth")  # nur Texte haben das, Knöpfe enthalten einen
+        if not item.isVisible() or not isinstance(shown, str) or not width or not fnmatchcase(shown, text):
+            continue
+        place = item.mapToScene(QtCore.QPointF(0, 0))
+        if 0 <= place.x() < window.width() and 0 <= place.y() < window.height():
+            found.append((place.y(), place.x(), min(width, item.width()), item.height()))
+    if len(found) <= nth:
+        raise SystemExit(f"Bild {name}: „{text}“ steht nicht auf der Seite. Bitte MARKS in tools/bilder.py anpassen.")
+    y, x, width, height = sorted(found)[nth]
+    if side == "below":
+        return QtCore.QPointF(x + width / 2, y + height + 22)
+    return QtCore.QPointF(x - 28 if side == "left" else x + width + 22, y + height / 2)
+
+
+def number(image: QtGui.QImage, spots: list[QtCore.QPointF]) -> None:
+    painter = QtGui.QPainter(image)
+    painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+    font = QtGui.QFont("IBM Plex Sans")
+    font.setPixelSize(15)
+    font.setBold(True)
+    painter.setFont(font)
+    for index, place in enumerate(spots, 1):
+        circle = QtCore.QRectF(place.x() - 12, place.y() - 12, 24, 24)
+        painter.setPen(QtGui.QPen(QtGui.QColor("#1a1400"), 2))
+        painter.setBrush(QtGui.QColor("#ffd60a"))
+        painter.drawEllipse(circle)
+        painter.drawText(circle, QtCore.Qt.AlignmentFlag.AlignCenter, str(index))
+    painter.end()
 
 
 def tray_sheet() -> None:
@@ -74,44 +132,73 @@ def tray_sheet() -> None:
 
 
 def main() -> None:
+    global OUT
+    parser = argparse.ArgumentParser(description="Macht die Bildschirmfotos für Handbuch und README")
+    parser.add_argument("--nach", type=Path, default=OUT, help="anderer Ordner, zum Beispiel zum Ausprobieren")
+    parser.add_argument("name", nargs="*", help=", ".join([*PAGES, "tray"]))
+    args = parser.parse_args()
+    OUT = args.nach
+    wanted = args.name or [*PAGES, "tray"]
+    if unknown := [name for name in wanted if name not in PAGES and name != "tray"]:
+        parser.error(f"Unbekanntes Bild: {', '.join(unknown)}")
+    steps = [name for name in wanted if name in PAGES]
+    for name in ("XDG_CONFIG_HOME", "XDG_STATE_HOME"):  # die eigenen Einstellungen bleiben unberührt
+        environ[name] = tempfile.mkdtemp()
+
     from desktopmanager.app import main as start
 
-    wanted = sys.argv[1:] or [*PAGES, "tray"]
-    steps = [name for name in wanted if name in PAGES]
+    failed: list[BaseException] = []
 
     def run(*_: object) -> int:
         app = QtWidgets.QApplication.instance()
         window = next(w for w in QtGui.QGuiApplication.topLevelWindows() if isinstance(w, QtQuick.QQuickWindow))
-        if "tray" in wanted:
-            tray_sheet()
+        height = window.height()
 
-        def show() -> None:
-            if not steps:
-                app.quit()
-                return
-            page, device = PAGES[steps[0]]
+        def wait(ms: int) -> None:
+            loop = QtCore.QEventLoop()
+            QtCore.QTimer.singleShot(ms, loop.quit)
+            loop.exec()
+
+        def shoot(name: str) -> None:
+            page, device = PAGES[name]
+            window.setHeight(height)
             QtCore.QMetaObject.invokeMethod(window, "open", QtCore.Q_ARG("QVariant", page), QtCore.Q_ARG("QVariant", device))
-            QtCore.QTimer.singleShot(1500, snap)
-
-        def snap() -> None:
-            calls, values = STEPS.get(steps[0], ((), {}))
+            wait(1500)
+            view = next(i for i in items(window.contentItem()) if i.isVisible() and i.property("title") and i.property("contentY") is not None)
+            calls, values = STEPS.get(name, ((), {}))
+            for call, *args in calls:
+                if call == "fill":  # Eingabefeld der Seite ausfüllen und speichern
+                    next(i for i in items(view) if i.property("placeholderText")).setProperty("text", args[0])
+                    QtCore.QMetaObject.invokeMethod(view, "store")
+                    wait(400)
+                else:
+                    QtCore.QMetaObject.invokeMethod(view, call, *(QtCore.Q_ARG("QVariant", a) for a in args))
             if calls:
-                page = next(i for i in items(window.contentItem()) if i.property("title") in ("Lichtstudio", "Display") and i.property("contentY") is not None)
-                for name, *args in calls:
-                    QtCore.QMetaObject.invokeMethod(page, name, *(QtCore.Q_ARG("QVariant", a) for a in args))
-                for name, value in values.items():
-                    page.setProperty(name, value)
-                loop = QtCore.QEventLoop()
-                QtCore.QTimer.singleShot(1200, loop.quit)
-                loop.exec()
-            if steps[0] in SCROLL:
-                page = next(i for i in items(window.contentItem()) if i.property("title") == "Funktionen")
-                page.setProperty("contentY", max(0, page.property("contentHeight") - page.height()))
-                app.processEvents()
-            window.grabWindow().save(str(OUT / f"{steps.pop(0)}.webp"), "WEBP", 88)
-            show()
+                wait(5000 if calls[0][0] == "fill" else 1200)  # bis die Meldung „gespeichert“ wieder weg ist
+            missing = view.property("contentHeight") - view.height()
+            if name not in LOW and missing > 0:
+                window.setHeight(min(HIGHEST, height + int(missing)))
+                wait(500)
+            for key, value in values.items():
+                view.setProperty(key, value)
+            wait(500)
+            image = window.grabWindow()
+            if name in PLAIN:
+                image.save(str(OUT / f"start-{name}.webp"), "WEBP", 88)
+            number(image, [spot(window, name, *mark) for mark in MARKS.get(name, [])])
+            image.save(str(OUT / f"{name}.webp"), "WEBP", 88)
 
-        QtCore.QTimer.singleShot(3500, show)
+        def work() -> None:
+            try:
+                if "tray" in wanted:
+                    tray_sheet()
+                for name in steps:
+                    shoot(name)
+            except BaseException as error:  # sonst schluckt Qt den Fehler und das Fenster bleibt offen
+                failed.append(error)
+            app.quit()
+
+        QtCore.QTimer.singleShot(3500, work)
         return original()
 
     original = QtWidgets.QApplication.exec
@@ -119,6 +206,8 @@ def main() -> None:
     sys.argv = [sys.argv[0], "--demo"]
     OUT.mkdir(parents=True, exist_ok=True)
     start()
+    if failed:
+        raise failed[0]
 
 
 if __name__ == "__main__":
