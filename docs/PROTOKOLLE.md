@@ -72,8 +72,8 @@ Die Tabelle der Tasten beginnt bei `0x600`, vier Byte je Platz.
 | 4 | `08 00 06 00` | Wohl keine Taste an dieser Maus. Die App bietet sie nicht an und lässt die Bytes stehen. |
 | 9, 10 | `FF FF FF FF` | Mausrad hoch und runter |
 | 13 | `0A 00 00 00` | Taste auf der Unterseite, schaltet ab Werk die Abtastrate um |
-| 11, 12 | `FF FF FF FF` | **Vermutung:** Seitenrad, weil dort derselbe Werkswert wie beim Mausrad steht |
-| 7, 8 | `07 00 08 00` | **Zweite Vermutung** für das Seitenrad |
+| 11, 12 | `FF FF FF FF` | Seitenrad hoch und runter, an einer echten Maus bestätigt |
+| 7, 8 | `07 00 08 00` | Unbekannt. Die Prüfung fragt sie für andere Mäuse mit ab. |
 
 Bekannt ist, dass die Maus ein Seitenrad hat und der Hersteller elf belegbare Funktionen nennt, darunter beide Drehrichtungen. Wo sie im Speicher liegen, sagt keine Quelle. Die Bytes beweisen nichts: In der VT9 Pro 4K ohne Seitenrad stehen dieselben. Deshalb gibt es eine geführte Prüfung, die nur auf Knopfdruck startet:
 
@@ -85,7 +85,7 @@ Bekannt ist, dass die Maus ein Seitenrad hat und der Hersteller elf belegbare Fu
 
 Kommt nicht aus beiden Richtungen eine Taste an, speichert die App nichts und das Seitenrad bleibt, wie es ist.
 
-**An einer echten VT0 Pro 4K hat die Prüfung am 23.12.2026 beide Richtungen erkannt, und danach gewählte Belegungen wirken.** Offen ist noch, ob die Codes `0B` und `0C` für senkrechtes und seitliches Scrollen dort wirken. Manche Desktops öffnen bei F13 bis F16 etwas, GNOME bei F13 zum Beispiel die Einstellungen. F13 liegt deshalb auf dem unwahrscheinlichsten Platz.
+**An einer echten VT0 Pro 4K hat die Prüfung am 23.12.2026 beide Richtungen auf den Plätzen 11 und 12 erkannt, und danach gewählte Belegungen wirken.** Offen ist noch, ob die Codes `0B` und `0C` für senkrechtes und seitliches Scrollen dort wirken. Manche Desktops öffnen bei F13 bis F16 etwas, GNOME bei F13 zum Beispiel die Einstellungen. F13 liegt deshalb auf dem unwahrscheinlichsten Platz.
 
 ### Offen
 
@@ -282,8 +282,8 @@ Der Funk-Adapter des MMX 100 wireless (`2E50:003C`) bietet nur Ton und Medientas
 5b 12 00 00 00 22 bb xx xx xx 00  94  00 00 d4 01 00 00 00  4c 86 50 b3 29 3a 23 8c
 ```
 
-- Byte 11: Prozent in den unteren sieben Bits, Bit 7 heißt „lädt“. Gefunden am 23.12.2026 an einem echten Headset: ohne Kabel fiel der Wert von `14` auf `0a`, mit Ladekabel wurde daraus `8a` und fünf Minuten später `94`.
-- Die letzten acht Bytes ändern sich ständig, Byte 14 selten. Ihre Bedeutung ist offen.
+- Byte 11: Prozent in den unteren sieben Bits, Bit 7 heißt „lädt“. Gefunden am 23.12.2026 an einem echten Headset: ohne Kabel fiel der Wert von `14` auf `0a`, mit Ladekabel wurde daraus `8a` und in 35 Minuten nach und nach `b2`, also 50 Prozent. Das Headset nennt nur Zehnerschritte.
+- Die letzten acht Bytes ändern sich mit dem Akkustand, Byte 14 beim Einstecken. Ihre Bedeutung ist offen.
 - Google Fast Pair (`FE2C`) sendet es ebenfalls, dessen Akkufeld bleibt aber auf 0. Einen Akku-Dienst (`180F`) gibt es nicht.
 - Die App hört alle fünf Minuten kurz mit `bluetoothctl scan le` zu, bei offenem Fenster jede Minute. Sie koppelt und verbindet nichts.
 
