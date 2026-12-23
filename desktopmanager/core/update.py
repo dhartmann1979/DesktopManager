@@ -11,7 +11,6 @@ Der Weg einer neuen Version:
 from __future__ import annotations
 
 import hashlib
-import http.client
 import json
 import logging
 import os
@@ -21,8 +20,6 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -73,6 +70,8 @@ def number(version: str) -> tuple[int, ...]:
 
 
 def _get(url: str, limit: int) -> bytes:
+    import urllib.request  # erst hier: Das zieht den ganzen Netzteil nach, den der Start nicht braucht
+
     request = urllib.request.Request(url, headers={"User-Agent": APP_NAME})
     with urllib.request.urlopen(request, timeout=20) as reply:
         data = reply.read(limit + 1)
@@ -83,6 +82,9 @@ def _get(url: str, limit: int) -> bytes:
 
 def latest() -> Release | None:
     """Die neueste Veröffentlichung, falls sie neuer als diese Version ist"""
+    from http.client import HTTPException
+    from urllib.error import HTTPError
+
     try:
         answer = json.loads(_get(LATEST, 2_000_000))
         version = answer["tag_name"].removeprefix("v")
@@ -94,11 +96,11 @@ def latest() -> Release | None:
         if not asset or not asset["browser_download_url"].lower().startswith(DOWNLOADS.lower()) or not digest.startswith("sha256:"):
             raise UpdateError(f"Version {version} ist da, lässt sich aber nicht geprüft laden.")
         return Release(version, answer.get("body") or "", asset["browser_download_url"], digest.removeprefix("sha256:"))
-    except urllib.error.HTTPError as error:
+    except HTTPError as error:
         if error.code == 404:  # noch nichts veröffentlicht
             return None
         raise UpdateError(f"GitHub antwortet mit Fehler {error.code}.") from error
-    except (OSError, http.client.HTTPException) as error:
+    except (OSError, HTTPException) as error:
         raise UpdateError("GitHub ist gerade nicht erreichbar.") from error
     except (KeyError, TypeError, AttributeError, ValueError) as error:
         raise UpdateError("GitHub hat unerwartet geantwortet.") from error
@@ -115,6 +117,8 @@ def staged() -> str:
 
 def fetch(release: Release) -> None:
     """Lädt und prüft eine Version und legt sie zum Einspielen bereit."""
+    from http.client import HTTPException
+
     folder = _staged()
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True, mode=0o700)
@@ -131,7 +135,7 @@ def fetch(release: Release) -> None:
         archive.unlink()
         _probe(folder / f"{APP_ID}-{release.version}", release.version)
         (folder / "bereit").write_text(release.version)
-    except (OSError, http.client.HTTPException, tarfile.TarError) as error:
+    except (OSError, HTTPException, tarfile.TarError) as error:
         shutil.rmtree(folder, ignore_errors=True)
         raise UpdateError("Die neue Version ließ sich nicht laden.") from error
     except UpdateError:

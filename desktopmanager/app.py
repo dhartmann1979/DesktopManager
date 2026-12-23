@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import signal
+import socket as sockets
 import sys
 import tempfile
 import time
@@ -114,7 +115,7 @@ def main() -> int:
         return 0 if passed else 1
 
     try:
-        from .qt import QtCore, QtGui, QtNetwork, QtQml, QtWidgets
+        from .qt import QtCore, QtGui, QtNetwork, QtWidgets
     except ImportError:
         print("Es fehlt PyQt6 oder PySide6 mit Qt Quick. Die Paketnamen stehen in der README.", file=sys.stderr)
         return 1
@@ -122,6 +123,7 @@ def main() -> int:
     from .core import update
     from .tray import Tray, available
     from .updates import Updates
+    from .window import Window
 
     applications = QtCore.QStandardPaths.StandardLocation.ApplicationsLocation
     if not QtCore.QStandardPaths.locate(applications, f"{APP_ID}.desktop"):
@@ -156,8 +158,8 @@ def main() -> int:
     server.setSocketOptions(QtNetwork.QLocalServer.SocketOption.UserAccessOption)
     server.listen(server_name)
 
-    for font in sorted((PACKAGE / "assets/fonts").glob("*.ttf")):
-        QtGui.QFontDatabase.addApplicationFont(str(font))
+    for weight in (400, 700):  # für Menü und Tray, den Rest lädt das Fenster
+        QtGui.QFontDatabase.addApplicationFont(str(PACKAGE / f"assets/fonts/IBMPlexSans-{weight}.ttf"))
     app.setFont(QtGui.QFont("IBM Plex Sans", 10))
     icon = QtGui.QIcon()
     for size in (16, 22, 24, 32, 48, 64, 128, 256):
@@ -166,7 +168,6 @@ def main() -> int:
     app.setWindowIcon(icon)
 
     backend = Backend(_manager(options.demo), demo=options.demo)
-    engine = QtQml.QQmlApplicationEngine()
     if options.demo:
         from .core.demo import DemoFwupd, DemoSource
 
@@ -174,12 +175,9 @@ def main() -> int:
     else:
         updates = Updates(backend)
         updates.start()
-    engine.rootContext().setContextProperty("backend", backend)
-    engine.rootContext().setContextProperty("updates", updates)
-    engine.load(QtCore.QUrl.fromLocalFile(str(PACKAGE / "qml/Main.qml")))
-    if not engine.rootObjects():
+    window = Window(backend, updates)
+    if not options.tray and not window.load():
         return 1
-    window = engine.rootObjects()[0]
     tray: Tray | None = None
 
     def has_tray() -> bool:
@@ -202,11 +200,7 @@ def main() -> int:
             app.quit()
 
     def show(device_id: str = "") -> None:
-        if device_id:
-            window.setProperty("wantedDevice", device_id)
-        window.show()
-        window.raise_()
-        window.requestActivate()
+        window.show(device_id)
 
     def incoming() -> None:
         # Ohne Rückruf an der Verbindung: Den räumt Python weg, bevor die Nachricht da ist, und PyQt stürzt damit ab
@@ -244,9 +238,13 @@ def main() -> int:
 
     signal.signal(signal.SIGINT, lambda *_: app.quit())
     signal.signal(signal.SIGTERM, lambda *_: app.quit())
-    ticker = QtCore.QTimer()  # gibt Python Gelegenheit, Signale zu bearbeiten
-    ticker.timeout.connect(lambda: None)
-    ticker.start(500)
+    # Python bearbeitet Signale erst, wenn wieder Python-Code läuft. Diese Klingel weckt es nur dann, wenn eins kommt.
+    alarm, bell = sockets.socketpair()
+    alarm.setblocking(False)
+    bell.setblocking(False)
+    signal.set_wakeup_fd(bell.fileno())
+    notifier = QtCore.QSocketNotifier(alarm.fileno(), QtCore.QSocketNotifier.Type.Read)
+    notifier.activated.connect(lambda *_: alarm.recv(64))
 
     if sys.stdout.isatty():
         print(f"{APP_NAME} läuft{' im Tray' if options.tray and tray else ''}. Beenden mit Strg+C.")
@@ -258,7 +256,8 @@ def main() -> int:
     for item in tray.icons.values() if tray else ():
         item.hide()
     backend.manager.stop()
-    del engine
+    window.unload()
+    signal.set_wakeup_fd(-1)
     if code == RESTART:
         _again()
     return code

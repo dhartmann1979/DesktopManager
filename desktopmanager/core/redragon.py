@@ -7,6 +7,7 @@ echten Mäusen geprüft. Jede Änderung wird zurückgelesen. Eine offene Sitzung
 
 from __future__ import annotations
 
+import math
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -97,7 +98,7 @@ class RedragonMouse(Panel):
         values = list(self.model.dpi)
         self.dpi = (values[0], values[-1], 10 if self.model.dpi is M612 else 100)
         self.changes: dict = {}
-        self.next_look = 0.0
+        self.looked = -math.inf
 
     # ---- Speicher ----
 
@@ -147,10 +148,13 @@ class RedragonMouse(Panel):
             raise PanelError("Der Speicher dieser Maus ist anders aufgebaut als erwartet. Sie wird nicht verändert.")
         self.controls = self._build()
 
-    def poll(self) -> dict:
-        super().poll()
-        if time.monotonic() >= self.next_look:  # DPI- und Profiltaste melden sich nicht, deshalb kurz nachsehen
-            self.next_look = time.monotonic() + (2 if self.watched else 60)
+    def due(self) -> float:
+        return self.looked + (2 if self.watched else 60)
+
+    def poll(self, timeout: float = 0.1) -> dict:
+        super().poll(timeout)
+        if time.monotonic() >= self.due():  # DPI- und Profiltaste melden sich nicht, deshalb kurz nachsehen
+            self.looked = time.monotonic()
             if self.controls:
                 old, self.profile = self.profile, self._read(PROFILE, 1)[0]
                 values, active = self.stages()

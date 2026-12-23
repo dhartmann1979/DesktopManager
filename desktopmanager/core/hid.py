@@ -188,6 +188,9 @@ class HidrawPort:
         except OSError as error:
             raise HidError(error.errno, error.strerror, path) from error
 
+    def fileno(self) -> int:
+        return self._fd
+
     def close(self) -> None:
         if self._fd >= 0:
             os.close(self._fd)

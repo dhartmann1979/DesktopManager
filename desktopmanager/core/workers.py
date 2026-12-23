@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import logging
+import math
 import queue
 import re
 import threading
@@ -13,6 +14,7 @@ from . import controls, hidpp, rapoo, razer
 from .hid import HidError, HidNode, NoAccess
 from .lighting import DEFAULTS as LIGHT_DEFAULTS
 from .lighting import Lighting
+from .wake import Wake
 
 log = logging.getLogger(__name__)
 
@@ -24,6 +26,8 @@ class PanelError(Exception):
 BATTERY_INTERVAL = 60
 # Änderungen am Gerät: Viele melden sie selbst. Der Rest wird nur abgefragt, solange man das Gerät in der App sieht.
 WATCH_INTERVAL = 3
+WATCH_LIMIT = 600  # Sekunden ohne Klick im Fenster; ein vergessenes offenes Fenster soll kein Gerät wach halten
+ASLEEP_INTERVAL = 600  # Rapoo-Mäuse melden sich beim Aufwachen selbst, das Nachfragen ist nur ein Netz
 SETTING_EVENTS = {
     hidpp.BRIGHTNESS: (0, 1), hidpp.REPORT_RATE: (0,), hidpp.RATE_EXTENDED: (0,), hidpp.ONBOARD: (0, 1), hidpp.DPI: (0,),
     hidpp.DPI_EXTENDED: (0, 1), hidpp.HIRES_WHEEL: (1,), hidpp.FN_SWAP_NEW: (0,), hidpp.FN_SWAP_HOSTS: (0,),
@@ -64,15 +68,29 @@ class Worker(threading.Thread):
         self.devices: dict[str, dict] = {}
         self.stopping = threading.Event()
         self.ended = threading.Event()
+        self.wake = Wake()
         self.port = None
 
     def submit(self, device_id: str, key: str, value, live: bool = False) -> None:
         self.jobs.put((device_id, key, value, live))
+        self.wake.set()
         if self.ended.is_set():
             self._reject_jobs()
 
     def stop(self) -> None:
         self.stopping.set()
+        self.wake.set()
+
+    def pause(self, unheard: float = 0.1, port=None, *, only_errors: bool = False) -> float:
+        """Schläft, bis eine Meldung oder ein Auftrag kommt oder etwas fällig ist. Ergebnis: wie lange ``read`` warten soll.
+
+        Nachgebaute Geräte haben keinen Dateideskriptor. Bei ihnen wartet ``read`` selbst, höchstens ``unheard`` Sekunden.
+        """
+        port = port or self.port
+        if not hasattr(port, "fileno"):
+            return unheard
+        self.wake.wait(self.due() - time.monotonic(), port, only_errors=only_errors)
+        return 0
 
     def run(self) -> None:
         try:
@@ -150,6 +168,10 @@ class Worker(threading.Thread):
     def no_access(self) -> None: ...
     def start_device(self) -> None: ...
     def tick(self) -> None: ...
+    def due(self) -> float:
+        """Wann ``tick`` auch ohne Meldung und Auftrag wieder etwas zu tun hat (``time.monotonic``)"""
+        return math.inf
+
     def handle(self, device_id: str, key: str, value) -> None: ...
     def finish(self) -> None: ...
     def outdated(self) -> None:
@@ -159,7 +181,8 @@ class Worker(threading.Thread):
         """Der Rechner war im Ruhezustand und das Gerät dabei vielleicht ohne Strom."""
 
     def watched(self, device_id: str, *, overview: bool = True) -> bool:
-        return self.manager.watched == device_id or (overview and self.manager.watched == "*")
+        seen = self.manager.watched == device_id or (overview and self.manager.watched == "*")
+        return seen and time.monotonic() < self.manager.watched_at + WATCH_LIMIT
 
     def receiver_info(self) -> dict | None:
         """Der Funk-Empfänger, falls das Gerät an einem hängt"""
@@ -205,7 +228,7 @@ class RapooWorker(Worker):
         self.publish(self.id)
 
     def tick(self) -> None:
-        raw = self.port.read(0.1)
+        raw = self.port.read(self.pause())
         now = time.monotonic()
         if raw and (status := rapoo.parse_status(raw)):
             self._status(status, now)
@@ -219,8 +242,14 @@ class RapooWorker(Worker):
     def outdated(self) -> None:
         self.ready, self.next_read = False, 0
 
+    def due(self) -> float:
+        if not self.model.configurable:
+            return math.inf
+        return self.next_battery if self.ready else self.next_read
+
     def _status(self, status: rapoo.Status, now: float) -> None:
         if status.asleep:
+            self.next_battery = now + ASLEEP_INTERVAL
             self.publish(self.id, online=False)
             return
         if status.battery:
@@ -257,7 +286,7 @@ class RapooWorker(Worker):
             battery = mouse.battery()
             firmware = self.devices[self.id]["firmware"] or self._firmware()
         except rapoo.Asleep:
-            self.next_read = now + 15
+            self.next_read = now + BATTERY_INTERVAL  # beim Aufwachen meldet sie sich, siehe _status
             self.publish(self.id, online=False)
             return
         except rapoo.RapooError as error:
@@ -295,6 +324,7 @@ class RapooWorker(Worker):
             if self.mouse.dialect is rapoo.N54:
                 self.mouse.performance()  # meldet den Akku nur von selbst; antwortet sie überhaupt noch?
         except rapoo.Asleep:
+            self.next_battery = now + ASLEEP_INTERVAL
             self.publish(self.id, online=False)
         except rapoo.RapooError as error:
             log.debug("Akkuabfrage: %s", error)
@@ -371,8 +401,8 @@ class RazerWorker(Worker):
         self.publish(self.id)
 
     def tick(self) -> None:
-        # Nicht auf Meldungen warten: Eine bewegte Maus schickt bis zu 8000 je Sekunde und hielte den Rechner auf Trab
-        self.stopping.wait(0.1)
+        # Über diesen Knoten laufen auch Mausbewegungen, bis zu achttausend je Sekunde. Sie sollen niemanden wecken.
+        time.sleep(self.pause(only_errors=True))
         while self.port.read(0):  # verwerfen, dabei das Trennen bemerken
             pass
         now = time.monotonic()
@@ -393,6 +423,9 @@ class RazerWorker(Worker):
                 self.failures += 1
                 if self.failures >= 3:
                     self.publish(self.id, error=str(error))
+
+    def due(self) -> float:
+        return min(self.next_check, self.next_look) if self.ready and self.watched(self.id) else self.next_check
 
     def _look(self) -> None:
         """Razer-Geräte melden Änderungen nicht auf diesem Weg, deshalb wird bei offenem Fenster nachgesehen."""
@@ -575,7 +608,7 @@ class LogitechWorker(Worker):
                 self.publish(self._add(target).id)
 
     def tick(self) -> None:
-        self.channel.pump(0.1)
+        self.channel.pump(self.pause())
         if self.receiver and not self.children and time.monotonic() >= self.next_pairing:
             self._look()
         events, self.channel.events = self.channel.events, []
@@ -590,14 +623,22 @@ class LogitechWorker(Worker):
             if now >= unit.next_check:
                 unit.next_check = now + (LOGITECH_INTERVAL if unit.ready else 10)
                 self._guard(unit, self._check, unit)
-            if unit.look_at is None and self.watched(unit.id, overview=False):
-                unit.look_at = now + WATCH_INTERVAL
             if unit.ready and unit.look_at and now >= unit.look_at:
                 unit.look_at = None
                 self._guard(unit, self._look_again, unit)
+            if unit.look_at is None and self.watched(unit.id, overview=False):
+                unit.look_at = now + WATCH_INTERVAL
             if unit.dim_at and now >= unit.dim_at:
                 unit.dim_at, unit.dimmed = None, True
                 self._guard(unit, unit.lighting.dim)
+
+    def due(self) -> float:
+        if self.channel.events:  # kamen, während auf eine Antwort gewartet wurde
+            return 0
+        times = [self.next_pairing] if self.receiver and not self.children else []
+        for unit in self.units.values():
+            times += [unit.next_check, unit.dim_at or math.inf, unit.look_at if unit.ready and unit.look_at else math.inf]
+        return min(times, default=math.inf)
 
     def _guard(self, unit: Unit, step, *args) -> None:
         try:

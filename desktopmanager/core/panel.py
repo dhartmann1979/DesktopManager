@@ -6,6 +6,7 @@ Gerät danach nicht gefragt werden kann. ``PanelWorker`` macht daraus ein Gerät
 
 from __future__ import annotations
 
+import math
 import time
 
 from .controls import Control
@@ -45,9 +46,18 @@ class Panel:
     def check(self) -> None:
         """Vor jedem Schreiben. ``Asleep``, wenn das Gerät gerade nichts mitbekommt."""
 
-    def poll(self) -> dict:
-        """Wartet kurz auf Meldungen und liefert, was sich geändert hat."""
-        time.sleep(0.1)  # nicht auf Meldungen warten, eine bewegte Maus schickt Tausende je Sekunde
+    @property
+    def source(self):
+        """Der Knoten, dessen Meldungen ``poll`` auswertet. None: keiner, dann wecken auch Mausbewegungen niemanden."""
+        return None
+
+    def due(self) -> float:
+        """Wann ``poll`` auch ohne Meldung etwas zu tun hat (``time.monotonic``)"""
+        return math.inf
+
+    def poll(self, timeout: float = 0.1) -> dict:
+        """Liefert, was sich geändert hat. ``timeout``: so lange auf Meldungen warten."""
+        time.sleep(timeout)  # nicht auf Meldungen warten, eine bewegte Maus schickt Tausende je Sekunde
         while self.port.read(0):
             pass
         return {}
@@ -98,8 +108,10 @@ class PanelWorker(Worker):
 
     def tick(self) -> None:
         self.panel.watched = self.watched(self.id)
+        source = self.panel.source
+        timeout = self.pause(port=source, only_errors=source is None)
         try:
-            changes = self.panel.poll()
+            changes = self.panel.poll(timeout)
         except PanelError:
             changes = {}
         now = time.monotonic()
@@ -128,6 +140,11 @@ class PanelWorker(Worker):
         dpi = {"dpi": list(self.panel.dpi)} if self.panel.max_stages else {}
         if settings != state["settings"] or dpi.get("dpi") != state["caps"].get("dpi"):
             self.publish(self.id, settings=settings, caps={**state["caps"], **dpi})
+
+    def due(self) -> float:
+        if self.refused:
+            return math.inf
+        return min(self.next_check, self.panel.due()) if self.ready else self.next_check
 
     def _apply(self, changes: dict) -> None:
         state = self.devices[self.id]

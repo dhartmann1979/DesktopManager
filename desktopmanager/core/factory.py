@@ -16,11 +16,12 @@ from . import (
     redragon_radio,
     roccat,
     saiggi,
-    steelseries,
 )
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, HidNode
 from .panel import PanelWorker
 from .workers import READ_ONLY, LogitechWorker, RapooWorker, RazerWorker, Worker, kind_of, slug
+
+VID_STEELSERIES, = brands.BRANDS["steelseries"].vids  # der Katalog dahinter wird nur geladen, wenn so ein Gerät da ist
 
 
 def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None:
@@ -36,7 +37,7 @@ def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None
         return RazerWorker(manager, node, model)
     if node.vid == asus.VID:
         return _asus_worker(manager, node)
-    if node.vid == steelseries.VID:
+    if node.vid == VID_STEELSERIES:
         return _steelseries_worker(manager, node)
     if node.vid == redragon.VID and node.pid in redragon.MODELS:
         if not node.has(page=redragon.PAGE, feature=redragon.REPORT):
@@ -82,6 +83,8 @@ def unknown_name(node: HidNode) -> str:
 
 
 def _steelseries_worker(manager, node: HidNode) -> Worker | None:
+    from . import steelseries
+
     profile = steelseries.profile(node.pid)
     if profile is None or node.interface != profile["endpoint"]:
         return None
@@ -133,6 +136,10 @@ def _asus_worker(manager, node: HidNode) -> Worker | None:
         link = "radio" if model.wireless and "(Wired)" not in model.name else "cable"
     return PanelWorker(manager, node, lambda port, memory: asus.AsusMouse(port, memory, model),
                        device_id=device_id, vendor="asus", kind="mouse", name=name, link=link)
+def _steelseries_name(pid: int) -> str:
+    from . import steelseries
+
+    return steelseries.name(pid) if steelseries.profile(pid) else ""
 
 
 def _saiggi_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None:
@@ -167,7 +174,7 @@ def passive_states(nodes: list[HidNode], served: set[tuple[int, int]]) -> list[d
             kind = "headset"
         elif kind == "other" and vid not in (VID_RAPOO, VID_LOGITECH, VID_RAZER):
             continue  # Lüftersteuerungen, Netzteile und Mainboards derselben Hersteller
-        name = known.name if known else steelseries.name(pid) if vid == steelseries.VID and steelseries.profile(pid) else beyer.CABLES.get(pid, "") if vendor == "beyerdynamic" else ""
+        name = known.name if known else _steelseries_name(pid) if vid == VID_STEELSERIES else beyer.CABLES.get(pid, "") if vendor == "beyerdynamic" else ""
         name = name or unknown_name(node)
         adapter = vendor == "beyerdynamic" and beyer.adapter(node.name)
         found.append({

@@ -46,7 +46,7 @@ Item {
             c.restore()
         }
         SequentialAnimation on opacity {
-            running: root.visible
+            running: root.visible && Theme.awake
             loops: Animation.Infinite
             NumberAnimation { to: 0.65; duration: 2600; easing.type: Easing.InOutSine }
             NumberAnimation { to: 1; duration: 2600; easing.type: Easing.InOutSine }

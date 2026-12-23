@@ -46,6 +46,6 @@ class BeyerWorker(Worker):
         self.publish(self.id)
 
     def tick(self) -> None:
-        online = linked(self.port.read(0.5) or b"")
+        online = linked(self.port.read(self.pause(0.5)) or b"")
         if online is not None and online != self.devices[self.id]["online"]:
             self.publish(self.id, online=online)
