@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.8.1
+
+- Handbuch: alle Bilder in der neuen Optik, dazu die Prüfung des Seitenrads, die DPI-Leiter, die Vorlagen-Karten und die Seite „Info“
+- `desktopmanager status` ist nach etwa drei statt acht Sekunden fertig, wenn ein Gerät keinen Akkustand meldet
+
 ## 0.8.0
 
 - VT0 Pro 4K neu gezeichnet: schräge Form, Daumenablage, Seitenrad und DPI-Taste, alle Tasten im Bild anklickbar
