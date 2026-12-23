@@ -56,7 +56,7 @@ def _status(manager: Manager, as_json: bool) -> int:
 
     manager.config.data["devices"] = {}
     manager.config.data["equalizer"]["headsets"] = {}  # den Filter betreibt die laufende App
-    manager.studio.config["on"] = False
+    manager.studio.config["on"] = manager.games.config["on"] = False
     manager.config.save = lambda: None
     manager.start()
     start = changed = time.monotonic()
@@ -131,6 +131,7 @@ def main() -> int:
     from .backend import Backend
     from .core import update
     from .displays import Displays
+    from .games import GamesBridge
     from .studio import StudioBridge
     from .tray import Tray, available
     from .updates import Updates
@@ -187,7 +188,7 @@ def main() -> int:
         updates = Updates(backend)
         updates.start()
     displays = Displays(backend)
-    window = Window(backend=backend, updates=updates, studio=StudioBridge(backend, displays), displays=displays)
+    window = Window(backend=backend, updates=updates, studio=StudioBridge(backend, displays), displays=displays, games=GamesBridge(backend))
     if not options.tray and not window.load():
         return 1
     tray: Tray | None = None

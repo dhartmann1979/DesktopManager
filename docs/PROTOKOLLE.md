@@ -35,6 +35,10 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [ckb-next/ckb-next](https://github.com/ckb-next/ckb-next) | GPL-2.0 | Bragi-Protokoll von Corsair |
 | [jurkovic-nikola/OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) | GPL-3.0 | Modellliste und Gegenprobe für Corsair |
 | [MoridaDE/mmx200-battery-tray](https://github.com/MoridaDE/mmx200-battery-tray) | MIT | Meldungen des Funk-Adapters von beyerdynamic |
+| [Razer Chroma SDK REST](https://assets.razerzone.com/dev_portal/REST/html/index.html), [razerofficial/CChromaEditor](https://github.com/razerofficial/CChromaEditor) | Doku, MIT | Anfragen, Raster und Aufbau der Effekte |
+| [SteelSeries/gamesense-sdk](https://github.com/SteelSeries/gamesense-sdk) | Doku | Ereignisse und Zonen von GameSense |
+| [CorsairOfficial/cue-sdk](https://github.com/CorsairOfficial/cue-sdk) | Doku | Funktionen und LED-Nummern der Fassungen 3 und 4 |
+| [Aurora-RGB/Aurora-Wrappers](https://github.com/Aurora-RGB/Aurora-Wrappers), [Artemis.Plugins.Wrappers](https://github.com/Artemis-RGB/Artemis.Plugins.Wrappers), [LogiLed2Corsair](https://github.com/VRocker/LogiLed2Corsair), [lightfx-extender](https://github.com/Archomeda/lightfx-extender) | verschieden | Namen der Funktionen von Logitech LED und LightFX, Registry-Eintrag. Kein Quelltext übernommen |
 
 Bis auf rivalcfg wurden Fakten über die Protokolle übernommen, kein Quelltext. Von rivalcfg stammen die Modelldaten und die Umrechnung der Werte (Stand `189ff05`, unverändert), das Senden übernimmt DesktopManager.
 
@@ -290,6 +294,21 @@ Jede Geräteklasse nennt in `caps["leds"]` ihre LEDs mit Lage in Tastenbreiten u
 | ASUS | Farbe je Zone ohne 0x50 0x03 | nein |
 
 Ändert man bei SteelSeries oder ASUS während des Lichtstudios etwas anderes, speichert das Gerät alles, was gerade gilt. Deshalb zeigt die App davor kurz das eigene Licht und danach wieder das Bild.
+
+## Spiele
+
+`core/games` nimmt Farben an und übersetzt sie in ein `Frame`: Tasten nach HID-Code, alles andere auf einer Fläche von 0 bis 1. Das Lichtstudio zeigt es statt der Szene. Alle Anschlüsse liegen auf `127.0.0.1`. Anfragen mit `Origin` oder fremdem `Host` werden abgelehnt, damit Webseiten nicht herankommen.
+
+| Anschluss | Was |
+| --- | --- |
+| 54235 | Razer Chroma als REST, eine Sitzung endet 15 Sekunden nach dem letzten Lebenszeichen |
+| 54237 | SteelSeries GameSense, Adresse aus `coreProps.json`. Unter `/spielstand/cs2` und `/spielstand/dota2` die Game State Integration von Valve |
+| 54238 | Brücken aus `tools/bruecke`: je Zeile ein JSON-Objekt, höchstens 30 je Sekunde |
+| 6742 | OpenRGB-Server in Fassung 4, ab Werk aus |
+
+Unter Proton ist `127.0.0.1` derselbe Rechner. Eingerichtet wird je Umgebung: `RzChromaSDK64.dll`, `RzChromaSDK.dll` und `LightFX.dll` in `system32` und `syswow64`, `LogitechLed.dll` in `Program Files/DesktopManager` mit dem Registry-Eintrag, über den der Logitech-Wrapper im Spiel sie findet, und `coreProps.json`. Vorhandene Dateien bekommen die Endung `.vor-desktopmanager` und kommen beim Ausschalten zurück.
+
+Geprüft unter Wine 9 mit eigenen Testprogrammen, je Brücke in 64 und 32 Bit, samt Registry und Entfernen. Offen: fertige Spiele, Effekte, die auf Tastendrücke warten (Chroma „Reactive“ bleibt dunkel), Bildschirme und Vibration über GameSense.
 
 ## Displays
 

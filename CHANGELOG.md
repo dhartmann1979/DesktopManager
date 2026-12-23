@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.4.0
+
+- Alle Geräte sind neu gezeichnet, als 3D-Modelle nach den Originalen: MMX 100, G915, VT0 Pro 4K, MX Master 3S, G502 X und Razer Nari, dazu alle übrigen Mäuse, Tastaturen und Headsets nach ihrer Bauform
+- Fenster mit runden Ecken, weichem Schatten und eigenen Knöpfen. Unter GNOME ist das von Anfang an eingeschaltet, sonst unter „Einstellungen“ bei „Runde Fenster“
+- Neue Seite „Spiele“: Spiele steuern das Licht aller Geräte. DesktopManager versteht Razer Chroma, SteelSeries GameSense, Logitech LED, Corsair iCUE (alt und neu), Alienware LightFX und OpenRGB
+- Windows-Spiele aus Steam, Heroic, Lutris und Bottles lassen sich mit einem Schalter einrichten und spurlos zurücksetzen. Spiele mit erkanntem Anti-Cheat bekommen keine DLL
+- Counter-Strike 2 und Dota 2 zeigen Leben, Munition, Mana, Bombe und Team auf der Tastatur
+- Die Schnittstellen sind mit eigenen Testprogrammen unter Wine geprüft, noch nicht mit fertigen Spielen. Die runden Fenster sind noch nicht auf einem echten GNOME geprüft
+
 ## 1.3.0
 
 - Profile im Speicher von Logitech-Geräten lassen sich löschen. Der Platz ist danach leer, und das Gerät überspringt ihn. Das gelöschte Profil bleibt als Sicherung auf dem Rechner

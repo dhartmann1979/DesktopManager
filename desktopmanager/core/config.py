@@ -21,6 +21,7 @@ OLD_ID, OLD_PRESET, FIRST_PRESET = "rapoodesktop", "Vor RapooDesktop", f"Vor {AP
 
 DEFAULTS = {
     "theme": "n8",
+    "frame": "auto",  # Fensterrahmen: own mit runden Ecken, system, auto: own unter GNOME
     "tray": {"style": "number", "per_device": True},
     "warn": {"enabled": True, "percent": 15},
     "release_on_quit": True,

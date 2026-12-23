@@ -32,6 +32,38 @@ PageArea {
         return result
     }
 
+    // Das Gerät auf der Bühne, damit klar ist, woran man gerade dreht
+    Glass {
+        id: stage
+        readonly property bool plate: page.dev.kind === "keyboard"
+        readonly property bool awake: page.dev.access && page.dev.online
+        Layout.fillWidth: true
+        implicitHeight: 250
+        LightStage {
+            anchors.fill: parent
+            radius: stage.radius
+            tone: stage.plate ? Theme.accent : art.glow
+            lit: stage.awake
+            focusX: art.x + art.width / 2
+            reach: Math.min(art.width * 0.57, stage.height * 0.62)
+            floor: stage.height / 2 + (stage.plate ? art.width * 0.2 : art.height * 0.46)
+        }
+        DeviceArt {
+            id: art
+            x: 20; y: 14
+            width: stage.plate ? Math.min(430, stage.width * 0.5) : 240
+            height: stage.height - 28
+            dev: page.dev
+            opacity: stage.awake ? 1 : 0.5
+        }
+        ColumnLayout {
+            anchors { left: art.right; leftMargin: 26; right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
+            spacing: 12
+            Txt { Layout.fillWidth: true; text: page.dev.name; font.pixelSize: 24; font.weight: 700; elide: Text.ElideRight }
+            DeviceFacts { Layout.fillWidth: true; dev: page.dev }
+        }
+    }
+
     Card {
         visible: !!page.dev.caps.direct
         icon: "sliders"

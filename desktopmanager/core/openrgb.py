@@ -333,6 +333,7 @@ class OpenRGB(threading.Thread):
         self.frames: dict[str, dict | None] = {}
         self.client: Client | None = None
         self.stopping = threading.Event()
+        self.own = lambda: False  # Belegt DesktopManager den Anschluss selbst, wäre die Gegenstelle die eigene App
         self._bell, self._ear = socket.socketpair()
         self._bell.setblocking(False)
 
@@ -361,6 +362,9 @@ class OpenRGB(threading.Thread):
 
     def run(self) -> None:
         while not self.stopping.is_set():
+            if self.own():
+                self.stopping.wait(RETRY)
+                continue
             try:
                 self.client = Client(self.address)
                 log.info("OpenRGB verbunden, Fassung %d", self.client.version)

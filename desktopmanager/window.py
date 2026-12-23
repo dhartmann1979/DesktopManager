@@ -39,10 +39,19 @@ class Window(QtCore.QObject):
             self.engine = None
             return False
         self.window = self.engine.rootObjects()[0]
+        self.engine.rootObjects()[0].gripChanged.connect(self._grip)
+        self._grip()
         for name, value in self._last.items():
             self.window.setProperty(name, value)
         self.window.visibleChanged.connect(self._visible_changed)
         return True
+
+    def _grip(self) -> None:
+        """Unter Wayland gehen Klicks auf den Schatten an das Fenster dahinter. X11 würde den Schatten damit abschneiden."""
+        if self.window is None or not QtGui.QGuiApplication.platformName().startswith("wayland"):
+            return
+        left, top, width, height = (int(v) for v in self.window.property("grip").getRect())
+        self.window.setMask(QtGui.QRegion(left, top, width, height) if left > 0 else QtGui.QRegion())
 
     def isVisible(self) -> bool:
         return self.window is not None and self.window.isVisible()

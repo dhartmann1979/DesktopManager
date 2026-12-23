@@ -46,11 +46,11 @@ Item {
         }
     }
 
-    // Gehäuse, gerendert von tools/geraete.py
+    // Gehäuse, gerendert von tools/maeuse3d.py
     Image {
         anchors.fill: parent
         source: "../../assets/devices/" + (Shapes.shapes[root.shape] ? root.shape : "slim") + ".png"
-        sourceSize: Qt.size(600, 1000)
+        sourceSize: Qt.size(720, 1200)
         smooth: true
         mipmap: true
     }

@@ -12,7 +12,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from . import art, audio, brands, openrgb, power, studio
+from . import art, audio, brands, games, openrgb, power, studio
 from .actions import VirtualKeyboard, key_codes, run_command
 from .config import FIRST_PRESET, Config, History
 from .factory import create_worker, passive_states
@@ -78,6 +78,11 @@ class Manager:
         self._thread = threading.Thread(target=self._run, name="geräte", daemon=True)
         self.snapshot: list[dict] = []  # zuletzt gemeldete Geräte
         self.studio = studio.Studio(self)
+        config.data["games"] = games.clean(config.data.get("games"))
+        self.games = games.Games(config.data["games"], lambda: self.snapshot, demo=not system)
+        self.games.wake = self.studio.wake
+        if self.openrgb:
+            self.openrgb.own = lambda: self.games.serves("openrgb")
 
     @property
     def watched(self) -> str:
@@ -94,6 +99,8 @@ class Manager:
 
     def start(self) -> None:
         self._thread.start()
+        if self.use_system:
+            self.games.apply()
         self.studio.start()
         if self.audio:
             self.audio.start()
@@ -102,6 +109,7 @@ class Manager:
 
     def stop(self) -> None:
         self._stopping = True
+        self.games.stop()
         self.studio.stop()
         self._wake.set()
         if self.audio:

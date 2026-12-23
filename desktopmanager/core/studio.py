@@ -450,8 +450,14 @@ class Studio(threading.Thread):
                 self._signature = signature
             return self._scene
 
+    def wake(self) -> None:
+        self._wake.set()
+
     def preview(self) -> dict[str, dict[int, tuple[int, int, int]]]:
-        return self.scene().frame(time.monotonic() - self.started_at)
+        frames = self.scene().frame(time.monotonic() - self.started_at)
+        if play := self.manager.games.current():
+            frames |= self.manager.games.frames(play[1], [s for s in self._lit() if self.manager.games.covers(s)])
+        return frames
 
     # Thread
 
@@ -474,17 +480,25 @@ class Studio(threading.Thread):
     def step(self) -> float:
         """Ein Bild an alle Geräte. Gibt zurück, wie lange bis zum nächsten Zeit ist."""
         begin = time.monotonic()
-        on = {s["id"]: s for s in self._lit() if s["online"] and self.covers(s["id"])} if self.config["on"] else {}
-        covered = {s["id"] for s in self._lit() if self.covers(s["id"])}
+        lit = self._lit()
+        play = None if self._stopping else self.manager.games.current()  # Spiele gehen vor
+        played = {s["id"] for s in lit if play and self.manager.games.covers(s)}
+        covered = played | {s["id"] for s in lit if self.covers(s["id"])}
+        on = {s["id"]: s for s in lit if s["online"] and s["id"] in covered}
         for device_id in self._covered - covered:
             self.manager.show_frame(device_id, None)
         self._covered = covered
         for device_id in [d for d in self._shown if d not in on]:  # aus oder eingeschlafen: danach von vorn
             del self._shown[device_id]
         if not on:
-            return 1 if self.config["on"] else 60  # ``change`` weckt
-        scene = self.scene()
-        frames = scene.frame(begin - self.started_at)
+            return 1 if self.config["on"] or play else 60  # ``change`` und die Spiele wecken
+        frames, moving, usual = {}, False, set(on) - played
+        if usual:
+            scene = self.scene()
+            frames, moving = scene.frame(begin - self.started_at), scene.moving
+        if played:
+            frames |= self.manager.games.frames(play[1], [on[d] for d in played & set(on)])
+            moving = moving or play[0].moving
         for device_id, state in on.items():
             at, last = self._shown.get(device_id, (0.0, None))
             colors = frames.get(device_id)
@@ -494,4 +508,6 @@ class Studio(threading.Thread):
             if (colors != last and due) or begin - at >= self.REPEAT:
                 self._shown[device_id] = begin, colors
                 self.manager.show_frame(device_id, colors)
-        return max(0.005, 1 / self.config["fps"] - (time.monotonic() - begin)) if scene.moving else 0.5
+        if not moving and self._wake.is_set():  # das Spiel hat schon neue Farben, auf die Bildrate warten
+            self._stopping or time.sleep(1 / self.config["fps"])
+        return max(0.005, 1 / self.config["fps"] - (time.monotonic() - begin)) if moving else 0.5

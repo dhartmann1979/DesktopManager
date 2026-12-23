@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 
 // Tastaturplan mit Vorschau der Beleuchtung. Im Malmodus färbt Ziehen über die Tasten sie ein.
 Item {
@@ -9,7 +10,6 @@ Item {
     property var marked: []       // HID-Codes, die hervorgehoben werden (mode pick)
     property bool animate: true
     property var colors: null     // Karte Zone → Farbe aus dem Lichtstudio, geht vor ``light``
-    property real pad: Math.min(14, width * 0.03) // Rand um die Tasten in Pixeln, klein gezeichnet weniger
     signal painted(var zones)
     signal picked(int usage)
 
@@ -17,7 +17,8 @@ Item {
     readonly property var keys: plan.keys
     readonly property var lamps: plan.lamps // runde Tasten mit Licht
     readonly property real cols: keys.reduce((m, k) => Math.max(m, k.x + k.w), 0)
-    readonly property real unit: Math.max(0, width - 2 * pad) / cols
+    readonly property real unit: Math.max(0, width) / (cols + 0.7)
+    readonly property real pad: 0.35 * unit // Rand der Platte, dieselbe Zahl steht in tools/tastaturen3d.py
     property real phase: 0
     property var stroke: ({})
     readonly property real rows: keys.reduce((m, k) => Math.max(m, k.y + k.h), 0)
@@ -94,7 +95,7 @@ Item {
     // Unter der Platte: dunkler Grund und die Lichtfelder der Tasten
     Rectangle {
         anchors { fill: parent; margins: 2 }
-        radius: plate.corner
+        radius: root.unit * 0.12
         color: "#07080a"
     }
     Repeater {
@@ -120,19 +121,21 @@ Item {
             color: root.ink(Qt.color(root.shade(modelData)))
         }
     }
-    KeyPlate {
+    // Platte, Kappen und runde Tasten als ein Bild aus tools/tastaturen3d.py. Rund um die Kappen ist es durchscheinend.
+    Image {
         id: plate
+        readonly property real inner: 0.05 // halber Spalt zwischen den Kappen
+        readonly property real rim: 0.25 * root.unit // Platz für den Schatten
         anchors { fill: parent; margins: -rim }
-        plan: root.plan
-        unit: root.unit
-        pad: root.pad
-        metal: root.plan.extras.length > 0
+        source: "../../assets/keyboard/" + (Theme.statics.boards[root.board] ? root.board : "full") + ".png"
+        smooth: true
+        mipmap: true
+        asynchronous: false
     }
     Repeater {
-        model: root.plan.extras.filter(part => part.label && (part.kind === "logo" || root.unit > 20))
+        model: root.plan.extras.filter(part => part.label && part.kind !== "logo" && root.unit > 20)
         Text {
             required property var modelData
-            readonly property bool brand: modelData.kind === "logo"
             x: root.pad + modelData.x * root.unit
             y: root.pad + modelData.y * root.unit
             width: modelData.w * root.unit
@@ -140,10 +143,28 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             text: modelData.label
-            color: brand ? root.ink(root.logo) : "#d3d8e2"
+            color: "#d3d8e2"
             font.family: Theme.sans
             font.weight: 700
-            font.pixelSize: Math.max(1, root.unit * (brand ? 0.72 : 0.23))
+            font.pixelSize: Math.max(1, root.unit * 0.21)
+        }
+    }
+    Repeater { // Zeichen oben links, leuchtet in der Farbe des Logos
+        model: root.plan.extras.filter(part => part.kind === "logo")
+        Shape {
+            required property var modelData
+            x: root.pad + (modelData.x + 0.06) * root.unit
+            y: root.pad + (modelData.y - 0.10) * root.unit
+            width: 100
+            height: 100
+            scale: root.unit * 0.80 / 100
+            transformOrigin: Item.TopLeft
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "transparent"
+                fillColor: root.ink(root.logo)
+                PathSvg { path: "M50 2A48 48 0 0 0 50 98L50 76A26 26 0 0 1 50 24ZM52 42L98 42L98 86L76 86L76 64L52 64Z" }
+            }
         }
     }
     Item {
@@ -181,25 +202,25 @@ Item {
                     radius: root.unit * 0.12
                     color: "#b82a22"
                 }
-                Text {
-                    anchors.centerIn: parent
-                    anchors.verticalCenterOffset: key.twin ? root.unit * 0.17 : 0
+                Text { // wie auf der echten Kappe: oben leuchtet das Hauptzeichen
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: root.unit * 0.30 - height / 2
                     visible: root.unit > 20 // darunter unlesbar
                     text: key.modelData.label
                     color: key.ink
                     font.family: Theme.sans
                     font.weight: 600
-                    font.pixelSize: Math.max(5, root.unit * (key.modelData.label.length > 3 ? 0.23 : key.modelData.label.length > 1 ? 0.27 : 0.34))
+                    font.pixelSize: Math.max(5, root.unit * (key.modelData.label.length > 3 ? 0.19 : key.modelData.label.length > 1 ? 0.22 : 0.29))
                 }
-                Text {
-                    anchors.centerIn: parent
-                    anchors.verticalCenterOffset: -root.unit * 0.2
+                Text { // das zweite Zeichen ist nur aufgedruckt
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: root.unit * 0.63 - height / 2
                     visible: key.twin
                     text: key.modelData.upper
-                    color: key.ink
+                    color: key.marked ? "#ffffff" : "#8b919c"
                     font.family: Theme.sans
                     font.weight: 600
-                    font.pixelSize: Math.max(5, root.unit * 0.27)
+                    font.pixelSize: Math.max(5, root.unit * 0.21)
                 }
             }
         }

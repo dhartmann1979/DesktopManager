@@ -75,7 +75,7 @@ def cover(path: str) -> set[tuple[int, int]]:
 @pytest.mark.parametrize("name", NAMES)
 def test_picture(name):
     image = QtGui.QImage(str(ROOT / f"assets/devices/{name}.png"))
-    assert (image.width(), image.height()) == (600, 1000)
+    assert (image.width(), image.height()) == (720, 1200)
     assert image.hasAlphaChannel() and image.pixelColor(0, 0).alpha() == 0
 
 

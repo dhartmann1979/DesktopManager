@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import platform
 import time
 from pathlib import Path
@@ -158,7 +159,12 @@ class Backend(QtCore.QObject):
     @Property(str, notify=appChanged)
     def appJson(self) -> str:
         return json.dumps({key: self.app[key] for key in ("theme", "tray", "warn", "release_on_quit", "updates", "analog_headset", "equalizer")}
-                          | {"autostart": config_module.autostart_file().exists()})
+                          | {"autostart": config_module.autostart_file().exists(), "own_frame": self.own_frame()})
+
+    def own_frame(self) -> bool:
+        """Zeichnet die App ihren Fensterrahmen selbst? GNOME überlässt das den Programmen."""
+        wanted = self.app["frame"]
+        return wanted == "own" or (wanted == "auto" and "GNOME" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper())
 
     @Property(str, notify=presetsChanged)
     def presetsJson(self) -> str:

@@ -83,6 +83,8 @@ PageArea {
         title: "Start und Zugriff"
         Switch8 { label: "Beim Anmelden starten"; hint: "Startet still im Tray."; on: page.conf.autostart; onToggled: value => page.store("autostart", value) }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
+        Switch8 { label: "Runde Fenster"; hint: "DesktopManager zeichnet seinen Rahmen selbst, mit runden Ecken und weichem Schatten. Ausgeschaltet kommt der Rahmen vom System."; on: page.conf.own_frame; onToggled: value => page.store("frame", value ? "own" : "system") }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
         Switch8 { label: "Tastatur beim Beenden freigeben"; hint: "Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du DesktopManager beendest."; on: page.conf.release_on_quit; onToggled: value => page.store("release_on_quit", value) }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
         RowLayout {

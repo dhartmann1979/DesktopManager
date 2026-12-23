@@ -25,6 +25,11 @@ Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tasta
 - 29 Effekte in Ebenen übereinander, über alle Geräte mit RGB hinweg, mit Live-Vorschau
 - Einzelne Tasten und LEDs bemalen, Szenen speichern, Geräte wie auf dem Tisch anordnen
 
+**Spiele steuern das Licht** ([Anleitung](docs/HANDBUCH.md#spiele))
+- Versteht Razer Chroma, Logitech LED, Corsair iCUE, SteelSeries GameSense, Alienware LightFX und OpenRGB und übersetzt alles für deine Geräte
+- Windows-Spiele unter Proton mit einem Schalter einrichten und wieder zurücksetzen, aus Steam, Heroic, Lutris und Bottles
+- Counter-Strike 2 und Dota 2 zeigen Leben, Munition, Mana und Bombe auf der Tastatur
+
 **Displays** ([Anleitung](docs/HANDBUCH.md#displays))
 - Uhr, Akkustände, Auslastung, Text, Bilder und Zeichnungen auf Tastaturen der Reihe SteelSeries Apex und auf Logitech G13, G15 und G510
 
@@ -174,7 +179,9 @@ Die Bedienungstests brauchen eigene Läufe, weil die Zeitgeber von QML nur im er
 - `desktopmanager/qml`: Oberfläche
 - `desktopmanager/tray.py`: Tray
 - `tools/brand.py` zeichnet Logo, Banner und Icons neu, `tools/bilder.py` macht die Bildschirmfotos samt ihren Nummern
+- `tools/headsets3d.py`, `maeuse3d.py`, `tastaturen3d.py` und `kleingeraete3d.py` modellieren und fotografieren die Geräte mit Blender (`pip install bpy numpy scipy pillow`)
+- `tools/bruecke`: Quelltext der Windows-DLLs, durch die Spiele unter Proton das Licht steuern. `bauen.py` übersetzt sie mit MinGW
 
 ## Lizenz
 
-[GPL-3.0](LICENSE). Die Schriften IBM Plex Sans und JetBrains Mono stehen unter der SIL Open Font License. Unabhängiges Projekt, keine Verbindung zu den Herstellern der Geräte.
+[GPL-3.0](LICENSE). Die Schriften IBM Plex Sans und JetBrains Mono stehen unter der SIL Open Font License. Unabhängiges Projekt, keine Verbindung zu den Herstellern der Geräte. Marken und Produktnamen gehören ihren Inhabern und bezeichnen hier nur, welche Geräte und Schnittstellen die App versteht. Die Gerätebilder sind eigene Zeichnungen.

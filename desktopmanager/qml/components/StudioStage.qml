@@ -111,10 +111,9 @@ Item {
             KeyboardArt {
                 id: board
                 visible: unitItem.kind === "keys"
-                pad: root.unit * 0.35
                 x: -pad
                 y: -pad
-                width: (unitItem.kind === "keys" ? cols * root.unit : 0) + 2 * pad
+                width: unitItem.kind === "keys" ? (cols + 0.7) * root.unit : 0
                 height: implicitHeight
                 board: unitItem.dev.art || "full"
                 colors: unitItem.colors
@@ -136,13 +135,14 @@ Item {
                 color: "#0d1322"
                 border.color: Qt.rgba(1, 1, 1, 0.18)
             }
-            Icon {
+            RenderArt {
                 visible: unitItem.kind === "headset"
                 anchors.centerIn: parent
-                name: "headset"
-                size: 5.6 * root.unit
-                stroke: 1
-                color: "#dfe7fb"
+                width: visible ? 7.2 * root.unit : 1
+                height: width
+                shape: visible ? unitItem.dev.art || "headset" : "headset"
+                glow: visible ? unitItem.colors[unitItem.dev.caps.leds.list[0][0]] || "#000000" : "#000000"
+                lit: visible
             }
             // Einzelne LEDs, wo keine Tasten gezeichnet sind
             Repeater {

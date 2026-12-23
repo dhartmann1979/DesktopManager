@@ -12,7 +12,7 @@ _MICE = {
     ),
     "logitech": (
         (r"VERTICAL|LIFT", "vertical"), (r"ERGO|TRACKBALL|M57\d", "ball"), (r"MX MASTER|MX2100", "master"),
-        (r"ANYWHERE|PEBBLE|M\d{3}|SIGNATURE", "pebble"), (r"G60\d|G600", "mmo"), (r"G50\d|G70[23]|G90\d", "armor"),
+        (r"ANYWHERE|PEBBLE|M\d{3}|SIGNATURE", "pebble"), (r"G60\d|G600", "mmo"), (r"G50\d", "g502"), (r"G70[23]|G90\d", "armor"),
         (r"G403|G703|G40\d", "ergo"), (r"PRO|G30\d|G10\d|G20\d|SUPERLIGHT", "slim"),
     ),
     "razer": (
@@ -52,6 +52,10 @@ def of(vendor: str, kind: str, name: str) -> str:
         return mouse_shape(vendor, name)
     if kind == "keyboard":
         return "g915-tkl" if re.search(r"G915.*TKL", name.upper()) else "g915" if "G915" in name.upper() else board(name)
+    if kind == "headset" and re.search(r"MMX ?1[035]0", name.upper()):
+        return "mmx100"
+    if kind == "headset" and vendor == "razer" and "NARI" in name.upper():
+        return "nari"
     if kind == "headset" and (vendor == "beyerdynamic" or re.search(_STUDIO, name.upper())):
         return "headphones"
     return kind if kind in _OTHERS else "chip"

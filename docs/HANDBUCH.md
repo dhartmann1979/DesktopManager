@@ -16,13 +16,14 @@
 12. [Headsets](#headsets)
 13. [Redragon, Sharkoon und HXSJ](#redragon-sharkoon-und-hxsj)
 14. [Lichtstudio](#lichtstudio)
-15. [Displays](#displays)
-16. [Zusatzprogramme](#zusatzprogramme)
-17. [Updates](#updates)
-18. [Einstellungen](#einstellungen)
-19. [Info](#info)
-20. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
-21. [Entfernen](#entfernen)
+15. [Spiele](#spiele)
+16. [Displays](#displays)
+17. [Zusatzprogramme](#zusatzprogramme)
+18. [Updates](#updates)
+19. [Einstellungen](#einstellungen)
+20. [Info](#info)
+21. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
+22. [Entfernen](#entfernen)
 
 Die Bilder zeigen die App mit nachgebauten Geräten. Die gelben Nummern gehören zur Liste darunter. So kannst du dir alles ohne eigene Geräte ansehen: `desktopmanager --demo`
 
@@ -448,6 +449,43 @@ Mit „Anordnen“ schiebst du die Geräte so hin, wie sie auf deinem Tisch steh
 - Der „Pegel“ tanzt nach dem Zufall, nicht nach der Musik.
 - Effekte, die auf Tastendruck, Musik oder den Bildschirm reagieren, gibt es nicht.
 
+## Spiele
+
+Spiele färben deine Geräte passend zum Geschehen: Leben als Balken, Munition, Treffer, Team. DesktopManager versteht dafür die Schnittstellen von Razer, Logitech, Corsair, SteelSeries, Alienware und OpenRGB und übersetzt sie für jedes Gerät mit Farblicht, egal von welcher Marke. Beendest du das Spiel, kehrt dein eigenes Licht zurück.
+
+![Spiele steuern das Licht](bilder/spiele.webp)
+
+1. **Was gerade ankommt:** Hier steht das Spiel, darunter siehst du seine Farben live auf deinen Geräten.
+2. **Vorführung:** zeigt acht Sekunden lang, wie es im Spiel aussieht.
+3. **Spiele dürfen das Licht steuern:** Ausgeschaltet nimmt DesktopManager nichts an.
+4. **Welche Geräte machen mit?** Ein Klick nimmt ein Gerät heraus. Was du ganz ausgeschaltet hast, bleibt auch im Spiel dunkel.
+5. **Deine Spiele:** Der Schalter richtet ein Spiel ein. Beende es vorher.
+6. **Schnittstellen:** Ein grüner Punkt heißt bereit. Rot heißt, dass ein anderes Programm den Anschluss belegt.
+7. **Für OpenRGB-Programme:** DesktopManager tritt dann selbst als OpenRGB-Server auf. Lass es aus, wenn du OpenRGB benutzt.
+
+### Ein Spiel einrichten
+
+1. Schalte im Spiel die Beleuchtung ein. Sie heißt meist „Chroma“, „RGB“, „LED“ oder „Tastaturbeleuchtung“.
+2. Starte ein Windows-Spiel einmal, damit seine Umgebung unter Proton entsteht, und beende es wieder.
+3. Schalte es unter „Deine Spiele“ ein und starte es neu.
+
+| Schnittstelle | So kommt sie ins Spiel |
+| --- | --- |
+| Razer Chroma über das Netz | sofort, ohne Einrichten |
+| Razer Chroma als DLL, Logitech, Alienware, SteelSeries | nach dem Schalter |
+| Corsair | nach dem Schalter. Die DLL des Spiels wird dabei gesichert und ersetzt |
+| Counter-Strike 2 | nach dem Schalter: Leben auf den Zahlen, Munition auf F1 bis F12, Bombe, Blendgranate und Team |
+| Dota 2 | nach dem Schalter: Leben auf den Zahlen, Mana auf F1 bis F12. Trage in Steam noch die Startoption `-gamestateintegration` ein |
+| Programme für OpenRGB | nach dem Schalter „Für OpenRGB-Programme“ |
+
+### Was du wissen solltest
+
+- **Anti-Cheat:** Erkennt die App bei einem Spiel einen Anti-Cheat, legt sie dort keine DLL ab. Chroma über das Netz und GameSense gehen trotzdem. Manche Schutzprogramme erkennt sie nicht, zum Beispiel wenn sie erst beim Start geladen werden. Richte Online-Spiele deshalb nur ein, wenn du dir sicher bist.
+- **Wieder entfernen:** Schalte das Spiel hier aus, bevor du DesktopManager löschst. Danach ist alles wie vorher.
+- **Manche Chroma-Spiele lehnen ab:** Neuere Spiele prüfen, ob die DLL von Razer unterschrieben ist. Das umgeht DesktopManager nicht.
+- **Nicht dabei** sind ASUS Aura, MSI Mystic Light und die dynamische Beleuchtung von Windows. Sie brauchen Teile von Windows, die es unter Proton nicht gibt.
+- **Der Stand der Prüfung:** Die Brücken liefen unter Wine mit eigenen Testprogrammen in 64 und 32 Bit. Mit fertigen Spielen sind sie noch nicht geprüft.
+
 ## Displays
 
 ![Akkustände auf dem Display einer Tastatur](bilder/display.webp)
@@ -515,9 +553,10 @@ Manche Geräte bedient DesktopManager über ein anderes freies Programm. Es erke
 3. **Ein Icon je Gerät:** Ausgeschaltet bleibt ein einziges Icon für das Gerät mit dem niedrigsten Akku.
 4. **Warnung bei schwachem Akku:** ab welchem Stand du eine Nachricht bekommst.
 5. **Beim Anmelden starten:** startet still im Tray.
-6. **Tastatur beim Beenden freigeben:** Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du die App beendest.
-7. **Gerätezugriff:** erneuert die Zugriffsregel, zum Beispiel wenn neue Marken dazukommen.
-8. **Headset mit Klinkenstecker:** Der Rechner erkennt ein solches Headset nicht. Wähle hier dein Modell.
+6. **Runde Fenster:** DesktopManager zeichnet seinen Rahmen selbst, mit runden Ecken und weichem Schatten. Unter GNOME ist das von Anfang an so, woanders kommt der Rahmen vom System.
+7. **Tastatur beim Beenden freigeben:** Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du die App beendest.
+8. **Gerätezugriff:** erneuert die Zugriffsregel, zum Beispiel wenn neue Marken dazukommen.
+9. **Headset mit Klinkenstecker:** Der Rechner erkennt ein solches Headset nicht. Wähle hier dein Modell.
 
 ## Info
 
@@ -544,6 +583,8 @@ Manche Geräte bedient DesktopManager über ein anderes freies Programm. Es erke
 | Abtastrate der G915 lässt sich nicht ändern | Zuerst Licht oder G-Tasten über DesktopManager einschalten |
 | Kürzel auf G-Tasten tun nichts | Auf der Seite „G-Tasten“ auf „Freigeben“ klicken |
 | Licht reagiert nicht auf die Seite „Beleuchtung“ | Das Lichtstudio ist an. Schalte es aus oder nimm das Gerät dort heraus |
+| Ein Spiel ändert das Licht nicht | Beleuchtung im Spiel einschalten, das Spiel unter „Spiele“ einrichten und neu starten. „Vorführung“ zeigt, ob deine Geräte mitmachen |
+| „Anschluss 54235 ist schon belegt“ | Ein anderes Programm nimmt Chroma entgegen. Beende es und schalte „Spiele dürfen das Licht steuern“ einmal aus und ein |
 | „GitHub ist gerade nicht erreichbar“ | Später noch einmal „Suchen“ klicken. Die App läuft normal weiter |
 | Nach einer abgebrochenen Prüfung tut das Seitenrad nichts | Maus bewegen und kurz warten, sonst die Prüfung wiederholen |
 | Rapoo-Maus verhält sich seltsam | Vorlage „Vor DesktopManager“ laden |

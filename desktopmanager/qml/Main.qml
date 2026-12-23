@@ -7,10 +7,18 @@ ApplicationWindow {
     id: app
     width: 1280
     height: 840
-    minimumWidth: 980
-    minimumHeight: 640
+    minimumWidth: own ? 1032 : 980
+    minimumHeight: own ? 692 : 640
     title: "DesktopManager"
-    color: Theme.bg
+    // Eigener Rahmen: durchsichtiges Fenster, darin die runde Fläche mit weichem Schatten
+    readonly property bool own: Theme.settings.own_frame
+    // Vergrößert oder am Bildschirmrand eingerastet: ohne Schatten und Rundung. Das Einrasten meldet Wayland nicht, dort zählt die Höhe.
+    readonly property bool filled: visibility === Window.Maximized || visibility === Window.FullScreen || height >= Screen.height - 56
+    readonly property int gap: own && !filled ? 26 : 0
+    readonly property int corner: own && !filled ? 18 : 0
+    readonly property rect grip: Qt.rect(gap - 8, gap - 8, width - 2 * gap + 16, height - 2 * gap + 16)
+    flags: own ? Qt.Window | Qt.FramelessWindowHint : Qt.Window
+    color: own ? "transparent" : Theme.bg
 
     readonly property var devices: JSON.parse(backend.devicesJson)
     property string page: "Overview"
@@ -63,6 +71,7 @@ ApplicationWindow {
             : p.page === "Tone" ? device.kind === "headset" && ((caps.controls || []).some(c => c.group === "Equalizer") || !!caps.eq_note)
             : p.page === "Controls" ? (caps.controls || []).some(c => c.group !== "Equalizer") || !!caps.stages : true)
     }
+    function toggleSize() { visibility === Window.Maximized ? showNormal() : showMaximized() }
     // Schließt eine angefangene Eingabe ab: Textfelder übernehmen ihren Inhalt, Kürzelfelder hören auf zu warten
     function settle() {
         const item = activeFocusItem
@@ -128,46 +137,73 @@ ApplicationWindow {
         wantedDevice = ""
     }
 
-    background: Canvas {
-        id: sky
-        property var preset: Theme.preset
-        onPresetChanged: requestPaint()
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
-        onPaint: {
-            const c = getContext("2d")
-            c.reset()
-            c.fillStyle = Theme.bg
-            c.fillRect(0, 0, width, height)
-            const blob = (x, y, r, color, alpha) => {
-                const g = c.createRadialGradient(x, y, 0, x, y, r)
-                const base = Qt.color(color)
-                g.addColorStop(0, Theme.tint(base, alpha))
-                g.addColorStop(0.5, Theme.tint(base, alpha * 0.36))
-                g.addColorStop(1, Theme.tint(base, 0))
-                c.fillStyle = g
+    background: Item {
+        Shadow { visible: app.gap > 0; anchors.fill: sky; opacity: app.active ? 0.8 : 0.45 }
+        Canvas {
+            id: sky
+            anchors { fill: parent; margins: app.gap }
+            property var preset: Theme.preset
+            onPresetChanged: requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: {
+                const c = getContext("2d")
+                c.reset()
+                if (app.corner) {
+                    c.beginPath()
+                    c.roundedRect(0, 0, width, height, app.corner, app.corner)
+                    c.clip()
+                }
+                c.fillStyle = Theme.bg
                 c.fillRect(0, 0, width, height)
+                const blob = (x, y, r, color, alpha) => {
+                    const g = c.createRadialGradient(x, y, 0, x, y, r)
+                    const base = Qt.color(color)
+                    g.addColorStop(0, Theme.tint(base, alpha))
+                    g.addColorStop(0.5, Theme.tint(base, alpha * 0.36))
+                    g.addColorStop(1, Theme.tint(base, 0))
+                    c.fillStyle = g
+                    c.fillRect(0, 0, width, height)
+                }
+                const strength = Theme.light ? 0.62 : 0.36
+                blob(width * 0.12, height * 0.2, width * 0.42, preset.glow1, strength)
+                blob(width * 0.95, height * 0.12, width * 0.40, preset.glow2, strength * 0.85)
+                blob(width * 0.72, height * 1.04, width * 0.42, preset.glow3, strength * 0.5)
             }
-            const strength = Theme.light ? 0.62 : 0.36
-            blob(width * 0.12, height * 0.2, width * 0.42, preset.glow1, strength)
-            blob(width * 0.95, height * 0.12, width * 0.40, preset.glow2, strength * 0.85)
-            blob(width * 0.72, height * 1.04, width * 0.42, preset.glow3, strength * 0.5)
+        }
+        Rectangle { // feine Lichtkante rundum
+            visible: app.corner > 0
+            z: 1
+            anchors.fill: sky
+            radius: app.corner
+            color: "transparent"
+            border.color: Theme.light ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.14)
         }
     }
 
     ColumnLayout {
-        anchors.fill: parent
+        anchors { fill: parent; margins: app.gap }
         spacing: 0
 
         // Kopfzeile
-        Rectangle {
+        Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 66
-            color: Theme.header
-            gradient: Gradient {
-                GradientStop { position: 0; color: Theme.header }
-                GradientStop { position: 1; color: Theme.tint(Theme.header, Theme.header.a * 0.7) }
+            Item { // schneidet die unteren Rundungen ab
+                anchors.fill: parent
+                clip: true
+                Rectangle {
+                    width: parent.width
+                    height: parent.height + app.corner
+                    radius: app.corner
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: Theme.header }
+                        GradientStop { position: 1; color: Theme.tint(Theme.header, Theme.header.a * 0.7) }
+                    }
+                }
             }
+            DragHandler { enabled: app.own; target: null; onActiveChanged: if (active) app.startSystemMove() }
+            TapHandler { enabled: app.own; onDoubleTapped: app.toggleSize() }
             RowLayout {
                 anchors { fill: parent; leftMargin: 20; rightMargin: 18 }
                 spacing: 14
@@ -189,11 +225,13 @@ ApplicationWindow {
                     tabs: [
                         { page: "Overview", icon: "home", label: "Übersicht" },
                         { page: "Studio", icon: "light", label: "Lichtstudio" },
+                        { page: "Games", icon: "gamepad", label: "Spiele", dot: JSON.parse(games.json).playing !== null },
                         { page: "Updates", icon: "download", label: "Updates", dot: app.news },
                         { page: "Settings", icon: "gear", label: "Einstellungen" },
                         { page: "About", icon: "info", label: "Info" }
                     ]
                 }
+                WindowButtons { visible: app.own }
             }
             // Lichtkante zur Statusleiste
             Rectangle {
@@ -250,11 +288,13 @@ ApplicationWindow {
         }
     }
 
+    WindowEdges { anchors { fill: parent; margins: app.gap - 8 } visible: app.gap > 0 }
+
     // Kurzmeldung unten
     Rectangle {
         id: note
         property bool failed: false
-        anchors { bottom: parent.bottom; bottomMargin: noteTimer.running ? 26 : 12; horizontalCenter: parent.horizontalCenter }
+        anchors { bottom: parent.bottom; bottomMargin: app.gap + (noteTimer.running ? 26 : 12); horizontalCenter: parent.horizontalCenter }
         width: Math.min(noteRow.implicitWidth + 40, app.width - 80)
         height: noteText.implicitHeight + 24
         radius: 16

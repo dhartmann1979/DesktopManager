@@ -123,10 +123,10 @@ def test_media_keys_shine_through_and_can_be_painted(draw, board):
     assert window.property("seen") == "paint 155"
 
 
-def test_pad_moves_the_keys(draw):
-    _, art, _ = draw("pad: 40")
-    assert art.property("unit") == pytest.approx((950 - 80) / art.property("cols"))
-    assert draw("")[1].property("pad") == 14
+def test_plate_has_a_small_edge(draw):
+    _, art, _ = draw("")
+    assert art.property("unit") == pytest.approx(950 / (art.property("cols") + 0.7))
+    assert art.property("pad") == pytest.approx(0.35 * art.property("unit"))
 
 
 def test_mouse_hits_the_key_below(draw):

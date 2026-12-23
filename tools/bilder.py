@@ -37,7 +37,7 @@ PAGES = {
     "logitech": ("Controls", MASTER), "headset": ("Controls", HEADSET), "razer": ("Controls", RAZER),
     "asus": ("Controls", "asus-rog-keris-wireless-aimpoint"), "mmx": ("Controls", "audio-beyerdynamic-mmx-150-wireless"),
     "equalizer": ("Tone", "audio-beyerdynamic-mmx-150-wireless"),
-    "saiggi": ("Controls", SAIGGI), "steelseries": ("Controls", STEELSERIES), "razerlicht": ("KeyLight", RAZER), "updates": ("Updates", ""), "einstellungen": ("Settings", ""), "info": ("About", ""),
+    "saiggi": ("Controls", SAIGGI), "steelseries": ("Controls", STEELSERIES), "razerlicht": ("KeyLight", RAZER), "updates": ("Updates", ""), "einstellungen": ("Settings", ""), "info": ("About", ""), "spiele": ("Games", ""),
 }
 
 
@@ -47,7 +47,7 @@ PAINTED = {str(zone): color for zones, color in ((WASD, "#ff453a"), (ARROWS, "#f
 STEPS = {
     "seitenrad": ([("pick", 9)], {}),
     "equalizer": ([("send", "audio_eq_curve", [-4, -3, -2, 0, 0.5, 2, 4.5, 5, 2.5, 0]), ("fill", "Shooter")], {}),
-    "profile": ([("send", "lighting", {"source": "keyboard"}), ("send", "g_keys", {"enabled": False}),
+    "profile": ([("studio.set", '{"on": false}'), ("send", "lighting", {"source": "keyboard"}), ("send", "g_keys", {"enabled": False}),
                  ("edit", {"name": "Arbeit", "keys": {"0": {"type": "media", "usage": 0xCD}, "1": {"type": "keys", "mods": 1, "usage": 0x06}}}),
                  ("send", "profile", {"do": "edit", "slot": 1, "changes": {"name": "Shooter"}}),
                  ("send", "profile", {"do": "clear", "slot": 2})], {}),
@@ -58,6 +58,7 @@ STEPS = {
     "studioebenen": ([("set", {"current": 0})], {"tool": "area", "chosen": 1, "contentY": 285}),
     "studiofeuerwerk": ([("studio.applyTemplate", "Feuerwerk")], {}),
     "studiotext": ([("studio.applyTemplate", "Comic-Held")], {"chosen": 1, "contentY": 285}),
+    "spiele": ([("games.demo",)], {}),
     "display": ([("set", {"on": True}), ("choose", 1)], {}),
     "displaytext": ([("set", {"pages": [{"type": "clock"}, {"type": "text", "text": "Bin gleich zurück"}]}), ("choose", 1)], {}),
 }
@@ -80,8 +81,10 @@ MARKS: dict[str, list[tuple]] = {
     "studioebenen": [("Ebenen",), ("Effekt dieser Ebene",), ("Farbe",), ("Tempo",), ("Deckkraft",), ("Mischmodus",)],
     "display": [("DesktopManager zeigt das Bild auf dem Gerät",), ("Seiten",), ("Seite wechseln nach",), ("Farben umkehren",), ("Seite 2: *",)],
     "updates": [("[0-9]*.[0-9]*.[0-9]*",), ("Neue Versionen",), ("Firmware",), ("Aktualisieren", "below"), ("Beim Hersteller", "left")],
+    "spiele": [("* steuert das Licht",), ("Vorführung", "below"), ("Spiele dürfen das Licht steuern",), ("Welche Geräte machen mit?",), ("Sternenkurier",),
+               ("Razer Chroma",), ("Für OpenRGB-Programme",)],
     "info": [("* Geräte gefunden",), ("Neu suchen", "below")],
-    "einstellungen": [("Farbprofil",), ("Akku im Tray",), ("Ein Icon je Gerät",), ("Warnung bei schwachem Akku",), ("Beim Anmelden starten",), ("Tastatur beim Beenden freigeben",), ("Gerätezugriff",), ("Headset mit Klinkenstecker",)],
+    "einstellungen": [("Farbprofil",), ("Akku im Tray",), ("Ein Icon je Gerät",), ("Warnung bei schwachem Akku",), ("Beim Anmelden starten",), ("Runde Fenster",), ("Tastatur beim Beenden freigeben",), ("Gerätezugriff",), ("Headset mit Klinkenstecker",)],
 }
 
 
@@ -183,8 +186,9 @@ def main() -> None:
             view = next(i for i in items(window.contentItem()) if i.isVisible() and i.property("title") and i.property("contentY") is not None)
             calls, values = STEPS.get(name, ((), {}))
             for call, *args in calls:
-                if call.startswith("studio."):  # Aufruf der Brücke statt der Seite
-                    getattr(QtQml.qmlContext(window).contextProperty("studio"), call[7:])(*args)
+                if "." in call:  # Aufruf der Brücke statt der Seite
+                    bridge, call = call.split(".")
+                    getattr(QtQml.qmlContext(window).contextProperty(bridge), call)(*args)
                 elif call == "fill":  # Eingabefeld der Seite ausfüllen und speichern
                     next(i for i in items(view) if i.property("placeholderText")).setProperty("text", args[0])
                     QtCore.QMetaObject.invokeMethod(view, "store")

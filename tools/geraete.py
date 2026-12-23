@@ -1,8 +1,6 @@
-"""Rendert die Mäuse von oben: aus den Pfaden in shapes.js wird ein Höhenbild, daraus Licht, Glanz und Schatten.
+"""Das Höhenbild der Mäuse: aus den Pfaden in shapes.js werden Wölbung, Tasten, Rillen und Räder. Fotografiert wird es in maeuse3d.py.
 
-Aufruf: python tools/geraete.py [Form ...]   (braucht numpy, scipy und Pillow, nur zum Neuzeichnen)
-Ergebnis: desktopmanager/assets/devices/<form>.png im Feld 240 x 400, 2,5-fach.
-Neben den Feldern, die MouseArt liest, wertet der Renderer aus: hump, ridge, parts, keys, sphere, sideWheel, logo und look.
+Neben den Feldern, die MouseArt liest, zählen hier auch: hump, ridge, parts, keys, sphere, sideWheel, logo und look.
 """
 
 from __future__ import annotations
@@ -12,7 +10,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
 from scipy import ndimage as nd
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
@@ -26,7 +23,7 @@ try:
 except ImportError:
     from PySide6.QtSvg import QSvgRenderer
 
-W, H, SCALE, OUT = 240, 400, 4, 2.5
+W, H, SCALE = 240, 400, 4
 SHAPES = ROOT / "desktopmanager/qml/components/shapes.js"
 TARGET = ROOT / "desktopmanager/assets/devices"
 
@@ -37,7 +34,7 @@ MATERIAL = {
     "wheel": ((0.020, 0.022, 0.028), 0.55, 1.0), "dark": ((0.004, 0.004, 0.006), 0.8, 0.2),
     "white": ((0.62, 0.64, 0.68), 0.45, 0.9), "graphite": ((0.030, 0.033, 0.040), 0.42, 0.9),
     "mist": ((0.058, 0.065, 0.079), 0.40, 1.0), "chrome": ((0.36, 0.38, 0.42), 0.22, 2.2),
-    "satin": ((0.075, 0.078, 0.086), 0.34, 1.7),
+    "satin": ((0.21, 0.215, 0.23), 0.34, 1.7),
     "ink": ((0.006, 0.007, 0.010), 0.30, 1.0), "key": ((0.028, 0.031, 0.040), 0.40, 1.0),
 }
 
@@ -143,33 +140,8 @@ def slopes(shape: np.ndarray, ridge: list) -> np.ndarray:
     return nd.gaussian_filter(np.clip(tent, 0, 1).astype(np.float32), 4 * SCALE)
 
 
-def box(value, low, high, soft):
-    """Weiche Leuchtfläche: 1 zwischen low und high"""
-    a = np.clip((value - low + soft) / (2 * soft), 0, 1)
-    b = np.clip((high + soft - value) / (2 * soft), 0, 1)
-    a, b = a * a * (3 - 2 * a), b * b * (3 - 2 * b)
-    return a * b
-
-
-def gloss_ball(x, y, colour) -> np.ndarray:
-    """Polierte Kugel im selben Licht: Leuchtfläche links oben, Streifen rechts, Tiefe im Lack"""
-    x, y = x * 0.995, y * 0.995
-    z = np.sqrt(np.clip(1 - x * x - y * y, 1e-4, 1))
-    key = np.clip(-0.45 * x - 0.50 * y + 0.74 * z, 0, 1)
-    deep = np.clip(0.55 * x + 0.60 * y + 0.35 * z, 0, 1) ** 2.2  # Licht, das durch den Lack zurückkommt
-    lat, lon = np.arcsin(np.clip(y, -1, 1)), np.arctan2(x, z)
-    window = box(lon, -0.95, -0.22, 0.07) * box(lat, -0.80, -0.42, 0.07)
-    strip = box(lon, 0.92, 1.05, 0.08) * box(lat, -0.35, 0.50, 0.25)
-    horizon = box(lat, 0.70, 0.95, 0.22) * box(lon, -0.7, 0.7, 0.4)
-    fresnel = 0.05 + 0.95 * (1 - z) ** 4
-    rim = 1 - 0.80 * np.clip((np.hypot(x, y) - 0.80) / 0.2, 0, 1) ** 2  # die Fassung verdeckt das Licht am Rand
-    tint = np.array((0.90, 0.95, 1.06), np.float32)
-    body = colour * (0.10 + 0.95 * key + 0.75 * deep)[..., None]
-    shine = (window * 1.15 + strip * 0.30 + horizon * 0.06 + fresnel * 0.35)[..., None] * tint
-    return (body + shine) * rim[..., None]
-
-
-def render(shape: dict) -> Image.Image:
+def relief(shape: dict) -> dict:
+    """Höhe, Farbe und Rauheit jedes Bildpunkts, dazu dunkle Fugen und aufgedruckte Teile"""
     body = mask(shape["body"])
     areas = {int(k): v for k, v in shape["areas"].items()}
     look = shape.get("look", {})
@@ -229,8 +201,9 @@ def render(shape: dict) -> Image.Image:
         if part.get("ribs"):  # Rillen, Winkel in Grad und Abstand
             angle, pitch = np.deg2rad(part["ribs"][0]), part["ribs"][1]
             wave = np.cos((xx * np.sin(angle) + yy * np.cos(angle)) * 2 * np.pi / pitch)
-            height = height + wave * 0.10 * pitch * unit * nd.gaussian_filter(area, 3)
-            shade = shade * (1 - 0.45 * np.clip(-wave, 0, 1) * area)
+            deep = part["ribs"][2] if len(part["ribs"]) > 2 else 0.10
+            height = height + wave * deep * pitch * unit * nd.gaussian_filter(area, 3)
+            shade = shade * (1 - 4.5 * deep * np.clip(-wave, 0, 1) * area)
         if part.get("seam", True):
             groove(part["d"], 1.2, 1.0, 0.7)
     # Haupttasten
@@ -331,59 +304,5 @@ def render(shape: dict) -> Image.Image:
         paint(ring, "dark")
         shade = shade * (1 - 0.9 * ring * (1 - ball))
 
-    # Oberfläche: Normalen, feines Korn
-    rng = np.random.default_rng(8)
-    grain = nd.gaussian_filter(rng.standard_normal(body.shape), 0.9) * look.get("grain", 0.022)
-    smooth = nd.gaussian_filter(height, 0.8) + grain
-    gy, gx = np.gradient(smooth)
-    normal = np.dstack((-gx, -gy, np.ones_like(gx)))
-    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
-    nx, ny, nz = normal[..., 0], normal[..., 1], normal[..., 2]
-    # Spiegelrichtung bei Blick von oben
-    rx, ry, rz = 2 * nz * nx, 2 * nz * ny, 2 * nz * nz - 1
-    soft = 0.05 + rough * 0.55
-    windows = (1.10 * box(rx, -0.86, -0.42, soft * 0.7) * box(ry, -0.75, 0.45, soft)     # große Leuchtfläche links
-               + 0.70 * box(rx, 0.60, 0.90, soft * 0.6) * box(ry, -0.6, 0.6, soft)        # Streifen rechts
-               + 0.60 * box(ry, -0.95, -0.50, soft * 0.8) * box(rx, -0.4, 0.5, soft)      # vorne oben
-               + 0.05 * np.clip(rz, 0, 1))
-    fresnel = 0.045 + 0.955 * np.clip(1 - nz, 0, 1) ** 4.2
-    key = np.clip(nx * -0.45 + ny * -0.50 + nz * 0.74, 0, 1)
-    fill = np.clip(nx * 0.62 + ny * 0.1 + nz * 0.55, 0, 1)
-    occlusion = np.clip(1 + (smooth - nd.gaussian_filter(smooth, 3.0 * unit)) / (9 * unit), 0.45, 1.12)
-    occlusion *= np.clip(1 + (smooth - nd.gaussian_filter(smooth, 1.2 * unit)) / (4 * unit), 0.5, 1.15)
-    diffuse = (0.20 + 1.15 * key + 0.22 * fill)[..., None] * colour
-    metal = np.clip((colour.mean(axis=2) - 0.3) * 4, 0, 1)
-    tint = np.array((0.90, 0.95, 1.06), np.float32)
-    shine = (windows * gloss * (fresnel * (1 - 0.45 * rough) * 1.7 + 0.030 + metal * 0.30))[..., None] * tint
-    linear = (diffuse * (1 - 0.35 * metal[..., None]) + shine) * (occlusion * shade)[..., None]
-    if shape.get("logo"):  # aufgedruckte Teile
-        printed += mask(shape["logo"])
-    linear += (printed * 0.22)[..., None] * tint
-    if sphere:
-        linear = linear * (1 - ball[..., None]) + gloss_ball((xx - sphere["x"]) / sphere["r"], (yy - sphere["y"]) / sphere["r"],
-                                                             np.array(sphere["colour"], np.float32)) * ball[..., None]
-    linear = linear * look.get("exposure", 1.9)
-    linear = linear * (1 + linear * 0.12) / (1 + linear)  # sanftes Ausklingen heller Stellen
-    srgb = np.where(linear <= 0.0031308, linear * 12.92, 1.055 * np.clip(linear, 1e-6, None) ** (1 / 2.4) - 0.055)
-    # Kante antialiased, darunter ein weicher Bodenschatten
-    alpha = nd.gaussian_filter(body, 0.7)
-    ground = nd.shift(nd.gaussian_filter(body, 5 * unit), (4 * unit, 1.2 * unit), order=1) * 0.55
-    ground *= np.clip(np.minimum(np.minimum(xx, W - xx), np.minimum(yy, H - yy)) / 9, 0, 1)  # läuft vor dem Bildrand aus
-    total = alpha + ground * (1 - alpha)
-    rgb = np.clip(srgb, 0, 1) * (alpha / np.maximum(total, 1e-4))[..., None]
-    rgba = np.dstack((rgb, total))
-    image = Image.fromarray((np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
-    return image.convert("RGBa").resize((round(W * OUT), round(H * OUT)), Image.LANCZOS).convert("RGBA")
-
-
-def main() -> None:
-    shapes = load()
-    TARGET.mkdir(parents=True, exist_ok=True)
-    for name in sys.argv[1:] or shapes:
-        render(shapes[name]).save(TARGET / f"{name}.png", optimize=True)
-        print(name, (TARGET / f"{name}.png").stat().st_size // 1024, "KB")
-
-
-if __name__ == "__main__":
-    app = QtGui.QGuiApplication([*sys.argv[:1], "-platform", "offscreen"])
-    main()
+    return {"body": body, "height": height / unit, "colour": colour, "rough": rough, "gloss": gloss, "shade": shade, "printed": printed,
+            "logo": mask(shape["logo"]) if shape.get("logo") else None, "ball": ball if sphere else None}

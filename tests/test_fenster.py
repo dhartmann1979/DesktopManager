@@ -17,6 +17,7 @@ from desktopmanager import app as app_module
 from desktopmanager.backend import Backend
 from desktopmanager.core.demo import DemoFwupd, DemoSource
 from desktopmanager.displays import Displays
+from desktopmanager.games import GamesBridge
 from desktopmanager.studio import StudioBridge
 from desktopmanager.updates import Updates
 
@@ -54,8 +55,8 @@ class Ui:
         self.engine = QtQml.QQmlApplicationEngine()
         self.engine.rootContext().setContextProperty("backend", self.backend)
         self.engine.rootContext().setContextProperty("updates", self.updates)
-        self.extra = StudioBridge(self.backend), Displays(self.backend)
-        for name, bridge in zip(("studio", "displays"), self.extra):
+        self.extra = StudioBridge(self.backend), Displays(self.backend), GamesBridge(self.backend)
+        for name, bridge in zip(("studio", "displays", "games"), self.extra):
             self.engine.rootContext().setContextProperty(name, bridge)
         self.engine.load(QtCore.QUrl.fromLocalFile(str(app_module.PACKAGE / "qml/Main.qml")))
         assert self.engine.rootObjects(), self.messages
