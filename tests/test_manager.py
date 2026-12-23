@@ -1,3 +1,4 @@
+import json
 import time
 
 import pytest
@@ -201,3 +202,16 @@ def test_autostart():
     assert "--tray" in autostart_file().read_text()
     set_autostart(False)
     assert not autostart_file().exists()
+
+
+def test_status_wartet_nicht_auf_akkus_die_nie_kommen(capsys):
+    """Das MMX 100 am Funk-Adapter meldet keinen Akku."""
+    from desktopmanager import app
+
+    manager = app._manager(True)
+    begin = time.monotonic()
+    assert app._status(manager, True) == 0
+    devices = json.loads(capsys.readouterr().out)
+    assert any(d["battery"] is None for d in devices)
+    assert any(d["battery"] for d in devices)
+    assert time.monotonic() - begin < 7

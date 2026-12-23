@@ -58,11 +58,17 @@ def _status(manager: Manager, as_json: bool) -> int:
     manager.studio.config["on"] = False
     manager.config.save = lambda: None
     manager.start()
-    end = time.monotonic() + 8
-    while time.monotonic() < end:
+    start = changed = time.monotonic()
+    seen = None
+    while time.monotonic() < start + 8:
         time.sleep(0.25)
         devices = manager.devices()
-        if devices and all(d["battery"] or not d["access"] for d in devices) and time.monotonic() > end - 5:
+        now = [(d["id"], d["access"], d["online"], d["battery"]) for d in devices]
+        if now != seen:
+            seen, changed = now, time.monotonic()
+        # Manche Geräte melden nie einen Akku. Dann genügt es, dass sich zwei Sekunden lang nichts mehr tut
+        complete = all(d["battery"] or not d["access"] for d in devices)
+        if devices and time.monotonic() > max(start + 3, changed + (0 if complete else 2)):
             break
     manager.stop()
     if as_json:
