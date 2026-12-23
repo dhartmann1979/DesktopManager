@@ -38,6 +38,7 @@ ApplicationWindow {
         { page: "Screen", icon: "display", label: "Display" },
         { page: "KeyMacros", icon: "grid", label: "G-Tasten" },
         { page: "KeyGame", icon: "lock", label: "Spielmodus" },
+        { page: "Profiles", icon: "bookmark", label: "Profile" },
         { page: "Tone", icon: "levels", label: "Equalizer" },
         { page: "Controls", icon: "sliders", label: "Funktionen" },
         { page: "KeyLink", icon: "radio", label: "Verbindung" }
@@ -58,6 +59,7 @@ ApplicationWindow {
             : p.page === "KeyLink" ? device.vendor !== "steelseries" || !caps.leds || device.kind !== "keyboard"
             : p.page === "KeyMacros" ? caps.g_keys > 0
             : p.page === "KeyGame" ? !!caps.disable_keys
+            : p.page === "Profiles" ? device.vendor === "logitech" && !!caps.profiles
             : p.page === "Tone" ? device.kind === "headset" && ((caps.controls || []).some(c => c.group === "Equalizer") || !!caps.eq_note)
             : p.page === "Controls" ? (caps.controls || []).some(c => c.group !== "Equalizer") || !!caps.stages : true)
     }

@@ -18,7 +18,7 @@ APEX = "steelseries-apex-pro"
 OFFICE, HEADSET, RAZER = "logitech-b034", "logitech-0ab5", "razer-basilisk-v3-pro"
 PAGES = [("Studio", ""), ("Templates", ""), ("Screen", APEX), ("KeyLight", APEX), ("Overview", ""), ("Settings", ""), ("About", ""), ("Updates", ""), ("MousePower", MOUSE), ("MouseButtons", MOUSE),
          ("MouseSensor", MOUSE), ("MousePresets", MOUSE), ("KeyLight", KEYBOARD), ("KeyMacros", KEYBOARD),
-         ("KeyGame", KEYBOARD), ("KeyLink", KEYBOARD),
+         ("KeyGame", KEYBOARD), ("Profiles", KEYBOARD), ("KeyLink", KEYBOARD),
          ("Controls", OFFICE), ("KeyLink", OFFICE), ("Controls", HEADSET), ("Tone", HEADSET), ("KeyLight", HEADSET), ("KeyLink", HEADSET),
          ("Controls", RAZER), ("KeyLight", RAZER), ("KeyLink", RAZER),
          ("Controls", "audio-beyerdynamic-mmx-150-wireless"), ("KeyLink", "audio-beyerdynamic-mmx-150-wireless"), ("Controls", "saiggi-tm-025"), ("KeyLink", "saiggi-tm-025"), ("Controls", "steelseries-aerox-3-wireless"),

@@ -18,6 +18,7 @@ from . import (
     hidpp,
     hxsj,
     nari,
+    onboard,
     razer,
     redragon,
     redragon_radio,
@@ -200,6 +201,70 @@ class RapooKeys(SimPort):
             self.turn(self.turned == 1, 3)
 
 
+def _g915_profile(keys: range, lights: str) -> bytes:
+    """Ein Werksprofil, abgelesen an einer echten G915. Ohne Prüfsumme, so stehen sie dort."""
+    head = b"\1" + bytes(17) + b"\xff" * 10 + bytes.fromhex("3c002c01")
+    table = b"".join(bytes([0x80, 2, 0, usage]) for usage in keys) + bytes.fromhex("900d0001900d0002900d0003")
+    return head + table + b"\xff" * 144 + bytes.fromhex(lights) + b"\xff" * 3
+
+
+G915_FACTORY = (
+    # Logo und Tasten stehen beim Vorbild andersherum, hier passend zu den Zonen des Simulators
+    _g915_profile(range(0x3A, 0x3F), "04ff00000000ff34016408030000000000083464000004ff00000000ff340132080300000000000834320000"),
+    _g915_profile(range(0x1E, 0x23), "0a00dcff0bb801640000000a00dcff0bb801640000000a00dcff0bb801320000000a00dcff0bb80132000000"),
+    _g915_profile(range(0x23, 0x28), "0300000000001388640000030000000000138864000003000000000013883200000300000000001388320000"),
+)
+
+
+class ProfileMemory:
+    """Profilspeicher nach HID++ 0x8100: Sektoren, die am Stück beschrieben werden"""
+
+    def __init__(self, info: bytes, factory: tuple[bytes, ...], *, filled: bool = True):
+        self.info, self.size = info, int.from_bytes(info[7:9], "big")
+        blank = b"\xff" * self.size
+        self.sectors = dict.fromkeys(range(info[6]), blank)
+        rom = b"".join(bytes([1, i + 1, 1, 0xFF]) for i in range(len(factory))) + b"\xff\xff\0\0"
+        self.sectors[0x100] = rom.ljust(self.size, b"\xff")
+        self.sectors |= {0x101 + i: data for i, data in enumerate(factory)}
+        if filled:
+            entries = b"".join(bytes([0, i + 1, 1, 0xFF]) for i in range(len(factory)))
+            self.sectors[0] = onboard.sealed(entries.ljust(self.size, b"\xff"))
+            self.sectors |= {i + 1: onboard.sealed(data) for i, data in enumerate(factory)}
+        self.open: tuple[int, int] | None = None
+        self.got = b""
+        self.writes: list[int] = []  # beschriebene Sektoren
+        self.fail = 0  # so viele Schreibvorgänge gehen still daneben
+
+    def call(self, function: int, args: bytes) -> bytes | int:
+        sector, at = int.from_bytes(args[:2], "big"), int.from_bytes(args[2:4], "big")
+        if function == 0:
+            return self.info
+        if function == 5:
+            if sector not in self.sectors or at + 16 > self.size:
+                return 2
+            return self.sectors[sector][at : at + 16]
+        if function == 6:
+            if sector not in self.sectors or sector >= 0x100:
+                return 5
+            self.open, self.got = (sector, int.from_bytes(args[4:6], "big")), b""
+            self.sectors[sector] = b"\xff" * self.size  # der Speicher wird vor dem Schreiben gelöscht
+            return b""
+        if self.open is None:
+            return 5
+        if function == 7:
+            self.got += args[:16]
+            return b""
+        sector, length = self.open
+        self.open = None
+        self.writes.append(sector)
+        data = self.got[:length]
+        if self.fail:
+            self.fail -= 1
+            data = data[:40] + bytes([data[40] ^ 1]) + data[41:]
+        self.sectors[sector] = data
+        return b""
+
+
 class G915Sim(SimPort):
     """Eine G915 hinter einem Empfänger (Gerätenummer 1)."""
 
@@ -215,6 +280,7 @@ class G915Sim(SimPort):
         self.online = True
         self.host_mode = False
         self.profile = 1
+        self.memory = ProfileMemory(bytes.fromhex("0104010303081000ff36040000000000"), G915_FACTORY)
         self.rate = 1
         self.brightness = 100
         self.diverted = False
@@ -324,9 +390,8 @@ class G915Sim(SimPort):
                 return b""
             case hidpp.ONBOARD, 4:
                 return self.profile.to_bytes(2, "big")
-            case hidpp.ONBOARD, 5:
-                index = args[3] // 4
-                return bytes([0, index + 1, 1, 0]) if index < 3 else b"\xff\xff"
+            case hidpp.ONBOARD, _:
+                return self.memory.call(function, args)
         return 7
 
     EFFECT_IDS = (0x00, 0x01, 0x0A, 0x03, 0x04, 0x0B)

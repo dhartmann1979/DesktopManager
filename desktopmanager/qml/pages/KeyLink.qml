@@ -72,6 +72,7 @@ PageArea {
                 icon: "bookmark"
                 title: "Profil im Gerät"
                 hint: page.hosted ? "Gilt wieder, sobald DesktopManager nicht mehr steuert." : "Im Speicher des Geräts abgelegte Profile."
+                extra: Pill { visible: !!page.caps.profiles; text: "Verwalten"; onClicked: app.open("Profiles", page.dev.id) }
                 Segments {
                     enabled: !page.hosted
                     options: (page.caps.onboard || []).map((sector, i) => ({ label: "Profil " + (i + 1), value: sector }))

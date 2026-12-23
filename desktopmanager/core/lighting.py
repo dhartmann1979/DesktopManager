@@ -51,8 +51,11 @@ def effect_params(effect: int, color: str, speed: int, direction: int) -> bytes:
         put(5, period, 2)
         put(7, 100)
     elif effect == 0x04:
-        put(6, period, 2)
-        put(9, direction)
+        # Hier stehen die zwei Hälften der Dauer getrennt, so in den Werksprofilen einer echten G915 und in OpenRGB
+        put(6, period & 0xFF)
+        put(7, direction)
+        put(8, 100)
+        put(9, period >> 8)
     elif effect in (0x15, 0x16):
         put(1, 255)
         put(6, period, 2)

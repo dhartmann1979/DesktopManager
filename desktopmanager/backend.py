@@ -173,6 +173,7 @@ class Backend(QtCore.QObject):
             "keys": {usage: label for usage, (label, _) in KEYS.items()},
             "modifiers": {bit: label for bit, (label, _, _) in MODIFIERS.items()},
             "media": {name: label for name, (label, _, _) in MEDIA.items()},
+            "consumers": [{"label": label, "value": usage} for label, usage, _ in MEDIA.values()],
             "mouse_actions": _choices(_MOUSE_ACTIONS), "wheel_actions": _choices(_WHEEL_ACTIONS),
             "side_actions": _choices(_SIDE_ACTIONS),
             "system": f"{platform.system()} {platform.release()} · Python {platform.python_version()} · "

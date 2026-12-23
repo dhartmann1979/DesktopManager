@@ -11,11 +11,11 @@ import threading
 import time
 from pathlib import Path
 
-from . import art, controls, hidpp, rapoo, razer, studio
-from .config import Journal
+from . import art, controls, hidpp, onboard, rapoo, razer, studio
+from .config import FIRST_PRESET, Journal
 from .hid import HidError, HidNode, NoAccess
 from .lighting import DEFAULTS as LIGHT_DEFAULTS
-from .lighting import Lighting
+from .lighting import EFFECTS, ZONE_LOGO, Lighting
 from .wake import Wake
 
 log = logging.getLogger(__name__)
@@ -887,6 +887,8 @@ class Unit:
         self.dimmed = False
         self.live = False  # das Lichtstudio malt gerade
         self.owed = False  # das Lichtstudio hat gemalt und das Gerät noch nicht zurückgegeben
+        self.memory: onboard.Memory | None = None  # Profile im Gerät, falls der Aufbau bekannt ist
+        self.reselect = False  # Profil geändert, während die App steuert: beim Zurückgeben neu laden lassen
 
 
 class LogitechWorker(Worker):
@@ -1077,6 +1079,10 @@ class LogitechWorker(Worker):
         unit.controls = {control.key: control for control in found}
         caps["direct"] = hidpp.ONBOARD in features and any(control.direct for control in found)
         caps["controls"] = [control.public() for control in found]
+        if about := self._memory(unit, kind, caps["g_keys"]):
+            caps["profiles"] = about
+            if unit.memory.slots:
+                settings |= self._profile_settings(unit)
         unit.ready, unit.pressed, unit.dim_at, unit.dimmed = True, 0, None, False
         # Kopfhörer mit Akku hängen über einen Funkstecker am USB-Anschluss, auch wenn er wie das Gerät selbst aussieht
         link = "radio" if kind == "headset" and battery and state["link"] == "cable" else state["link"]
@@ -1089,6 +1095,125 @@ class LogitechWorker(Worker):
         self.channel.pump(0)
         self.channel.events = [e for e in self.channel.events if not self._woke(unit, e)]
         self._restore(unit)
+
+    # ---- Profile im Gerät ----
+
+    def _memory(self, unit: Unit, kind: str, g_keys: int) -> dict | None:
+        """Was die Profile dieses Geräts können. None, wenn es keine hat oder ihr Aufbau unbekannt ist."""
+        old, unit.memory = unit.memory, None
+        if hidpp.ONBOARD not in unit.device.features:
+            return None
+        memory = self._part(unit, lambda: onboard.Memory(unit.device, mouse=kind == "mouse", guard=lambda *entry: self._guard_write(unit, *entry)))
+        if memory is None or not memory.known:
+            return None
+        memory.slots, memory.blank = (old.slots, old.blank) if old else ([], False)
+        unit.memory = memory
+        rates = self._part(unit, unit.device.report_rates) if hidpp.REPORT_RATE in unit.device.features else None
+        names = ("Linke Taste", "Rechte Taste", "Mausrad-Klick") if kind == "mouse" else ()
+        dpi = unit.controls.get("dpi") if kind == "mouse" else None
+        return {
+            "count": memory.count, "shift": memory.g_shift, "rates": sorted(1000 // ms for ms in rates or (1, 2, 4, 8)),
+            "buttons": [names[i] if i < len(names) else f"G{i + 1}" if kind == "mouse" or i < g_keys
+                        else f"M{i + 1 - g_keys}" if g_keys and i < g_keys + 3 else f"Taste {i + 1}" for i in range(memory.buttons)],
+            "dpi": dpi and {"min": dpi.options[0][0] if dpi.options else dpi.min, "max": dpi.options[-1][0] if dpi.options else dpi.max,
+                            "step": 50 if dpi.options else dpi.step, "stages": onboard.STAGES},
+            "lights": [{"label": "Logo" if zone.location == ZONE_LOGO else "Tasten" if kind == "keyboard" else "Hauptlicht",
+                        "effects": [name for name, ids in EFFECTS.items() if any(i in zone.effects for i in ids)]}
+                       for zone in unit.lighting.zones[: onboard.DIMMED]],
+        }
+
+    def _guard_write(self, unit: Unit, sector: int, data: bytes | None) -> None:
+        """Merkt sich, was gerade geschrieben wird. Reißt die Verbindung dabei ab, holt es das nächste Lesen nach."""
+        open_writes = self._config(unit).setdefault("profile_write", {})
+        if data is None:
+            open_writes.pop(str(sector), None)
+        else:
+            open_writes[str(sector)] = data.hex()
+        self.manager.save()
+
+    def _profile_settings(self, unit: Unit) -> dict:
+        saved = self._config(unit).get("profiles", {})
+        return {
+            "profiles": unit.memory.public(len(unit.lighting.zones)),
+            "profile_files": [{"name": name, "original": bool(entry.get("original")), "at": entry.get("at", 0)}
+                              for name, entry in saved.items()],
+        }
+
+    def _profile_job(self, unit: Unit, job: dict) -> None:
+        memory, device, config = unit.memory, unit.device, self._config(unit)
+        if memory is None:
+            raise ValueError("Die Profile dieses Geräts lassen sich nicht bearbeiten.")
+        for sector, data in list(config.get("profile_write", {}).items()):
+            memory.repair(int(sector), bytes.fromhex(data))
+        memory.load()
+        saved, number, what = config.setdefault("profiles", {}), job.get("slot", 0), job["do"]
+        writes = what in ("edit", "copy", "reset", "enable", "load")
+        if writes and not any(entry.get("original") for entry in saved.values()):
+            for slot in memory.slots:
+                if slot.state == "own":
+                    saved[f"{FIRST_PRESET}, Profil {slot.number + 1}"] = {"data": slot.data.hex(), "at": int(time.time()), "original": True}
+            self.manager.save()
+        current = device.onboard_profile()
+        active = next((s.number for s in memory.slots if current in (s.sector, onboard.FACTORY + s.sector)), None)
+        before = {s.number: s.data for s in memory.slots}
+        try:
+            if what == "edit":
+                memory.edit(number, job["changes"], rates=self.devices[unit.id]["caps"]["profiles"]["rates"], snap=self._snap(unit),
+                            zones=[zone.effects for zone in unit.lighting.zones])
+            elif what == "copy":
+                memory.copy(number, job["to"])
+            elif what == "reset":
+                memory.reset(number)
+            elif what == "enable":
+                if not job["on"] and number == active:
+                    raise ValueError("Dieses Profil ist gerade aktiv. Wähle zuerst ein anderes.")
+                memory.enable(number, bool(job["on"]))
+            elif what == "load":
+                memory.store(number, bytes.fromhex(saved[job["name"]]["data"]))
+            elif what == "save":
+                name, slot = str(job["name"]).strip(), memory.slot(number)
+                if not name or saved.get(name, {}).get("original") or slot.state not in ("own", "factory"):
+                    raise ValueError("Unter diesem Namen lässt sich das Profil nicht sichern.")
+                saved[name] = {"data": slot.data.hex(), "at": int(time.time())}
+            elif what == "forget":
+                if not saved.get(job["name"], {}).get("original"):
+                    saved.pop(job["name"], None)
+            elif what != "read":
+                raise ValueError(f"Unbekannter Auftrag: {what}")
+        finally:
+            self.devices[unit.id]["settings"].update(self._profile_settings(unit))
+        if writes:
+            self.devices[unit.id]["caps"]["onboard"] = self._part(unit, device.onboard_profiles, default=[])
+            if active is not None and memory.slots[active].data != before[active]:
+                unit.reselect = True
+                if not self._hosted(unit):
+                    self._reselect(unit)
+            self.devices[unit.id]["settings"]["onboard"] = device.onboard_profile()
+
+    def _reselect(self, unit: Unit) -> None:
+        """Lässt das Gerät sein aktives Profil neu laden, damit eine Änderung sofort gilt."""
+        if unit.reselect:
+            unit.reselect = False
+            current = unit.device.onboard_profile()
+            own = next((s.sector for s in unit.memory.slots if s.state == "own" and current == onboard.FACTORY + s.sector), current)
+            unit.device.set_onboard_profile(own)
+
+    def _to_memory(self, unit: Unit) -> None:
+        unit.device.set_host_mode(False)
+        self._reselect(unit)
+
+    @staticmethod
+    def _snap(unit: Unit):
+        control = unit.controls.get("dpi")
+
+        def snap(value: int) -> int:
+            if control is None:
+                raise ValueError("Die DPI-Werte dieses Geräts sind nicht bekannt.")
+            if control.options:
+                return min((option[0] for option in control.options), key=lambda known: abs(known - value))
+            return int(max(control.min, min(control.max, control.min + round((value - control.min) / control.step) * control.step)))
+
+        return snap
 
     @staticmethod
     def _woke(unit: Unit, event: hidpp.Event) -> bool:
@@ -1218,7 +1343,7 @@ class LogitechWorker(Worker):
         if not self._g_keys(unit)["enabled"] and hidpp.G_KEYS in unit.device.features:
             unit.device.divert_g_keys(False)
         if not self._hosted(unit):
-            unit.device.set_host_mode(False)
+            self._to_memory(unit)
 
     def _layer(self, unit: Unit, layer: int) -> None:
         if hidpp.M_KEYS in unit.device.features:
@@ -1323,7 +1448,10 @@ class LogitechWorker(Worker):
             settings["brightness"] = device.brightness()
         elif key == "direct":
             self._config(unit)["direct"] = bool(value)
-            device.set_host_mode(self._hosted(unit))
+            if self._hosted(unit):
+                device.set_host_mode(True)
+            else:
+                self._to_memory(unit)
             self._apply_controls(unit)
             self._read_controls(unit, settings)
         elif key in unit.controls:
@@ -1345,6 +1473,8 @@ class LogitechWorker(Worker):
         elif key == "onboard":
             device.set_onboard_profile(int(value))
             settings["onboard"] = device.onboard_profile()
+        elif key == "profile":
+            self._profile_job(unit, value)
         elif key == "host":
             device.switch_host(int(value))
         else:
@@ -1413,7 +1543,7 @@ class LogitechWorker(Worker):
                 if self._g_keys(unit)["enabled"]:
                     self._part(unit, unit.device.divert_g_keys, False)
                 if self._hosted(unit):
-                    self._part(unit, unit.device.set_host_mode, False)
+                    self._part(unit, self._to_memory, unit)
             except hidpp.Unreachable:
                 pass
 
