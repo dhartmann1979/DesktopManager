@@ -37,11 +37,12 @@ Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tasta
 **Logitech G915 und G915 TKL**
 - Sechs Effekte und Farbe je Taste, mit dem Pinsel über die Tastatur gemalt
 - G-Tasten mit Kürzeln, Medientasten und Programmen auf drei Ebenen
-- Gesperrte Tasten im Spielmodus, Abtastrate, Profil, Wechsel zwischen verbundenen Rechnern
+- Profile im Speicher der Tastatur: umbenennen, Tasten und Licht ändern, kopieren, zurücksetzen, sichern
+- Gesperrte Tasten im Spielmodus, Abtastrate, Wechsel zwischen verbundenen Rechnern
 
 **Alle anderen Logitech-Geräte mit HID++**
 
-Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die passenden Regler, zum Beispiel DPI, Abtastrate, SmartShift, Scrollrichtung, Tastenbelegung, Fn-Tasten, Tastenlicht, Mithören, Equalizer und RGB.
+Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die passenden Regler, zum Beispiel DPI, Abtastrate, SmartShift, Scrollrichtung, Tastenbelegung, Fn-Tasten, Tastenlicht, Mithören, Equalizer und RGB. Gaming-Mäuse mit eigenem Speicher bekommen dazu eine Seite für ihre Profile.
 
 **Razer** (269 einstellbare Modelle aus dem OpenRazer-Katalog)
 - DPI, DPI-Stufen, Abtastrate, Schlafzeit und Akkuwarnung

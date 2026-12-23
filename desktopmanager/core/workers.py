@@ -161,7 +161,8 @@ class Worker(threading.Thread):
         while not self.jobs.empty():
             jobs.append(self.jobs.get_nowait())
         for place, (device_id, key, value, self.live) in enumerate(jobs):
-            if any(later[:2] == (device_id, key) for later in jobs[place + 1 :]):
+            # „profile“ trägt Aufträge statt Werte, von denen jeder zählt
+            if key != "profile" and any(later[:2] == (device_id, key) for later in jobs[place + 1 :]):
                 self.manager.report(device_id, key, "")  # von einem neueren Wert überholt
                 continue
             try:
@@ -1152,8 +1153,11 @@ class LogitechWorker(Worker):
             raise ValueError("Die Profile dieses Geräts lassen sich nicht bearbeiten.")
         for sector, data in list(config.get("profile_write", {}).items()):
             memory.repair(int(sector), bytes.fromhex(data))
-        memory.load()
         saved, number, what = config.setdefault("profiles", {}), job.get("slot", 0), job["do"]
+        if what == "edit" and memory.slots:
+            memory.refresh(number)  # über Funk dauert ein ganzes Lesen Sekunden
+        else:
+            memory.load()
         writes = what in ("edit", "copy", "reset", "enable", "load")
         if writes and not any(entry.get("original") for entry in saved.values()):
             for slot in memory.slots:

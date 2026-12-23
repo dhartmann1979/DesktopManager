@@ -188,9 +188,9 @@ class Memory:
         """Bringt zu Ende, was beim letzten Mal mitten im Schreiben abbrach. Heile Sektoren bleiben, wie sie sind."""
         if sector != DIRECTORY and not self.slots:
             self.load()
-        if sector == DIRECTORY or sector in [slot.sector for slot in self.slots]:
-            if len(data) == self.size and intact(data) and not intact(self.read_sector(sector)):
-                self._write_sector(sector, data)
+        known = sector == DIRECTORY or sector in [slot.sector for slot in self.slots]
+        if known and len(data) == self.size and intact(data) and not intact(self.read_sector(sector)):
+            self._write_sector(sector, data)
         self.guard(sector, None)
 
     def load(self) -> None:
@@ -211,6 +211,13 @@ class Memory:
                 data = self.read_sector(sector)
                 slots.append(Slot(index, sector, enabled, "own" if intact(data) else "damaged", data))
         self.slots = slots
+
+    def refresh(self, number: int) -> None:
+        """Liest nur dieses eine Profil neu."""
+        slot = self.slot(number)
+        if slot.state in ("own", "damaged"):
+            slot.data = self.read_sector(slot.sector)
+            slot.state = "own" if intact(slot.data) else "damaged"
 
     def _entries(self, directory: bytes) -> list[tuple[int, bool]]:
         found = []
@@ -274,6 +281,7 @@ class Memory:
             raise OnboardError("Mindestens eine Taste muss der Linksklick bleiben.")
         if slot.state != "empty":
             self._write_sector(slot.sector, data)
+            slot.data, slot.state = sealed(data), "own"
         else:
             if number and self.slots[number - 1].state == "empty":
                 raise OnboardError("Belege zuerst den Platz davor.")
@@ -281,7 +289,7 @@ class Memory:
                 raise OnboardError("Dieser Platz ist mit etwas anderem belegt, zum Beispiel mit Makros.")
             self._write_sector(slot.sector, data)
             self._write_directory({slot.sector: True})
-        self.load()
+            self.load()
 
     def _source(self, number: int) -> bytes:
         slot = self.slot(number)

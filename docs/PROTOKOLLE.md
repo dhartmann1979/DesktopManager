@@ -21,6 +21,7 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [d22592/NariCTL](https://github.com/d22592/NariCTL) | GPL-3.0 | Licht und Vibration der Nari Ultimate (Stand `6a034ae`) |
 | [A1mAssist/OpenSynapse](https://github.com/A1mAssist/OpenSynapse) | AGPL-3.0, nur Fakten | Befehle der drei Nari-Modelle (Stand `4f0d7b7`) |
 | [pwr-Solaar/Solaar](https://github.com/pwr-Solaar/Solaar) | GPL-2.0 oder neuer | HID++ 1.0 und 2.0 der Logitech-Geräte |
+| [libratbag/libratbag](https://github.com/libratbag/libratbag) | MIT | Profilspeicher der Logitech-Geräte |
 | [openrazer/openrazer](https://github.com/openrazer/openrazer) | GPL-2.0 oder neuer | Befehle und Modellliste der Razer-Geräte |
 | [silverrrsurferrr/TM-025-Control-Center](https://github.com/silverrrsurferrr/TM-025-Control-Center) | MIT, Copyright (c) 2026 Trevor D | Befehle der Saiggi TM-025 |
 | [seerge/g-helper](https://github.com/seerge/g-helper) | GPL-3.0 | Befehle und Modellliste der ASUS-Mäuse |
@@ -50,7 +51,7 @@ Bis auf rivalcfg wurden Fakten über die Protokolle übernommen, kein Quelltext.
 - Die Maus meldet den Akku etwa alle drei Sekunden von selbst: 4K-Serie Report `BB`, N54 Report `07`.
 - Der Empfänger hat nur einen Antwortpuffer. Jede Anfrage sperrt den Knoten deshalb mit `flock`, bis die Antwort da ist. So stören sich App, `status` und `pruefen` nicht.
 - N54 am Empfänger: Erreicht er die Maus nicht, meldet er das nicht als „beschäftigt“, sondern lehnt den Befehl ab, und die Akkumeldungen bleiben aus (laut rvt an einer VT7 MAX gesehen). Die App zeigt sie dann als nicht verbunden.
-- Die Profile liegen ab `0x600`, jedes 0x400 Byte lang. Die 4K-Serie nutzt hier nur das erste.
+- Die Profile liegen ab `0x600`, jedes 0x400 Byte lang. Die 4K-Serie nutzt hier nur das erste: An einer echten VT0 Pro 4K sind die Plätze dahinter leer oder nicht lesbar.
 
 ### Schutz vor falschem Schreiben
 
@@ -111,8 +112,36 @@ An einer echten G915 blieb beim Ausschalten einer Animation das letzte Bild steh
 
 - Licht und G-Tasten brauchen den Host-Modus. In dieser Zeit ruht das Profil in der Tastatur, auch dessen eigene Tastenbelegung. Beim Beenden gibt die App die Tastatur wieder frei.
 - Den Akkustand in Prozent nimmt die App vom Kernel, wenn er ihn kennt. So zeigen GNOME und DesktopManager dieselbe Zahl.
-- Profile im Speicher der Tastatur lassen sich auswählen, aber nicht bearbeiten.
+- Welle (`04`): Die Dauer ist geteilt. Byte 6 ist die untere, Byte 9 die obere Hälfte, dazwischen stehen Richtung und Helligkeit. So steht es in den Werksprofilen und in OpenRGB.
 - Bluetooth und Kabel nutzen dieselben Befehle. Am Kabel ist das Lesen an echter Hardware bestätigt, Bluetooth noch nicht.
+
+### Profilspeicher (`8100`)
+
+Aufbau nach Solaar und libratbag, am 23.12.2026 mit dem ausgelesenen Speicher einer echten G915 (`046d:c33e`) verglichen. Geschrieben wurde an der echten Tastatur dabei nichts.
+
+| Sektor | Inhalt der echten G915 |
+| --- | --- |
+| `0000` | Verzeichnis, je Profil vier Byte: Sektor, eingeschaltet, `FF`. Danach `FF` |
+| `0001` bis `0003` | die drei Profile |
+| `0004` bis `000F` | leer, bei anderen Geräten auch Makros |
+| `0100` bis `0103` | Verzeichnis und Profile ab Werk, nur lesbar und ohne Prüfsumme |
+
+Ein Sektor hat 255 Byte. Die letzten zwei sind CRC-16/CCITT (Startwert `FFFF`) über den Rest.
+
+| Byte im Profil | Bedeutung |
+| --- | --- |
+| 0 | Abstand der Meldungen in Millisekunden |
+| 1, 2, 3 bis 12 | Startstufe, zweite Stufe, fünf DPI-Werte (nur Mäuse) |
+| 32 bis 95 | Tasten, vier Byte je Taste. G915: G1 bis G5, dann M1 bis M3 |
+| 96 bis 159 | dasselbe mit G-Shift |
+| 160 bis 207 | Name, UTF-16 |
+| 208 bis 251 | vier Lichter zu je 11 Byte: zwei Zonen, danach dieselben für die Pause mit halber Helligkeit |
+
+- Tasten: `80 01` Maustaste, `80 02` Umschalttasten und Taste, `80 03` Medientaste, `90` Funktion des Geräts (`0D` wählt ein Profil), `FF FF FF FF` frei, `0x` Makro.
+- Die App schreibt nur das Verzeichnis und die Sektoren der Profile. Kennt sie Speicher-, Profil- oder Makroformat nicht, fehlt die Seite.
+- Vor der ersten Änderung sichert sie alle Profile. Jeder Sektor wird nach dem Schreiben zurückgelesen, nach zwei Fehlversuchen kommt der alte Inhalt zurück.
+- Reißt die Verbindung mitten im Schreiben ab, vollendet die App den Sektor beim nächsten Öffnen der Seite.
+- Offen: Ob das Gerät ein geändertes aktives Profil nach erneutem Auswählen sofort benutzt, ist an echter Hardware noch nicht geprüft.
 
 ## Andere Logitech-Geräte
 

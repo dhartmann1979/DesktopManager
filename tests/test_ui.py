@@ -308,3 +308,25 @@ def test_equalizer_folgt_beim_ziehen_und_speichert_kurven(ui):
     assert backend.app["equalizer"]["curves"]["Test"][2] == [125, -3]
     next(i for i in items(view) if i.property("name") == "Mehr Bass" and i.property("points") is not None).apply.emit()
     spin(lambda: shown()[0] == 6 and not backend._pending)
+
+
+def test_profil_im_geraet_bearbeiten(ui):
+    """Name, Taste und Licht landen im Speicher der Tastatur, das Ziehen eines Reglers schreibt noch nichts."""
+    backend, open_page, spin, messages = ui
+    keyboard = lambda: device(backend, KEYBOARD)["settings"]
+    window = next(w for w in QtGui.QGuiApplication.topLevelWindows() if w.property("deviceId") is not None)
+    open_page("Profiles", KEYBOARD)
+    spin(lambda: "profiles" in keyboard() and "profile" not in keyboard())
+    page = next(i for i in items(window.contentItem()) if i.property("title") == "Profile" and i.property("contentY") is not None)
+    messages.clear()
+
+    def call(name, *args):
+        QtCore.QMetaObject.invokeMethod(page, name, *(QtCore.Q_ARG("QVariant", a) for a in args))
+        spin(lambda: "profile" not in keyboard())
+
+    call("choose", 1)
+    call("edit", {"name": "Arbeit", "keys": {"0": {"type": "media", "usage": 0xCD}}})
+    assert keyboard()["profiles"][1]["name"] == "Arbeit" and keyboard()["profiles"][1]["keys"][0] == {"type": "media", "usage": 0xCD}
+    call("paint", {"effect": "static", "color": "#ff0000"})
+    assert keyboard()["profiles"][1]["lights"][0]["effect"] == "static"
+    assert [m for m in messages if "qml" in m.lower()] == []

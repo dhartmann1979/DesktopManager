@@ -1,7 +1,7 @@
 """Macht die Bildschirmfotos für Handbuch und README mit den nachgebauten Geräten.
 
 Aufruf: QT_SCALE_FACTOR=2 python tools/bilder.py [--nach Ordner] [Name ...]
-Ohne Bildschirm davor: dbus-run-session -- xvfb-run -a -s "-screen 0 2700x3000x24"
+Ohne Bildschirm davor: dbus-run-session -- xvfb-run -a -s "-screen 0 2700x4200x24"
 
 Die Nummern in den Bildern stehen in MARKS. Sie gehören zur nummerierten Liste unter dem Bild im
 Handbuch, tests/test_handbuch.py vergleicht die Anzahl. Steht ein Text nicht mehr auf der Seite,
@@ -33,7 +33,7 @@ PAGES = {
     "lichtstudio": ("Studio", ""), "studiobereich": ("Studio", ""), "studiomalen": ("Studio", ""), "studioebenen": ("Studio", ""),
     "studiovorlagen": ("Templates", ""), "studiofeuerwerk": ("Studio", ""), "studiotext": ("Studio", ""),
     "display": ("Screen", APEX), "displaytext": ("Screen", APEX),
-    "gtasten": ("KeyMacros", KEYBOARD), "spielmodus": ("KeyGame", KEYBOARD), "verbindung": ("KeyLink", KEYBOARD),
+    "gtasten": ("KeyMacros", KEYBOARD), "spielmodus": ("KeyGame", KEYBOARD), "profile": ("Profiles", KEYBOARD), "verbindung": ("KeyLink", KEYBOARD),
     "logitech": ("Controls", MASTER), "headset": ("Controls", HEADSET), "razer": ("Controls", RAZER),
     "asus": ("Controls", "asus-rog-keris-wireless-aimpoint"), "mmx": ("Controls", "audio-beyerdynamic-mmx-150-wireless"),
     "equalizer": ("Tone", "audio-beyerdynamic-mmx-150-wireless"),
@@ -47,6 +47,10 @@ PAINTED = {str(zone): color for zones, color in ((WASD, "#ff453a"), (ARROWS, "#f
 STEPS = {
     "seitenrad": ([("pick", 9)], {}),
     "equalizer": ([("send", "audio_eq_curve", [-4, -3, -2, 0, 0.5, 2, 4.5, 5, 2.5, 0]), ("fill", "Shooter")], {}),
+    "profile": ([("send", "lighting", {"source": "keyboard"}), ("send", "g_keys", {"enabled": False}),
+                 ("edit", {"name": "Arbeit", "keys": {"0": {"type": "media", "usage": 0xCD}, "1": {"type": "keys", "mods": 1, "usage": 0x06}}}),
+                 ("send", "profile", {"do": "edit", "slot": 1, "changes": {"name": "Shooter"}}),
+                 ("send", "profile", {"do": "enable", "slot": 2, "on": False})], {}),
     "vorlagen": ([("fill", "Shooter"), ("send", "rate", 1000), ("fill", "Büro")], {}),
     "lichtstudio": ([("set", {"on": True, "current": 1})], {}),
     "studiobereich": ([("set", {"current": 2}), ("addLayer", "static"), ("choose", {KEYBOARD: WASD + ARROWS}, False)], {}),
@@ -58,7 +62,7 @@ STEPS = {
     "displaytext": ([("set", {"pages": [{"type": "clock"}, {"type": "text", "text": "Bin gleich zurück"}]}), ("choose", 1)], {}),
 }
 LOW = ("uebersicht", "updates")  # bleiben so hoch wie das Fenster beim Öffnen, alle anderen Seiten sind ganz zu sehen
-HIGHEST = 1500
+HIGHEST = 2050
 PLAIN = ("uebersicht", "licht", "tasten")  # für das README auch ohne Nummern
 # Nummern im Bild: Text auf der Seite (mit * am Ende für einen Anfang), wo die Nummer steht und der wievielte Treffer von oben
 MARKS: dict[str, list[tuple]] = {
@@ -70,6 +74,7 @@ MARKS: dict[str, list[tuple]] = {
     "vorlagen": [("Aktuellen Stand speichern",), ("Shooter",), ("Übernehmen", "below")],
     "licht": [("Effekt",), ("Geräteprofil nutzen", "left"), ("Helligkeit",), ("Lichtstudio öffnen", "below"), ("Pinselfarbe",), ("Logo und Pause*",)],
     "gtasten": [("G-Tasten über DesktopManager",), ("Freigeben", "below"), ("Ebene M1",), ("Wiedergabe/Pause",), ("G1 belegen",)],
+    "profile": [("Aktiv",), ("Ist aktiv", "below"), ("Name",), ("Auf Platz 2 kopieren", "below"), ("Tasten",), ("G1 belegen",), ("Licht im Profil",), ("Abtastrate im Profil",), ("Sicherungen auf diesem Rechner",)],
     "verbindung": [("Funk-Empfänger",), ("Abtastrate",), ("Profil im Gerät",), ("Zu anderem Gerät wechseln",)],
     "lichtstudio": [("Das Lichtstudio steuert deine Geräte",), ("Rückgängig", "below"), ("Datenregen",), ("Bereich wählen", "below"), ("Malen", "below"), ("Anordnen", "below")],
     "studioebenen": [("Ebenen",), ("Effekt dieser Ebene",), ("Farbe",), ("Tempo",), ("Deckkraft",), ("Mischmodus",)],

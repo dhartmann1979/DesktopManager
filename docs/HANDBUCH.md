@@ -196,13 +196,33 @@ Was dein Modell nicht kann, wird nicht angezeigt.
 
 Klicke auf Tasten, die im Spiel nichts tun sollen, zum Beispiel die Super-Taste. Den Spielmodus selbst schaltest du an der Tastatur mit der Gamepad-Taste ein.
 
+### Profile
+
+![Profile im Gerät](bilder/profile.webp)
+
+Die Profile liegen in der Tastatur selbst. Sie gelten auch ohne DesktopManager, nach einem Neustart und an anderen Rechnern.
+
+1. **Plätze:** Klicke auf den Platz, den du bearbeiten willst. „Aktiv“ ist das Profil, das die Tastatur gerade benutzt.
+2. **Aktivieren:** wechselt zum gewählten Profil. An der G915 geht das auch mit M1 bis M3. Solange DesktopManager das Licht oder die G-Tasten steuert, ruhen die Profile. „Gerät selbst steuern lassen“ beendet das.
+3. **Name und Schalter:** bis zu 24 Zeichen. Ausgeschaltete Profile überspringt das Gerät.
+4. **Kopieren und zurücksetzen:** ersetzt nach einer Rückfrage einen ganzen Platz. „Auf Werk zurücksetzen“ holt das Profil, mit dem das Gerät ausgeliefert wurde.
+5. **Tasten:** Wähle eine Taste. „Mit G-Shift“ ist die zweite Belegung. Sie gilt, solange du eine Taste gedrückt hältst, die du mit G-Shift belegt hast.
+6. **Belegen:** Tastenkürzel, Medientaste, Mausklick oder eine Funktion des Geräts. Programme starten kann nur die Seite [G-Tasten](#g-tasten). Makros aus anderen Programmen bleiben erhalten, bis du die Taste neu belegst.
+7. **Licht im Profil:** Effekt, Farbe, Tempo und Helligkeit, getrennt für Tasten und Logo. Farben je Taste speichert die App nicht im Gerät.
+8. **Abtastrate im Profil:** gilt, solange dieses Profil aktiv ist.
+9. **Sicherungen:** Vor deiner ersten Änderung sichert die App alle Profile. Mit „Laden“ holst du sie auf den gewählten Platz zurück.
+
+Beim Ziehen eines Reglers zeigt die Seite den Wert sofort. In das Gerät kommt er beim Loslassen, weil dessen Speicher nicht für viele Schreibvorgänge je Sekunde gebaut ist.
+
+Gaming-Mäuse von Logitech mit eigenem Speicher haben dieselbe Seite, dort mit bis zu fünf DPI-Stufen je Profil. Die Rapoo VT0 Pro 4K hat nur ein einziges Profil, das du auf den Seiten der Maus bearbeitest. Weitere Einstellungen hebst du als [Vorlagen](#vorlagen) auf.
+
 ### Verbindung
 
 ![Verbindung](bilder/verbindung.webp)
 
 1. **Verbindung:** Zustand, Firmware und Kennung.
 2. **Abtastrate:** änderbar, solange DesktopManager Licht oder G-Tasten steuert.
-3. **Profil im Gerät:** Es gilt, sobald DesktopManager nicht mehr steuert. Solange die App steuert, ist die Auswahl gesperrt.
+3. **Profil im Gerät:** Es gilt, sobald DesktopManager nicht mehr steuert. Solange die App steuert, ist die Auswahl gesperrt. „Verwalten“ öffnet die Seite [Profile](#profile).
 4. **Zu anderem Gerät wechseln:** Danach gehört die Tastatur dem anderen Rechner. Zurück holst du sie nur mit ihren eigenen Tasten.
 
 ## Andere Logitech-Geräte

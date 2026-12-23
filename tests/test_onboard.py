@@ -1,12 +1,10 @@
 """Profile im Speicher von Logitech-Geräten, an einem Nachbau mit den Bytes einer echten G915."""
 
 import pytest
+from test_fix_logitech import KEYBOARD, start, wait  # noqa: F401
 
 from desktopmanager.core import demo, hidpp, onboard
 from desktopmanager.core.lighting import effect_params
-
-from test_fix_logitech import KEYBOARD, start  # noqa: F401
-from test_fix_logitech import wait
 
 INFO = bytes.fromhex("0104010303081000ff36040000000000")
 # Profil 2 und Verzeichnis einer echten G915, dort so ausgelesen
@@ -156,7 +154,7 @@ def test_makros_auf_dem_naechsten_platz_bleiben():
 
 
 def test_maus_dpi_und_linksklick():
-    found, port = memory(mouse=True, factory=(mouse_profile(),))
+    found, _ = memory(mouse=True, factory=(mouse_profile(),))
     assert found.public(0)[0]["dpi"] == {"stages": [400, 800, 1600], "stage": 1, "shift": 0}
     edit(found, 0, dpi={"stages": [410, 3200], "stage": 1})
     assert found.public(0)[0]["dpi"] == {"stages": [400, 3200], "stage": 1, "shift": 0}
@@ -268,3 +266,22 @@ def test_app_sichert_unter_eigenem_namen(rig):
     assert rig.port.memory.sectors[3] == rig.port.memory.sectors[2]
     rig.job(do="forget", name="Büro")
     assert "Büro" not in [f["name"] for f in rig.state(KEYBOARD)["settings"]["profile_files"]]
+
+
+def test_schnelle_auftraege_gehen_nicht_verloren(rig):
+    """Zwei Änderungen, bevor die erste dran war: Bei Werten gilt nur die letzte, hier zählen beide."""
+    rig.job(do="read")
+    rig.messages.clear()
+    for job in ({"slot": 0, "changes": {"name": "A"}}, {"slot": 0, "changes": {"rate": 500}}, {"slot": 1, "changes": {"name": "B"}}):
+        rig.manager.submit(KEYBOARD, "profile", {"do": "edit", **job})
+    wait(lambda: len(rig.messages) == 3)
+    assert [p["name"] for p in rig.profiles()] == ["A", "B", ""] and rig.profiles()[0]["rate"] == 500
+
+
+def test_aenderung_liest_nur_das_eine_profil(rig):
+    rig.job(do="read")
+    rig.job(do="edit", slot=1, changes={"name": "A"})
+    rig.port.calls.clear()
+    rig.job(do="edit", slot=1, changes={"name": "B"})
+    assert {bytes(args[:2]) for f, n, args in rig.port.calls if (f, n) == (hidpp.ONBOARD, 5)} <= {b"\0\0", b"\0\2"}
+    assert len([1 for f, _, _ in rig.port.calls if f == hidpp.ONBOARD]) < 90

@@ -169,7 +169,7 @@ PageArea {
         extra: Pill {
             readonly property bool running: page.active(page.slot)
             visible: page.readable
-            enabled: !running && !page.hosted && page.slot.enabled
+            enabled: !running && !page.hosted && !!page.slot.enabled
             primary: !running
             icon: "check"
             text: running ? "Ist aktiv" : "Aktivieren"
