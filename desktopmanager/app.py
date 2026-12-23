@@ -154,7 +154,7 @@ def main() -> int:
     if not _first(lock, hand_over):
         return 0
     # Erst jetzt steht fest, dass keine zweite App läuft, der man die Dateien wegtauschen würde
-    if not options.demo and update.activate():
+    if not options.demo and (update.activate() or update.revert()):
         _again()
     QtNetwork.QLocalServer.removeServer(server_name)
     server = QtNetwork.QLocalServer()
@@ -252,7 +252,11 @@ def main() -> int:
     if sys.stdout.isatty():
         print(f"{APP_NAME} läuft{' im Tray' if options.tray and tray else ''}. Beenden mit Strg+C.")
     backend.manager.start()
+    if not options.demo:
+        QtCore.QTimer.singleShot(update.PROVEN_SECONDS * 1000, update.proven)
     code = app.exec()
+    if not options.demo:
+        update.proven()  # ordentlich beendet
     server.close()  # wer jetzt neu startet, soll warten statt sich an eine App zu wenden, die gerade endet
     backend.manager.changed = lambda devices: None
     backend.manager.message = lambda *_: None

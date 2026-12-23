@@ -1,7 +1,7 @@
 """Macht die Bildschirmfotos für Handbuch und README mit den nachgebauten Geräten.
 
 Aufruf: QT_SCALE_FACTOR=2 python tools/bilder.py [Name ...]
-Ohne Bildschirm davor: dbus-run-session -- xvfb-run -a -s "-screen 0 2700x1800x24"
+BILDER_ZIEL=/pfad legt sie woanders ab. Ohne Bildschirm davor: dbus-run-session -- xvfb-run -a -s "-screen 0 2700x1800x24"
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from os import environ
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "docs/bilder"
+OUT = Path(environ.get("BILDER_ZIEL", ROOT / "docs/bilder"))
 sys.path.insert(0, str(ROOT))
 for name in ("XDG_CONFIG_HOME", "XDG_STATE_HOME"):  # die eigenen Einstellungen bleiben unberührt
     environ[name] = tempfile.mkdtemp()

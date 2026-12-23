@@ -26,6 +26,8 @@ KEYS: dict[int, tuple[str, int]] = {
     0x63: ("Num ,", 83), 0x64: ("<", 86), 0x65: ("Menü", 127),
     **{0x68 + i: (f"F{13 + i}", 183 + i) for i in range(12)},
 }
+# HID-Usage -> was mit Umschalt kommt, auf der Kappe über der Beschriftung
+UPPER = dict(zip((*range(0x1E, 0x28), 0x2D, 0x2E, 0x30, 0x32, 0x35, 0x36, 0x37, 0x38, 0x64), "!\"§$%&/()=?`*'°;:_>"))
 # Bit in der HID-Modifikator-Maske -> (Beschriftung, Linux-Tastencode, HID-Usage)
 MODIFIERS = {
     0x01: ("Strg", 29, 0xE0), 0x02: ("Umschalt", 42, 0xE1), 0x04: ("Alt", 56, 0xE2), 0x08: ("Super", 125, 0xE3),
@@ -119,25 +121,30 @@ def _compact(form: str) -> list[tuple[int, str, float, float, float, float]]:
 
 
 def _g915_extras(tkl: bool) -> list[dict]:
-    """Was die G915 außer Tasten hat: Logo, M-Tasten, runde Medientasten und die Lautstärkerolle"""
-    shift, right = (0, 15.25) if tkl else (1.4, 19.9)
+    """Was die G915 außer Tasten hat: Logo, M-Tasten, runde Gummitasten und die Lautstärkerolle.
 
-    def part(kind: str, x: float, w: float, label: str = "") -> dict:
-        return {"kind": kind, "label": label, "x": x, "y": 0.1, "w": w, "h": 0.6}
+    Groß: M-Tasten über F1–F4, Funk und Licht über F5–F8, Medientasten in der F-Reihe über dem Ziffernblock, darüber die Rolle.
+    """
+    shift = 0 if tkl else 1.4
 
-    names = ([] if tkl else [("round", shift + 1.1 + i * 0.75, label) for i, label in enumerate(("M1", "M2", "M3", "MR"))])
-    names += [("round", shift + 5.2 + i * 0.75, label) for i, label in enumerate(("⌁", "ᛒ", "◎", "☀"))]
-    names += [("round", (right - 3.3 if tkl else right - 1.4) + i * 0.75, label) for i, label in enumerate(("⏮", "⏯", "⏭", "🔇"))]
-    parts = [part("logo", 0.1 if not tkl else 0, 0.8, "G")] + [part(kind, x, 0.6, label) for kind, x, label in names]
-    return parts + [part("roller", right if tkl else right + 1.7, 0.85 if not tkl else 2.9)]
+    def part(kind: str, x: float, label: str = "", icon: str = "", y: float = 0.12, w: float = 0.58, h: float = 0.58) -> dict:
+        return {"kind": kind, "label": label, "icon": icon, "x": x, "y": y, "w": w, "h": h}
+
+    # je vier Tasten, mittig über ihren Nachbarn darunter
+    parts = [] if tkl else [part("round", shift + 2.21 + i, label=label) for i, label in enumerate(("M1", "M2", "M3", "MR"))]
+    parts += [part("round", shift + 6.71 + i, icon=icon) for i, icon in enumerate(("lightspeed", "bluetooth", "game", "light"))]
+    media = ("prev", "play", "next", "mute")
+    parts += [part("round", 11.21 + i, icon=icon) if tkl else part("round", 20.11 + i, icon=icon, y=1.16) for i, icon in enumerate(media)]
+    return parts + [part("logo", 0, "G", w=1), part("roller", 15.3 if tkl else 20.9, y=0, w=2.9, h=0.62)]
 
 
 def boards() -> dict[str, dict]:
-    """Zeichnungen der Tastaturgrößen: Tasten, weitere Teile und Platz darüber"""
+    """Zeichnungen der Tastaturgrößen: Tasten, weitere Teile und Platz darüber. iso: die Taste ragt oben links 0,25 Breiten weiter"""
 
     def board(plan, extras=(), head=0.0) -> dict:
         keys = plan if plan and isinstance(plan[0], dict) else [
             {"zone": zone_of(u), "usage": u, "label": label, "x": x, "y": y, "w": w, "h": h} for u, label, x, y, w, h in plan]
+        keys = [{**key, "upper": UPPER.get(key["usage"], ""), "iso": key["usage"] == 0x28} for key in keys]
         return {"keys": keys, "extras": list(extras), "head": head}
 
     return {

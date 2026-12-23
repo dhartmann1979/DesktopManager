@@ -62,6 +62,32 @@ Bis auf rivalcfg wurden Fakten über die Protokolle übernommen, kein Quelltext.
 5. Der Selbsttest stellt jeden Wert vor dem nächsten zurück, auch bei Strg+C oder geschlossenem Terminal.
 6. Zurücksetzen auf Werk, Firmware-Update und Koppeln sind nicht eingebaut.
 
+### Seitenrad der VT0 Pro 4K
+
+Die Tabelle der Tasten beginnt bei `0x600`, vier Byte je Platz.
+
+| Plätze | Inhalt der echten Maus | Bedeutung |
+| --- | --- | --- |
+| 0 bis 2, 5, 6 | `03 00 xx 00` | Links, Mitte, Rechts, Vorwärts, Zurück |
+| 3 | `08 00 03 00` | Die einzige DPI-Taste, schaltet reihum |
+| 4 | `08 00 06 00` | Wohl keine Taste an dieser Maus. Die App bietet sie nicht an und lässt die Bytes stehen. |
+| 9, 10 | `FF FF FF FF` | Mausrad hoch und runter |
+| 13 | `0A 00 00 00` | Taste auf der Unterseite, schaltet ab Werk die Abtastrate um |
+| 11, 12 | `FF FF FF FF` | **Vermutung:** Seitenrad, weil dort derselbe Werkswert wie beim Mausrad steht |
+| 7, 8 | `07 00 08 00` | **Zweite Vermutung** für das Seitenrad |
+
+Bekannt ist, dass die Maus ein Seitenrad hat und der Hersteller elf belegbare Funktionen nennt, darunter beide Drehrichtungen. Wo sie im Speicher liegen, sagt keine Quelle. Die Bytes beweisen nichts: In der VT9 Pro 4K ohne Seitenrad stehen dieselben. Deshalb gibt es eine geführte Prüfung, die nur auf Knopfdruck startet:
+
+1. Der Aufbau des Speichers wird noch einmal geprüft. Die Bytes der vier Plätze kommen in `seitenrad-<Gerät>.json` im Zustandsordner.
+2. Die Plätze 7, 8, 11 und 12 bekommen F13 bis F16 als `02 00 00 Taste`. Sonst wird nichts geschrieben.
+3. Du drehst hoch, dann runter. Die App hört an allen Knoten derselben Maus mit. Welche Taste ankommt, verrät den Platz.
+4. Die vier Plätze werden zurückgestellt und zurückgelesen, auch nach Zeitablauf (20 Sekunden je Richtung), Abbruch, Fehler und beim Beenden.
+5. Klappt das nicht, weil die Maus schläft, abgezogen wurde oder die App abstürzte, holt die App es beim nächsten Verbinden nach. Sie ersetzt dabei nur ihre eigenen Testtasten.
+
+Kommt nicht aus beiden Richtungen eine Taste an, speichert die App nichts und das Seitenrad bleibt, wie es ist.
+
+**Bis die Prüfung an der echten Maus gelaufen ist, bleibt offen,** ob einer der vier Plätze zum Seitenrad gehört, ob die Maus dort Tastenkürzel annimmt und ob die Codes `0B` und `0C` für senkrechtes und seitliches Scrollen dort wirken. Manche Desktops öffnen bei F13 bis F16 etwas, GNOME bei F13 zum Beispiel die Einstellungen. F13 liegt deshalb auf dem unwahrscheinlichsten Platz.
+
 ### Offen
 
 - **VT0 Pro 4K:** Das Schreiben von Entprellen, Motion Sync, Glasmodus, Sensorwinkel, Linien, Zittern und Warnlicht ist noch nicht an der echten Maus geprüft, ebenso das Kabel.

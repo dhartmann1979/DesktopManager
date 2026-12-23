@@ -26,9 +26,16 @@ PageArea {
         groups.forEach(group => {
             const side = heights[0] <= heights[1] ? 0 : 1
             result[side].push(group)
-            heights[side] += 2 + controls.filter(c => c.group === group).length
+            const own = controls.filter(c => c.group === group)
+            heights[side] += 2 + (bands(own).length ? 4 : 0) + own.length - bands(own).length
         })
         return result
+    }
+
+    // Mehrere Regler in Dezibel sind ein Klangregler
+    function bands(list) {
+        const found = list.filter(c => c.type === "range" && c.unit === "dB")
+        return found.length > 2 ? found : []
     }
 
     Card {
@@ -52,25 +59,17 @@ PageArea {
         extra: Row {
             spacing: 8
             visible: !page.dev.caps.fixed_stages
-            Pill { icon: "minus"; text: "Stufe"; enabled: page.stages.length > 1; onClicked: app.send("stages", page.stages.slice(0, -1)) }
-            Pill { icon: "plus"; text: "Stufe"; enabled: page.stages.length < page.dev.caps.stages; onClicked: app.send("stages", page.stages.concat([Math.min(page.dev.caps.dpi[1], page.stages[page.stages.length - 1] * 2)])) }
+            Pill { icon: "minus"; Accessible.name: "Stufe weniger"; enabled: page.stages.length > 1; onClicked: app.send("stages", page.stages.slice(0, -1)) }
+            Txt { height: 34; verticalAlignment: Text.AlignVCenter; text: page.stages.length + (page.stages.length === 1 ? " Stufe" : " Stufen"); font.weight: 600 }
+            Pill { icon: "plus"; Accessible.name: "Stufe mehr"; enabled: page.stages.length < page.dev.caps.stages; onClicked: app.send("stages", page.stages.concat([Math.min(page.dev.caps.dpi[1], page.stages[page.stages.length - 1] * 2)])) }
         }
-        Segments {
-            mono: true
-            options: page.stages.map((dpi, i) => ({ label: String(dpi), value: i }))
-            value: page.set.stage
-            onPicked: value => app.send("stage", value)
-        }
-        Slide {
-            readonly property int stage: Math.min(page.set.stage || 0, page.stages.length - 1)
-            label: "Stufe " + (stage + 1)
-            from: page.dev.caps.dpi ? page.dev.caps.dpi[0] : 100
-            to: page.dev.caps.dpi ? page.dev.caps.dpi[1] : 1000
-            step: page.dev.caps.dpi ? page.dev.caps.dpi[2] : 50
-            logarithmic: true
-            value: page.stages[stage] || 100
-            format: v => v + " DPI"
-            onCommit: value => app.send("stages", page.stages.map((v, i) => i === stage ? value : v))
+        DpiLadder {
+            Layout.fillWidth: true
+            stages: page.stages
+            stage: Math.max(0, Math.min(page.set.stage || 0, page.stages.length - 1))
+            range: page.dev.caps.dpi || [100, 1000, 50]
+            onPicked: index => app.send("stage", index)
+            onCommit: dpi => app.send("stages", page.stages.map((v, i) => i === stage ? dpi : v))
         }
     }
 
@@ -92,18 +91,52 @@ PageArea {
                     Card {
                         id: group
                         required property string modelData
-                        readonly property var entries: page.controls.filter(c => c.group === modelData)
+                        readonly property var own: page.controls.filter(c => c.group === modelData)
+                        readonly property var tones: page.bands(own)
+                        readonly property var entries: own.filter(c => tones.indexOf(c) < 0)
+                        readonly property int picks: own.filter(c => c.type === "choice").length
                         icon: page.icons[modelData] || "sliders"
                         title: modelData
                         Repeater {
                             model: group.entries.length
-                            ControlRow {
+                            ColumnLayout {
+                                id: entry
                                 required property int index
-                                control: group.entries[index] || ({ type: "" })
-                                value: page.set[control.key]
+                                readonly property var control: group.entries[index] || ({ type: "" })
+                                // Lange Auswahllisten stehen neben ihrem Namen, sonst wird die Seite endlos
+                                readonly property bool list: control.type === "choice" && !control.hint && (!row.few || group.picks > 2)
+                                Layout.fillWidth: true
                                 enabled: !control.direct || !page.locked
-                                onPicked: value => app.send(control.key, value)
+                                RowLayout {
+                                    visible: entry.list
+                                    Layout.fillWidth: true
+                                    spacing: 12
+                                    Txt { Layout.preferredWidth: 130; Layout.fillWidth: true; text: entry.control.label || ""; font.weight: 600; elide: Text.ElideRight }
+                                    Pick {
+                                        Layout.preferredWidth: 190
+                                        Layout.fillWidth: true
+                                        options: entry.list ? row.options : []
+                                        value: page.set[entry.control.key]
+                                        onPicked: value => app.send(entry.control.key, value)
+                                    }
+                                }
+                                ControlRow {
+                                    id: row
+                                    visible: !entry.list
+                                    control: entry.control
+                                    value: page.set[control.key]
+                                    onPicked: value => app.send(control.key, value)
+                                }
                             }
+                        }
+                        Txt { visible: group.tones.length > 0; text: "Klang in Dezibel"; font.weight: 600 }
+                        Equalizer {
+                            visible: group.tones.length > 0
+                            Layout.fillWidth: true
+                            enabled: !page.locked || !group.tones.some(c => c.direct)
+                            bands: group.tones
+                            values: page.set
+                            onPicked: (key, value) => app.send(key, value)
                         }
                     }
                 }

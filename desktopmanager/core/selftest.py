@@ -8,7 +8,9 @@ from collections.abc import Callable
 from contextlib import contextmanager, suppress
 
 from . import rapoo
+from .config import History, Journal
 from .hid import VID_RAPOO, HidError, HidNode, NoAccess
+from .workers import rapoo_id
 
 DPI_BUTTON = "5"
 
@@ -27,6 +29,23 @@ def check_mice(nodes: list[HidNode], say: Callable[[str], None] = print) -> bool
 
 def _check(node: HidNode, model: rapoo.Model, say: Callable[[str], None]) -> bool:
     say(f"Rapoo {model.name}, {node.vid:04x}:{node.pid:04x}, {'Kabel' if model.cable else 'Funk'}")
+    if not model.side_wheel:
+        return _run(node, model, say)
+    # Die Testtasten einer laufenden Seitenrad-Prüfung würden sonst als alter Stand gemerkt und zurückgeschrieben
+    journal = Journal(History().folder, f"seitenrad-{rapoo_id(model)}")
+    try:
+        if not journal.hold() or journal.pending:
+            say("  FEHLER: Die Prüfung des Seitenrads ist noch nicht abgeschlossen. Öffne die App und bewege die Maus.")
+            return False
+        return _run(node, model, say)
+    except OSError as error:
+        say(f"  FEHLER: {error}")
+        return False
+    finally:
+        journal.release()
+
+
+def _run(node: HidNode, model: rapoo.Model, say: Callable[[str], None]) -> bool:
     try:
         port = node.open()
     except NoAccess:
@@ -45,6 +64,8 @@ def _check(node: HidNode, model: rapoo.Model, say: Callable[[str], None]) -> boo
             say(f"  {name}: {block.hex(' ')}")
         for key, value in settings.items():
             say(f"  {key} = {value}")
+        if model.side_wheel:
+            say("  Seitenrad-Plätze: " + ", ".join(f"{slot}: {data.hex(' ')}" for slot, data in mouse.side_bytes().items()))
         results = [_probe(mouse, image, key, value, say) for key, value in _changes(mouse.model, settings)]
         return all(results)
     except (rapoo.RapooError, HidError) as error:

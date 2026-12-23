@@ -19,6 +19,11 @@ ApplicationWindow {
     property string wantedDevice // vom Tray gesetzt
     property string wantedPage   // „Seite|Gerät“ vom letzten Mal
     readonly property string watching: !visible || visibility === Window.Minimized ? "" : deviceId || "*"
+    // Neue Version oder Firmware: Punkt am Reiter
+    readonly property bool news: {
+        const info = JSON.parse(updates ? updates.json : '{"app":{},"firmware":{"rows":[]}}')
+        return !!info.app.new || !!info.app.ready || info.firmware.rows.some(row => row.state === "update")
+    }
     onWatchingChanged: { Theme.awake = watching !== ""; backend.watch(watching) }
     onActiveChanged: if (active) backend.watch(watching)
 
@@ -58,16 +63,6 @@ ApplicationWindow {
     function settle() {
         const item = activeFocusItem
         if (item && (item.cursorPosition !== undefined || item.capturing)) item.focus = false
-    }
-    function reveal(area) {
-        const item = activeFocusItem
-        let above = item
-        while (above && above !== area.contentItem) above = above.parent
-        if (!above) return
-        const y = item.mapToItem(area.contentItem, 0, 0).y
-        const highest = Math.max(0, area.contentHeight - area.height)
-        if (y - 12 < area.contentY) area.contentY = Math.max(0, y - 12)
-        else if (y + item.height + 12 > area.contentY + area.height) area.contentY = Math.min(highest, y + item.height + 12 - area.height)
     }
     function open(pageName, id) {
         settle()
@@ -114,6 +109,7 @@ ApplicationWindow {
         const device = devices.find(d => d.id === wantedDevice)
         if (device) {
             const first = pagesOf(device)[0]
+            if (!first) current = device   // die Übersicht zeigt es dann groß
             first ? open(first.page, device.id) : open("Overview", "")
         }
         wantedDevice = ""
@@ -153,10 +149,14 @@ ApplicationWindow {
         // Kopfzeile
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 68
+            Layout.preferredHeight: 66
             color: Theme.header
+            gradient: Gradient {
+                GradientStop { position: 0; color: Theme.header }
+                GradientStop { position: 1; color: Theme.tint(Theme.header, Theme.header.a * 0.7) }
+            }
             RowLayout {
-                anchors { fill: parent; leftMargin: 20; rightMargin: 20 }
+                anchors { fill: parent; leftMargin: 20; rightMargin: 18 }
                 spacing: 14
                 Image {
                     source: "../assets/desktopmanager.svg"
@@ -167,157 +167,47 @@ ApplicationWindow {
                 Column {
                     Layout.fillWidth: true
                     Row {
-                        Txt { text: "Desktop"; font.pixelSize: 21; font.weight: 700 }
-                        Txt { text: "Manager"; font.pixelSize: 21; font.weight: 700; color: Theme.accent }
+                        Txt { text: "Desktop"; font.pixelSize: 21; font.weight: 700; font.letterSpacing: -0.3 }
+                        Txt { text: "Manager"; font.pixelSize: 21; font.weight: 700; font.letterSpacing: -0.3; color: Theme.accentText }
                     }
                     Txt { text: "Alles für Maus, Tastatur und Headset"; font.pixelSize: 12; color: Theme.dim }
                 }
-                Pill { text: "Übersicht"; icon: "home"; selected: app.page === "Overview"; onClicked: app.open("Overview", "") }
-                Pill { text: "Lichtstudio"; icon: "light"; selected: app.page === "Studio"; onClicked: app.open("Studio", "") }
-                Pill { text: "Updates"; icon: "download"; selected: app.page === "Updates"; primary: false; onClicked: app.open("Updates", "") }
-                Pill { text: "Einstellungen"; icon: "gear"; selected: app.page === "Settings"; onClicked: app.open("Settings", "") }
-                Pill { text: "Info"; icon: "info"; selected: app.page === "About"; onClicked: app.open("About", "") }
-            }
-        }
-        // Statusleiste
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 30
-            color: Theme.strip
-            Rectangle { width: parent.width; height: 1; color: Theme.line }
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.line }
-            Row {
-                anchors { left: parent.left; leftMargin: 20; right: versionLabel.left; rightMargin: 20; verticalCenter: parent.verticalCenter }
-                clip: true
-                spacing: 24
-                Repeater {
-                    model: app.devices.length
-                    Row {
-                        id: chip
-                        required property int index
-                        readonly property var dev: app.devices[index]
-                        spacing: 7
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 8; height: 8; radius: 4
-                            color: !chip.dev.access ? Theme.red : chip.dev.online ? Theme.green : Theme.faint
-                        }
-                        Txt { text: chip.dev.name; font.pixelSize: 12; color: Theme.dim }
-                        Txt {
-                            text: chip.dev.battery ? chip.dev.battery.percent + " %" : app.status(chip.dev)
-                            font.family: Theme.mono; font.pixelSize: 12; font.weight: 600
-                            color: chip.dev.battery ? Theme.battery(chip.dev.battery.percent, chip.dev.battery.charging) : Theme.dim
-                        }
-                    }
+                NavTabs {
+                    tabs: [
+                        { page: "Overview", icon: "home", label: "Übersicht" },
+                        { page: "Studio", icon: "light", label: "Lichtstudio" },
+                        { page: "Updates", icon: "download", label: "Updates", dot: app.news },
+                        { page: "Settings", icon: "gear", label: "Einstellungen" },
+                        { page: "About", icon: "info", label: "Info" }
+                    ]
                 }
-                Txt { visible: app.devices.length === 0; text: "Suche Geräte …"; font.pixelSize: 12; color: Theme.dim }
             }
-            Txt {
-                id: versionLabel
-                anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
-                text: (Theme.statics.demo ? "Demo · " : "") + "Version " + Theme.statics.version
-                font.pixelSize: 12
-                color: Theme.faint
+            // Lichtkante zur Statusleiste
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 1
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Theme.tint(Theme.accent, 0.7) }
+                    GradientStop { position: 0.35; color: Theme.line }
+                    GradientStop { position: 0.8; color: Theme.line }
+                    GradientStop { position: 1; color: Theme.tint(Theme.accent2, 0.5) }
+                }
             }
         }
+        StatusStrip { Layout.fillWidth: true }
 
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 0
 
-            // Navigation
-            Flickable {
-                Layout.preferredWidth: 252
+            Item {
+                id: side
+                Layout.preferredWidth: app.width >= 1500 ? 304 : app.width >= 1150 ? 272 : 246
                 Layout.fillHeight: true
-                id: navArea
-                contentHeight: nav.implicitHeight + 32
-                Connections { target: app; function onActiveFocusItemChanged() { app.reveal(navArea) } }
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                Column {
-                    id: nav
-                    x: 16
-                    y: 18
-                    width: parent.width - 20
-                    spacing: 16
-                    Repeater {
-                        model: app.devices.length
-                        Glass {
-                            id: group
-                            required property int index
-                            readonly property var dev: app.devices[index]
-                            // Bei vielen Geräten ist nur das gewählte aufgeklappt
-                            readonly property bool open: app.devices.length <= 2 || app.deviceId === dev.id
-                            readonly property var pages: app.pagesOf(dev)
-                            width: nav.width
-                            height: groupColumn.implicitHeight + 16
-                            Column {
-                                id: groupColumn
-                                x: 8
-                                y: 8
-                                width: parent.width - 16
-                                spacing: 2
-                                Rectangle {
-                                    id: groupHead
-                                    readonly property bool usable: !group.open && group.pages.length > 0
-                                    width: parent.width
-                                    height: 44
-                                    radius: 12
-                                    color: usable && headArea.containsMouse ? Theme.panelStrong : "transparent"
-                                    border.width: activeFocus ? 1 : 0
-                                    border.color: Theme.tint(Theme.accent, 0.55)
-                                    activeFocusOnTab: usable
-                                    Accessible.role: Accessible.Button
-                                    Accessible.name: group.dev.name
-                                    Keys.onSpacePressed: app.open(group.pages[0].page, group.dev.id)
-                                    MouseArea {
-                                        id: headArea
-                                        anchors.fill: parent
-                                        enabled: groupHead.usable
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: app.open(group.pages[0].page, group.dev.id)
-                                    }
-                                    Icon {
-                                        id: chevron
-                                        visible: groupHead.usable
-                                        anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                                        name: "down"; size: 15; color: Theme.dim
-                                    }
-                                    Icon { id: kindIcon; x: 8; anchors.verticalCenter: parent.verticalCenter; name: Theme.kindIcon(group.dev.kind); color: Theme.accent }
-                                    Column {
-                                        anchors { left: kindIcon.right; leftMargin: 10; right: chevron.visible ? chevron.left : parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                                        Txt { width: parent.width; text: group.dev.name; font.weight: 600; font.pixelSize: 13; elide: Text.ElideRight }
-                                        Txt { text: app.status(group.dev); font.pixelSize: 11; color: Theme.dim }
-                                    }
-                                }
-                                Repeater {
-                                    model: group.open ? group.pages.length : 0
-                                    Rectangle {
-                                        id: item
-                                        required property int index
-                                        readonly property var info: group.pages[index] || ({ page: "", icon: "info", label: "" })
-                                        readonly property bool on: app.page === info.page && app.deviceId === group.dev.id
-                                        width: groupColumn.width
-                                        height: 38
-                                        radius: 12
-                                        color: on ? Theme.tint(Theme.accent, 0.2) : area.containsMouse ? Theme.panelStrong : "transparent"
-                                        border.width: on || activeFocus ? 1 : 0
-                                        border.color: Theme.tint(Theme.accent, 0.55)
-                                        activeFocusOnTab: true
-                                        Accessible.role: Accessible.PageTab
-                                        Accessible.name: info.label
-                                        Keys.onSpacePressed: app.open(info.page, group.dev.id)
-                                        Icon { id: itemIcon; x: 12; anchors.verticalCenter: parent.verticalCenter; size: 17; name: item.info.icon; color: item.on ? Theme.accent : Theme.dim }
-                                        Txt { anchors { left: itemIcon.right; leftMargin: 11; verticalCenter: parent.verticalCenter } text: item.info.label; font.weight: item.on ? 600 : 400; color: item.on ? Theme.text : Theme.dim }
-                                        MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.open(item.info.page, group.dev.id) }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                DeviceNav { x: 16; y: 20; width: side.width - 16; maxHeight: side.height - 40 }
             }
 
             Loader {
@@ -326,7 +216,12 @@ ApplicationWindow {
                 Layout.fillHeight: true
                 source: "pages/" + app.page + ".qml"
                 onLoaded: appear.restart()
-                NumberAnimation { id: appear; target: loader; property: "opacity"; from: 0; to: 1; duration: 180 }
+                transform: Translate { id: shift }
+                ParallelAnimation {
+                    id: appear
+                    NumberAnimation { target: loader; property: "opacity"; from: 0; to: 1; duration: 200 }
+                    NumberAnimation { target: shift; property: "y"; from: 14; to: 0; duration: 260; easing.type: Easing.OutCubic }
+                }
             }
         }
     }
@@ -346,12 +241,14 @@ ApplicationWindow {
     Rectangle {
         id: note
         property bool failed: false
-        anchors { bottom: parent.bottom; bottomMargin: 26; horizontalCenter: parent.horizontalCenter }
+        anchors { bottom: parent.bottom; bottomMargin: noteTimer.running ? 26 : 12; horizontalCenter: parent.horizontalCenter }
         width: Math.min(noteRow.implicitWidth + 40, app.width - 80)
         height: noteText.implicitHeight + 24
         radius: 16
         color: Theme.popup
         border.color: failed ? Theme.red : Theme.green
+        Shadow { }
+        Behavior on anchors.bottomMargin { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         opacity: noteTimer.running ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 200 } }

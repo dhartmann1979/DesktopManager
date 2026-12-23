@@ -10,7 +10,6 @@ Item {
     property bool interactive: false
     property color glow: Theme.accent
     property string lettering: "rapoo"
-    property color wheelColor: Theme.accent
     signal picked(int button)
     implicitWidth: 240
     implicitHeight: 400
@@ -45,63 +44,48 @@ Item {
             c.fillRect(-1, -1, 2, 2)
             c.restore()
         }
-        SequentialAnimation on opacity {
-            running: root.visible && Theme.awake
-            loops: Animation.Infinite
-            NumberAnimation { to: 0.65; duration: 2600; easing.type: Easing.InOutSine }
-            NumberAnimation { to: 1; duration: 2600; easing.type: Easing.InOutSine }
-        }
     }
 
+    // Gehäuse, gerendert von tools/geraete.py
+    Image {
+        anchors.fill: parent
+        source: "../../assets/devices/" + (Shapes.shapes[root.shape] ? root.shape : "slim") + ".png"
+        sourceSize: Qt.size(600, 1000)
+        smooth: true
+        mipmap: true
+    }
     Shape {
         width: 240
         height: 400
+        visible: !!root.drawing.light
         scale: root.unit
         transformOrigin: Item.TopLeft
         preferredRendererType: Shape.CurveRenderer
-        // Gehäuse
         ShapePath {
-            strokeColor: Qt.rgba(1, 1, 1, 0.28)
-            strokeWidth: 1.5
-            fillGradient: LinearGradient {
-                x1: 40; y1: 10; x2: 200; y2: 390
-                GradientStop { position: 0; color: "#33405f" }
-                GradientStop { position: 0.45; color: "#161e33" }
-                GradientStop { position: 1; color: "#0a0f1d" }
-            }
-            PathSvg { path: root.drawing.body }
-        }
-        // Kante, an der sich das Licht fängt
-        ShapePath {
-            strokeColor: Theme.tint(root.glow, 0.85)
-            strokeWidth: 2.4
+            strokeColor: Theme.tint(root.glow, 0.22)
+            strokeWidth: 8
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
-            PathSvg { path: root.drawing.light }
+            PathSvg { path: root.drawing.light || "" }
         }
         ShapePath {
-            strokeColor: Theme.tint(root.glow, 0.2)
-            strokeWidth: 9
+            strokeColor: Theme.tint(root.glow, 0.95)
+            strokeWidth: 2
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
-            PathSvg { path: root.drawing.light }
-        }
-        ShapePath {
-            strokeColor: Qt.rgba(1, 1, 1, 0.1)
-            strokeWidth: 1.2
-            fillColor: "transparent"
-            PathSvg { path: root.drawing.lines + (root.drawing.extra || "") }
+            PathSvg { path: root.drawing.light || "" }
         }
     }
 
+    // Anklickbare Teile. Sichtbar ist nur, was gewählt ist oder unter dem Zeiger liegt.
     Repeater {
-        model: [0, 1, 5, 6, 7, 8, 2, 11, 12]
+        model: root.interactive ? [0, 1, 5, 6, 7, 8, 9, 10, 2, 11, 12] : []
         Shape {
             id: area
             required property int modelData
             readonly property bool on: root.selected === modelData
-            readonly property bool wheel: modelData === 2
-            visible: (root.has(modelData) || modelData < 3) && !!root.areas[modelData]
+            readonly property bool arrow: modelData > 10
+            visible: root.has(modelData) && !!root.areas[modelData]
             width: 240
             height: 400
             scale: root.unit
@@ -109,39 +93,24 @@ Item {
             containsMode: Shape.FillContains
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
-                strokeColor: area.on ? Theme.accent2 : Qt.rgba(1, 1, 1, area.modelData < 2 ? 0.13 : 0.32)
-                strokeWidth: area.on ? 2.2 : 1.2
-                fillColor: area.on ? Theme.tint(Theme.accent, 0.55)
-                         : hover.hovered && root.interactive ? Theme.tint(Theme.accent, 0.28)
-                         : area.wheel ? Theme.tint(root.wheelColor, 0.8)
-                         : area.modelData < 2 ? Qt.rgba(1, 1, 1, 0.035) : Qt.rgba(1, 1, 1, 0.16)
+                strokeColor: area.on ? Theme.accent2 : hover.hovered ? Theme.tint(Theme.accent2, 0.7) : "transparent"
+                strokeWidth: area.on ? 2 : 1.2
+                joinStyle: ShapePath.RoundJoin
+                fillColor: area.on ? Theme.tint(Theme.accent, area.modelData < 2 ? 0.38 : 0.6)
+                         : hover.hovered ? Theme.tint(Theme.accent, 0.25)
+                         : area.arrow ? Qt.rgba(1, 1, 1, 0.3) : "transparent"
                 PathSvg { path: root.areas[area.modelData] || "" }
             }
-            HoverHandler { id: hover; enabled: root.interactive; cursorShape: Qt.PointingHandCursor }
-            TapHandler { enabled: root.interactive; onTapped: root.picked(area.modelData) }
-        }
-    }
-    // Daumentasten der MMO-Mäuse
-    Repeater {
-        model: root.drawing.grid ? 12 : 0
-        Rectangle {
-            required property int index
-            readonly property var grid: root.drawing.grid
-            x: (grid.x + (index % 3) * grid.dx + Math.floor(index / 3) * grid.skew) * root.unit
-            y: (grid.y + Math.floor(index / 3) * grid.dy) * root.unit
-            width: 12.5 * root.unit
-            height: 23 * root.unit
-            radius: 3 * root.unit
-            rotation: 7
-            color: Theme.tint(root.wheelColor, 0.35)
-            border.color: Qt.rgba(1, 1, 1, 0.35)
+            HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: root.picked(area.modelData) }
         }
     }
     Txt {
         x: (parent.width - width) / 2 + (root.drawing.textX || 0) * root.unit
-        y: root.drawing.text * root.unit
+        visible: root.drawing.text !== undefined
+        y: (root.drawing.text || 0) * root.unit
         text: root.lettering
-        color: Qt.rgba(1, 1, 1, 0.4)
+        color: Qt.rgba(1, 1, 1, 0.34)
         font.weight: 700
         font.pixelSize: 17 * root.unit
         font.letterSpacing: 2 * root.unit

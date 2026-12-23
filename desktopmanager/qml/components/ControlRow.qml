@@ -55,13 +55,15 @@ ColumnLayout {
             Layout.preferredHeight: 34
             radius: 12
             color: plain ? root.value : Theme.field
-            border.color: root.picking ? Theme.accent : Theme.line
+            border.width: root.picking ? 2 : 1
+            border.color: root.picking ? Theme.accent : swatchArea.containsMouse ? Theme.tint(Theme.accent, 0.6) : Theme.line
+            FocusRing { }
             activeFocusOnTab: true
             Accessible.role: Accessible.Button
             Accessible.name: (root.control.label || "") + " wählen"
             Keys.onSpacePressed: root.picking = !root.picking
             Icon { anchors.centerIn: parent; visible: !swatch.plain; name: "drop"; size: 16; color: Theme.dim }
-            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.picking = !root.picking }
+            MouseArea { id: swatchArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.picking = !root.picking }
         }
     }
     ColorPick {
