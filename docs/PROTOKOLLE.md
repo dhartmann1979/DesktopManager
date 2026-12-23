@@ -85,7 +85,7 @@ Bekannt ist, dass die Maus ein Seitenrad hat und der Hersteller elf belegbare Fu
 
 Kommt nicht aus beiden Richtungen eine Taste an, speichert die App nichts und das Seitenrad bleibt, wie es ist.
 
-**Bis die Prüfung an der echten Maus gelaufen ist, bleibt offen,** ob einer der vier Plätze zum Seitenrad gehört, ob die Maus dort Tastenkürzel annimmt und ob die Codes `0B` und `0C` für senkrechtes und seitliches Scrollen dort wirken. Manche Desktops öffnen bei F13 bis F16 etwas, GNOME bei F13 zum Beispiel die Einstellungen. F13 liegt deshalb auf dem unwahrscheinlichsten Platz.
+**An einer echten VT0 Pro 4K hat die Prüfung am 23.12.2026 beide Richtungen erkannt, und danach gewählte Belegungen wirken.** Offen ist noch, ob die Codes `0B` und `0C` für senkrechtes und seitliches Scrollen dort wirken. Manche Desktops öffnen bei F13 bis F16 etwas, GNOME bei F13 zum Beispiel die Einstellungen. F13 liegt deshalb auf dem unwahrscheinlichsten Platz.
 
 ### Offen
 

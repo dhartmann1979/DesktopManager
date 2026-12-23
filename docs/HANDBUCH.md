@@ -141,7 +141,7 @@ Rapoo verrät nicht, wo die Maus das Seitenrad speichert. Die App findet es desh
 - Drehe das Rad nach oben, also vom Handgelenk weg, und danach nach unten.
 - Warte, bis die App „Fertig“ meldet. Sie stellt vorher alles zurück.
 
-Danach bekommt jede Richtung ihre eigene Aufgabe. Kommt keine Taste an, lässt sich das Rad an diesen Speicherplätzen nicht umbelegen und scrollt weiter wie bisher. Schläft die Maus mitten in der Prüfung ein, bewege sie kurz, dann räumt die App auf. An einer echten Maus ist diese Prüfung noch nicht bestätigt.
+Danach bekommt jede Richtung ihre eigene Aufgabe. Kommt keine Taste an, lässt sich das Rad an diesen Speicherplätzen nicht umbelegen und scrollt weiter wie bisher. Schläft die Maus mitten in der Prüfung ein, bewege sie kurz, dann räumt die App auf. An einer echten VT0 Pro 4K sind Prüfung und Umbelegen bestätigt.
 
 ### Sensor und Energie
 

@@ -3,6 +3,8 @@
 ## 1.0.0
 
 - beyerdynamic MMX 100 wireless: Akkustand und Ladeanzeige am Funk-Adapter. Das Headset sendet beides über Bluetooth aus, koppeln musst du nichts. An einem echten Headset gefunden und geprüft
+- Seitenrad der VT0 Pro 4K: Erkennen und Umbelegen beider Richtungen sind jetzt an einer echten Maus bestätigt
+- Alles aus den Versionen 0.2 bis 0.9: Mäuse, Tastaturen und Headsets von 13 Marken einstellen, Akkustände im Tray, Lichtstudio, Displays, Firmware-Stand und automatische Updates der App
 
 ## 0.9.1
 
