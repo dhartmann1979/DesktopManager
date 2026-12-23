@@ -17,8 +17,10 @@ ApplicationWindow {
     property string deviceId
     property var current: null   // gewähltes Gerät, bleibt beim Verschwinden als letzter Stand stehen
     property string wantedDevice // vom Tray gesetzt
+    property string wantedPage   // „Seite|Gerät“ vom letzten Mal
     readonly property string watching: !visible || visibility === Window.Minimized ? "" : deviceId || "*"
-    onWatchingChanged: backend.watch(watching)
+    onWatchingChanged: { Theme.awake = watching !== ""; backend.watch(watching) }
+    onActiveChanged: if (active) backend.watch(watching)
 
     readonly property var mousePages: [
         { page: "MousePower", icon: "gauge", label: "Leistung" },
@@ -52,7 +54,23 @@ ApplicationWindow {
             : p.page === "KeyGame" ? !!caps.disable_keys
             : p.page === "Controls" ? (caps.controls || []).length > 0 || !!caps.stages : true)
     }
+    // Schließt eine angefangene Eingabe ab: Textfelder übernehmen ihren Inhalt, Kürzelfelder hören auf zu warten
+    function settle() {
+        const item = activeFocusItem
+        if (item && (item.cursorPosition !== undefined || item.capturing)) item.focus = false
+    }
+    function reveal(area) {
+        const item = activeFocusItem
+        let above = item
+        while (above && above !== area.contentItem) above = above.parent
+        if (!above) return
+        const y = item.mapToItem(area.contentItem, 0, 0).y
+        const highest = Math.max(0, area.contentHeight - area.height)
+        if (y - 12 < area.contentY) area.contentY = Math.max(0, y - 12)
+        else if (y + item.height + 12 > area.contentY + area.height) area.contentY = Math.min(highest, y + item.height + 12 - area.height)
+    }
     function open(pageName, id) {
+        settle()
         // Dieselbe Seite für ein anderes Gerät: neu aufbauen, sonst zeigt sie noch das vorige
         const rebuild = !!id && id !== deviceId && pageName === page
         if (id) {
@@ -87,6 +105,10 @@ ApplicationWindow {
         const found = devices.find(d => d.id === deviceId)
         if (found && found.configurable) current = found
         else open("Overview", "")
+    }
+    onWantedPageChanged: {
+        const [name, id] = wantedPage.split("|")
+        if (!id || devices.some(d => d.id === id && d.configurable)) open(name, id)
     }
     onWantedDeviceChanged: {
         const device = devices.find(d => d.id === wantedDevice)
@@ -208,7 +230,9 @@ ApplicationWindow {
             Flickable {
                 Layout.preferredWidth: 252
                 Layout.fillHeight: true
+                id: navArea
                 contentHeight: nav.implicitHeight + 32
+                Connections { target: app; function onActiveFocusItemChanged() { app.reveal(navArea) } }
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 Column {
@@ -303,6 +327,17 @@ ApplicationWindow {
                 source: "pages/" + app.page + ".qml"
                 onLoaded: appear.restart()
                 NumberAnimation { id: appear; target: loader; property: "opacity"; from: 0; to: 1; duration: 180 }
+            }
+        }
+    }
+
+    // Ein Klick neben das Eingabefeld beendet die Eingabe, bevor er selbst etwas auslöst
+    Item {
+        anchors.fill: parent
+        PointHandler {
+            onActiveChanged: {
+                const item = app.activeFocusItem
+                if (active && item && !item.contains(item.mapFromItem(null, point.scenePosition.x, point.scenePosition.y))) app.settle()
             }
         }
     }

@@ -6,6 +6,7 @@ Zwei Chip-Hersteller, zwei Protokolle. Beide sind im Projekt OpenMouse beschrieb
 
 from __future__ import annotations
 
+import math
 import time
 from contextlib import suppress
 
@@ -31,8 +32,15 @@ class RadioMouse(Panel):
         super().__init__(port, memory)
         self.radio, self.sleep, self.changes = radio, sleep, {}
 
-    def poll(self) -> dict:
-        data = self.port.read(0.1)
+    @property
+    def source(self):
+        return self.port
+
+    def due(self) -> float:
+        return 0 if self.changes else math.inf
+
+    def poll(self, timeout: float = 0.1) -> dict:
+        data = self.port.read(timeout)
         if data:
             self.event(data)
         changes, self.changes = self.changes, {}
@@ -252,8 +260,12 @@ class M719(RadioMouse):
 
     # ---- Verbindung ----
 
-    def poll(self) -> dict:
-        data = self.answers.read(0.1)
+    @property
+    def source(self):
+        return self.answers
+
+    def poll(self, timeout: float = 0.1) -> dict:
+        data = self.answers.read(timeout)
         if data:
             self.event(data)
         changes, self.changes = self.changes, {}

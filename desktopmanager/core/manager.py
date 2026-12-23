@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import threading
 import time
@@ -15,13 +16,17 @@ from .config import FIRST_PRESET, Config, History
 from .factory import create_worker, passive_states
 from .hid import HidNode, enumerate_nodes
 from .keys import MEDIA
+from .wake import Uevents, Wake
 from .workers import Worker, logitech_id
 
 log = logging.getLogger(__name__)
 
 SCAN_INTERVAL = 3
-PLUG_INTERVAL = 0.4  # so schnell fällt ein- und ausgestecktes auf
-SYSTEM_INTERVAL = 30
+QUIET_INTERVAL = 60  # wenn der Kernel das Ein- und Ausstecken meldet
+PLUG_INTERVAL = 0.4  # sonst fällt es so schnell auf
+SYSTEM_INTERVAL, IDLE_SYSTEM_INTERVAL = 30, 300  # Akkustände von Linux: kurz nach dem Verbinden und bei offenem Fenster, sonst
+SLEPT_INTERVAL = 5  # so schnell fällt auf, dass der Rechner aus dem Ruhezustand zurück ist
+CONNECT_TIME = 120  # so lange nach dem Verbinden kann ein Bluetooth-Gerät seinen Akkustand nachreichen
 MOUSE_KEYS = ("rate", "lift", "motion_sync", "debounce_down", "debounce_up", "sleep", "angle_snap", "ripple", "angle",
               "glass", "battery_light", "radio_boost", "key_scan", "buttons")
 
@@ -46,21 +51,42 @@ class Manager:
         self.states: dict[Worker, dict[str, dict]] = {}
         self.passive: list[dict] = []
         self.system: list[power.SystemBattery] = []
+        self._bluetooth: list[power.SystemBattery] = []
         self.keyboard = VirtualKeyboard()
         self._lock = threading.RLock()
-        self._wake = threading.Event()
-        self.watched = ""  # Gerät, dessen Seite offen ist; "*": Übersicht; leer: Fenster zu
         self.audio = audio.Audio(config, self._announce, self.report) if system else None
         self._audio_keys: dict[str, str] = {}  # Gerät und sein Headset im Soundserver
         self.openrgb = openrgb.OpenRGB(self._announce, self.report, lambda: bool(self.watched)) if system else None
         self._light_keys: dict[str, str] = {}  # Gerät und sein Licht in OpenRGB
         self._places: dict[str, tuple[int, int]] = {}  # hidraw-Knoten mit Hersteller und Produkt
+        self._slept = _slept()
+        self._unsaved = False
+        self._found: set[tuple] = set()  # Knoten der letzten Suche
+        self._wake = Wake()
+        self._watched, self.watched_at = "", 0.0
         self._stopping = False
         self._held = 0  # Hersteller, dessen Geräte gerade ein Firmware-Update bekommen
-        self._next_system = 0.0
+        self._next_scan = 0.0
+        self._last_system = -math.inf
+        self._connected = -math.inf  # letzte Meldung über eine Bluetooth-Verbindung
+        self._power_changed = False
+        self.uevents: Uevents | None = None
         self._thread = threading.Thread(target=self._run, name="geräte", daemon=True)
         self.snapshot: list[dict] = []  # zuletzt gemeldete Geräte
         self.studio = studio.Studio(self)
+
+    @property
+    def watched(self) -> str:
+        """Gerät, dessen Seite offen ist; "*": Übersicht; leer: Fenster zu"""
+        return self._watched
+
+    @watched.setter
+    def watched(self, device_id: str) -> None:
+        self._watched, self.watched_at = device_id, time.monotonic()
+        self._wake.set()
+        with self._lock:
+            for worker in self.workers.values():
+                worker.wake.set()
 
     def start(self) -> None:
         self._thread.start()
@@ -92,19 +118,59 @@ class Manager:
         self.save()
 
     def _run(self) -> None:
+        if self.use_system:
+            try:
+                self.uevents = Uevents()
+            except OSError as error:
+                log.info("Keine Meldungen vom Kernel: %s", error)
         while not self._stopping:
+            self._next_scan = time.monotonic() + (QUIET_INTERVAL if self.uevents else SCAN_INTERVAL)
             try:
                 self.scan()
             except Exception:
                 log.exception("Gerätesuche")
-            end, seen = time.monotonic() + SCAN_INTERVAL, _plugged()
-            while time.monotonic() < end and _plugged() == seen and not self._wake.wait(PLUG_INTERVAL):
-                pass
-            self._wake.clear()
+                self._wake.wait(SCAN_INTERVAL)
+            self._rest()
+
+    def _rest(self) -> None:
+        """Schläft bis zur nächsten Suche. Den Anstoß gibt der Kernel; ohne ihn wird nach neuen Knoten gesehen."""
+        seen, told = _plugged(), False
+        while not self._stopping and (left := min(self._next_scan, self._system_due()) - time.monotonic()) > 0:
+            if _slept() > self._slept + 1:
+                return
+            left = min(left, SLEPT_INTERVAL)
+            if self.uevents is None:
+                self._wake.wait(min(left, PLUG_INTERVAL))
+                if _plugged() != seen:
+                    return
+            elif not self._wake.wait(left, self.uevents) and (news := self.uevents.read()):
+                told = True
+                self._heard(news)
+        if self.uevents and not told and _plugged() != seen and not self.uevents.read():
+            log.info("Der Kernel meldet hier keine Geräte")  # etwa in einem Container
+            self.uevents = None
+
+    def _heard(self, news: dict[str, float]) -> None:
+        now = time.monotonic()
+        if "power" in news:
+            self._power_changed = True
+        if "bluetooth" in news:
+            self._connected, self._last_system = now, now - SYSTEM_INTERVAL + 5  # BlueZ braucht einen Moment
+        self._scan_in(min(news.get("hidraw", math.inf), news.get("power", math.inf)))
+
+    def _scan_in(self, seconds: float) -> None:
+        self._next_scan = min(self._next_scan, time.monotonic() + seconds)
+
+    def _system_due(self) -> float:
+        if not self.use_system:
+            return math.inf
+        often = self.watched or time.monotonic() < self._connected + CONNECT_TIME
+        return self._last_system + (SYSTEM_INTERVAL if often else IDLE_SYSTEM_INTERVAL)
 
     def rescan(self) -> None:
         """Sucht sofort neu statt erst nach der üblichen Pause."""
-        self._next_system = 0
+        self._last_system = -math.inf
+        self._next_scan = 0
         self._wake.set()
 
     def scan(self) -> None:
@@ -114,6 +180,18 @@ class Manager:
         for node in nodes:
             children = [n.key for n in nodes if n.behind_receiver and n.phys.startswith(node.phys + ":")]
             current[(node.key, *children)] = node
+        old = []
+        slept = _slept()
+        if slept > self._slept + 1:
+            with self._lock:
+                awake = list(self.workers.values())
+            for worker in awake:
+                worker.resumed()
+                worker.wake.set()
+            self._last_system = -math.inf
+        self._slept = slept
+        if set(current) != self._found:
+            self._found, self._last_system = set(current), -math.inf  # sonst bliebe ein abgezogenes Gerät als Systemakku stehen
         with self._lock:
             # Auch Knoten ohne Zugriff noch einmal versuchen, sobald die udev-Regel greift
             allowed = [k for k, w in self.workers.items() if not w.is_alive() and os.access(w.node.path, os.R_OK | os.W_OK)]
@@ -121,21 +199,31 @@ class Manager:
                 worker = self.workers.pop(key)
                 worker.stop()
                 self.states.pop(worker, None)
+                old.append(worker)
             fresh = [(key, node) for key, node in current.items() if key not in self.workers]
+        for worker in old:  # gibt erst noch das Licht ab, sonst träfe das den Nachfolger am selben Knoten
+            worker.join(timeout=3)
         for key, node in fresh:
-            if node.vid == self._held:  # während der Suche begann ein Firmware-Update
-                continue
             if worker := create_worker(self, node, nodes):
                 with self._lock:
+                    if node.vid == self._held:  # während der Suche begann ein Firmware-Update
+                        continue
                     self.workers[key] = worker
                     self.states[worker] = {}
-                worker.start()
+                    worker.start()
+                self._scan_in(SCAN_INTERVAL)
+        if any(not w.is_alive() for w in list(self.workers.values())):
+            self._scan_in(SCAN_INTERVAL)  # Es fehlt der Zugriff, oder der Knoten ließ sich nicht öffnen
         self.passive = passive_states(nodes, self._served(current))
-        if self.use_system and time.monotonic() >= self._next_system:
-            self._next_system = time.monotonic() + SYSTEM_INTERVAL
+        due = time.monotonic() >= self._system_due()
+        if due or self._power_changed:
+            self._power_changed = False
+            if due:
+                self._last_system = time.monotonic()
+                self._bluetooth = power.bluetooth_batteries()
             batteries = power.kernel_batteries()
             names = {b.name for b in batteries}
-            self.system = batteries + [b for b in power.bluetooth_batteries() if b.name not in names]
+            self.system = batteries + [b for b in self._bluetooth if b.name not in names]
         self._announce()
 
     def hold(self, vid: int) -> None:
@@ -172,8 +260,18 @@ class Manager:
         with self._lock:
             if worker not in self.states:
                 return
+            before = self.states[worker].get(state["id"])
             self.states[worker][state["id"]] = state
-        self._announce()
+        if before is None or _shown(before) != _shown(state):
+            self._announce()
+
+    def changed_by(self, worker: Worker, device_id: str) -> None:
+        """Dasselbe Gerät kann zugleich am Kabel und am Empfänger hängen. Der andere Thread muss dann neu lesen."""
+        with self._lock:
+            others = [w for w, states in self.states.items() if w is not worker and device_id in states]
+        for other in others:
+            other.outdated()
+            other.wake.set()
 
     def report(self, device_id: str, key: str, text: str) -> None:
         self.message(device_id, key, text)
@@ -183,6 +281,8 @@ class Manager:
         with self._lock:
             for key in [k for k, w in self.workers.items() if w is worker]:
                 del self.workers[key]
+                self._scan_in(SCAN_INTERVAL)
+                self._wake.set()
             self.states.pop(worker, None)
         self._announce()
 
@@ -197,8 +297,12 @@ class Manager:
         with self._lock:
             try:
                 self.config.save()
+                self._unsaved = False
             except OSError as error:
                 log.error("Einstellungen nicht gespeichert: %s", error)
+                if not self._unsaved:
+                    self._unsaved = True
+                    self.report("", "", f"Einstellungen nicht gespeichert: {error.strerror}")
 
     # ---- Zustand ----
 
@@ -239,6 +343,7 @@ class Manager:
     # ---- Aufträge ----
 
     def submit(self, device_id: str, key: str, value, *, live: bool = False) -> None:
+        self.watched_at = time.monotonic()
         if key.startswith("audio_") and device_id in self._audio_keys:
             self.audio.submit(self._audio_keys[device_id], device_id, key, value)
             return
@@ -286,7 +391,7 @@ class Manager:
             self.report(device_id, "g_keys", f"Aktion fehlgeschlagen: {error}")
 
     def _next_stage(self) -> None:
-        for state in self.devices():
+        for state in sorted(self.devices(), key=lambda s: not s["online"]):
             settings = state["settings"]
             if state["configurable"] and "stages" in settings:
                 self.submit(state["id"], "stage", (settings["stage"] + 1) % settings["stage_count"])
@@ -314,6 +419,8 @@ class Manager:
             if previous.pop("studio", False):
                 self.studio.change({"skip": [d for d in skip if d != device_id]})
             light.update(previous)
+            if state["vendor"] == "razer":  # hat kein eigenes Profil, zu dem es zurückkehren könnte
+                light["source"] = "app"
         else:
             light["before_off"] = {"source": light["source"], "effect": light["effect"]}
             light.update(source="app", effect="off")
@@ -337,11 +444,21 @@ class Manager:
         self.save()
 
 
+def _slept() -> float:
+    """Wie lange der Rechner seit dem Start im Ruhezustand war (Sekunden)"""
+    return time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic()
+
+
 def _plugged() -> list[str]:
     try:
         return sorted(name for name in os.listdir("/dev") if name.startswith("hidraw"))
     except OSError:
         return []
+
+
+def _shown(state: dict) -> dict:
+    """Der Zustand ohne den Zeitpunkt der Messung. Viele Mäuse melden alle drei Sekunden denselben Akkustand."""
+    return {**state, "battery": state["battery"] and {**state["battery"], "at": 0}}
 
 
 def _rank(state: dict) -> tuple:
@@ -367,6 +484,8 @@ def _merge_system(devices: dict[str, dict], battery: power.SystemBattery, logite
     if known and known["access"]:
         if known["battery"]:
             charging = known["battery"]["charging"]
+            if charging and not battery.percent:  # beim Laden kennt der Kernel den Stand mancher Geräte nicht
+                return
             known["battery"] = {**known["battery"], "percent": battery.percent, "charging": charging}
         elif known["vendor"] == "beyerdynamic":
             known.update(battery=level, online=True, error="")

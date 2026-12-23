@@ -183,6 +183,7 @@ class RapooMouse:
         self.profile = 0
         self._sleep = sleep
         self._vetted = False
+        self.seen = b""  # Leistungsblock beim letzten vollständigen Lesen
 
     # ---- Transport ----
 
@@ -198,13 +199,17 @@ class RapooMouse:
         frame = frame.ljust(self.dialect.size, b"\0")
         self.port.write(frame) if self.dialect is N54 else self.port.set_output(frame)
 
-    def _exchange(self, command: int, args: bytes = b"", *, tries: int = 6) -> bytes:
+    def _exchange(self, command: int, args: bytes = b"", *, need: int = 3, tries: int = 6) -> bytes:
         """Schickt einen Befehl und liefert die Antwort ab dem Statusbyte.
 
         Der Empfänger verschluckt Rahmen, ohne das zu melden; im Puffer steht dann noch die alte Antwort. Sicher
         neu ist eine Antwort nur, wenn vorher „beschäftigt“ zu sehen war. Sonst müssen drei Anläufe hintereinander
-        dasselbe liefern.
+        dasselbe liefern. Eine Antwort unter ``need`` Bytes zählt nicht.
         """
+        with self.port.exclusive():
+            return self._ask(command, args, need, tries)
+
+    def _ask(self, command: int, args: bytes, need: int, tries: int) -> bytes:
         window = 0.03 if self.model.cable else 0.12
         candidate, agreed, rejected = None, 0, 0
         for _ in range(tries):
@@ -217,6 +222,7 @@ class RapooMouse:
                 self._sleep(pause)
                 waited += pause
                 reply = self._fetch()
+                reply = reply if len(reply) >= need or reply[:1] == b"\x02" else b""
                 status = reply[0] if reply else 0
                 if status == STATUS_BUSY and not busy:
                     busy, limit = True, 0.6
@@ -240,7 +246,7 @@ class RapooMouse:
         while len(data) < length:
             count = min(MAX_BLOCK, length - len(data))
             args = bytes([count]) + (address + len(data)).to_bytes(4, "little")
-            data += self._exchange(self.dialect.read, args)[4 : 4 + count]
+            data += self._exchange(self.dialect.read, args, need=5)[4 : 4 + count]
         return data
 
     def write_memory(self, address: int, data: bytes) -> None:
@@ -251,7 +257,7 @@ class RapooMouse:
             return
         args = bytes([len(data)]) + address.to_bytes(4, "little") + data
         for _ in range(2):
-            self._exchange(self.dialect.write, args)
+            self._exchange(self.dialect.write, args, need=1)
             if self.read_memory(address, len(data)) == data:
                 return
         raise RapooError("Die Maus hat die Einstellung nicht übernommen.")
@@ -298,7 +304,7 @@ class RapooMouse:
             self.profile = self.read_memory(ACTIVE_PROFILE, 1)[0] % PROFILE_COUNT
         image = self._image()
         self._check(*image)
-        self._vetted = True
+        self._vetted, self.seen = True, image[0]
         return self._decode(*image)
 
     def performance(self) -> bytes:
@@ -382,11 +388,17 @@ class RapooMouse:
         count = _ranged(value["stage_count"], 1, STAGES)
         if len(stages) != STAGES:
             raise RapooError("Es müssen sieben DPI-Stufen sein.")
+        stage = min(_ranged(value["stage"], 0, STAGES - 1), count - 1)
         table = b"".join(v.to_bytes(2, "little") for v in stages)
+        # Die aktive Stufe muss es jederzeit geben, auch wenn die Maus zwischendurch einschläft
+        early = stage <= self.read_memory(self.base + OFF_DPI_X, 16)[14]
+        if early:
+            self._patch(OFF_STAGE, 4, {0: stage})
         self._patch(OFF_DPI_X, 16, {**dict(enumerate(table)), 14: count - 1})
         # Bei GEN_A steht hinter der zweiten Tabelle keine Anzahl, an echter Hardware ist das Byte 0
         self._patch(OFF_DPI_Y, 16, dict(enumerate(table)) | ({} if self.dialect is GEN_A else {14: count - 1}))
-        self._patch(OFF_STAGE, 4, {0: min(_ranged(value["stage"], 0, STAGES - 1), count - 1)})
+        if not early:
+            self._patch(OFF_STAGE, 4, {0: stage})
 
     def _set_stage(self, index: int) -> None:
         count = self.read_memory(self.base + OFF_DPI_X, 16)[14] + 1

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import signal
+import time
 from collections.abc import Callable
+from contextlib import contextmanager, suppress
 
 from . import rapoo
 from .hid import VID_RAPOO, HidError, HidNode, NoAccess
@@ -82,27 +85,50 @@ def _changes(model: rapoo.Model, now: dict) -> list[tuple[str, object]]:
 
 
 def _probe(mouse: rapoo.RapooMouse, image: dict[int, bytes], key: str, value, say: Callable[[str], None]) -> bool:
-    try:
-        mouse.apply(key, value)
-        changed = True
-    except (rapoo.RapooError, HidError) as error:
-        say(f"  Schreiben {key}: FEHLER: {error}")
-        changed = False
-    except KeyboardInterrupt:
-        _restore(mouse, image)
-        raise
-    for _ in range(3):
+    problem = ""
+    with _undisturbed() as signals:
         try:
-            _restore(mouse, image)
-            break
+            mouse.apply(key, value)
         except (rapoo.RapooError, HidError) as error:
-            problem = error
-    else:
-        say(f"  ACHTUNG: {key} steht nicht wieder auf dem alten Wert: {problem}")
-        return False
-    if changed:
-        say(f"  Schreiben {key}: OK, zurückgestellt")
-    return changed
+            problem = str(error)
+        finally:
+            _put_back(mouse, image, key, say, signals)
+    say(f"  Schreiben {key}: FEHLER: {problem}" if problem else f"  Schreiben {key}: OK, zurückgestellt")
+    return not problem
+
+
+@contextmanager
+def _undisturbed():
+    """Ein Abbruch wirkt erst, wenn der alte Wert wieder in der Maus steht."""
+    caught: list[int] = []
+    stops = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    before = [signal.signal(number, lambda number, _: caught.append(number)) for number in stops]
+    try:
+        yield caught
+    finally:
+        for number, handler in zip(stops, before):
+            signal.signal(number, handler)
+    if caught:
+        raise KeyboardInterrupt
+
+
+def _put_back(mouse: rapoo.RapooMouse, image: dict[int, bytes], key: str, say: Callable[[str], None],
+              signals: list[int]) -> None:
+    """Versucht es dreimal. Auf eine schlafende Maus wartet es bis zu einer Minute oder bis zum zweiten Abbruch."""
+    failed = naps = 0
+    while True:
+        try:
+            return _restore(mouse, image)
+        except rapoo.Asleep as error:
+            problem, naps = error, naps + 1
+            if naps == 1:
+                with suppress(OSError):  # die Ausgabe kann schon geschlossen sein
+                    say("  Die Maus schläft. Bewege sie, damit der alte Wert zurückkommt.")
+            time.sleep(1)
+        except (rapoo.RapooError, HidError) as error:
+            problem, failed = error, failed + 1
+        if failed >= 3 or naps >= 40 or len(signals) > 1:
+            raise rapoo.RapooError(f"ACHTUNG: {key} steht nicht wieder auf dem alten Wert: {problem}") from problem
 
 
 def _restore(mouse: rapoo.RapooMouse, image: dict[int, bytes]) -> None:

@@ -70,8 +70,12 @@ class Light2(Panel):
     def start(self) -> None:
         self._load()
 
-    def poll(self) -> dict:
-        data = self.port.read(0.1)
+    @property
+    def source(self):
+        return self.port
+
+    def poll(self, timeout: float = 0.1) -> dict:
+        data = self.port.read(timeout)
         if data and data[:3] == b"\x04\xa2\x02":  # DPI-Taste an der Maus
             return {"stage": self._place(self._load()[8], data[3])}
         return {}

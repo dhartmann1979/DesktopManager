@@ -8,6 +8,7 @@ das Programm fehlt.
 from __future__ import annotations
 
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -116,8 +117,11 @@ class Headset(Panel):
         self._ask()
         return self.level
 
-    def poll(self) -> dict:
-        super().poll()
+    def due(self) -> float:
+        return 0 if self.fresh else math.inf
+
+    def poll(self, timeout: float = 0.1) -> dict:
+        super().poll(timeout)
         changes, self.fresh = self.fresh, {}
         return changes
 
@@ -201,9 +205,11 @@ class HeadsetWorker(PanelWorker):
             self.missing = not self.missing
             self.publish(self.id, online=self.missing, error=MISSING if self.missing else "")
         if self.missing:
-            self.port.read(0.5)
             if now >= self.next_check:
                 self.next_check = now + 5
+            time.sleep(self.pause(only_errors=True))
+            while self.port.read(0):
+                pass
             return
         due = now >= self.next_check
         super().tick()

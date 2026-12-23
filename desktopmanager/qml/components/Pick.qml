@@ -22,6 +22,7 @@ Rectangle {
     Accessible.role: Accessible.ComboBox
     Accessible.name: current ? current.label : fallback
     Keys.onSpacePressed: popup.open()
+    Keys.onReturnPressed: popup.open()
 
     Txt {
         anchors { left: parent.left; right: arrow.left; margins: 14; verticalCenter: parent.verticalCenter }
@@ -42,6 +43,17 @@ Rectangle {
     }
     Popup {
         id: popup
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent // sonst öffnet der Klick, der schließt, gleich wieder
+        onOpened: {
+            list.currentIndex = root.options.findIndex(o => o.value === root.value)
+            list.positionViewAtIndex(list.currentIndex, ListView.Contain)
+            list.forceActiveFocus()
+        }
+        function choose(value) {
+            close()
+            root.picked(value)
+        }
         y: root.height + 6
         width: root.width
         height: Math.min(list.contentHeight + 12, 320)
@@ -52,6 +64,10 @@ Rectangle {
             id: list
             clip: true
             model: root.options
+            highlightMoveDuration: 0
+            Keys.onSpacePressed: if (currentIndex >= 0) popup.choose(root.options[currentIndex].value)
+            Keys.onReturnPressed: if (currentIndex >= 0) popup.choose(root.options[currentIndex].value)
+            Keys.onEnterPressed: if (currentIndex >= 0) popup.choose(root.options[currentIndex].value)
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { }
             delegate: Column {
@@ -74,7 +90,7 @@ Rectangle {
                     width: parent.width
                     height: 34
                     radius: 9
-                    color: root.value === entry.modelData.value ? Theme.tint(Theme.accent, 0.2) : hover.containsMouse ? Theme.panelStrong : "transparent"
+                    color: root.value === entry.modelData.value ? Theme.tint(Theme.accent, 0.2) : hover.containsMouse || entry.ListView.isCurrentItem ? Theme.panelStrong : "transparent"
                     Txt {
                         anchors { left: parent.left; right: parent.right; margins: 10; verticalCenter: parent.verticalCenter }
                         text: entry.modelData.label
@@ -84,7 +100,7 @@ Rectangle {
                         id: hover
                         anchors.fill: parent
                         hoverEnabled: true
-                        onClicked: { popup.close(); root.picked(entry.modelData.value) }
+                        onClicked: popup.choose(entry.modelData.value)
                     }
                 }
             }

@@ -12,6 +12,7 @@ PageArea {
     readonly property var actions: conf.map[mLayer] || ({})
     property int chosen: 1
     readonly property var action: actions[chosen] || ({ type: "none" })
+    readonly property string command: action.command || "" // meldet sich nur, wenn sich der Text wirklich ändert
     property bool canSend: backend.canSendKeys()
     Connections { target: backend; function onAppChanged() { page.canSend = backend.canSendKeys() } }
 
@@ -85,7 +86,12 @@ PageArea {
                     implicitHeight: 50
                     radius: 14
                     color: on ? Theme.tint(Theme.accent, 0.18) : Theme.panel
-                    border.color: on ? Theme.tint(Theme.accent, 0.6) : Theme.line
+                    border.color: activeFocus ? Theme.accent2 : on ? Theme.tint(Theme.accent, 0.6) : Theme.line
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: "G" + number
+                    Accessible.checked: on
+                    Keys.onSpacePressed: page.chosen = number
                     Rectangle {
                         id: cap
                         x: 9
@@ -135,10 +141,10 @@ PageArea {
             Field {
                 visible: page.action.type === "command"
                 placeholderText: "zum Beispiel firefox --private-window"
-                text: page.action.command || ""
+                text: page.command
                 font.family: Theme.mono
                 font.pixelSize: 13
-                onEditingFinished: if (text !== page.action.command) page.assign({ type: "command", command: text })
+                onEditingFinished: if (text !== page.command) page.assign({ type: "command", command: text })
             }
         }
     }

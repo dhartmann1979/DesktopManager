@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import math
 import subprocess
 import time
 
@@ -101,8 +102,11 @@ class RatbagMouse(Panel):
     def firmware(self) -> str:
         return self.version
 
-    def poll(self) -> dict:
-        super().poll()
+    def due(self) -> float:
+        return 0 if self.changes else math.inf
+
+    def poll(self, timeout: float = 0.1) -> dict:
+        super().poll(timeout)
         changes, self.changes = self.changes, {}
         return changes
 

@@ -46,6 +46,12 @@ PageArea {
                     radius: 14
                     opacity: used ? 1 : 0.32
                     active: on
+                    border.color: activeFocus ? Theme.accent2 : on ? Theme.tint(Theme.accent, 0.6) : Theme.line
+                    activeFocusOnTab: used
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: "Stufe " + (index + 1)
+                    Accessible.checked: on
+                    Keys.onSpacePressed: app.send("stage", index)
                     Rectangle {
                         anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 1 }
                         height: Math.max(14, (parent.height - 50) * tile.share)
@@ -89,11 +95,13 @@ PageArea {
                 font.family: Theme.mono
                 text: dpiSlide.live
                 validator: IntValidator { bottom: 1; top: 99999 }
-                onEditingFinished: {
-                    const dpi = dpiSlide.snap(Number(text))
+                function finish() {
+                    const dpi = acceptableInput ? dpiSlide.snap(Number(text)) : dpiSlide.live
                     if (dpi !== page.set.stages[page.set.stage]) page.setStage(page.set.stage, dpi)
                     text = Qt.binding(() => dpiSlide.live)
                 }
+                onEditingFinished: finish()
+                onActiveFocusChanged: if (!activeFocus) finish()
             }
         }
     }

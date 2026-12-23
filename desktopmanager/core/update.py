@@ -19,8 +19,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
-import urllib.error
-import urllib.request
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -32,6 +31,7 @@ PACKAGE = Path(__file__).resolve().parents[1]
 LATEST = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 DOWNLOADS = f"https://github.com/{REPOSITORY}/releases/download/"
 MAX_SIZE = 60_000_000
+PROBE_SECONDS = 6  # so lange muss eine neue Version zur Probe laufen
 
 
 class UpdateError(Exception):
@@ -70,6 +70,8 @@ def number(version: str) -> tuple[int, ...]:
 
 
 def _get(url: str, limit: int) -> bytes:
+    import urllib.request  # erst hier: Das zieht den ganzen Netzteil nach, den der Start nicht braucht
+
     request = urllib.request.Request(url, headers={"User-Agent": APP_NAME})
     with urllib.request.urlopen(request, timeout=20) as reply:
         data = reply.read(limit + 1)
@@ -80,6 +82,9 @@ def _get(url: str, limit: int) -> bytes:
 
 def latest() -> Release | None:
     """Die neueste Veröffentlichung, falls sie neuer als diese Version ist"""
+    from http.client import HTTPException
+    from urllib.error import HTTPError
+
     try:
         answer = json.loads(_get(LATEST, 2_000_000))
         version = answer["tag_name"].removeprefix("v")
@@ -91,11 +96,11 @@ def latest() -> Release | None:
         if not asset or not asset["browser_download_url"].lower().startswith(DOWNLOADS.lower()) or not digest.startswith("sha256:"):
             raise UpdateError(f"Version {version} ist da, lässt sich aber nicht geprüft laden.")
         return Release(version, answer.get("body") or "", asset["browser_download_url"], digest.removeprefix("sha256:"))
-    except urllib.error.HTTPError as error:
+    except HTTPError as error:
         if error.code == 404:  # noch nichts veröffentlicht
             return None
         raise UpdateError(f"GitHub antwortet mit Fehler {error.code}.") from error
-    except OSError as error:
+    except (OSError, HTTPException) as error:
         raise UpdateError("GitHub ist gerade nicht erreichbar.") from error
     except (KeyError, TypeError, AttributeError, ValueError) as error:
         raise UpdateError("GitHub hat unerwartet geantwortet.") from error
@@ -112,6 +117,8 @@ def staged() -> str:
 
 def fetch(release: Release) -> None:
     """Lädt und prüft eine Version und legt sie zum Einspielen bereit."""
+    from http.client import HTTPException
+
     folder = _staged()
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True, mode=0o700)
@@ -128,7 +135,7 @@ def fetch(release: Release) -> None:
         archive.unlink()
         _probe(folder / f"{APP_ID}-{release.version}", release.version)
         (folder / "bereit").write_text(release.version)
-    except (OSError, tarfile.TarError) as error:
+    except (OSError, HTTPException, tarfile.TarError) as error:
         shutil.rmtree(folder, ignore_errors=True)
         raise UpdateError("Die neue Version ließ sich nicht laden.") from error
     except UpdateError:
@@ -147,6 +154,22 @@ def _probe(source: Path, version: str) -> None:
     if run.returncode or run.stdout.strip() != version or not (source / "install.sh").is_file():
         log.error("Probe: %s", run.stderr.strip())
         raise UpdateError("Die neue Version startet nicht. Sie wurde verworfen.")
+    _probe_window(source)
+
+
+def _probe_window(source: Path) -> None:
+    """Startet die neue Version unsichtbar mit nachgebauten Geräten: Ob die Oberfläche lädt, zeigt erst ein echter Start."""
+    with tempfile.TemporaryDirectory(prefix=f"{APP_ID}-probe-") as folder:
+        own = dict.fromkeys(("HOME", "TMPDIR", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR"), folder)
+        env = {**os.environ, **own, "PYTHONPATH": str(source), "DBUS_SESSION_BUS_ADDRESS": "disabled:",
+               "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software"}
+        try:
+            run = subprocess.run([sys.executable, "-m", APP_ID, "--demo"], capture_output=True, text=True, cwd=source, env=env,
+                                 timeout=PROBE_SECONDS, check=False)
+        except subprocess.TimeoutExpired:
+            return  # läuft
+    log.error("Probe: Ende mit %s: %s", run.returncode, run.stderr.strip())
+    raise UpdateError("Die neue Version startet nicht. Sie wurde verworfen.")
 
 
 def activate() -> bool:

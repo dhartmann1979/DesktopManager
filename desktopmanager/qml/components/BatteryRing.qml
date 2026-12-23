@@ -53,7 +53,7 @@ Item {
             size: root.width * 0.15
             color: root.tone
             SequentialAnimation on opacity {
-                running: root.charging
+                running: root.charging && Theme.awake
                 loops: Animation.Infinite
                 NumberAnimation { to: 0.35; duration: 900 }
                 NumberAnimation { to: 1; duration: 900 }

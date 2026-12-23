@@ -8,6 +8,7 @@ Abweichungen einzelner Modelle stehen als ``quirks`` in ``asus_models.json``.
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 from dataclasses import dataclass
@@ -237,8 +238,15 @@ class AsusMouse(Panel):
                 mode = REACT
             self.lights[zone] = [mode if mode in MODES else OFF, min(part[1], model.bright), bytes(part[2:5])]
 
-    def poll(self) -> dict:
-        self._event(self._receive(0.1) if self.model else b"")
+    @property
+    def source(self):
+        return self.port
+
+    def due(self) -> float:
+        return 0 if self.changed else math.inf
+
+    def poll(self, timeout: float = 0.1) -> dict:
+        self._event(self._receive(timeout) if self.model else b"")
         if not self.changed or not self.controls:
             return {}
         self.changed = False

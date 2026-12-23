@@ -3,12 +3,24 @@
 from __future__ import annotations
 
 from . import APP_NAME
-from .qt import QtCore, QtGui, QtWidgets
+from .qt import QtCore, QtDBus, QtGui, QtWidgets
 from .theme import battery_color
 
 Qt = QtCore.Qt
 LINKS = {"cable": "USB-Kabel", "radio": "Funk", "bluetooth": "Bluetooth"}
 STYLES = {"number": "Zahl", "fill": "Füllstand", "ring": "Ring"}
+
+
+def available() -> bool:
+    """Ob es eine Leiste für das Icon gibt. Qt bis 6.8 merkt sich seine erste Antwort für immer, bei der Anmeldung also oft
+    ein Nein. Deshalb fragt die App selbst nach, bevor sie Qt nach dem Tray fragt."""
+    bus = QtDBus.QDBusConnection.sessionBus() if QtDBus else None
+    connected = bool(bus and bus.isConnected())
+    if connected:
+        reply = bus.interface().isServiceRegistered("org.kde.StatusNotifierWatcher")
+        if reply.isValid() and reply.value():
+            return True
+    return (not connected or QtGui.QGuiApplication.platformName() == "xcb") and QtWidgets.QSystemTrayIcon.isSystemTrayAvailable()
 
 
 def duration(hours: float | None) -> str:
@@ -131,7 +143,27 @@ def draw(size: int, style: str, kind: str, percent: int | None, charging: bool, 
         painter.drawPath(glyph)
         _details(painter, kind, glyph.boundingRect(), white, 1.1)
     painter.end()
-    return pixmap
+    return _outlined(pixmap, size / 22)
+
+
+def _outlined(drawing: QtGui.QPixmap, width: float) -> QtGui.QPixmap:
+    """Legt einen dunklen Rand unter die Zeichnung. Auf dunklen Leisten fällt er nicht auf, auf hellen macht er sie lesbar."""
+    shadow = QtGui.QPixmap(drawing)
+    painter = QtGui.QPainter(shadow)
+    painter.setCompositionMode(QtGui.QPainter.CompositionMode.CompositionMode_SourceIn)
+    painter.fillRect(shadow.rect(), QtGui.QColor("#1B2230"))
+    painter.end()
+    result = QtGui.QPixmap(drawing.size())
+    result.fill(Qt.GlobalColor.transparent)
+    painter = QtGui.QPainter(result)
+    painter.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform)
+    painter.setOpacity(0.4)
+    for x, y in ((-1, 0), (1, 0), (0, -1), (0, 1), (-0.7, -0.7), (0.7, -0.7), (-0.7, 0.7), (0.7, 0.7)):
+        painter.drawPixmap(QtCore.QPointF(x * width * 0.7, y * width * 0.7), shadow)
+    painter.setOpacity(1)
+    painter.drawPixmap(0, 0, drawing)
+    painter.end()
+    return result
 
 
 def icon(style: str, state: dict) -> QtGui.QIcon:
@@ -150,6 +182,7 @@ class Tray(QtCore.QObject):
         self.app_icon = app_icon
         self.icons: dict[str, QtWidgets.QSystemTrayIcon] = {}
         self.menus: dict[str, QtWidgets.QMenu] = {}
+        self.entries: dict[str, tuple[list, list]] = {}
         self.signatures: dict[str, tuple] = {}
         self.warned: set[str] = set()
         backend.devicesChanged.connect(self.refresh)
@@ -168,9 +201,10 @@ class Tray(QtCore.QObject):
             shown = {"app": lowest} if lowest else {}
         shown = shown or {"app": None}
         for key in [k for k in self.icons if k not in shown]:
-            self.icons.pop(key).hide()
-            self.menus.pop(key).deleteLater()
-            self.signatures.pop(key)
+            self.icons[key].hide()
+            for gone in (self.icons.pop(key), self.menus.pop(key)):
+                gone.deleteLater()
+            del self.entries[key], self.signatures[key]
         for key, device in shown.items():
             self._show(key, device, devices, settings["style"])
         for device in devices:
@@ -189,7 +223,7 @@ class Tray(QtCore.QObject):
         tray = self.icons[key]
         tray.setIcon(icon(style, device) if device else self.app_icon)
         tray.setToolTip("\n".join(f"{d['name']}: {battery_text(d)}" for d in devices) or f"{APP_NAME}: kein Gerät gefunden")
-        self._fill(self.menus[key], devices)
+        self._fill(key, devices)
         tray.show()
 
     @staticmethod
@@ -206,30 +240,71 @@ class Tray(QtCore.QObject):
         if reason != QtWidgets.QSystemTrayIcon.ActivationReason.Context:
             self.backend.openRequested.emit("")
 
-    def _fill(self, menu: QtWidgets.QMenu, devices: list[dict]) -> None:
-        menu.clear()
+    def _fill(self, key: str, devices: list[dict]) -> None:
+        """Ein offenes Menü darf sich unter dem Zeiger nicht umbauen: Bleiben die Zeilen gleich, ändern sich nur ihre Texte."""
+        menu, rows = self.menus[key], self._rows(devices)
+        shape, entries = self.entries.get(key, ([], []))
+        if [row[:2] for row in rows] != shape:
+            for submenu in menu.findChildren(QtWidgets.QMenu):
+                submenu.deleteLater()
+            menu.clear()
+            entries = self._build(menu, rows)
+            self.entries[key] = ([row[:2] for row in rows], entries)
+        for entry, (_, _, text, checked, _) in zip(entries, rows):
+            if entry.text() != text:
+                entry.setText(text)
+            if checked:
+                entry.setChecked(True)
+
+    def _rows(self, devices: list[dict]) -> list[tuple]:
+        """Zeilen des Menüs als (Art, Kennung, Text, gewählt, Aktion)"""
+        rows, backend = [], self.backend
         for device in devices:
-            line = menu.addAction(f"{device['name']}:  {battery_text(device)}  ({LINKS[device['link']]})")
-            line.triggered.connect(lambda _=False, i=device["id"]: self.backend.openRequested.emit(i))
-            settings = device["settings"]
+            name, settings = device["id"], device["settings"]
+            rows.append(("line", name, f"{device['name']}:  {battery_text(device)}  ({LINKS[device['link']]})", False,
+                         lambda i=name: backend.openRequested.emit(i)))
             if device["configurable"] and "stages" in settings:
-                submenu = menu.addMenu("    DPI-Stufe")
+                rows.append(("menu", name, "    DPI-Stufe", False, None))
                 for index, dpi in enumerate(settings["stages"][: settings["stage_count"]]):
-                    entry = submenu.addAction(f"{index + 1}:  {dpi} DPI")
-                    entry.setCheckable(True)
-                    entry.setChecked(index == settings["stage"])
-                    entry.triggered.connect(
-                        lambda _=False, i=device["id"], n=index: self.backend.submit(i, "stage", n))
+                    rows.append(("stage", index, f"{index + 1}:  {dpi} DPI", index == settings["stage"],
+                                 lambda i=name, n=index: backend.submit(i, "stage", n)))
             if "off" in device["caps"].get("effects", ()):
                 off = settings["lighting"]["source"] == "app" and settings["lighting"]["effect"] == "off"
-                entry = menu.addAction("    Beleuchtung einschalten" if off else "    Beleuchtung ausschalten")
-                entry.triggered.connect(lambda _=False, i=device["id"]: self.backend.toggleLight(i))
-            menu.addSeparator()
+                rows.append(("light", name, "    Beleuchtung einschalten" if off else "    Beleuchtung ausschalten", False,
+                             lambda i=name: backend.toggleLight(i)))
+            rows.append(("separator", name, "", False, None))
         if not devices:
-            menu.addAction("Kein Gerät gefunden").setEnabled(False)
-            menu.addSeparator()
-        menu.addAction(f"{APP_NAME} öffnen").triggered.connect(lambda: self.backend.openRequested.emit(""))
-        menu.addAction("Beenden").triggered.connect(lambda: self.backend.quitRequested.emit())
+            rows += [("none", "", "Kein Gerät gefunden", False, None), ("separator", "", "", False, None)]
+        rows.append(("line", "", f"{APP_NAME} öffnen", False, lambda: backend.openRequested.emit("")))
+        rows.append(("line", "quit", "Beenden", False, lambda: backend.quitRequested.emit()))
+        return rows
+
+    @staticmethod
+    def _build(menu: QtWidgets.QMenu, rows: list[tuple]) -> list[QtGui.QAction]:
+        entries = []
+        for kind, _, text, _, action in rows:
+            if kind == "separator":
+                entry = menu.addSeparator()
+            elif kind == "menu":
+                submenu = menu.addMenu(text)
+                group = QtGui.QActionGroup(submenu)  # genau eine Stufe ist gewählt, auch nach einem Klick auf die aktuelle
+                entry = submenu.menuAction()
+            elif kind == "stage":
+                entry = submenu.addAction(text)
+                entry.setCheckable(True)
+                group.addAction(entry)
+            else:
+                entry = menu.addAction(text)
+                entry.setEnabled(kind != "none")
+            if action:
+                entry.triggered.connect(lambda _=False, run=action: run())
+            entries.append(entry)
+        return entries
+
+    def notify(self, text: str, failed: bool) -> None:
+        """Meldung, solange das Fenster zu ist"""
+        level = QtWidgets.QSystemTrayIcon.MessageIcon
+        next(iter(self.icons.values())).showMessage(APP_NAME, text, level.Warning if failed else level.Information, 10000)
 
     def _warn(self, device: dict) -> None:
         battery, settings = device["battery"], self.backend.app["warn"]

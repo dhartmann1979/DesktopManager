@@ -35,6 +35,7 @@ QtObject {
 
     readonly property string sans: "IBM Plex Sans"
     readonly property string mono: "JetBrains Mono"
+    property bool awake: false // Fenster zu sehen; sonst ruhen die Animationen
 
     function tint(color, alpha) {
         return Qt.rgba(color.r, color.g, color.b, alpha)
