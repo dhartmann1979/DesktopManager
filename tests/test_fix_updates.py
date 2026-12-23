@@ -281,10 +281,13 @@ def test_voller_akku_am_kabel():
     assert text(100, True, True) == "100 % · voll, am Ladekabel"
     assert text(100, False, False) == "100 %"
 
-    def cable(plugged):  # nur Geräte, die das Kabel sicher erkennen
-        return battery_text(device(battery={"percent": 90, "charging": plugged, "full": False, "cable": plugged}))
+    def cable(plugged, since=None):  # nur Geräte, die das Kabel sicher erkennen
+        return battery_text(device(battery={"percent": 90, "charging": plugged, "full": False, "cable": plugged, "cable_since": since}))
 
     assert cable(True) == "90 % · am Kabel, lädt" and cable(False) == "90 % · ohne Kabel"
+    now = time.time()
+    assert cable(False, now) == f"90 % · ohne Kabel seit {time.strftime('%H:%M', time.localtime(now))}"
+    assert cable(True, now - 90000).endswith(time.strftime("am Kabel, lädt seit %d.%m. %H:%M", time.localtime(now - 90000)))
 
 
 def device(**changes):

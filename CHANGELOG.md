@@ -2,7 +2,7 @@
 
 ## 1.0.3
 
-- beyerdynamic MMX 100 wireless: Die App zeigt das Ladekabel jetzt immer an, im Tray und im Fenster: „am Kabel, lädt“, „voll, am Ladekabel“ oder „ohne Kabel“
+- beyerdynamic MMX 100 wireless: Die App zeigt das Ladekabel jetzt immer an, im Tray und im Fenster: „am Kabel, lädt“, „voll, am Ladekabel“ oder „ohne Kabel“. Hat die App den Wechsel gesehen, steht die Uhrzeit dabei, zum Beispiel „ohne Kabel seit 13:03“
 
 ## 1.0.2
 

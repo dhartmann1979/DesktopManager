@@ -1,6 +1,7 @@
 """Headsets über den Soundserver: erkennen, zuordnen und regeln."""
 
 import os
+import time
 
 import pytest
 from test_devices import wait
@@ -149,8 +150,10 @@ def test_mmx_100_worker_hoert_zu(ton, monkeypatch):
     nodes.append(demo.SimNode("/dev/hidraw13", 3, 0x2E50, 0x003C, "Dongle MMX 100 wireless", "usb-1/input3", port=RealPort()))
     wait(lambda: (s := state("beyerdynamic-003c")) and s["battery"] and s["battery"]["percent"] == 20 and s["battery"]["charging"])
     assert state("beyerdynamic-003c")["battery"]["cable"] is True
+    assert state("beyerdynamic-003c")["battery"]["cable_since"] is None  # steckte schon beim Start
     level[0] = 0x14
     wait(lambda: state("beyerdynamic-003c")["battery"]["cable"] is False)
+    assert time.time() - state("beyerdynamic-003c")["battery"]["cable_since"] < 5
     level[0] = 0
     wait(lambda: state("beyerdynamic-003c")["battery"] is None)
     assert state("beyerdynamic-003c")["online"] and all(command[0] == "bluetoothctl" and command[-2:] == ["scan", "le"] for command in calls)

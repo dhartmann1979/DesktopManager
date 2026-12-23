@@ -75,9 +75,9 @@ Glass {
                 spacing: 6
                 Txt {
                     Layout.fillWidth: true
-                    text: !root.dev.battery ? "" : root.dev.battery.charging ? root.dev.battery.full ? "Voll, am Ladekabel" : root.dev.battery.cable ? "Am Kabel, lädt" : "Akku lädt" : root.dev.battery.full ? "Akku voll"
+                    text: !root.dev.battery ? "" : root.dev.battery.charging ? app.cable(root.dev.battery) || (root.dev.battery.full ? "Voll, am Ladekabel" : "Akku lädt") : root.dev.battery.full ? "Akku voll"
                         : !root.dev.online ? "Zuletzt gemeldeter Stand"
-                        : [app.remaining(root.dev), root.dev.battery.cable === false ? "ohne Kabel" : ""].filter(t => t).join(" · ") || "Akku"
+                        : [app.remaining(root.dev), app.cable(root.dev.battery)].filter(t => t).join(" · ") || "Akku"
                     font.weight: 600
                     elide: Text.ElideRight
                 }

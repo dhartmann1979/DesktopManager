@@ -97,6 +97,8 @@ class SenderWorker(Worker):
         self.id, self.name_sent = f"beyerdynamic-{node.pid:04x}", SENDERS[node.pid]
         self.objects = objects or power.bluez_objects
         self.last_search, self.missed, self.sounding = -math.inf, 0, False
+        self.cable: bool | None = None  # steckt das Ladekabel? None: noch nichts gehört
+        self.cable_since: float | None = None
         self.devices[self.id] = self.state(self.id, vendor="beyerdynamic", kind="headset", link="radio", online=True,
                                            name=f"beyerdynamic {self.name_sent}", error=SENT)
 
@@ -111,7 +113,7 @@ class SenderWorker(Worker):
         return self.last_search + (opened if self.watched(self.id) else closed)
 
     def resumed(self) -> None:
-        self.last_search = -math.inf
+        self.last_search, self.cable, self.cable_since = -math.inf, None, None  # ein Wechsel im Schlaf hat keine Uhrzeit
 
     def tick(self) -> None:
         self.port.read(self.pause(0.1))  # Medientasten verwerfen, dabei das Abziehen bemerken
@@ -121,9 +123,17 @@ class SenderWorker(Worker):
         self.last_search, self.searching = time.monotonic(), False
         self.missed = 0 if battery else self.missed + 1
         if battery:
-            self.publish(self.id, battery={**battery_state(battery), "cable": battery.charging})
+            self._cable(battery.charging)
+            self.publish(self.id, battery={**battery_state(battery), "cable": battery.charging, "cable_since": self.cable_since})
         elif self.missed >= self.LOST and self.devices[self.id]["battery"]:  # aus oder außer Reichweite: keinen alten Wert zeigen
+            self.cable = self.cable_since = None
             self.publish(self.id, battery=None)
+
+    def _cable(self, plugged: bool) -> None:
+        """Merkt sich, wann das Kabel zuletzt gewechselt hat. Nur ein beobachteter Wechsel hat eine Uhrzeit."""
+        if plugged != self.cable:
+            self.cable_since = None if self.cable is None else time.time()
+            self.cable = plugged
 
     def _search(self) -> Battery | None:
         try:

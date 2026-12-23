@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 from . import APP_NAME
 from .qt import QtCore, QtDBus, QtGui, QtWidgets
 from .theme import battery_color
@@ -29,6 +31,17 @@ def duration(hours: float | None) -> str:
     return f"noch ca. {round(hours / 24)} Tage" if hours >= 48 else f"noch ca. {max(1, round(hours))} Std."
 
 
+def cable_text(battery: dict) -> str:
+    """Zum Beispiel „ohne Kabel seit 13:03“. Leer, wenn das Gerät sein Kabel nicht meldet."""
+    if battery.get("cable") is None:
+        return ""
+    text = "ohne Kabel" if not battery["cable"] else "voll, am Ladekabel" if battery["full"] else "am Kabel, lädt"
+    since = battery.get("cable_since")
+    if since is None:
+        return text
+    return f"{text} seit {time.strftime('%H:%M' if time.time() - since < 86400 else '%d.%m. %H:%M', time.localtime(since))}"
+
+
 def battery_text(state: dict) -> str:
     battery = state["battery"]
     if not state["access"] and not battery:
@@ -39,13 +52,13 @@ def battery_text(state: dict) -> str:
         return "Akkustand unbekannt" if state["online"] else "schläft oder ist aus"
     parts = [f"{battery['percent']} %"]
     if battery["charging"]:
-        parts.append("voll, am Ladekabel" if battery["full"] else "am Kabel, lädt" if battery.get("cable") else "lädt")
+        parts.append(cable_text(battery) or ("voll, am Ladekabel" if battery["full"] else "lädt"))
     elif not state["online"]:
         parts.append("schläft")
     elif rest := duration(state["hours_left"]):
         parts.append(rest)
-    if battery.get("cable") is False:
-        parts.append("ohne Kabel")
+    if not battery["charging"] and (cable := cable_text(battery)):
+        parts.append(cable)
     return " · ".join(parts)
 
 

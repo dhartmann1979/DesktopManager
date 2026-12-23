@@ -83,11 +83,20 @@ ApplicationWindow {
     function send(key, value) {
         backend.set(deviceId, key, JSON.stringify(value), Theme.live)
     }
-    function status(device) {
+    function status(device, brief) {
         if (!device.access) return "Zugriff fehlt"
         if (!device.online) return "Schläft oder ist aus"
+        if (device.battery && cable(device.battery)) return cable(device.battery, brief)
         if (device.error) return "Nur Anzeige"
         return device.battery && device.battery.charging ? device.battery.full ? "Voll geladen" : "Lädt" : "Verbunden"
+    }
+    // Zum Beispiel „Ohne Kabel seit 13:03“. Leer, wenn das Gerät sein Kabel nicht meldet.
+    function cable(battery, brief) {
+        if (battery.cable === undefined || battery.cable === null) return ""
+        const text = !battery.cable ? "Ohne Kabel" : battery.full ? "Voll, am Ladekabel" : "Am Kabel, lädt"
+        if (brief || !battery.cable_since) return text
+        const at = new Date(battery.cable_since * 1000)
+        return text + " seit " + Qt.formatDateTime(at, Date.now() - at.getTime() < 86400000 ? "HH:mm" : "dd.MM. HH:mm")
     }
     function remaining(device) {
         const hours = device.hours_left

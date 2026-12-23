@@ -76,7 +76,7 @@ Glass {
                         }
                         Txt {
                             anchors { left: name.left; top: name.bottom; topMargin: 1; right: level.left; rightMargin: 8 }
-                            text: app.status(group.dev)
+                            text: app.status(group.dev, true)
                             font.pixelSize: 12
                             elide: Text.ElideRight
                             color: !group.dev.access ? Theme.red : group.dev.error ? Theme.orange : Theme.dim
