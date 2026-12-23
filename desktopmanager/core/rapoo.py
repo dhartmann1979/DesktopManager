@@ -389,6 +389,8 @@ class RapooMouse:
             "profile": self.profile,
             "battery_light": bool(radio[1] if radio else sensor[6]),
         }
+        if self.dialect is not N54:  # zwei Abtastraten: Welche ist das hier?
+            settings["rate_link"] = "cable" if self._rate_offset else "radio"
         if radio:
             settings |= {"radio_boost": radio[0] == 1, "key_scan": KEY_SCAN.get(perf[1], 1000)}
         return settings

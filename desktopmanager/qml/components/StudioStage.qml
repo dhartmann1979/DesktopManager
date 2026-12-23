@@ -253,13 +253,18 @@ Item {
                 root.moved(root.drag.device, root.drag.x, root.drag.y)
             }
         }
+        property var last: null  // letzter Punkt des Strichs
+        // Zwischen zwei Mausmeldungen liegen bei schnellen Strichen ganze Tasten, deshalb zählt der Weg dazwischen mit
         function brush(mouse) {
-            const spot = spotAt(across(mouse))
-            if (!spot) return
-            const key = spot.device + "/" + spot.led
-            if (root.stroke[key]) return
+            const to = across(mouse), from = last || to
+            const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 0.2))
             const next = Object.assign({}, root.stroke)
-            next[key] = spot
+            last = to
+            for (let i = 0; i <= steps; i++) {
+                const spot = spotAt([from[0] + (to[0] - from[0]) * i / steps, from[1] + (to[1] - from[1]) * i / steps])
+                if (spot) next[spot.device + "/" + spot.led] = spot
+            }
+            if (Object.keys(next).length === root.strokeCount) return
             root.stroke = next
             root.strokeCount = Object.keys(next).length
         }
@@ -269,6 +274,7 @@ Item {
         }
         onPressed: mouse => {
             startX = mouse.x; startY = mouse.y
+            last = null
             erasing = mouse.button === Qt.RightButton
             if (root.tool === "paint") brush(mouse)
             else if (root.tool === "area") stretch(mouse)

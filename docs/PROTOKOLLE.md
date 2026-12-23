@@ -107,6 +107,8 @@ Büromäuse, Tastaturen und Modelle außerhalb des Katalogs bekommen nie einen B
 
 Benutzt werden diese HID++-2.0-Funktionen: `0003` Firmware, `0005` Name, `1000`/`1001`/`1004` Akku, `1814` Verbindungen, `1D4B` Aufwachen, `4522` gesperrte Tasten, `8010` G-Tasten, `8020` M-Tasten, `8040` Helligkeit, `8060` Abtastrate, `8071` Effekte, `8081` Farbe je Taste, `8100` Profile.
 
+An einer echten G915 blieb beim Ausschalten einer Animation das letzte Bild stehen, obwohl der Aus-Effekt (`8071`) gesetzt war. Vermutlich lässt er die Farben aus `8081` stehen. Zum Ausschalten färbt die App deshalb erst jede Taste schwarz.
+
 - Licht und G-Tasten brauchen den Host-Modus. In dieser Zeit ruht das Profil in der Tastatur, auch dessen eigene Tastenbelegung. Beim Beenden gibt die App die Tastatur wieder frei.
 - Den Akkustand in Prozent nimmt die App vom Kernel, wenn er ihn kennt. So zeigen GNOME und DesktopManager dieselbe Zahl.
 - Profile im Speicher der Tastatur lassen sich auswählen, aber nicht bearbeiten.

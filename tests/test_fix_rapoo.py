@@ -187,7 +187,7 @@ def preset(it):
     return mouse_preset(state(it)["settings"])
 
 
-def test_vorlage_vom_empfaenger_gilt_am_kabel_bis_auf_die_abtastrate():
+def test_vorlage_laesst_die_abtastrate_der_anderen_verbindung_stehen():
     radio, _ = worker(RADIO)
     radio.tick()
     saved = preset(radio) | {"sleep": 33}
@@ -195,8 +195,17 @@ def test_vorlage_vom_empfaenger_gilt_am_kabel_bis_auf_die_abtastrate():
     cable, port = worker(CABLE)
     cable.tick()
     text = send(cable, "preset", saved)
-    assert "4000 Hz" in text and "nicht ganz" in text
+    assert text == ""
     assert (port.memory[0x8C2], port.memory[0x898], port.memory[0x882]) == (33, 2, 0x01)
+
+    saved = preset(cable) | {"sleep": 44}  # am Kabel 1000 Hz, per Funk bleiben die 4000
+    radio, port = worker(RADIO)
+    radio.tick()
+    rate = state(radio)["settings"]["rate"]
+    assert saved["rate"] == 1000 < rate and send(radio, "preset", saved) == ""
+    assert state(radio)["settings"]["rate"] == rate and port.memory[0x8C2] == 44
+    assert send(radio, "preset", {k: v for k, v in saved.items() if k != "rate_link"}) == ""  # alte Vorlage: wie bisher
+    assert state(radio)["settings"]["rate"] == 1000
 
 
 def test_vorlage_mit_ungewoehnlichen_werten_der_maus_laesst_sich_zurueckspielen():

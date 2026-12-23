@@ -490,3 +490,16 @@ def test_rueckfrage_gilt_nur_dem_angetippten_geraet(ui):
     ui.click(next(i for i in ui.items() if i.metaObject().className().startswith("Pill") and i.isVisible()
               and i.property("text") in ("Aktualisieren", "Jetzt einspielen")))
     assert not ui.updates.flashing and installed == []
+
+
+def test_schneller_strich_auf_der_tastatur_laesst_keine_taste_aus(ui):
+    ui.backend.set(KEYBOARD, "lighting", json.dumps({**ui.settings(KEYBOARD)["lighting"], "source": "app", "effect": "keys", "keys": {}}))
+    ui.idle()
+    ui.open("KeyLight", KEYBOARD)
+    art = ui.find("KeyboardArt")
+    keys, unit = plain(art.property("keys")), art.property("unit")
+    left, right = (next(k for k in keys if k.get("usage") == usage) for usage in (0x04, 0x0B))  # A und H
+    area = next(i for i in ui.items(art) if i.metaObject().className().startswith("QQuickMouseArea") and i.width() > unit * 10)
+    ui.drag(area, *(((k["x"] + k["w"] / 2) * unit / area.width(), (k["y"] + k["h"] / 2) * unit / area.height()) for k in (left, right)))
+    ui.idle()
+    assert len(ui.settings(KEYBOARD)["lighting"]["keys"]) == 6  # A S D F G H

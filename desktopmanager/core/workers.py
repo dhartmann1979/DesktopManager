@@ -35,6 +35,7 @@ SETTING_EVENTS = {
     hidpp.DPI_EXTENDED: (0, 1), hidpp.HIRES_WHEEL: (1,), hidpp.FN_SWAP_NEW: (0,), hidpp.FN_SWAP_HOSTS: (0,),
     hidpp.BACKLIGHT_2: (0,), hidpp.BACKLIGHT_3: (0,), hidpp.PLATFORM: (0,), hidpp.SIDETONE: (0,), hidpp.EQUALIZER: (0,),
 }
+RESUME_TIME = 120  # so lange nach dem Ruhezustand bekommt ein Gerät seine Helligkeit zurück
 LOGITECH_INTERVAL = 600  # seltener, damit die Geräte schlafen können; Änderungen melden sie selbst
 READ_ONLY = ("Für dieses Modell ist kein Einstellprotokoll bekannt. DesktopManager zeigt den Akkustand, sobald das Gerät ihn "
              "meldet, und ändert nichts.")
@@ -490,15 +491,17 @@ class RapooWorker(Worker):
         self.publish(self.id, online=True)
 
     def _apply_preset(self, preset: dict) -> None:
-        """Ein Wert, den die Maus hier nicht annimmt (4000 Hz am Kabel), hält den Rest nicht auf."""
+        """Ein Wert, den die Maus hier nicht annimmt, hält den Rest nicht auf."""
         now = self.mouse.read_settings()
         now["dpi"] = {key: now[key] for key in ("stages", "stage_count", "stage")}
         refused = []
         for name, part in preset.items():
             if name == "buttons":  # ältere Vorlagen nennen Tasten, die es an dieser Maus nicht gibt
                 part = {button: action for button, action in part.items() if int(button) in self.mouse.buttons}
-            if part == now.get(name):
+            if part == now.get(name) or name == "rate_link":
                 continue
+            if name == "rate" and preset.get("rate_link", now.get("rate_link")) != now.get("rate_link"):
+                continue  # Funk und Kabel haben je eine eigene Abtastrate, die der anderen Verbindung bleibt
             try:
                 self.mouse.apply(name, part)
             except rapoo.Asleep:
@@ -1045,6 +1048,10 @@ class LogitechWorker(Worker):
         keyboard = kind == "keyboard"
         if hidpp.FIRMWARE in features and not unit.model and not unit.twin:
             self._part(unit, self._remember_ids, unit)
+        if hidpp.FIRMWARE in features and not unit.twin:
+            self._own_id(unit)
+            state = self.devices[unit.id]
+            name = name + unit.twin if name else state["name"]
         unit.lighting = Lighting(device, tkl=unit.model == "g915-tkl", host_mode=keyboard)
         if self._part(unit, unit.lighting.discover, default=False) is False:
             unit.lighting.zones = []  # halb gelesene Zonen lieber gar nicht steuern
@@ -1236,6 +1243,9 @@ class LogitechWorker(Worker):
         self._read_controls(unit, fresh)
         if any(state["settings"].get(key) != value for key, value in fresh.items()):
             state["settings"].update(fresh)
+            if "brightness" in fresh and self._config(unit).get("brightness", fresh["brightness"]) != fresh["brightness"]:
+                self._config(unit)["brightness"] = fresh["brightness"]  # am Gerät selbst umgestellt
+                self.manager.save()
             self.publish(unit.id, online=True)
 
     def _count_g_keys(self, unit: Unit) -> int:
@@ -1250,6 +1260,17 @@ class LogitechWorker(Worker):
         if new:
             aliases.update(new)
             self.manager.save()
+
+    def _own_id(self, unit: Unit) -> None:
+        """Trennt zwei gleiche Geräte an verschiedenen Empfängern."""
+        serial, old = self._part(unit, unit.device.serial), unit.id
+        if not serial:
+            return
+        unit.id = self.manager.claim(self, old, serial, self.devices[old]["link"])
+        if unit.id != old:
+            unit.twin = f" ({unit.id.rsplit('-b', 1)[1]})"
+            state = self.devices.pop(old)
+            self.devices[unit.id] = {**state, "id": unit.id, "name": state["name"] + unit.twin}
 
     def _read_controls(self, unit: Unit, settings: dict, group: str = "") -> None:
         """Wer nicht antwortet, behält seinen alten Wert."""
@@ -1275,6 +1296,8 @@ class LogitechWorker(Worker):
         if self._hosted(unit):
             self._part(unit, unit.device.set_host_mode, True)
         self._apply_controls(unit)
+        if "brightness" in self._config(unit) and "brightness" in caps and time.monotonic() < self.manager.resumed_at + RESUME_TIME:
+            self._part(unit, self._set_brightness, unit, self._config(unit)["brightness"])
         if "disabled_keys" in self._config(unit) and caps.get("disable_keys"):
             self._part(unit, unit.device.set_disabled_keys, self._config(unit)["disabled_keys"])
         if g_keys["enabled"] and caps["g_keys"]:
@@ -1311,6 +1334,12 @@ class LogitechWorker(Worker):
                 log.warning("%s %s nicht wiederhergestellt: %s", unit.id, key, error)
         if "rate" in self._config(unit) and "rates" in self.devices[unit.id]["caps"] and self._may_set(unit):
             self._part(unit, self._set_rate, unit, self._config(unit)["rate"])
+
+    def _set_brightness(self, unit: Unit, value: int) -> None:
+        state = self.devices[unit.id]
+        low, high = state["caps"]["brightness"]
+        unit.device.set_brightness(max(low, min(high, int(value))))
+        state["settings"]["brightness"] = unit.device.brightness()
 
     def _set_rate(self, unit: Unit, rate: int) -> None:
         unit.device.set_report_rate(1000 // rate)
@@ -1443,9 +1472,8 @@ class LogitechWorker(Worker):
             device.set_disabled_keys([int(u) for u in value])
             self._config(unit)["disabled_keys"] = value
         elif key == "brightness":
-            low, high = self.devices[device_id]["caps"]["brightness"]
-            device.set_brightness(max(low, min(high, int(value))))
-            settings["brightness"] = device.brightness()
+            self._set_brightness(unit, value)
+            self._config(unit)["brightness"] = settings["brightness"]
         elif key == "direct":
             self._config(unit)["direct"] = bool(value)
             if self._hosted(unit):
@@ -1517,6 +1545,7 @@ class LogitechWorker(Worker):
         unit.lighting.frame(colors)
 
     def _end_studio(self, unit: Unit) -> None:
+        self._part(unit, unit.lighting.clear)  # sonst bleibt das letzte Bild stehen
         if self._light(unit)["source"] == "app":
             if not unit.lighting.controlled:
                 unit.lighting.take_control()

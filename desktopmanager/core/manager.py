@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+import itertools
 import json
 import logging
 import math
@@ -27,7 +29,7 @@ PLUG_INTERVAL = 0.4  # sonst fällt es so schnell auf
 SYSTEM_INTERVAL, IDLE_SYSTEM_INTERVAL = 30, 300  # Akkustände von Linux: kurz nach dem Verbinden und bei offenem Fenster, sonst
 SLEPT_INTERVAL = 5  # so schnell fällt auf, dass der Rechner aus dem Ruhezustand zurück ist
 CONNECT_TIME = 120  # so lange nach dem Verbinden kann ein Bluetooth-Gerät seinen Akkustand nachreichen
-MOUSE_KEYS = ("rate", "lift", "motion_sync", "debounce_down", "debounce_up", "sleep", "angle_snap", "ripple", "angle",
+MOUSE_KEYS = ("rate", "rate_link", "lift", "motion_sync", "debounce_down", "debounce_up", "sleep", "angle_snap", "ripple", "angle",
               "glass", "battery_light", "radio_boost", "key_scan", "buttons")
 
 
@@ -60,6 +62,8 @@ class Manager:
         self._light_keys: dict[str, str] = {}  # Gerät und sein Licht in OpenRGB
         self._places: dict[str, tuple[int, int]] = {}  # hidraw-Knoten mit Hersteller und Produkt
         self._slept = _slept()
+        self.resumed_at = -math.inf  # Ende des letzten Ruhezustands
+        self._claims: dict[Worker, dict[str, tuple[str, str]]] = {}  # Gerät mit Nummer des Exemplars und Verbindung
         self._unsaved = False
         self._found: set[tuple] = set()  # Knoten der letzten Suche
         self._wake = Wake()
@@ -185,6 +189,7 @@ class Manager:
         if slept > self._slept + 1:
             with self._lock:
                 awake = list(self.workers.values())
+            self.resumed_at = time.monotonic()
             for worker in awake:
                 worker.resumed()
                 worker.wake.set()
@@ -265,6 +270,27 @@ class Manager:
         if before is None or _shown(before) != _shown(state):
             self._announce()
 
+    def claim(self, worker: Worker, device_id: str, serial: str, link: str) -> str:
+        """Kennung für genau dieses Exemplar. Ein zweites desselben Modells an einem anderen Empfänger bekommt eine eigene.
+
+        Dasselbe Gerät am Kabel und am Empfänger bleibt eines. Einmal vergebene Kennungen gelten auch nach einem Neustart.
+        """
+        with self._lock:
+            units, chosen = self.config.data["units"], device_id
+            if units.get(serial, "").startswith(f"{device_id}-b"):
+                chosen = units[serial]
+            elif any(w is not worker and device_id in held and held[device_id][0] != serial and held[device_id][1] == link
+                     for w, held in self._claims.items()):
+                chosen = next(name for n in itertools.count(2) if (name := f"{device_id}-b{n}") not in units.values())
+                units[serial] = chosen
+                devices = self.config.data["devices"]
+                devices[chosen] = copy.deepcopy(devices.get(device_id, {}))  # bisher galt für beide dasselbe
+            self._claims.setdefault(worker, {})[chosen] = serial, link
+            if chosen != device_id and worker in self.states:
+                self.states[worker].pop(device_id, None)
+                self.save()
+            return chosen
+
     def changed_by(self, worker: Worker, device_id: str) -> None:
         """Dasselbe Gerät kann zugleich am Kabel und am Empfänger hängen. Der andere Thread muss dann neu lesen."""
         with self._lock:
@@ -284,6 +310,7 @@ class Manager:
                 self._scan_in(SCAN_INTERVAL)
                 self._wake.set()
             self.states.pop(worker, None)
+            self._claims.pop(worker, None)
         self._announce()
 
     def backup(self, device_id: str, settings: dict) -> None:

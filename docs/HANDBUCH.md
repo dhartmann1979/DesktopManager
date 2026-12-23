@@ -164,7 +164,7 @@ Was dein Modell nicht kann, wird nicht angezeigt.
 ![Vorlagen](bilder/vorlagen.webp)
 
 1. **Speichern:** Gib einen Namen ein, zum Beispiel „Büro“ oder „Shooter“. Gibt es ihn schon, fragt der Knopf mit „Wirklich ersetzen?“ nach.
-2. **Deine Vorlagen:** Jede Karte zeigt DPI-Stufen, Abtastrate und die wichtigsten Werte. „Aktiv“ heißt, die Maus ist gerade genau so eingestellt. „Vor DesktopManager“ ist der Zustand vor deiner ersten Änderung.
+2. **Deine Vorlagen:** Jede Karte zeigt DPI-Stufen, Abtastrate und die wichtigsten Werte. „Aktiv“ heißt, die Maus ist gerade genau so eingestellt. „Vor DesktopManager“ ist der Zustand vor deiner ersten Änderung. Mäuse mit eigener Rate für Funk und Kabel behalten die der anderen Verbindung.
 3. **Übernehmen:** schreibt die ganze Vorlage in die Maus. Der Papierkorb löscht sie nach einer Rückfrage.
 
 ## Logitech G915
