@@ -50,7 +50,7 @@ STEPS = {
     "profile": ([("send", "lighting", {"source": "keyboard"}), ("send", "g_keys", {"enabled": False}),
                  ("edit", {"name": "Arbeit", "keys": {"0": {"type": "media", "usage": 0xCD}, "1": {"type": "keys", "mods": 1, "usage": 0x06}}}),
                  ("send", "profile", {"do": "edit", "slot": 1, "changes": {"name": "Shooter"}}),
-                 ("send", "profile", {"do": "enable", "slot": 2, "on": False})], {}),
+                 ("send", "profile", {"do": "clear", "slot": 2})], {}),
     "vorlagen": ([("fill", "Shooter"), ("send", "rate", 1000), ("fill", "Büro")], {}),
     "lichtstudio": ([("set", {"on": True, "current": 1})], {}),
     "studiobereich": ([("set", {"current": 2}), ("addLayer", "static"), ("choose", {KEYBOARD: WASD + ARROWS}, False)], {}),

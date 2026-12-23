@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import itertools
 import logging
 import math
 import queue
@@ -1158,7 +1159,7 @@ class LogitechWorker(Worker):
             memory.refresh(number)  # über Funk dauert ein ganzes Lesen Sekunden
         else:
             memory.load()
-        writes = what in ("edit", "copy", "reset", "enable", "load")
+        writes = what in ("edit", "copy", "reset", "enable", "load", "clear")
         if writes and not any(entry.get("original") for entry in saved.values()):
             for slot in memory.slots:
                 if slot.state == "own":
@@ -1179,6 +1180,8 @@ class LogitechWorker(Worker):
                 if not job["on"] and number == active:
                     raise ValueError("Dieses Profil ist gerade aktiv. Wähle zuerst ein anderes.")
                 memory.enable(number, bool(job["on"]))
+            elif what == "clear":
+                active = self._clear_profile(unit, number, active)
             elif what == "load":
                 memory.store(number, bytes.fromhex(saved[job["name"]]["data"]))
             elif what == "save":
@@ -1200,6 +1203,29 @@ class LogitechWorker(Worker):
                 if not self._hosted(unit):
                     self._reselect(unit)
             self.devices[unit.id]["settings"]["onboard"] = device.onboard_profile()
+
+    def _clear_profile(self, unit: Unit, number: int, active: int | None) -> int | None:
+        """Löscht ein Profil im Gerät und hebt es vorher auf dem Rechner auf. Zurück kommt das Profil, das danach aktiv ist."""
+        memory, saved = unit.memory, self._config(unit)["profiles"]
+        slot = memory.slot(number)
+        if number == active:
+            if self._hosted(unit):
+                raise ValueError("Dieses Profil ist gewählt. Lass zuerst das Gerät selbst steuern, dann lässt es sich löschen.")
+            after = [s for s in memory.slots[number + 1 :] + memory.slots[:number] if s.enabled and s.state in ("own", "factory")]
+            if not after:
+                raise ValueError("Das letzte eingeschaltete Profil lässt sich nicht löschen.")
+            target = after[0].sector + (onboard.FACTORY if after[0].state == "factory" else 0)
+            unit.device.set_onboard_profile(target)
+            if unit.device.onboard_profile() != target:
+                raise ValueError("Das Gerät hat nicht zu einem anderen Profil gewechselt. Es wurde nichts gelöscht.")
+            active = after[0].number
+        if slot.state == "own" and slot.data.hex() not in [entry["data"] for entry in saved.values()]:
+            title = memory.describe(slot.data, 0)["name"] or f"Profil {number + 1}"
+            names = (f"{title}, gelöscht" + (f" ({n})" if n > 1 else "") for n in itertools.count(1))
+            saved[next(name for name in names if name not in saved)] = {"data": slot.data.hex(), "at": int(time.time())}
+            self.manager.save()
+        memory.clear(number)
+        return active
 
     def _reselect(self, unit: Unit) -> None:
         """Lässt das Gerät sein aktives Profil neu laden, damit eine Änderung sofort gilt."""

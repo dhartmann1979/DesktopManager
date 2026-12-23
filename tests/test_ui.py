@@ -329,4 +329,6 @@ def test_profil_im_geraet_bearbeiten(ui):
     assert keyboard()["profiles"][1]["name"] == "Arbeit" and keyboard()["profiles"][1]["keys"][0] == {"type": "media", "usage": 0xCD}
     call("paint", {"effect": "static", "color": "#ff0000"})
     assert keyboard()["profiles"][1]["lights"][0]["effect"] == "static"
+    call("job", {"do": "clear"})
+    assert keyboard()["profiles"][1]["state"] == "empty" and not page.property("readable")
     assert [m for m in messages if "qml" in m.lower()] == []

@@ -130,7 +130,7 @@ def light_wire(wanted: dict, effects: dict[int, int], share: float = 1) -> bytes
 
 @dataclass
 class Slot:
-    """Ein Platz für ein Profil. ``state``: own, factory (Speicher noch leer), empty, damaged"""
+    """Ein Platz für ein Profil. ``state``: own, factory (Speicher noch leer), empty (nie belegt), cleared (gelöscht), damaged"""
 
     number: int
     sector: int
@@ -209,15 +209,20 @@ class Memory:
             else:
                 sector, enabled = entries[index]
                 data = self.read_sector(sector)
-                slots.append(Slot(index, sector, enabled, "own" if intact(data) else "damaged", data))
+                slots.append(Slot(index, sector, enabled, self._state(data, enabled), data))
         self.slots = slots
 
     def refresh(self, number: int) -> None:
         """Liest nur dieses eine Profil neu."""
         slot = self.slot(number)
-        if slot.state in ("own", "damaged"):
+        if slot.state in ("own", "cleared", "damaged"):
             slot.data = self.read_sector(slot.sector)
-            slot.state = "own" if intact(slot.data) else "damaged"
+            slot.state = self._state(slot.data, slot.enabled)
+
+    def _state(self, data: bytes, enabled: bool) -> str:
+        if not intact(data):
+            return "damaged"
+        return "cleared" if not enabled and data == self._cleared(data) else "own"
 
     def _entries(self, directory: bytes) -> list[tuple[int, bool]]:
         found = []
@@ -281,6 +286,9 @@ class Memory:
             raise OnboardError("Mindestens eine Taste muss der Linksklick bleiben.")
         if slot.state != "empty":
             self._write_sector(slot.sector, data)
+            if slot.state == "cleared":
+                self._write_directory({slot.sector: True})
+                self.load()
             slot.data, slot.state = sealed(data), "own"
         else:
             if number and self.slots[number - 1].state == "empty":
@@ -293,7 +301,7 @@ class Memory:
 
     def _source(self, number: int) -> bytes:
         slot = self.slot(number)
-        if slot.state in ("empty", "damaged"):
+        if slot.state in ("empty", "cleared", "damaged"):
             raise OnboardError("Hier steht kein lesbares Profil.")
         return slot.data
 
@@ -311,6 +319,35 @@ class Memory:
             raise OnboardError("Ein Profil muss eingeschaltet bleiben.")
         self._write_directory({slot.sector: on})
         self.load()
+
+    def clear(self, number: int) -> None:
+        """Löscht ein Profil: Das Gerät überspringt den Platz, Name, Tasten und Licht sind leer.
+
+        Der Eintrag im Verzeichnis bleibt, sonst rückten die Profile dahinter auf und lägen auf anderen Tasten.
+        """
+        if self.slot(number).state in ("empty", "cleared"):
+            raise OnboardError("Dieser Platz ist schon leer.")
+        self._settle()
+        slot = self.slot(number)
+        if not any(s.enabled for s in self.slots if s is not slot):
+            raise OnboardError("Das letzte eingeschaltete Profil lässt sich nicht löschen.")
+        data = slot.data if slot.state == "own" else self.factory(number)
+        self._write_directory({slot.sector: False})
+        self._write_sector(slot.sector, self._cleared(data))
+        self.load()
+
+    def _cleared(self, data: bytes) -> bytes:
+        """Linksklick und Profilwahl bleiben: Schaltet ein anderes Programm den Platz ein, ist das Gerät noch bedienbar."""
+        empty = bytearray(data)
+        for start in (KEYS_AT, SHIFT_AT):
+            for at in range(start, start + 4 * MAX_KEYS, 4):
+                if data[at : at + 4] != LEFT_CLICK and data[at : at + 2] != bytes([0x90, SELECT]):
+                    empty[at : at + 4] = FREE
+        empty[NAME_AT:LIGHT_AT] = b"\xff" * (LIGHT_AT - NAME_AT)
+        for place in range(2 * DIMMED):
+            start = LIGHT_AT + LIGHT_SIZE * place
+            empty[start : start + LIGHT_SIZE] = bytes(LIGHT_SIZE)
+        return sealed(bytes(empty))
 
     def edit(self, number: int, changes: dict, *, rates: list[int], snap: Callable[[int], int], zones: list[dict[int, int]]) -> None:
         """``changes`` enthält nur, was sich ändert: name, rate, dpi, keys, shift und lights je Platz."""
@@ -364,7 +401,7 @@ class Memory:
         shown = []
         for slot in self.slots:
             entry = {"slot": slot.number, "sector": slot.sector if slot.state != "factory" else FACTORY + 1 + slot.number,
-                     "enabled": slot.enabled, "state": slot.state, "name": ""}
+                     "enabled": slot.enabled, "state": "empty" if slot.state == "cleared" else slot.state, "name": ""}
             if slot.state in ("own", "factory"):
                 entry |= self.describe(slot.data, lights)
             shown.append(entry)

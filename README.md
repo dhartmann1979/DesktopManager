@@ -37,7 +37,7 @@ Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tasta
 **Logitech G915 und G915 TKL**
 - Sechs Effekte und Farbe je Taste, mit dem Pinsel über die Tastatur gemalt
 - G-Tasten mit Kürzeln, Medientasten und Programmen auf drei Ebenen
-- Profile im Speicher der Tastatur: umbenennen, Tasten und Licht ändern, kopieren, zurücksetzen, sichern
+- Profile im Speicher der Tastatur: umbenennen, Tasten und Licht ändern, kopieren, zurücksetzen, löschen, sichern
 - Gesperrte Tasten im Spielmodus, Abtastrate, Wechsel zwischen verbundenen Rechnern
 
 **Alle anderen Logitech-Geräte mit HID++**

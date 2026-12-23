@@ -117,7 +117,7 @@ An einer echten G915 blieb beim Ausschalten einer Animation das letzte Bild steh
 
 ### Profilspeicher (`8100`)
 
-Aufbau nach Solaar und libratbag, am 23.12.2026 mit dem ausgelesenen Speicher einer echten G915 (`046d:c33e`) verglichen. Geschrieben wurde an der echten Tastatur dabei nichts.
+Aufbau nach Solaar und libratbag, am 23.12.2026 mit dem ausgelesenen Speicher einer echten G915 (`046d:c33e`) verglichen. Umbenennen ist an der echten G915 bestätigt, die übrigen Änderungen sind nur an nachgebauten Geräten geprüft.
 
 | Sektor | Inhalt der echten G915 |
 | --- | --- |
@@ -139,6 +139,7 @@ Ein Sektor hat 255 Byte. Die letzten zwei sind CRC-16/CCITT (Startwert `FFFF`) �
 
 - Tasten: `80 01` Maustaste, `80 02` Umschalttasten und Taste, `80 03` Medientaste, `90` Funktion des Geräts (`0D` wählt ein Profil), `FF FF FF FF` frei, `0x` Makro.
 - Die App schreibt nur das Verzeichnis und die Sektoren der Profile. Kennt sie Speicher-, Profil- oder Makroformat nicht, fehlt die Seite.
+- Löschen schaltet den Eintrag im Verzeichnis aus und leert Name, Tasten und Licht im Sektor. Der Eintrag bleibt stehen, damit die Profile dahinter ihre Plätze behalten. Linksklick und Profilwahl bleiben belegt.
 - Vor der ersten Änderung sichert sie alle Profile. Jeder Sektor wird nach dem Schreiben zurückgelesen, nach zwei Fehlversuchen kommt der alte Inhalt zurück.
 - Reißt die Verbindung mitten im Schreiben ab, vollendet die App den Sektor beim nächsten Öffnen der Seite.
 - Offen: Ob das Gerät ein geändertes aktives Profil nach erneutem Auswählen sofort benutzt, ist an echter Hardware noch nicht geprüft.

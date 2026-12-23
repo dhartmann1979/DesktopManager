@@ -22,6 +22,8 @@ PageArea {
 
     readonly property var slot: slots[chosen] || ({ state: "empty", keys: [], shift: [], lights: [], name: "" })
     readonly property bool readable: slot.state === "own" || slot.state === "factory"
+    readonly property bool last: !!slot.enabled && !slots.some((s, i) => i !== chosen && s.enabled)
+    readonly property bool held: hosted && active(slot)   // solange die App steuert, kann das Gerät nicht wechseln
     readonly property string part: shifted ? "shift" : "keys"
     readonly property var keys: slotKeys(slot[part] || [], draft[part] || ({}))
     readonly property var action: keys[button] || ({ type: "none" })
@@ -148,7 +150,7 @@ PageArea {
                         Txt {
                             font.pixelSize: 13
                             color: Theme.dim
-                            text: tile.entry.state === "damaged" ? "Nicht lesbar" : tile.entry.state === "empty" ? "Noch kein Profil"
+                            text: tile.entry.state === "damaged" ? "Nicht lesbar" : tile.entry.state === "empty" ? "Kein Profil"
                                 : tile.running ? page.hosted ? "Gewählt, ruht" : "Aktiv" : tile.entry.enabled ? "Bereit" : "Ausgeschaltet"
                         }
                     }
@@ -164,7 +166,7 @@ PageArea {
         visible: page.slots.length > 0
         icon: "bookmark"
         title: page.slot.state === "empty" ? "Platz " + (page.chosen + 1) + " ist leer" : "Profil verwalten"
-        hint: page.slot.state === "empty" ? "Kopiere ein anderes Profil hierher oder lade eine Sicherung." : page.slot.state === "damaged" ? "Der Inhalt ist beschädigt. Setze das Profil auf Werk zurück oder lade eine Sicherung."
+        hint: page.slot.state === "empty" ? "Das Gerät überspringt ihn. Kopiere ein anderes Profil hierher, lade eine Sicherung oder lege das Werksprofil an." : page.slot.state === "damaged" ? "Der Inhalt ist beschädigt. Setze das Profil auf Werk zurück oder lade eine Sicherung."
             : page.busy ? "Wird im Gerät gespeichert …" : "Jede Änderung speichert das Gerät sofort."
         extra: Pill {
             readonly property bool running: page.active(page.slot)
@@ -222,6 +224,7 @@ PageArea {
                         else armed = true
                     }
                     Timer { running: copy.armed; interval: 4000; onTriggered: copy.armed = false }
+                    Connections { target: page; function onChosenChanged() { copy.armed = false } }
                 }
             }
             Pill {
@@ -235,7 +238,31 @@ PageArea {
                     else armed = true
                 }
                 Timer { running: reset.armed; interval: 4000; onTriggered: reset.armed = false }
+                Connections { target: page; function onChosenChanged() { reset.armed = false } }
             }
+            Pill {
+                id: clear
+                property bool armed: false
+                visible: page.slot.state !== "empty"
+                enabled: !page.last && !page.held
+                icon: "trash"
+                danger: armed
+                text: armed ? "Wirklich löschen?" : "Profil löschen"
+                onClicked: {
+                    if (armed) page.job({ do: "clear" })
+                    armed = !armed
+                }
+                Timer { running: clear.armed; interval: 4000; onTriggered: clear.armed = false }
+                Connections { target: page; function onChosenChanged() { clear.armed = false } }
+            }
+        }
+        Txt {
+            visible: page.slot.state !== "empty" && (page.last || page.held)
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            font.pixelSize: 13
+            color: Theme.dim
+            text: page.last ? "Das letzte eingeschaltete Profil lässt sich nicht löschen." : "Löschen geht hier erst, wenn das Gerät wieder selbst steuert, weil es dabei zu einem anderen Profil wechselt."
         }
     }
 
@@ -486,6 +513,7 @@ PageArea {
                 Layout.fillWidth: true
                 spacing: 10
                 Timer { running: saved.armed; interval: 4000; onTriggered: saved.armed = false }
+                Connections { target: page; function onChosenChanged() { saved.armed = false } }
                 Icon { name: "bookmark"; size: 16; color: Theme.dim }
                 Txt { Layout.fillWidth: true; text: saved.entry.name; elide: Text.ElideRight; font.weight: 600 }
                 Txt { text: Qt.formatDateTime(new Date(saved.entry.at * 1000), "dd.MM.yyyy HH:mm"); color: Theme.dim; font.pixelSize: 13 }
