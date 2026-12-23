@@ -14,9 +14,9 @@ KEEP = 30_000  # Millisekunden nach dem Schließen; wer gleich wieder öffnet, f
 class Window(QtCore.QObject):
     visibleChanged = Signal()
 
-    def __init__(self, backend, updates):
+    def __init__(self, **context):
         super().__init__()
-        self.context = {"backend": backend, "updates": updates}
+        self.context = context  # was die Oberfläche unter diesen Namen kennt
         self.engine = self.window = None
         self._last: dict = {}  # Größe und Seite beim letzten Mal
         self._timer = QtCore.QTimer(self)

@@ -10,7 +10,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from . import art, audio, brands, openrgb, power
+from . import art, audio, brands, openrgb, power, studio
 from .actions import VirtualKeyboard, key_codes, run_command
 from .config import FIRST_PRESET, Config, History
 from .factory import create_worker, passive_states
@@ -72,6 +72,8 @@ class Manager:
         self._power_changed = False
         self.uevents: Uevents | None = None
         self._thread = threading.Thread(target=self._run, name="geräte", daemon=True)
+        self.snapshot: list[dict] = []  # zuletzt gemeldete Geräte
+        self.studio = studio.Studio(self)
 
     @property
     def watched(self) -> str:
@@ -88,6 +90,7 @@ class Manager:
 
     def start(self) -> None:
         self._thread.start()
+        self.studio.start()
         if self.audio:
             self.audio.start()
         if self.openrgb:
@@ -95,6 +98,7 @@ class Manager:
 
     def stop(self) -> None:
         self._stopping = True
+        self.studio.stop()
         self._wake.set()
         if self.audio:
             self.audio.stop()
@@ -327,11 +331,14 @@ class Manager:
                 form = art.of(state["vendor"], state["kind"], state["name"])
                 state["art"] = "tkl" if form == "full" and state["caps"].get("tkl") else form
                 state["hours_left"] = self.history.hours_left(state["id"])
+                if state["caps"].get("leds"):
+                    state["caps"] = {**state["caps"], "leds": studio.settle(state["caps"]["leds"], state["kind"], state["art"])}
         return sorted(merged.values(), key=lambda s: (not s["configurable"] and s["access"], s["vendor"] != "rapoo", s["name"]))
 
     def _announce(self) -> None:
         if not self._stopping:
-            self.changed(self.devices())
+            self.snapshot = self.devices()
+            self.changed(self.snapshot)
 
     # ---- Aufträge ----
 
@@ -343,12 +350,25 @@ class Manager:
         if key.startswith("rgb_") and device_id in self._light_keys:
             self.openrgb.submit(self._light_keys[device_id], device_id, key, value)
             return
+        if worker := self._owner(device_id):
+            worker.submit(device_id, key, value, live)
+        else:
+            self.report(device_id, key, "Das Gerät ist nicht verbunden.")
+
+    def _owner(self, device_id: str) -> Worker | None:
         with self._lock:
             owners = [(w, s[device_id]) for w, s in self.states.items() if device_id in s]
-        if not owners:
-            self.report(device_id, key, "Das Gerät ist nicht verbunden.")
-            return
-        max(owners, key=lambda owner: _rank(owner[1]))[0].submit(device_id, key, value, live)
+        return max(owners, key=lambda owner: _rank(owner[1]))[0] if owners else None
+
+    def show_frame(self, device_id: str, colors: dict | None) -> None:
+        if device_id in self._light_keys and self.openrgb:
+            self.openrgb.show_frame(self._light_keys[device_id], colors)
+        elif worker := self._owner(device_id):
+            worker.show_frame(device_id, colors)
+
+    def show_screen(self, device_id: str, rows: bytes | None) -> None:
+        if worker := self._owner(device_id):
+            worker.show_screen(device_id, rows)
 
     def trigger(self, device_id: str, action: dict) -> None:
         """Führt die Aktion einer G-Taste aus."""
@@ -383,8 +403,21 @@ class Manager:
         light = dict((state or {}).get("settings", {}).get("lighting") or {})
         if not light:
             return
+        skip = self.studio.config["skip"]
+        painted = bool(state["caps"].get("leds")) and self.studio.covers(device_id)
+        if not state["caps"].get("effects"):  # leuchtet nur über das Lichtstudio anders
+            self.studio.change({"skip": [*skip, device_id] if painted else [d for d in skip if d != device_id]})
+            return
+        if painted:
+            light["before_off"] = {"source": light["source"], "effect": light["effect"], "studio": True}
+            light.update(source="app", effect="off")
+            self.submit(device_id, "lighting", light)
+            self.studio.change({"skip": [*skip, device_id]})
+            return
         if light["source"] == "app" and light["effect"] == "off":
             previous = light.pop("before_off", {"source": "app", "effect": "static"})
+            if previous.pop("studio", False):
+                self.studio.change({"skip": [d for d in skip if d != device_id]})
             light.update(previous)
             if state["vendor"] == "razer":  # hat kein eigenes Profil, zu dem es zurückkehren könnte
                 light["source"] = "app"
@@ -392,6 +425,14 @@ class Manager:
             light["before_off"] = {"source": light["source"], "effect": light["effect"]}
             light.update(source="app", effect="off")
         self.submit(device_id, "lighting", light)
+
+    def wake_light(self, device_id: str) -> None:
+        """Wieder im Lichtstudio: Hatte ``toggle_light`` das Licht ausgeschaltet, gilt danach wieder die Wahl davor."""
+        state = next((s for s in self.devices() if s["id"] == device_id), None)
+        light = dict((state or {}).get("settings", {}).get("lighting") or {})
+        previous = dict(light.pop("before_off", None) or {})
+        if light.get("effect") == "off" and previous.pop("studio", False):
+            self.submit(device_id, "lighting", {**light, **previous})
 
     def save_preset(self, device_id: str, name: str) -> None:
         state = next(s for s in self.devices() if s["id"] == device_id)

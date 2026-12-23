@@ -30,6 +30,7 @@ ApplicationWindow {
     ]
     readonly property var devicePages: [
         { page: "KeyLight", icon: "light", label: "Beleuchtung" },
+        { page: "Screen", icon: "display", label: "Display" },
         { page: "KeyMacros", icon: "grid", label: "G-Tasten" },
         { page: "KeyGame", icon: "lock", label: "Spielmodus" },
         { page: "Controls", icon: "sliders", label: "Funktionen" },
@@ -47,6 +48,8 @@ ApplicationWindow {
         const caps = device.caps
         return devicePages.filter(p =>
             p.page === "KeyLight" ? (caps.effects || []).length > 0 || !!caps.brightness
+            : p.page === "Screen" ? !!caps.screen
+            : p.page === "KeyLink" ? device.vendor !== "steelseries" || !caps.leds || device.kind !== "keyboard"
             : p.page === "KeyMacros" ? caps.g_keys > 0
             : p.page === "KeyGame" ? !!caps.disable_keys
             : p.page === "Controls" ? (caps.controls || []).length > 0 || !!caps.stages : true)
@@ -170,6 +173,7 @@ ApplicationWindow {
                     Txt { text: "Alles für Maus, Tastatur und Headset"; font.pixelSize: 12; color: Theme.dim }
                 }
                 Pill { text: "Übersicht"; icon: "home"; selected: app.page === "Overview"; onClicked: app.open("Overview", "") }
+                Pill { text: "Lichtstudio"; icon: "light"; selected: app.page === "Studio"; onClicked: app.open("Studio", "") }
                 Pill { text: "Updates"; icon: "download"; selected: app.page === "Updates"; primary: false; onClicked: app.open("Updates", "") }
                 Pill { text: "Einstellungen"; icon: "gear"; selected: app.page === "Settings"; onClicked: app.open("Settings", "") }
                 Pill { text: "Info"; icon: "info"; selected: app.page === "About"; onClicked: app.open("About", "") }

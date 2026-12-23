@@ -10,7 +10,7 @@ import re
 import threading
 import time
 
-from . import controls, hidpp, rapoo, razer
+from . import art, controls, hidpp, rapoo, razer, studio
 from .hid import HidError, HidNode, NoAccess
 from .lighting import DEFAULTS as LIGHT_DEFAULTS
 from .lighting import Lighting
@@ -65,6 +65,11 @@ class Worker(threading.Thread):
         self.manager = manager
         self.node = node
         self.jobs: queue.Queue = queue.Queue()
+        self.pictures: dict[tuple[str, str], object] = {}  # neuestes Bild für LEDs („light“) und Displays („screen“)
+        self.latest: dict[tuple[str, str], object] = {}
+        self.again = False  # Dasselbe Bild noch einmal, falls das Gerät es inzwischen vergessen hat
+        self.wait = 0.1  # so lange höchstens auf Meldungen warten
+        self.quick_until = 0.0
         self.devices: dict[str, dict] = {}
         self.stopping = threading.Event()
         self.ended = threading.Event()
@@ -76,6 +81,16 @@ class Worker(threading.Thread):
         self.wake.set()
         if self.ended.is_set():
             self._reject_jobs()
+
+    def show_frame(self, device_id: str, colors: dict[int, tuple[int, int, int]] | None) -> None:
+        """Farbe je LED aus dem Lichtstudio. Nur das neueste Bild zählt, None gibt das Gerät zurück."""
+        self.pictures[device_id, "light"] = colors
+        self.wake.set()
+
+    def show_screen(self, device_id: str, rows: bytes | None) -> None:
+        """Bild für das Display: zeilenweise, ein Bit je Pixel, links das höchste."""
+        self.pictures[device_id, "screen"] = rows
+        self.wake.set()
 
     def stop(self) -> None:
         self.stopping.set()
@@ -121,6 +136,7 @@ class Worker(threading.Thread):
             self.start_device()
             while not self.stopping.is_set():
                 self._run_jobs()
+                self._run_pictures()
                 self.tick()
             self.finish()
         except HidError as error:
@@ -153,6 +169,19 @@ class Worker(threading.Thread):
                     self.jobs.put(job)  # run() meldet sie als nicht erledigt
                 raise
 
+    def _run_pictures(self) -> None:
+        now = time.monotonic()
+        for device_id, kind in list(self.pictures):  # jedes höchstens einmal, sonst kommt bei langsamen Geräten nichts anderes dran
+            picture = self.pictures.pop((device_id, kind))
+            self.quick_until = now + 1 if picture is not None else 0
+            self.again = picture is not None and self.latest.get((device_id, kind)) == picture
+            self.latest[device_id, kind] = picture
+            try:
+                (self.draw if kind == "light" else self.draw_screen)(device_id, picture)
+            except ERRORS as error:
+                log.debug("Bild für %s: %s", device_id, error)
+        self.wait = 0.005 if now < self.quick_until else 0.1
+
     def publish(self, device_id: str, **changes) -> None:
         state = self.devices[device_id]
         state.update(changes)
@@ -179,6 +208,8 @@ class Worker(threading.Thread):
 
     def resumed(self) -> None:
         """Der Rechner war im Ruhezustand und das Gerät dabei vielleicht ohne Strom."""
+    def draw(self, device_id: str, colors: dict[int, tuple[int, int, int]] | None) -> None: ...
+    def draw_screen(self, device_id: str, rows: bytes | None) -> None: ...
 
     def watched(self, device_id: str, *, overview: bool = True) -> bool:
         seen = self.manager.watched == device_id or (overview and self.manager.watched == "*")
@@ -389,6 +420,9 @@ class RazerWorker(Worker):
         self.next_look = 0.0
         self.ready = False
         self.failures = 0
+        self.painting = False  # das Lichtstudio malt gerade
+        self.changed = False  # inzwischen wurde ein anderer Effekt gewählt
+        self.owed = False  # das Lichtstudio hat gemalt und das Gerät noch nicht zurückgegeben
         self.devices[self.id] = self.state(
             self.id, vendor="razer", kind=model.kind, name=f"Razer {model.name}", link=model.link,
         )
@@ -402,7 +436,7 @@ class RazerWorker(Worker):
 
     def tick(self) -> None:
         # Über diesen Knoten laufen auch Mausbewegungen, bis zu achttausend je Sekunde. Sie sollen niemanden wecken.
-        time.sleep(self.pause(only_errors=True))
+        time.sleep(self.pause(self.wait, only_errors=True))
         while self.port.read(0):  # verwerfen, dabei das Trennen bemerken
             pass
         now = time.monotonic()
@@ -470,7 +504,12 @@ class RazerWorker(Worker):
             caps["stages"], caps["dpi"] = razer.MAX_STAGES, [100, model.dpi_max, 50]
             settings.update(self._stages())
         settings["lighting"] = self._light()
+        if device.leds:
+            caps["leds"] = device.leds
+        self.painting = False
         self.ready, self.failures = True, 0
+        if self.owed and not self.manager.studio.covers(self.id):
+            self._end_studio()
         self.publish(
             self.id, online=True, configurable=model.configurable, settings=settings, caps=caps, error="",
             firmware=self.devices[self.id]["firmware"] or device.firmware(),
@@ -490,7 +529,9 @@ class RazerWorker(Worker):
         device, settings = self.device, self.devices[self.id]["settings"]
         if key == "lighting":
             light = {**LIGHT_DEFAULTS, **value}
-            if light["source"] == "app":
+            if self.painting:
+                self.changed = True
+            elif light["source"] == "app":
                 device.show(light)
             self.manager.config.device(self.id)["lighting"] = value
             settings["lighting"] = light
@@ -514,6 +555,34 @@ class RazerWorker(Worker):
             raise ValueError(f"Unbekannte Einstellung: {key}")
         self.publish(self.id, online=True)
 
+    def draw(self, device_id: str, colors: dict[int, tuple[int, int, int]] | None) -> None:
+        if not self.ready:
+            return  # nach dem Aufwachen kümmert sich _load darum
+        if colors is None:
+            if self.owed:
+                self._end_studio()
+            return
+        if not self.painting or self.again:
+            self.painting = self.owed = True
+            self.device.forget()
+        self.device.frame(colors)
+
+    def _end_studio(self) -> None:
+        self.device.show(self._after(), keep=self.changed)
+        self.painting = self.owed = self.changed = False
+
+    def _after(self) -> dict:
+        """Der Effekt nach dem Lichtstudio. Den vorigen verrät das Gerät nicht, deshalb zählt die letzte Wahl in der App."""
+        light = self._light()
+        return light if light["source"] == "app" else {**light, "effect": "cycle" if "cycle" in self.device.effects else "static"}
+
+    def finish(self) -> None:
+        if self.owed and self.ready:
+            try:
+                self._end_studio()
+            except razer.RazerError:
+                pass
+
 
 class Unit:
     """Ein Logitech-Gerät an einem Kanal."""
@@ -532,6 +601,8 @@ class Unit:
         self.look_at: float | None = None  # dann die Einstellungen neu lesen
         self.dim_at: float | None = None
         self.dimmed = False
+        self.live = False  # das Lichtstudio malt gerade
+        self.owed = False  # das Lichtstudio hat gemalt und das Gerät noch nicht zurückgegeben
 
 
 class LogitechWorker(Worker):
@@ -608,7 +679,7 @@ class LogitechWorker(Worker):
                 self.publish(self._add(target).id)
 
     def tick(self) -> None:
-        self.channel.pump(self.pause())
+        self.channel.pump(self.pause(self.wait))
         if self.receiver and not self.children and time.monotonic() >= self.next_pairing:
             self._look()
         events, self.channel.events = self.channel.events, []
@@ -693,6 +764,10 @@ class LogitechWorker(Worker):
             unit.lighting.zones = []  # halb gelesene Zonen lieber gar nicht steuern
         caps: dict = {"tkl": unit.lighting.tkl, "effects": unit.lighting.available, "logo": unit.lighting.logo,
                       "dims": unit.lighting.modern}
+        if leds := self._leds(unit, name, kind):
+            caps["leds"] = leds
+        unit.live = unit.dimmed = False
+        unit.dim_at = None
         settings = {}
         if keyboard and hidpp.REPORT_RATE in features:
             rates, rate = self._part(unit, device.report_rates), self._part(unit, device.report_rate)
@@ -796,8 +871,14 @@ class LogitechWorker(Worker):
         if g_keys["enabled"] and caps["g_keys"]:
             self._part(unit, unit.device.divert_g_keys, True)
             self._part(unit, self._layer, unit, g_keys["layer"])
-        if light["source"] == "app" and caps["effects"]:
+        if caps.get("leds") and self.manager.studio.covers(unit.id):
+            unit.owed = True
+        elif light["source"] == "app" and caps["effects"]:
             self._part(unit, self._light_up, unit, light)
+            unit.owed = False
+        elif unit.owed:
+            unit.lighting.controlled, unit.owed = True, False
+            self._give_back(unit)
         self._publish_config(unit)
 
     @staticmethod
@@ -830,7 +911,7 @@ class LogitechWorker(Worker):
         """Steuert DesktopManager das Gerät statt des Profils in seinem Speicher?"""
         config, caps = self._config(unit), self.devices[unit.id]["caps"]
         light = unit.lighting.host_mode and bool(caps.get("effects")) and self._light(unit)["source"] == "app"
-        return bool(config.get("direct")) or light or (self._g_keys(unit)["enabled"] and bool(caps.get("g_keys")))
+        return bool(config.get("direct")) or light or (unit.live and unit.lighting.host_mode) or (self._g_keys(unit)["enabled"] and bool(caps.get("g_keys")))
 
     def _may_set(self, unit: Unit) -> bool:
         return hidpp.ONBOARD not in unit.device.features or self._hosted(unit)
@@ -848,7 +929,7 @@ class LogitechWorker(Worker):
 
     def _give_back(self, unit: Unit) -> None:
         """Gibt das Gerät an sein eigenes Profil zurück, sobald die App nichts mehr steuert."""
-        if self._light(unit)["source"] != "app":
+        if self._light(unit)["source"] != "app" and not unit.live:
             unit.lighting.release()
         if not self._g_keys(unit)["enabled"] and hidpp.G_KEYS in unit.device.features:
             unit.device.divert_g_keys(False)
@@ -903,13 +984,17 @@ class LogitechWorker(Worker):
 
     def _activity(self, unit: Unit, active: bool) -> None:
         light = self._light(unit)
-        if light["source"] != "app":
+        if light["source"] != "app" and not unit.live:
             return
         if active:
             unit.dim_at = None
             if unit.dimmed:
                 unit.dimmed = False
-                unit.lighting.show(light)
+                if unit.live:
+                    unit.live = False
+                    self.draw(unit.id, self.latest.get((unit.id, "light")))
+                else:
+                    unit.lighting.show(light)
         elif light["idle_minutes"] and not unit.dimmed:
             unit.dim_at = time.monotonic() + 60 * light["idle_minutes"]
 
@@ -922,8 +1007,12 @@ class LogitechWorker(Worker):
         device, settings = unit.device, self.devices[device_id]["settings"]
         if key == "lighting":
             self._config(unit)["lighting"] = value
+            if unit.dimmed and unit.live:
+                self._activity(unit, True)
             unit.dim_at, unit.dimmed = None, False
-            if self._light(unit)["source"] == "app":
+            if unit.live:
+                pass  # gilt, sobald das Lichtstudio aus ist
+            elif self._light(unit)["source"] == "app":
                 if not unit.lighting.controlled:
                     unit.lighting.take_control()
                 unit.lighting.show(self._light(unit))
@@ -980,8 +1069,56 @@ class LogitechWorker(Worker):
             self.manager.save()
         self._publish_config(unit)
 
+    # ---- Lichtstudio ----
+
+    def _leds(self, unit: Unit, name: str, kind: str) -> dict | None:
+        lighting, keyboard = unit.lighting, kind == "keyboard"
+        if hidpp.PER_KEY in unit.device.features and (keyboard or lighting.single):
+            if not keyboard:
+                return studio.around(kind, [studio.EXTRA + zone for zone in sorted(lighting.single)])
+            form = art.of("logitech", "keyboard", name)
+            return studio.public(studio.key_leds("tkl" if form == "full" and lighting.tkl else form, lighting.key_zones), "keys")
+        zones = [studio.EXTRA + zone.index for zone in lighting.zones if 0x01 in zone.effects]
+        return studio.around(kind, zones, 10) if zones else None
+
+    def draw(self, device_id: str, colors: dict[int, tuple[int, int, int]] | None) -> None:
+        unit = next((u for u in self.units.values() if u.id == device_id), None)
+        if unit is None or not unit.ready:
+            return
+        if colors is None:
+            if unit.live or unit.owed:
+                unit.live, unit.dimmed, unit.dim_at = False, False, None
+                self._guard(unit, self._end_studio, unit)
+        elif not unit.dimmed:
+            if self.again:
+                unit.lighting.shown = {}
+            self._guard(unit, self._paint, unit, colors)
+
+    def _paint(self, unit: Unit, colors: dict[int, tuple[int, int, int]]) -> None:
+        if not unit.live:
+            unit.owed = True
+            unit.lighting.take_control()
+            unit.lighting.start_frames()
+            unit.live = True
+        unit.lighting.frame(colors)
+
+    def _end_studio(self, unit: Unit) -> None:
+        if self._light(unit)["source"] == "app":
+            if not unit.lighting.controlled:
+                unit.lighting.take_control()
+            unit.lighting.show(self._light(unit))
+        else:
+            unit.lighting.controlled = True
+            self._give_back(unit)
+        unit.owed = False
+        self._publish_config(unit)
+
     def finish(self) -> None:
         if not self.manager.config.data["release_on_quit"]:
+            for unit in self.units.values():
+                if unit.ready and unit.owed:
+                    unit.live = False
+                    self._guard(unit, self._end_studio, unit)
             return
         for unit in self.units.values():
             if not unit.ready:

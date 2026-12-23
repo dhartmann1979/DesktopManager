@@ -1,0 +1,391 @@
+"""Lichtstudio und Displays: Rechnen, Anordnen und die Bilder, die bei den nachgebauten Geräten ankommen."""
+
+import itertools
+import time
+
+import pytest
+
+from desktopmanager.core import apex, asus, demo, hidpp, razer, studio
+from desktopmanager.core.config import Config, History
+from desktopmanager.core.keys import zone_of
+from desktopmanager.core.lighting import EXTRA, Lighting
+from desktopmanager.core.manager import Manager
+
+
+def until(check, seconds=6):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if check():
+            return
+        time.sleep(0.01)
+    raise AssertionError("Zeit abgelaufen")
+
+
+@pytest.fixture
+def run(tmp_path):
+    managers = []
+
+    def start(*nodes, **config):
+        stored = Config(tmp_path / "config.json")
+        manager = Manager(stored, History(tmp_path), scan=lambda: list(nodes), system=False)
+        for device_id, values in config.items():
+            stored.device(device_id.replace("_", "-")).update(values)
+        managers.append(manager)
+        manager.start()
+        until(lambda: manager.snapshot and all(s["configurable"] for s in manager.snapshot))
+        return manager
+
+    yield start
+    for manager in managers:
+        manager.stop()
+
+
+def plain(color="#102030", **values):
+    return {"on": True, "scenes": [{"name": "Test", "layers": [studio.layer("static", colors=[color], **values)]}], "current": 0}
+
+
+# ---- Rechnen ----
+
+
+@pytest.mark.parametrize("effect", studio.EFFECTS)
+def test_jeder_effekt_liefert_gueltige_farben(effect):
+    devices = {"a": studio.key_leds("g915"), "b": studio.matrix_leds(1, 13)}
+    paint = {"a": {"23": "#ff0000"}}
+    scene = studio.Scene([studio.layer(effect, keys=paint, source="a", speed=80)], devices, {}, {"a": 40})
+    lit = False
+    for t in (0, 0.4, 3.7, 5000.2):
+        frame = scene.frame(t)
+        assert {d: list(colors) for d, colors in frame.items()} == {d: [led[0] for led in leds] for d, leds in devices.items()}
+        values = [v for colors in frame.values() for color in colors.values() for v in color]
+        assert all(isinstance(v, int) and 0 <= v <= 255 for v in values)
+        lit = lit or any(values)
+    assert lit
+
+
+@pytest.mark.parametrize("effect", [e for e in studio.EFFECTS if studio.Painter(studio.layer(e), [], {}).moving])
+def test_bewegte_effekte_bewegen_sich(effect):
+    scene = studio.Scene([studio.layer(effect, speed=70)], {"a": studio.key_leds("full")}, {}, {})
+    assert scene.moving and scene.frame(1.0) != scene.frame(1.6)
+
+
+def test_ebenen_mischen():
+    one = {"a": [(1, 0.5, 0.5)]}
+
+    def color(*layers):
+        return studio.Scene(list(layers), one, {}, {}).frame(0)["a"][1]
+
+    base = studio.layer("static", colors=["#640000"])
+    top = {"colors": ["#006400"]}
+    assert color(base, studio.layer("static", **top)) == (0, 100, 0)
+    assert color(base, studio.layer("static", opacity=50, **top)) == (50, 50, 0)
+    assert color(base, studio.layer("static", blend="add", **top)) == (100, 100, 0)
+    assert color(base, studio.layer("static", blend="multiply", colors=["#800000"])) == (50, 0, 0)
+    assert color(base, studio.layer("static", on=False, **top)) == (100, 0, 0)
+    assert color(base, studio.layer("static", targets={"b": None}, **top)) == (100, 0, 0)
+    assert color(base, studio.layer("static", targets={"a": [2]}, **top)) == (100, 0, 0)
+    assert color(base, studio.layer("static", targets={"a": [1]}, **top)) == (0, 100, 0)
+
+
+def test_welle_laeuft_ueber_mehrere_geraete():
+    strip = studio.matrix_leds(1, 4)
+    wave = studio.layer("wave", colors=["#000000", "#ffffff"], size=100)
+    side = studio.Scene([wave], {"a": strip, "b": strip}, {"a": [0, 0], "b": [10, 0]}, {}).frame(0)
+    same = studio.Scene([wave], {"a": strip, "b": strip}, {"a": [0, 0], "b": [0, 0]}, {}).frame(0)
+    assert same["a"] == same["b"] and side["a"] == same["a"] and side["b"] != side["a"]
+
+
+def test_geraete_ohne_platz_ueberlappen_nicht():
+    devices = {"a": studio.key_leds("g915"), "b": studio.matrix_leds(1, 13), "c": studio.matrix_leds(2, 3)}
+    places = studio.arrange(devices, {"b": [3, 9]})
+    assert places["b"] == (3.0, 9.0)
+    spans = sorted((places[d][0], places[d][0] + studio.extent(devices[d])[0]) for d in devices)
+    assert all(a[1] < b[0] for a, b in itertools.pairwise(spans))
+
+
+# ---- Logitech ----
+
+
+def test_g915_bekommt_nur_geaenderte_tasten():
+    sim = demo.G915Sim()
+    device = hidpp.HidppDevice(hidpp.Channel(sim), 1)
+    device.discover()
+    lighting = Lighting(device)
+    lighting.discover()
+    lighting.start_frames()
+    leds = [led for led, _, _ in studio.key_leds("g915")]
+    lighting.frame({led: (led % 256, 7, 9) for led in leds})
+    assert {z: tuple(c) for z, c in sim.keys.items()} == {led: (led % 256, 7, 9) for led in leds} and sim.frames == 1
+    sim.calls.clear()
+    lighting.frame({led: (led % 256, 7, 9) for led in leds})
+    assert not sim.calls
+    lighting.frame({led: (led % 256, 7, 9) if led != 23 else (200, 0, 0) for led in leds})
+    assert len(sim.calls) == 2 and sim.keys[23] == b"\xc8\0\0"
+    sim.calls.clear()
+    lighting.frame(dict.fromkeys(leds, (1, 90, 3)))
+    assert len(sim.calls) <= len(leds) // 13 + 2
+
+
+def test_studio_uebernimmt_und_gibt_zurueck(run):
+    sim = demo.G915Sim()
+    manager = run(*demo.g915_nodes(sim))
+    assert not sim.host_mode
+    manager.studio.change(plain("#102030"))
+    until(lambda: sim.keys.get(23) == b"\x10\x20\x30" and sim.host_mode)
+    manager.submit("logitech-g915", "lighting", {"source": "keyboard", "effect": "static"})
+    time.sleep(0.2)
+    assert sim.host_mode  # Studio behält das Licht
+    manager.studio.change({"on": False})
+    until(lambda: not sim.host_mode and not sim.controlled)
+
+
+def test_studio_gibt_den_effekt_der_app_zurueck(run):
+    sim = demo.G915Sim()
+    manager = run(*demo.g915_nodes(sim), logitech_g915={"lighting": {"source": "app", "effect": "static", "color": "#0a0b0c"}})
+    until(lambda: sim.zones.get(0, b"")[1:4] == b"\x0a\x0b\x0c")
+    manager.studio.change(plain())
+    until(lambda: sim.keys.get(23) == b"\x10\x20\x30")
+    assert sim.zones[0][0] == 0
+    manager.studio.change({"skip": ["logitech-g915"]})
+    until(lambda: sim.zones[0][1:4] == b"\x0a\x0b\x0c")
+    assert sim.host_mode
+
+
+def test_nach_dem_aufwachen_malt_das_studio_sofort_weiter(run):
+    sim = demo.G915Sim()
+    manager = run(*demo.g915_nodes(sim), logitech_g915={"lighting": {"source": "keyboard", "idle_minutes": 0.001}})
+    manager.studio.change(plain())
+    until(lambda: sim.keys.get(23) == b"\x10\x20\x30")
+    sim.push(hidpp.RGB_EFFECTS, 1, b"\0")
+    worker = next(iter(manager.workers.values()))
+    until(lambda: next(iter(worker.units.values())).dimmed)
+    sim.keys.clear()
+    sim.push(hidpp.RGB_EFFECTS, 1, b"\1")
+    until(lambda: sim.keys.get(23) == b"\x10\x20\x30", 1.5)
+
+
+def test_zonen_werden_nicht_gespeichert(run):
+    sim = demo.headset()
+    manager = run(demo.hidpp_node(sim, 0x0AB5, "/dev/t", "G733 Gaming Headset"))
+    manager.studio.change(plain("#334455"))
+    until(lambda: any(c[:2] == (hidpp.LED_EFFECTS, 3) and c[2][2:5] == b"\x33\x44\x55" for c in sim.calls))
+    sent = [c[2] for c in sim.calls if c[:2] == (hidpp.LED_EFFECTS, 3)]
+    assert all(args[12] == 0 for args in sent)
+
+
+# ---- Razer ----
+
+
+@pytest.mark.parametrize("pid", sorted(razer.matrices()))
+def test_razer_raster(pid):
+    sim = demo.RazerSim(pid)
+    device = razer.RazerDevice(sim, razer.catalog()[pid], sleep=lambda s: None)
+    leds = device.leds["list"]
+    matrix = device.matrix
+    assert len({led[0] for led in leds}) == len(leds) == matrix.rows * matrix.columns
+    device.frame({led[0]: (1, 2, 3) for led in leds})
+    assert len(sim.sent) == matrix.rows + 1
+    for request in sim.sent[:-1]:
+        head = {(0x0F, 3): 5, (0x03, 0x0B): 4, (0x03, 0x0C): 2}[request[6], request[7]]
+        assert request[8 + head : 8 + head + 3 * matrix.columns] == b"\1\2\3" * matrix.columns
+    assert (sim.sent[-1][6], sim.sent[-1][7]) in ((0x0F, 2), (0x03, 0x0A))
+    device.frame({led[0]: (1, 2, 3) for led in leds})
+    assert len(sim.sent) == matrix.rows + 1
+
+
+def test_razer_tastatur_trifft_die_tasten():
+    sim = demo.RazerSim(0x0203)
+    device = razer.RazerDevice(sim, razer.catalog()[0x0203], sleep=lambda s: None)
+    device.frame({zone_of(0x04): (9, 8, 7)})  # A: Reihe 3, Spalte 2
+    row = next(r for r in sim.sent if r[7] == 0x0B and r[9] == 3)
+    assert row[12 + 6 : 12 + 9] == b"\x09\x08\x07" and not any(row[12 : 12 + 6])
+
+
+def test_razer_im_studio(run):
+    sim = demo.RazerSim()
+    manager = run(demo.razer_node(sim))
+    manager.studio.change(plain())
+    until(lambda: any(r[6:8] == b"\x0f\x03" for r in sim.sent))
+    sim.sent.clear()
+    manager.studio.change({"on": False})
+    until(lambda: any(r[6:8] == b"\x0f\x02" and r[10] == 3 for r in sim.sent))
+    assert not any(r[6:8] == b"\x0f\x02" and r[8] == razer.STORE for r in sim.sent)  # der Effekt im Gerät bleibt, wie er war
+
+
+# ---- SteelSeries ----
+
+
+def test_steelseries_maus_speichert_studiofarben_nicht(run):
+    sim = demo.SteelSeriesSim()
+    manager = run(demo.steelseries_node(sim))
+    save = bytes(sim.profile["save_command"]["command"])
+    sim.sent.clear()
+    manager.studio.change(plain("#112233"))
+    until(lambda: any(b"\x11\x22\x33" in s for s in sim.sent))
+    manager.studio.change({"on": False})
+    time.sleep(0.5)
+    assert not any(s.startswith(save) and not any(s[len(save):]) for s in sim.sent)
+
+
+@pytest.mark.parametrize("pid", sorted(apex.MODELS))
+def test_apex_farben(run, pid):
+    sim = demo.ApexSim(pid)
+    manager = run(demo.apex_node(sim))
+    manager.studio.change(plain())
+    until(lambda: sim.keys.get(0x04) == b"\x10\x20\x30" and sim.keys.get(0xE0) == b"\x10\x20\x30")
+    manager.studio.change({"on": False})
+    until(lambda: sim.own)
+
+
+def test_apex_neue_firmware_und_helligkeit(run):
+    sim = demo.ApexSim(0x1614, firmware=b"1.19.7")
+    manager = run(demo.apex_node(sim))
+    state = manager.snapshot[0]
+    assert state["firmware"] == "1.19.7" and "screen" not in state["caps"] and state["settings"]["brightness"] == 7
+    manager.submit(state["id"], "brightness", 3)
+    until(lambda: sim.brightness == 3)
+    manager.studio.change(plain())
+    until(lambda: 0x40 in sim.commands)
+    assert 0x4B in sim.commands and 0x3A not in sim.commands
+
+
+# ---- Displays ----
+
+
+def test_seiten_und_zeilen():
+    rows = bytearray(128 * 40 // 8)
+    rows[9 * 16] = 0x80  # x 0, y 9
+    rows[0] = 0x01  # x 7, y 0
+    found = apex.pages(bytes(rows), 128, 40)
+    assert found[128] == 0b10 and found[7] == 1 and sum(map(bool, found)) == 2
+
+
+@pytest.mark.parametrize("build", ["rows", "pages", "lcd"])
+def test_bild_kommt_am_display_an(run, build):
+    sim = demo.LcdSim() if build == "lcd" else demo.ApexSim(0x1610 if build == "rows" else 0x1640)
+    manager = run(demo.lcd_node(sim) if build == "lcd" else demo.apex_node(sim))
+    state = manager.snapshot[0]
+    screen = state["caps"]["screen"]
+    rows = bytes(range(1, 9)) * (screen["width"] * screen["height"] // 64) + bytes(screen["width"] * screen["height"] // 8 % 8)
+    manager.show_screen(state["id"], rows)
+    until(lambda: any(sim.screen))
+    assert sim.screen == (rows if build == "rows" else apex.pages(rows, screen["width"], screen["height"]))
+    manager.show_screen(state["id"], None)
+    until(lambda: not any(sim.screen))
+
+
+def test_leds_ohne_taste_haben_eigene_nummern():
+    assert all(led >= EXTRA for led, _, _ in studio.matrix_leds(2, 4))
+
+
+def test_licht_umschalten_nimmt_das_geraet_aus_dem_studio(run):
+    sim = demo.G915Sim()
+    manager = run(*demo.g915_nodes(sim))
+    manager.studio.change(plain())
+    until(lambda: sim.keys.get(23) == b"\x10\x20\x30")
+    manager.toggle_light("logitech-g915")
+    until(lambda: manager.snapshot[0]["settings"]["lighting"]["effect"] == "off" and sim.zones[0][0] == 0)
+    until(lambda: not next(iter(next(iter(manager.workers.values())).units.values())).live)
+    sim.keys.clear()
+    manager.toggle_light("logitech-g915")
+    until(lambda: sim.keys.get(23) == b"\x10\x20\x30")
+    assert manager.studio.config["skip"] == []
+
+
+@pytest.mark.parametrize(("kind", "count"), [("mouse", 1), ("mouse", 2), ("mouse", 13), ("mousemat", 15), ("headset", 2), ("accessory", 4)])
+def test_leds_liegen_auf_der_zeichnung(kind, count):
+    found = studio.around(kind, list(range(1000, 1000 + count)))
+    width, height = found["size"]
+    assert len({(x, y) for _, x, y in found["list"]}) == count
+    assert all(0 <= x <= width and 0 <= y <= height for _, x, y in found["list"])
+
+
+# ---- Was bei der Prüfung aufgefallen ist ----
+
+
+def test_langsames_geraet_kommt_trotz_bildern_zum_einstellen(run):
+    sim = demo.G915Sim()
+    manager = run(*demo.g915_nodes(sim))
+    device_id = manager.snapshot[0]["id"]
+    worker = manager._owner(device_id)
+    draw = worker.draw
+    worker.draw = lambda *args: (time.sleep(0.08), draw(*args))  # ein Bild dauert länger als der Abstand zum nächsten
+    manager.studio.change({"on": True, "fps": 30, "scenes": [{"name": "W", "layers": [studio.layer("wave", speed=100)]}]})
+    until(lambda: worker.latest)
+    manager.submit(device_id, "brightness", 30)
+    until(lambda: manager.snapshot[0]["settings"]["brightness"] == 30, 3)
+
+
+@pytest.mark.parametrize("node, sim, key, value", [
+    (demo.steelseries_node, demo.SteelSeriesSim, "rate", 500), (demo.asus_node, lambda: demo.AsusSim(asus.find(0x1A68)), "rate", 500)])
+def test_einstellen_speichert_die_studiofarben_nicht(run, node, sim, key, value):
+    port = sim()
+    manager = run(node(port))
+    device_id = manager.snapshot[0]["id"]
+    worker, order = manager._owner(device_id), []
+    manager.studio.change(plain())
+    until(lambda: worker.painting)
+    draw, write = worker.panel.draw, worker._set
+    worker.panel.draw = lambda colors: (order.append("bild" if colors else "eigenes"), draw(colors))
+    worker._set = lambda *args: (order.append("einstellen"), write(*args))
+    manager.submit(device_id, key, value)
+    until(lambda: "einstellen" in order and order[-1] == "bild")
+    place = order.index("einstellen")
+    assert order[place - 1] == "eigenes" and order[place + 1] == "bild"
+
+
+def test_licht_kommt_nach_pause_und_neuverbindung_wieder(run):
+    sim = demo.G915Sim()
+    manager = run(*demo.g915_nodes(sim))
+    worker = manager._owner(manager.snapshot[0]["id"])
+    unit = next(iter(worker.units.values()))
+    manager.studio.change({"on": True, "scenes": [{"name": "W", "layers": [studio.layer("wave", speed=90)]}]})
+    until(lambda: unit.live)
+    unit.dimmed = True
+    unit.ready, unit.next_check = False, 0
+    until(lambda: unit.ready and unit.live and not unit.dimmed)
+
+
+def test_ausschalten_waehrend_die_tastatur_schlaeft(run):
+    sim = demo.G915Sim()
+    manager = run(*demo.g915_nodes(sim))
+    worker = manager._owner(manager.snapshot[0]["id"])
+    unit = next(iter(worker.units.values()))
+    manager.studio.change(plain())
+    until(lambda: unit.live and unit.lighting.controlled)
+    unit.ready, unit.next_check = False, time.monotonic() + 1
+    manager.studio.change({"on": False})
+    time.sleep(0.3)
+    assert unit.owed
+    until(lambda: unit.ready and not unit.owed)
+    assert not unit.lighting.controlled
+
+
+BROKEN = [None, [], {"scenes": []}, {"scenes": [{"name": "x"}]}, {"current": 99}, {"fps": 0}, {"places": {"a": []}}, {"skip": None},
+          {"scenes": [{"name": "x", "layers": [{}, None, {"effect": "gibtsnicht"}, {"effect": "wave", "colors": ["", "#fff", None]}]}]},
+          {"scenes": [{"name": "x", "layers": [{"effect": "wave", "speed": "schnell", "size": None, "angle": float("nan"), "keys": 3, "targets": 4}]}]}]
+
+
+@pytest.mark.parametrize("stored", BROKEN)
+def test_beschaedigte_einstellungen(stored):
+    found = studio.clean(stored)
+    assert studio.clean(found) == found and found["scenes"] and 5 <= found["fps"] <= 30
+    studio.Scene(found["scenes"][found["current"]]["layers"], {"a": studio.matrix_leds(1, 5)}, found["places"], {}).frame(1)
+
+
+def test_fertige_szenen_bleiben_wie_sie_sind():
+    assert studio.clean(studio.defaults()) == studio.defaults()
+
+
+def test_akkustand_je_geraet():
+    layers = [studio.layer("battery", colors=["#ffffff"])]
+    leds = {"voll": studio.matrix_leds(1, 10), "halb": studio.matrix_leds(1, 10), "kabel": studio.matrix_leds(1, 10)}
+    frame = studio.Scene(layers, leds, {}, {"voll": 100, "halb": 50}).frame(0)
+    lit = {d: sum(c[0] > 200 for c in colors.values()) for d, colors in frame.items()}
+    assert lit == {"voll": 10, "halb": 5, "kabel": 0}
+
+
+def test_orte_anderer_klassen_passen_zur_zeichnung():
+    mouse = studio.settle({"kind": "matrix", "fps": 5, "list": [[0, 0.5, 0.6], [1, 0.5, 3.4]]}, "mouse", "slim")
+    assert mouse["kind"] == "mouse" and mouse["size"] == [6.2, 9.2] and [led[1] for led in mouse["list"]] == [3.1, 3.1]
+    keys = studio.settle({"kind": "keys", "fps": 5, "list": [[zone_of(4), 0, 0]]}, "keyboard", "full")
+    assert keys["list"][0][1:] == next([x, y] for zone, x, y in studio.key_leds("full") if zone == zone_of(4))

@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from . import (
+    apex,
     asus,
     beyer,
     brands,
     corsair,
     headsets,
     hidpp,
+    hxsj,
+    lcd,
+    nari,
     rapoo,
     ratbag,
     razer,
@@ -16,6 +20,7 @@ from . import (
     redragon_radio,
     roccat,
     saiggi,
+    sharkoon,
 )
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, HidNode
 from .panel import PanelWorker
@@ -30,11 +35,15 @@ def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None
         return headsets.worker_for(manager, node, nodes)
     if node.vid == VID_RAPOO:
         return _rapoo_worker(manager, node, nodes)
+    if nari.served(node):
+        return nari.worker_for(manager, node)
     if node.vid == VID_RAZER:
         model = razer.catalog().get(node.pid)
         if model is None or not model.configurable or node.interface != model.index:
             return None
         return RazerWorker(manager, node, model)
+    if node.vid == VID_STEELSERIES and node.pid in apex.MODELS:
+        return apex.ApexWorker(manager, node) if apex.usable(node) else None
     if node.vid == asus.VID:
         return _asus_worker(manager, node)
     if node.vid == VID_STEELSERIES:
@@ -47,6 +56,10 @@ def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None
                            device_id="redragon-" + slug(name), vendor="redragon", kind="mouse", name=f"Redragon {name}", link="cable")
     if (node.vid, node.pid) in redragon_radio.KINDS:
         return redragon_radio.worker_for(manager, node, nodes)
+    if (node.vid, node.pid) in sharkoon.MODELS:
+        return sharkoon.worker_for(manager, node)
+    if (node.vid, node.pid) == (hxsj.VID, hxsj.PID):
+        return hxsj.worker_for(manager, node)
     if (node.vid, node.pid) in ratbag.MODELS:
         return _ratbag_worker(manager, node, nodes)
     if model := roccat.model_of(node.vid, node.pid):
@@ -57,6 +70,8 @@ def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None
         return beyer.BeyerWorker(manager, node) if node.has(input=0x55) else None
     if node.pid in brands.TM025_PIDS and node.vid in brands.BRANDS["saiggi"].vids:
         return _saiggi_worker(manager, node, nodes)
+    if node.vid == VID_LOGITECH and node.pid in lcd.MODELS:
+        return lcd.LcdWorker(manager, node) if lcd.usable(node) else None
     if node.vid != VID_LOGITECH or node.behind_receiver or not (node.has(output=hidpp.LONG) and node.has(input=hidpp.LONG)):
         return None
     children = [n for n in nodes if n.behind_receiver and n.phys.startswith(node.phys + ":")] if node.phys else []

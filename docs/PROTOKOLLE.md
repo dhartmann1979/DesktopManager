@@ -11,6 +11,15 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [nico2525nn/rapoo-control](https://github.com/nico2525nn/rapoo-control) | MIT | 4K-Serie, an einer VT9 Pro 4K geprüft, Modellliste |
 | [OpenMouse-Project/mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) | AGPL-3.0, nur Fakten | Mäuse von Redragon (Stand `f9aa90b`), Gegenprobe für Rapoo |
 | [weaponmasterjax/rapoo-mouse-GUI](https://github.com/weaponmasterjax/rapoo-mouse-GUI) | keine | Gegenprobe |
+| [axel-dd/sharkoon-light2-200](https://github.com/axel-dd/sharkoon-light2-200) | GPL-3.0 | Sharkoon Light² 200 (Stand `8b1b8ff`) |
+| [glockma98/lindwurm](https://github.com/glockma98/lindwurm) | MIT | Sharkoon Drakonia (Stand `523e175`) |
+| [anyc/skiller-ctl](https://github.com/anyc/skiller-ctl) | GPL-3.0 | Sharkoon Skiller Pro+ (Stand `47960f7`) |
+| [thiagovespa/sgk3-rgb](https://github.com/thiagovespa/sgk3-rgb) | MIT | Sharkoon Skiller Mech SGK3 (Stand `9891698`) |
+| [F1tixx/x600-linux-config](https://github.com/F1tixx/x600-linux-config) | MIT | HXSJ X600, Speicherabbild für die Tests (Stand `0ddc201`) |
+| [Modzeleczek/RazerNariBatteryLevel](https://github.com/Modzeleczek/RazerNariBatteryLevel) | keine, nur Fakten | Akku der Razer Nari (Stand `0540d42`) |
+| [indina853/NariMeter](https://github.com/indina853/NariMeter) | MIT | Akku und Ladezustand der Nari (Stand `481977c`) |
+| [d22592/NariCTL](https://github.com/d22592/NariCTL) | GPL-3.0 | Licht und Vibration der Nari Ultimate (Stand `6a034ae`) |
+| [A1mAssist/OpenSynapse](https://github.com/A1mAssist/OpenSynapse) | AGPL-3.0, nur Fakten | Befehle der drei Nari-Modelle (Stand `4f0d7b7`) |
 | [pwr-Solaar/Solaar](https://github.com/pwr-Solaar/Solaar) | GPL-2.0 oder neuer | HID++ 1.0 und 2.0 der Logitech-Geräte |
 | [openrazer/openrazer](https://github.com/openrazer/openrazer) | GPL-2.0 oder neuer | Befehle und Modellliste der Razer-Geräte |
 | [silverrrsurferrr/TM-025-Control-Center](https://github.com/silverrrsurferrr/TM-025-Control-Center) | MIT, Copyright (c) 2026 Trevor D | Befehle der Saiggi TM-025 |
@@ -18,6 +27,9 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [eruption-project/eruption](https://github.com/eruption-project/eruption) | GPL-3.0 | Mäuse und Tastaturen von Roccat |
 | [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) | GPL-2.0 oder neuer | Lage der Leuchten, Profile und Vulcan-Tastaturen |
 | [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) | GPL-2.0-or-later | Netzwerkprotokoll des OpenRGB-Servers, kein Quelltext übernommen |
+| [kevincardwell/apex-oled](https://github.com/kevincardwell/apex-oled) | keine Angabe geprüft | Gegenprobe zum OLED der Apex 7, kein Quelltext übernommen |
+| [milescoviello/apex-oled](https://github.com/milescoviello/apex-oled) | MIT | Bildformat der Apex Pro Gen 3 |
+| [g13-linux](https://pypi.org/project/g13-linux/) | keine Angabe geprüft | Bildformat der LCDs von G13, G15 und G510, kein Quelltext übernommen |
 | [flozz/rivalcfg](https://github.com/flozz/rivalcfg) | WTFPL | SteelSeries, Quelltext in `desktopmanager/vendor/rivalcfg` |
 | [Sapd/HeadsetControl](https://github.com/Sapd/HeadsetControl) | GPL-3.0 | Headsets, als eigenes Programm aufgerufen, dazu die Produkt-IDs |
 | [ckb-next/ckb-next](https://github.com/ckb-next/ckb-next) | GPL-2.0 | Bragi-Protokoll von Corsair |
@@ -168,6 +180,25 @@ Kabellose Mäuse und Tastaturen am Slipstream-Empfänger oder am Kabel, Interfac
 - Offen: ckb-next und OpenLinkHub übernehmen das Gerät, bevor sie den Akku lesen. Für die Virtuoso-Headsets ist belegt, dass es auch ohne geht. Für Mäuse und Tastaturen fehlt der Nachweis an echter Hardware.
 - Antworten nennen den gefragten Wert nicht. Läuft gleichzeitig ckb-next oder OpenLinkHub, können sich die Programme stören.
 
+## Sharkoon und HXSJ
+
+- **Light² 200** (`2EA8:2203`): 64 Byte über Report `04`, `A0 01 01` liest, `A0 01 02` schreibt alle Werte auf einmal.
+- **Drakonia** (`04D9:A067`): Feature-Report `07`, der Inhalt ist verwürfelt. Antworten gibt es nicht.
+- **Skiller Pro+** (`04D9:A096`): Feature-Report `07`, unverschlüsselt, ohne Antwort.
+- **Skiller Mech SGK3** (`0C45:8513`): 64 Byte über Report `04` mit Prüfsumme, lesbar.
+- **HXSJ X600** (`1BCF:08A0`): Feature-Report `04`. Die App liest die 258 Byte Speicher, ändert nur die nötigen Bytes samt Prüfsumme und schreibt alles zurück.
+
+`04D9`, `0C45` und `1BCF` gehören den Chip-Herstellern. Dort zählen nur diese genauen Produkt-IDs.
+
+## Razer Nari
+
+Funk-Adapter `1532:051A` (Ultimate), `051C` (Nari) und `051E` (Essential), Feature-Report `FF` mit 64 Byte: `FF 0A 00`, `FD` lesen oder `FF` schreiben, `04`, Bereich, `F1`, Länge, Befehl, Daten.
+
+- Der Adapter reicht die Frage per Funk weiter. Beginnt die Antwort mit `FF 01`, ist es eine alte Kopie. Die App fragt dann nach.
+- Akku: Bereich `12`, Befehl `05`. Eine Spannung von 0 mV heißt, dass das Headset aus ist.
+- Belegt ist das Protokoll an Nari und Nari Ultimate. Für die Essential führt OpenSynapse dieselben Befehle, ein Nachweis an einem echten Gerät fehlt.
+- Befehle zum Koppeln sendet die App nie.
+
 ## Headsets über HeadsetControl
 
 Die App ruft `headsetcontrol -o json` auf, höchstens einmal je Minute, und baut aus `capabilities` die Regler. Geprüft gegen den Stand `580e62d` mit dem eingebauten Testgerät. Ändern geht einzeln, zum Beispiel mit `--sidetone 64`, bei mehreren Headsets mit `-d VID:PID`.
@@ -185,6 +216,32 @@ Licht, das die App nicht selbst steuern kann, kommt vom OpenRGB-Server auf `127.
 - Nach jeder Änderung liest die App nach, ob OpenRGB sie übernommen hat. Der Befehl zum dauerhaften Speichern (`1102`) kommt nicht vor. Manche Effekte speichert ein Gerät trotzdem von selbst.
 - Einzeln gefärbt wird nur in Modi, die nicht jedes Bild im Gerät speichern. Danach stellt die App den vorigen Effekt wieder her.
 - Die Tests laufen gegen einen Server, der nach dem Quelltext (Stand `a4d6ce2`) nachgebaut ist, in den Fassungen 1, 3, 4, 5 und 6.
+
+## Lichtstudio
+
+Jede Geräteklasse nennt in `caps["leds"]` ihre LEDs mit Lage in Tastenbreiten und nimmt über `draw()` ein Bild entgegen. `core/studio.py` rechnet, `Manager.show_frame()` verteilt. Es zählt immer nur das neueste Bild, und nur an Geräte aus den Modelllisten.
+
+| Geräte | Befehl | Gespeichert |
+| --- | --- | --- |
+| Logitech je Taste | HID++ 0x8081: Funktion 1 (vier Tasten), 6 (dreizehn Tasten einer Farbe), 7 (anzeigen) | nein |
+| Logitech je Zone | 0x8071 oder 0x8070, Byte 12 der Nachricht ist 0 | nein |
+| Razer | eigene Bilder je Reihe: 0x0F/0x03, 0x03/0x0B oder 0x03/0x0C, danach einschalten mit 0x0F/0x02 oder 0x03/0x0A. Raster aller Modelle in `razer_matrix.json`, erzeugt aus openrazer 3.7.0 | nein |
+| SteelSeries-Mäuse | Farbbefehl aus rivalcfg ohne den Speicherbefehl danach | nein |
+| SteelSeries Apex | Feature-Report 0x3A, 0x40 oder 0x61 mit Taste und Farbe, 0x3B oder 0x41 gibt zurück | nein |
+| ASUS | Farbe je Zone ohne 0x50 0x03 | nein |
+
+Ändert man bei SteelSeries oder ASUS während des Lichtstudios etwas anderes, speichert das Gerät alles, was gerade gilt. Deshalb zeigt die App davor kurz das eigene Licht und danach wieder das Bild.
+
+## Displays
+
+| Geräte | Befehl |
+| --- | --- |
+| Apex mit OLED | Feature-Report 0x61 mit 640 Byte, Zeile für Zeile, links das höchste Bit. Apex Pro Gen 3 in Seiten zu acht Zeilen, oben das niedrigste Bit |
+| G13, G15, G510 | Ausgabe-Report 0x03 mit 992 Byte: 32 Byte Kopf, danach Seiten zu acht Zeilen |
+
+Offen: Apex Pro TKL 2023 und Gen 3, Apex Pro TKL ab Firmware 1.19.7, Arctis Nova Pro, Logitech G19. Für sie fehlt eine belegte Quelle, deshalb sendet die App ihren Displays nichts.
+
+Lichtstudio und Displays sind bisher nur mit nachgebauten Geräten geprüft.
 
 ## Ton
 

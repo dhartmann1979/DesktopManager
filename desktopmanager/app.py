@@ -55,6 +55,7 @@ def _status(manager: Manager, as_json: bool) -> int:
     from .tray import LINKS, battery_text
 
     manager.config.data["devices"] = {}
+    manager.studio.config["on"] = False
     manager.config.save = lambda: None
     manager.start()
     end = time.monotonic() + 8
@@ -121,6 +122,8 @@ def main() -> int:
         return 1
     from .backend import Backend
     from .core import update
+    from .displays import Displays
+    from .studio import StudioBridge
     from .tray import Tray, available
     from .updates import Updates
     from .window import Window
@@ -175,7 +178,7 @@ def main() -> int:
     else:
         updates = Updates(backend)
         updates.start()
-    window = Window(backend, updates)
+    window = Window(backend=backend, updates=updates, studio=StudioBridge(backend), displays=Displays(backend))
     if not options.tray and not window.load():
         return 1
     tray: Tray | None = None
