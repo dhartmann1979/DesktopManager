@@ -36,7 +36,7 @@ def test_einstellungen_des_filters():
     assert chain["capture.props"]["filter.smart"] is True and chain["capture.props"]["filter.smart.target"] == {"node.name": "alsa.usb"}
     nodes = chain["filter.graph"]["nodes"]
     assert [n["control"]["Freq"] for n in nodes[1:]] == list(equalizer.BANDS) and nodes[1]["control"]["Gain"] == 1.5
-    assert [(link["output"], link["input"]) for link in chain["filter.graph"]["links"]][0] == ("pre:Out", "b0:In") and len(nodes) == 11
+    assert next((link["output"], link["input"]) for link in chain["filter.graph"]["links"]) == ("pre:Out", "b0:In") and len(nodes) == 11
 
 
 @pytest.mark.parametrize(("server", "text", "able"), [
@@ -122,7 +122,7 @@ def test_beim_ziehen_wird_nicht_gespeichert(ton, monkeypatch):  # noqa: F811
 
 
 def test_filter_fehler_steht_am_geraet(ton, monkeypatch):  # noqa: F811
-    manager, _, state, send = ton
+    _, _, state, send = ton
     wait(lambda: state(HEADSET))
 
     def kaputt(*_):

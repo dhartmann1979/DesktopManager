@@ -9,6 +9,7 @@ https://pipewire.pages.freedesktop.org/wireplumber/policies/smart_filters.html
 from __future__ import annotations
 
 import cmath
+import itertools
 import json
 import logging
 import math
@@ -85,7 +86,7 @@ def config(name: str, title: str, sink: str, channels: list[str], gains: list[fl
     nodes = [{"type": "builtin", "name": "pre", "label": "linear", "control": {"Mult": headroom(gains), "Add": 0.0}}]
     nodes += [{"type": "builtin", "name": f"b{i}", "label": "bq_peaking", "control": {"Freq": float(hz), "Q": Q, "Gain": gain}}
               for i, (hz, gain) in enumerate(zip(BANDS, gains))]
-    links = [{"output": f"{a['name']}:Out", "input": f"{b['name']}:In"} for a, b in zip(nodes, nodes[1:])]
+    links = [{"output": f"{a['name']}:Out", "input": f"{b['name']}:In"} for a, b in itertools.pairwise(nodes)]
     chain = {
         "node.description": title, "media.name": title, "filter.graph": {"nodes": nodes, "links": links},
         "audio.channels": len(channels), "audio.position": channels,

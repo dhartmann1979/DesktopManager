@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.1.0
+
+- Equalizer für Headsets auf einer eigenen Seite: zehn Bänder, live beim Ziehen, acht Klangbilder und eigene Kurven zum Speichern
+- Hat ein Headset von Logitech oder ein Headset über HeadsetControl einen eigenen Equalizer, rechnet das Headset. Bei allen anderen, auch dem MMX 100 wireless und der Razer Nari, rechnet der Rechner über PipeWire (WirePlumber ab 0.5). Standardausgabe und Lautstärke bleiben unverändert
+- Der Equalizer ist ab Werk aus. An einem echten Headset ist er noch nicht geprüft
+
 ## 1.0.3
 
 - beyerdynamic MMX 100 wireless: Die App zeigt das Ladekabel jetzt immer an, im Tray und im Fenster: „am Kabel, lädt“, „voll, am Ladekabel“ oder „ohne Kabel“. Hat die App den Wechsel gesehen, steht die Uhrzeit dabei, zum Beispiel „ohne Kabel seit 13:03“
