@@ -10,7 +10,7 @@
 
 Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tastaturen und Headsets im Tray und stellt sie ein. Dabei sind Rapoo, Logitech, Razer, ASUS, SteelSeries, Roccat, Turtle Beach, Corsair, Redragon, Sharkoon, HXSJ, Saiggi und beyerdynamic.
 
-![Übersicht](docs/bilder/uebersicht.webp)
+![Übersicht](docs/bilder/start-uebersicht.webp)
 
 ## Was geht
 
@@ -43,7 +43,7 @@ Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tasta
 
 Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die passenden Regler, zum Beispiel DPI, Abtastrate, SmartShift, Scrollrichtung, Tastenbelegung, Fn-Tasten, Tastenlicht, Mithören, Equalizer und RGB.
 
-**Razer** (278 Modelle aus dem OpenRazer-Katalog)
+**Razer** (269 einstellbare Modelle aus dem OpenRazer-Katalog)
 - DPI, DPI-Stufen, Abtastrate, Schlafzeit und Akkuwarnung
 - Helligkeit und Effekte, je nach Modell auch für das Logo
 
@@ -78,7 +78,7 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 | --- | --- | --- | --- |
 | **Rapoo** | 115 Gaming-Mäuse der VT- und V-Serie | Büromäuse, Tastaturen und unbekannte Modelle. Akku, wenn das Gerät ihn von selbst oder über Bluetooth meldet | Büromodelle einstellen, dafür ist kein Protokoll bekannt |
 | **Logitech** | Mäuse, Tastaturen und Headsets mit HID++ 2.0, direkt oder an Unifying, Bolt und Lightspeed. Ältere Geräte mit HID++ 1.0: Akku und Radoptionen | Einfache Geräte ohne HID++ | Neuere Headsets mit eigenem Protokoll, zum Beispiel PRO X 2 |
-| **Razer** | 278 Mäuse, Tastaturen, Tastenfelder, Mauspads und Zubehör, 86 Einträge mit Akku. Headsets Nari Essential, Nari und Nari Ultimate mit Akku | Andere Headsets und Modelle, die OpenRazer nicht kennt | Tastenbelegung, Makros und Farbe je Taste |
+| **Razer** | 269 Mäuse, Tastaturen, Tastenfelder, Mauspads und Zubehör, 86 Einträge mit Akku. Headsets Nari Essential, Nari und Nari Ultimate mit Akku | Andere Headsets und Modelle, die OpenRazer nicht kennt | Tastenbelegung, Makros und Farbe je Taste |
 | **ASUS** | Mäuse der Reihen ROG, TUF, Strix und ProArt, am Kabel, am Empfänger und am Omni-Empfänger | Tastaturen und andere Mäuse | Tasten von Chakram, Chakram X und Spatha X |
 | **SteelSeries** | 76 Einträge der Serien Aerox, Prime, Rival, Sensei, Kana und Kinzu | Tastaturen und andere Mäuse | Headsets einstellen |
 | **Saiggi** | TM-025 am Funk-Empfänger | andere Modelle, wenn sie sich mit ihrem Namen melden | andere Modelle einstellen, dafür ist kein Protokoll bekannt |
@@ -93,8 +93,8 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 
 An einer echten Rapoo VT0 Pro 4K am Funk-Empfänger sind Akku und Auslesen bestätigt, dazu das Schreiben von DPI-Stufen, Abtastrate, Tastenbelegung, Schlafzeit und Abhebehöhe. Alles andere ist bisher nur mit nachgebauten Geräten auf Byte-Ebene getestet. Was an echter Hardware noch offen ist, steht in [docs/PROTOKOLLE.md](docs/PROTOKOLLE.md).
 
-![Beleuchtung](docs/bilder/licht.webp)
-![Tasten](docs/bilder/tasten.webp)
+![Beleuchtung](docs/bilder/start-licht.webp)
+![Tasten](docs/bilder/start-tasten.webp)
 
 Alle Seiten mit Bildern erklärt das [Handbuch](docs/HANDBUCH.md).
 
@@ -128,7 +128,7 @@ Kürzel und Medientasten auf den G-Tasten brauchen zusätzlich `70-desktopmanage
 
 ### Updates
 
-Die App sieht einmal am Tag auf GitHub nach einer neuen Version, prüft die Datei und spielt sie beim nächsten Start ein. Unter „Updates“ stellst du das auf „Nur melden“ oder „Aus“.
+Die App sieht einmal am Tag auf GitHub nach einer neuen Version, prüft die Datei und spielt sie beim nächsten Start ein. Startet die neue Version zweimal nicht richtig, kommt die vorige zurück. Unter „Updates“ stellst du das auf „Nur melden“ oder „Aus“.
 
 ### Firmware der Geräte und Empfänger
 
@@ -162,13 +162,17 @@ Laufen gleichzeitig Solaar, OpenRGB oder OpenRazer, überschreiben sich die Prog
 
 ```sh
 pip install -e '.[test]'
-pytest
+pytest --ignore-glob='tests/test_ui*' --ignore=tests/test_fenster.py
+pytest tests/test_fenster.py
+pytest tests/test_ui*.py
 ```
+
+Die Bedienungstests brauchen eigene Läufe, weil die Zeitgeber von QML nur im ersten Fenster eines Prozesses laufen.
 
 - `desktopmanager/core`: Geräteschicht ohne Qt, mit Simulatoren in `demo.py`
 - `desktopmanager/qml`: Oberfläche
 - `desktopmanager/tray.py`: Tray
-- `tools/brand.py` zeichnet Logo, Banner und Icons neu, `tools/bilder.py` macht die Bildschirmfotos
+- `tools/brand.py` zeichnet Logo, Banner und Icons neu, `tools/bilder.py` macht die Bildschirmfotos samt ihren Nummern
 
 ## Lizenz
 

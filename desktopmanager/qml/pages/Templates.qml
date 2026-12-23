@@ -13,16 +13,26 @@ PageArea {
     property string group: ""
     property bool alsoScreens: false
     readonly property var shown: catalog.templates.filter(t => group === "" || t.group === group)
-    property var frames: ({})
+    property var frames: ({ names: [], source: "" })  // das gezeigte Bild und welche Vorlagen darin untereinander stehen
+    property var coming: ({ names: [], source: "" })
     readonly property int columns: Math.max(2, Math.floor((width - 32 + 14) / 254))
 
     // Nur was gerade zu sehen ist, wird gerechnet
     function refresh() {
+        // Die Bilder laden nebenher. Auf langsamen Rechnern erst das nächste holen, wenn das vorige zu sehen ist
+        if (next.status === Image.Loading) return
         const top = contentY - grid.y, high = grid.cellHeight
         const first = Math.max(0, Math.floor(top / high)) * columns
         const last = Math.ceil((top + height) / high) * columns
         const names = shown.slice(first, Math.max(first, last)).map(t => t.name)
-        if (names.length) frames = JSON.parse(studio.samples(JSON.stringify(names)))
+        if (!names.length) return
+        coming = JSON.parse(studio.samples(JSON.stringify(names)))
+    }
+    Image {
+        id: next
+        visible: false
+        source: page.coming.source
+        onStatusChanged: if (status === Image.Ready) page.frames = page.coming
     }
     Timer {
         interval: 90
@@ -95,12 +105,19 @@ PageArea {
                     radius: 10
                     color: "#0a0f1c"
                     border.color: Qt.rgba(1, 1, 1, 0.14)
-                    Image {
+                    Item {
                         id: light
+                        readonly property int row: page.frames.names.indexOf(tile.modelData.name)
                         anchors { fill: parent; margins: 6 }
-                        source: page.frames[tile.modelData.name] || source
-                        smooth: false
-                        cache: false
+                        clip: true
+                        Image {
+                            visible: light.row >= 0
+                            y: -light.row * light.height
+                            width: light.width
+                            height: light.height * page.frames.names.length
+                            source: page.frames.source
+                            smooth: false
+                        }
                     }
                     Image {
                         anchors.fill: light

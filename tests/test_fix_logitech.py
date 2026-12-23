@@ -6,7 +6,6 @@ import pytest
 
 from desktopmanager.core import controls, demo, hidpp
 from desktopmanager.core.config import Config, History
-from desktopmanager.core.hid import VID_LOGITECH, Collection
 from desktopmanager.core.manager import Manager, _merge_system
 from desktopmanager.core.power import SystemBattery
 

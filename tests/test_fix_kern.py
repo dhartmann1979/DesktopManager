@@ -1,6 +1,5 @@
 """Fehler im Kern: Threads, Verbindungswechsel, kaputte oder volle Ablage, Start und Ende."""
 
-import json
 import os
 import shutil
 import signal
@@ -14,12 +13,19 @@ from pathlib import Path
 import pytest
 from test_manager import KEYBOARD, MOUSE, Rig, wait
 
-from desktopmanager.core import actions, config, hidpp, power
+from desktopmanager.core import config, hidpp, power
 from desktopmanager.core import manager as manager_module
 from desktopmanager.core.config import Config, History, autostart_file
-from desktopmanager.core.demo import (G915Sim, HidppSim, RapooSim, RazerSim, SteelSeriesSim, mx_master, g915_nodes,
-                                      hidpp_node, rapoo_node, razer_node, steelseries_node)
-from desktopmanager.core.hid import HidError, NoAccess
+from desktopmanager.core.demo import (
+    RapooSim,
+    RazerSim,
+    SteelSeriesSim,
+    hidpp_node,
+    mx_master,
+    rapoo_node,
+    razer_node,
+    steelseries_node,
+)
 from desktopmanager.core.manager import Manager
 
 RAZER, OFFICE, AEROX = "razer-basilisk-v3-pro", "logitech-b034", "steelseries-aerox-3-wireless"
@@ -169,7 +175,7 @@ def test_abgezogenes_geraet_bleibt_nicht_als_systemakku_stehen(monkeypatch):
     rig.manager.use_system = True
     found = [power.SystemBattery("hidpp_battery_0", "G915", "logitech", "keyboard", 60, False, False, 0x407C)]
     monkeypatch.setattr(power, "kernel_batteries", lambda: list(found))
-    monkeypatch.setattr(power, "bluetooth_batteries", lambda: [])
+    monkeypatch.setattr(power, "bluetooth_batteries", list)
     rig.manager.start()
     try:
         assert rig.ready(KEYBOARD)["battery"]["percent"] == 60
@@ -327,7 +333,7 @@ def test_dpi_einer_logitech_maus_in_der_oberflaeche():
     pytest.importorskip("desktopmanager.qt")
     from desktopmanager.backend import Backend
 
-    manager = Manager(Config(), History(), scan=lambda: [], system=False)
+    manager = Manager(Config(), History(), scan=list, system=False)
     backend = Backend(manager)
     backend._take([{"id": OFFICE, "battery": None, "settings": {"dpi": 1000}}])
     manager.submit = lambda *_, **__: None

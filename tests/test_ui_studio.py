@@ -456,13 +456,13 @@ def test_vorlage_mit_einem_klick(gallery):
 
 
 def test_vorschau_bewegt_sich_und_rechnet_nur_sichtbares(gallery):
-    gallery.spin(lambda: "Feuerwerk" in plain(gallery.page.property("frames")))
+    gallery.spin(lambda: "Feuerwerk" in plain(gallery.page.property("frames"))["names"])
     first = plain(gallery.page.property("frames"))
-    assert len(first) < len(plain(gallery.page.property("catalog"))["templates"])
-    gallery.spin(lambda: plain(gallery.page.property("frames"))["Feuerwerk"] != first["Feuerwerk"])
+    assert len(first["names"]) < len(plain(gallery.page.property("catalog"))["templates"])
+    gallery.spin(lambda: plain(gallery.page.property("frames"))["source"] != first["source"])
     gallery.pill("Natur")
-    gallery.spin(lambda: "Gewitter" in plain(gallery.page.property("frames")))
-    assert "Feuerwerk" not in plain(gallery.page.property("frames"))
+    gallery.spin(lambda: "Gewitter" in plain(gallery.page.property("frames"))["names"])
+    assert "Feuerwerk" not in plain(gallery.page.property("frames"))["names"]
 
 
 def test_vorlage_nur_fuer_tasten(gallery):

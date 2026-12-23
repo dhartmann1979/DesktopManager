@@ -58,7 +58,7 @@ class Config:
         try:
             stored = json.loads(self.path.read_text())
             if not isinstance(stored, dict):
-                raise ValueError("kein Objekt")
+                raise ValueError("kein Objekt")  # noqa: TRY004
         except FileNotFoundError:
             return
         except (OSError, ValueError):

@@ -150,21 +150,22 @@ class StudioBridge(QtCore.QObject):
 
     @Slot(str, result=str)
     def samples(self, names: str) -> str:
-        """Das jetzige Bild der genannten Vorlagen auf einer kleinen Tastatur: {Name: Adresse für ein Image}"""
-        found, now = {}, time.monotonic() - self.studio.started_at + 40
-        for name in json.loads(names):
+        """Das jetzige Bild der genannten Vorlagen auf einer kleinen Tastatur, alle untereinander in einem Bild:
+        Viele einzelne lädt Qt nur nacheinander, auf langsamen Rechnern bliebe die Galerie sonst dunkel."""
+        wanted, now = json.loads(names), time.monotonic() - self.studio.started_at + 40
+        width, height = (round(side * CELL) for side in self._extent())
+        image = QtGui.QImage(width, height * len(wanted), QtGui.QImage.Format.Format_RGB32)
+        image.fill(0xFF000000)
+        painter = QtGui.QPainter(image)
+        for row, name in enumerate(wanted):
             if name not in self._samples:
                 layers = templates.fit(self.templates[name]["layers"], ["k"])
                 self._samples[name] = core.Scene(layers, {"k": core.key_leds("full")}, {}, {"k": 68})
             colors = self._samples[name].frame(now)["k"]
-            image = QtGui.QImage(*(round(side * CELL) for side in self._extent()), QtGui.QImage.Format.Format_RGB32)
-            image.fill(0xFF000000)
-            painter = QtGui.QPainter(image)
             for zone, x, y, w, h in self._keys:
-                painter.fillRect(round(x * CELL), round(y * CELL), round(w * CELL), round(h * CELL), QtGui.QColor(*colors[zone]))
-            painter.end()
-            found[name] = _url(image)
-        return json.dumps(found)
+                painter.fillRect(round(x * CELL), row * height + round(y * CELL), round(w * CELL), round(h * CELL), QtGui.QColor(*colors[zone]))
+        painter.end()
+        return json.dumps({"names": wanted, "source": _url(image)})
 
     def _add(self, name: str, layers: list[dict]) -> None:
         scenes = self.studio.config["scenes"]
