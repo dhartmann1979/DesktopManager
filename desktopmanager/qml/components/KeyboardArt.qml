@@ -8,7 +8,7 @@ Item {
     property string mode: "view" // view, paint, pick
     property var marked: []       // HID-Codes, die hervorgehoben werden (mode pick)
     property bool animate: true
-    property var colors: ({})     // LED-Zone -> Farbe, geht vor light
+    property var colors: null     // Karte Zone → Farbe aus dem Lichtstudio, geht vor ``light``
     property real pad: Math.min(14, width * 0.03) // Rand um die Tasten in Pixeln, klein gezeichnet weniger
     signal painted(var zones)
     signal picked(int usage)
@@ -23,7 +23,7 @@ Item {
     implicitHeight: unit * (plan.head + rows) + 2 * pad
 
     readonly property bool shown: visible && Window.visibility !== Window.Hidden && Window.visibility !== Window.Minimized
-    readonly property bool moving: animate && shown && light.source === "app"
+    readonly property bool moving: animate && shown && !colors && light.source === "app"
                                    && ["breathe", "cycle", "wave", "ripple"].indexOf(light.effect) >= 0
     Timer {
         interval: 40
@@ -33,6 +33,7 @@ Item {
     }
 
     function shade(key) {
+        if (colors) return colors[key.zone] || "#000000"
         if (light.source !== "app") return Theme.tint(Theme.accent2, 0.75)
         switch (light.effect) {
         case "off": return "#00000000"
@@ -53,8 +54,8 @@ Item {
     }
 
     // Leuchtfarbe je Taste, einmal je Bild berechnet
-    readonly property var leds: keys.map(key => Qt.color(colors[key.zone] || shade(key)))
-    readonly property color logo: Qt.color(colors[210] || (light.source !== "app" ? Theme.accent2 : light.effect === "off" ? "#00000000" : light.logo || Theme.accent2))
+    readonly property var leds: keys.map(key => Qt.color(shade(key)))
+    readonly property color logo: Qt.color(colors ? colors[210] || "#000000" : (light.source !== "app" ? Theme.accent2 : light.effect === "off" ? "#00000000" : light.logo || Theme.accent2))
     // Lichtfelder {index, x, y, w, h}: jedes reicht bis zur Mitte der Lücke zum Nachbarn, höchstens 0,22 Breiten.
     // Hat eine Seite nur teilweise Nachbarn, liegt darunter noch ein volles Feld, das neben ihnen hervorschaut.
     readonly property var fields: {
@@ -205,7 +206,13 @@ Item {
                     const next = Object.assign({}, root.stroke)
                     next[key.zone] = root.brushColor
                     root.stroke = next
+                    pace.start()
                 }
+            }
+            Timer {
+                id: pace
+                interval: 60
+                onTriggered: if (parent.pressed) { Theme.live = true; root.painted(Object.keys(root.stroke)); Theme.live = false }
             }
             onPressed: mouse => { if (root.mode === "paint") brush(mouse) }
             onPositionChanged: mouse => { if (root.mode === "paint") brush(mouse) }

@@ -2,7 +2,27 @@
 
 from __future__ import annotations
 
-from . import asus, beyer, brands, hidpp, rapoo, razer, saiggi, steelseries
+from . import (
+    apex,
+    asus,
+    beyer,
+    brands,
+    corsair,
+    headsets,
+    hidpp,
+    hxsj,
+    lcd,
+    nari,
+    rapoo,
+    ratbag,
+    razer,
+    redragon,
+    redragon_radio,
+    roccat,
+    saiggi,
+    sharkoon,
+    steelseries,
+)
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, HidNode
 from .panel import PanelWorker
 from .workers import READ_ONLY, LogitechWorker, RapooWorker, RazerWorker, Worker, kind_of, slug
@@ -10,21 +30,47 @@ from .workers import READ_ONLY, LogitechWorker, RapooWorker, RazerWorker, Worker
 
 def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None:
     """Der passende Worker für einen Knoten oder None, wenn der Knoten nichts zu bieten hat."""
+    if headsets.served(node, nodes):
+        return headsets.worker_for(manager, node, nodes)
     if node.vid == VID_RAPOO:
         return _rapoo_worker(manager, node, nodes)
+    if nari.served(node):
+        return nari.worker_for(manager, node)
     if node.vid == VID_RAZER:
         model = razer.catalog().get(node.pid)
         if model is None or not model.configurable or node.interface != model.index:
             return None
         return RazerWorker(manager, node, model)
+    if node.vid == steelseries.VID and node.pid in apex.MODELS:
+        return apex.ApexWorker(manager, node) if apex.usable(node) else None
     if node.vid == asus.VID:
         return _asus_worker(manager, node)
     if node.vid == steelseries.VID:
         return _steelseries_worker(manager, node)
+    if node.vid == redragon.VID and node.pid in redragon.MODELS:
+        if not node.has(page=redragon.PAGE, feature=redragon.REPORT):
+            return None
+        name = redragon.MODELS[node.pid].name
+        return PanelWorker(manager, node, lambda port, memory: redragon.RedragonMouse(port, memory, node.pid),
+                           device_id="redragon-" + slug(name), vendor="redragon", kind="mouse", name=f"Redragon {name}", link="cable")
+    if (node.vid, node.pid) in redragon_radio.KINDS:
+        return redragon_radio.worker_for(manager, node, nodes)
+    if (node.vid, node.pid) in sharkoon.MODELS:
+        return sharkoon.worker_for(manager, node)
+    if (node.vid, node.pid) == (hxsj.VID, hxsj.PID):
+        return hxsj.worker_for(manager, node)
+    if (node.vid, node.pid) in ratbag.MODELS:
+        return _ratbag_worker(manager, node, nodes)
+    if model := roccat.model_of(node.vid, node.pid):
+        return _roccat_worker(manager, node, nodes, model)
+    if node.vid == corsair.VID:
+        return corsair.worker_for(manager, node)
     if node.vid in brands.BRANDS["beyerdynamic"].vids and node.pid in beyer.ADAPTERS:
         return beyer.BeyerWorker(manager, node) if node.has(input=0x55) else None
     if node.pid in brands.TM025_PIDS and node.vid in brands.BRANDS["saiggi"].vids:
         return _saiggi_worker(manager, node, nodes)
+    if node.vid == VID_LOGITECH and node.pid in lcd.MODELS:
+        return lcd.LcdWorker(manager, node) if lcd.usable(node) else None
     if node.vid != VID_LOGITECH or node.behind_receiver or not (node.has(output=hidpp.LONG) and node.has(input=hidpp.LONG)):
         return None
     children = [n for n in nodes if n.behind_receiver and n.phys.startswith(node.phys + ":")] if node.phys else []
@@ -60,6 +106,33 @@ def _steelseries_worker(manager, node: HidNode) -> Worker | None:
         device_id="steelseries-" + slug(name), vendor="steelseries", kind="mouse", name=f"SteelSeries {name}",
         link="radio" if steelseries.wireless(node.pid) else "cable",
     )
+
+
+def _roccat_worker(manager, node: HidNode, nodes: list[HidNode], model) -> Worker | None:
+    family = [n for n in nodes if (n.vid, n.pid, n.place) == (node.vid, node.pid, node.place)]
+    if node is not roccat.control_node(model, family):
+        return None
+    board = isinstance(model, roccat.Board)
+    light = roccat.light_node(model, family) if board else None
+    if board and light is None:
+        return None
+    vendor = "roccat" if node.vid == roccat.ROCCAT else "turtlebeach"
+    return PanelWorker(
+        manager, node, lambda port, memory: roccat.build(port, memory, model, light.open() if light else None),
+        device_id=f"{vendor}-{slug(model.name)}", vendor=vendor, kind="keyboard" if board else "mouse",
+        name=f"{brands.title(vendor)} {model.name}", link="radio" if not board and model.wireless else "cable",
+    )
+
+
+def _ratbag_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None:
+    family = [n for n in nodes if (n.vid, n.pid, n.place) == (node.vid, node.pid, node.place)]
+    if node.path != min(n.path for n in family):
+        return None
+    vendor = brands.of(node.vid, node.pid, node.name)
+    name = f"{brands.title(vendor)} {ratbag.MODELS[node.vid, node.pid] or unknown_name(node)}".strip()
+    return PanelWorker(manager, node, lambda port, memory: ratbag.RatbagMouse(port, memory, node.vid, node.pid),
+                       device_id=f"{vendor}-{node.pid:04x}" if vendor != "other" else f"{node.vid:04x}-{node.pid:04x}",
+                       vendor=vendor, kind=next((k for k in map(kind_of, family) if k != "other"), "mouse"), name=name, link="cable")
 
 
 def _asus_worker(manager, node: HidNode) -> Worker | None:
@@ -111,10 +184,11 @@ def passive_states(nodes: list[HidNode], served: set[tuple[int, int]]) -> list[d
             continue  # Lüftersteuerungen, Netzteile und Mainboards derselben Hersteller
         name = known.name if known else steelseries.name(pid) if vid == steelseries.VID and steelseries.profile(pid) else beyer.CABLES.get(pid, "") if vendor == "beyerdynamic" else ""
         name = name or unknown_name(node)
+        adapter = vendor == "beyerdynamic" and beyer.adapter(node.name)
         found.append({
             "id": f"{vendor}-{pid:04x}" if vendor != "other" else f"{vid:04x}-{pid:04x}", "vendor": vendor, "kind": kind,
             "name": f"{brands.title(vendor)} {name}".strip(), "access": True, "online": True,
-            "configurable": False, "battery": None, "firmware": "", "error": beyer.PLAIN if vendor == "beyerdynamic" else READ_ONLY, "caps": {}, "settings": {},
-            "usb": f"{vid:04x}:{pid:04x}", "link": "bluetooth" if node.bluetooth else "cable",
+            "configurable": False, "battery": None, "firmware": "", "error": beyer.DONGLE if adapter else beyer.PLAIN if vendor == "beyerdynamic" else READ_ONLY, "caps": {}, "settings": {},
+            "usb": f"{vid:04x}:{pid:04x}", "link": "bluetooth" if node.bluetooth else "radio" if adapter else "cable",
         })
     return found

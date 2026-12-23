@@ -8,21 +8,25 @@ const top1 = y => `M112 ${y}h16a4 4 0 0 1 4 4v14h-24v-14a4 4 0 0 1 4-4z`
 const top2 = y => `M108 ${y + 24}h24v14a4 4 0 0 1-4 4h-16a4 4 0 0 1-4-4z`
 
 const shapes = {
-    // Rapoo VT0 Pro 4K: für die rechte Hand, breite Daumenablage, darüber zwei silberne Tasten und das seitliche Rad
+    // Rapoo VT0 Pro 4K: für die rechte Hand, schräg von oben mit Daumenablage, zwei schmalen Tasten und dem breiten seitlichen Rad darüber
     vt0pro: {
-        body: "M138 20C182 18 212 40 221 84C229 122 230 160 231 204C232 254 227 300 210 336C196 366 170 380 138 380C108 380 84 374 66 358C44 352 20 336 11 304C4 276 14 246 28 220C42 192 48 166 50 134C51 108 52 84 62 60C74 32 100 21 138 20Z",
-        hump: "M138 20C182 18 212 40 221 84C229 122 230 160 231 204C232 254 227 300 210 336C196 366 170 380 138 380C112 380 90 372 76 352C62 330 58 304 60 276C62 246 60 224 54 202C48 180 50 158 50 134C51 108 52 84 62 60C74 32 100 21 138 20Z",
-        left: "M125 28C96 29 80 40 71 64C62 90 61 116 60 142C60 156 62 170 66 184C84 178 104 176 125 177Z",
-        right: "M147 28C182 27 205 46 213 88C219 120 221 150 221 184C198 178 172 176 147 177Z",
-        wheel: 98, wheelX: 136, dpi: 160, text: 312, textX: 22,
-        dpiPath: "M131 168h10a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4h-10a4 4 0 0 1-4-4v-20a4 4 0 0 1 4-4z",
-        side: ["M47 170C46 184 42 196 36 207L46 213C50 202 52 188 50 171Z", "M34 211C28 222 22 233 18 246L43 252C48 240 49 228 46 217Z"],
-        sideWheel: { x: 46, y: 273, w: 12, h: 30, angle: 3 },
-        parts: [{ d: "M17 256C11 282 14 308 32 325C42 335 54 341 65 343C58 330 54 314 53 298C44 300 36 294 35 282L35 260Z", material: "rubber", dip: 3, soft: 6, texture: 4 },
-                { d: "M222 176C224 230 222 286 204 332C210 300 208 270 208 240C208 214 212 194 222 176Z", material: "rubber", texture: 4 }],
-        look: { side: "silver", one_dpi: true, dome: 66 },
-        lines: "M66 184C84 178 104 176 136 177C172 176 198 178 221 184",
-        leds: [[136, 98], [46, 273], [136, 182]]
+        body: "M59.6 27.5C73.8 26.8 88.0 27.5 99.9 28.9C121.2 32.2 140.1 37.4 154.8 44.5C169.7 55.9 180.3 70.1 189.8 84.8C204.0 106.8 214.7 128.1 222.2 153.4C230.0 176.6 235.7 202.6 236.0 231.0C235.7 261.8 232.9 290.2 225.3 321.0C220.1 347.0 206.4 372.1 170.9 372.6C159.0 372.6 147.2 369.7 133.0 365.0C116.4 359.8 99.9 351.8 84.5 343.2C69.1 335.7 54.9 328.1 48.3 320.0C37.1 304.4 26.5 271.3 17.5 250.0C12.3 235.8 8.0 223.9 5.2 215.6C3.8 207.4 5.7 198.4 11.3 192.2C26.5 178.0 45.4 160.0 66.7 140.6C64.8 122.2 57.3 81.9 49.7 48.8C48.3 36.9 52.1 28.9 59.6 27.5Z",
+        hump: "M59.6 27.5C73.8 26.8 88.0 27.5 99.9 28.9C121.2 32.2 140.1 37.4 154.8 44.5C169.7 55.9 180.3 70.1 189.8 84.8C204.0 106.8 214.7 128.1 222.2 153.4C230.0 176.6 235.7 202.6 236.0 231.0C235.7 261.8 232.9 290.2 225.3 321.0C220.1 347.0 206.4 372.1 170.9 372.6C159.0 372.6 147.2 369.7 133.0 365.0C116.4 359.8 99.9 351.8 84.5 343.2C73.8 337.8 64.4 332.3 57.3 326.9C73.8 313.9 92.8 290.2 102.2 271.3C108.1 259.4 109.3 250.0 106.0 240.5C101.0 223.9 90.4 197.9 80.9 174.2C76.2 162.4 71.5 150.6 66.7 140.6C64.8 122.2 57.3 81.9 49.7 48.8C48.3 36.9 52.1 28.9 59.6 27.5Z",
+        left: "M51.1 44.5C50.2 34.6 54.9 29.4 61.5 29.1C75.0 28.4 86.8 29.4 97.3 30.8L111.7 52.6L113.6 61.1L134.7 106.1L149.1 112.7C149.8 114.1 149.6 115.5 148.4 116.9L109.8 157.7C108.4 159.1 107.0 158.6 106.3 156.9L51.1 44.5Z",
+        right: "M100.3 31.0C118.8 34.1 136.6 38.8 151.5 45.5C163.8 60.6 175.6 78.4 186.3 96.1C200.5 118.6 212.3 136.4 220.1 152.7L170.4 119.1L155.7 97.1L133.5 48.8L115.0 55.9Z",
+        wheel: 78.6, wheelX: 134.7, wheelSize: [18, 50, -25],
+        dpiPath: "M166.8 130.7C168.5 129.3 170.4 129.3 171.8 130.0L182.7 152.0C182.2 153.4 179.4 153.9 177.5 153.2Z",
+        side: ["M75.2 169.0L83.8 173.3L97.0 208.8L89.4 212.1Z", "M90.9 214.9L98.0 211.6L108.4 241.5L98.9 238.6Z"],
+        sideWheel: { x: 117.9, y: 212.6, w: 29, h: 51, angle: -11, barrel: true },
+        parts: [{ d: "M11.3 194.1C26.5 179.9 43.1 165.7 56.8 158.1C62.5 155.3 66.3 157.7 69.1 162.4C75.0 174.2 84.5 197.9 91.6 219.2C97.5 235.8 103.4 250.0 111.7 261.8C107.0 280.7 97.5 306.8 78.6 337.6C66.7 332.8 56.1 328.1 49.7 319.6C38.3 303.2 27.7 271.3 18.9 250.0C13.7 235.8 9.4 223.9 6.6 215.2C5.7 207.4 7.1 199.3 11.3 194.1Z", material: "rubber", dip: 5, soft: 9, seam: false },
+                { d: "M50.2 50.7L104.1 158.6L67.7 141.1C64.8 122.2 57.3 81.9 50.2 50.7Z", material: "satin", tilt: [0.5, 0] },
+                { d: "M154.8 45.9C169.7 58.2 182.7 77.2 194.5 96.1C206.4 117.4 215.8 136.4 221.8 152.5C213.5 136.4 200.5 116.2 188.6 96.6C178.0 78.4 166.1 60.6 154.8 45.9Z", material: "ink", dip: 1, soft: 1 },
+                { d: "M122.6 150.6C131.8 164.8 144.8 188.4 150.0 212.1C155.5 233.4 159.0 254.7 158.6 271.3L118.8 253.8L107.0 243.3C102.2 223.9 91.6 195.5 80.5 170.0L88.0 152.5L109.3 159.6Z", material: "ink", dip: 4, soft: 4 },
+                { d: "M75.7 170.9L82.3 169.0L80.5 174.2L77.6 174.7Z", material: "chrome", seam: false },
+                { d: "M95.6 174.2L101.8 177.5L106.5 187.0L99.9 189.4Z", material: "chrome", rise: 1.5, edge: 2, seam: false }],
+        logo: "M160.4 119.5a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0Z",
+        look: { side: "ink", dpi: "chrome", one_dpi: true, dome: 78, exposure: 1.35, blend: 9, rise: 1.6, ribs: 34, wheelRise: 13, grain: 0.05 },
+        leds: [[134.7, 78.6], [117.9, 212.6], [162.1, 119.5]]
     },
     // schlank und symmetrisch (125 x 63 mm): die Klicktasten sind Teil der Schale, dazwischen läuft der Rücken spitz nach vorn
     slim: {
@@ -177,13 +181,23 @@ function areas(shape) {
         11: `M${x - 8} ${w - 48}h16l-8-14z`, 12: `M${x - 8} ${w + 24}h16l-8 14z`,
         5: at(top1(s.dpi)), 6: at(top2(s.dpi))
     }
+    // Rechteck in einem um (cx, cy) gedrehten Feld
+    const plate = (cx, cy, angle, x1, y1, x2, y2) => {
+        const a = angle * Math.PI / 180
+        const point = (u, v) => `${(cx + u * Math.cos(a) - v * Math.sin(a)).toFixed(1)} ${(cy + u * Math.sin(a) + v * Math.cos(a)).toFixed(1)}`
+        return `M${point(x1, y1)}L${point(x2, y1)}L${point(x2, y2)}L${point(x1, y2)}Z`
+    }
+    if (s.wheelSize) {
+        const [width, height, angle] = s.wheelSize
+        found[2] = plate(x, w, angle, -width / 2, -height * 0.25, width / 2, height * 0.25)
+        found[11] = plate(x, w, angle, -width / 2, -height / 2, width / 2, -height * 0.27)
+        found[12] = plate(x, w, angle, -width / 2, height * 0.27, width / 2, height / 2)
+    }
     if (s.sideWheel) {
-        // obere und untere Hälfte des seitlichen Rads
-        const r = s.sideWheel, a = r.angle * Math.PI / 180
-        const point = (u, v) => `${(r.x + u * Math.cos(a) - v * Math.sin(a)).toFixed(1)} ${(r.y + u * Math.sin(a) + v * Math.cos(a)).toFixed(1)}`
-        const half = (from, to) => `M${point(-r.w / 2 - 2, from)}L${point(r.w / 2 + 2, from)}L${point(r.w / 2 + 2, to)}L${point(-r.w / 2 - 2, to)}Z`
-        found[9] = half(-r.h / 2 - 3, -0.6)
-        found[10] = half(0.6, r.h / 2 + 3)
+        // Hälften des seitlichen Rads. Eine Walze liegt längs, der Daumen dreht sie zum Handrücken (hoch) oder von ihm weg
+        const r = s.sideWheel, u = r.w / 2, v = r.h / 2
+        found[9] = r.barrel ? plate(r.x, r.y, r.angle, 0.6, -v, u, v) : plate(r.x, r.y, r.angle, -u - 2, -v - 3, u + 2, -0.6)
+        found[10] = r.barrel ? plate(r.x, r.y, r.angle, -u, -v, -0.6, v) : plate(r.x, r.y, r.angle, -u - 2, 0.6, u + 2, v + 3)
     }
     if (s.dpiPath) found[5] = s.dpiPath
     if (s.pads) {

@@ -104,7 +104,7 @@ def test_colors_go_before_light(draw):
 
     assert unit > 20
     assert gap(1).red() > 2 * gap(1).blue()  # A
-    assert gap(4).blue() > 2 * gap(4).red()  # D
+    assert max(gap(4).red(), gap(4).blue()) < 70  # D fehlt in der Karte und bleibt dunkel
 
 
 def test_pad_moves_the_keys(draw):

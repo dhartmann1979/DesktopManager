@@ -102,7 +102,7 @@ def test_lights_lie_on_the_body(shapes, name):
     assert shape["leds"]
     for x, y in shape["leds"]:
         assert body.contains(QtCore.QPointF(x, y)), (x, y)
-    assert shape["text"] + 17 < body.boundingRect().bottom()
+    assert shape.get("text", 0) + 17 < body.boundingRect().bottom()
 
 
 def test_mmo_has_twelve_thumb_keys(shapes):

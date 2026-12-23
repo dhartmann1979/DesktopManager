@@ -15,7 +15,7 @@ import subprocess
 import threading
 from dataclasses import dataclass, field
 
-from . import brands
+from . import beyer, brands
 from .controls import Control
 from .workers import PanelError
 
@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 RETRY = 10
 # Hersteller wie ASUS bauen auch den Klang auf Mainboards. Ein Headset verrät sich durch Bauform oder Namen.
 WORDS = re.compile(r"head(set|phone)|kopfhörer|arctis|virtuoso|\bvoid\b|\bhs\d\d|\bdelta\b|\bcetra\b|\btheta\b|\belo\b|"
-                   r"stealth|kraken|barracuda|blackshark|\bg\d{3}\b|pro x", re.IGNORECASE)
+                   r"stealth|kraken|\bnari\b|barracuda|blackshark|\bg\d{3}\b|pro x", re.IGNORECASE)
 ANALOG = ("beyerdynamic MMX 100", "beyerdynamic MMX 150", "beyerdynamic MMX 300", "beyerdynamic MMX 300 PRO",
           "beyerdynamic MMX 330 PRO", "Anderes Headset")
 
@@ -101,7 +101,7 @@ def find(sinks: list[dict], sources: list[dict], cards: list[dict], default: str
         if bus == "bluetooth" or "api.bluez5.address" in info:
             link, name = "bluetooth", info.get("device.alias") or info.get("device.description") or name
         elif bus == "usb":
-            link = "cable"
+            link = "radio" if beyer.adapter(name) else "cable"
         else:
             continue
         vendor = brands.of(vid, pid, name)

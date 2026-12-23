@@ -37,6 +37,7 @@ MATERIAL = {
     "wheel": ((0.020, 0.022, 0.028), 0.55, 1.0), "dark": ((0.004, 0.004, 0.006), 0.8, 0.2),
     "white": ((0.62, 0.64, 0.68), 0.45, 0.9), "graphite": ((0.030, 0.033, 0.040), 0.42, 0.9),
     "mist": ((0.058, 0.065, 0.079), 0.40, 1.0), "chrome": ((0.36, 0.38, 0.42), 0.22, 2.2),
+    "satin": ((0.075, 0.078, 0.086), 0.34, 1.7),
     "ink": ((0.006, 0.007, 0.010), 0.30, 1.0), "key": ((0.028, 0.031, 0.040), 0.40, 1.0),
 }
 
@@ -185,8 +186,11 @@ def render(shape: dict) -> Image.Image:
     rounded = rounded * (1 + look.get("lean", 0) * (W / 2 - xx) / 100 + look.get("crest", 0) * (yy - H / 2) / 200)
     height = rounded
     if "hump" in shape:  # Rücken über einer flachen Daumenablage
+        if look.get("blend"):  # Der Rücken geht ohne Kante in die Ablage über
+            near = np.clip(nd.gaussian_filter(body - back, look["blend"] * unit) * 2.4, 0, 1)
+            rounded = rounded * (1 - near) + nd.gaussian_filter(rounded, look["blend"] * unit) * near
         height = inflate(body) * dome * 0.30 * unit + nd.gaussian_filter(rounded, 1.6) * 0.80
-        shade = 1 - 0.55 * np.clip(nd.gaussian_filter(back, 2.2 * unit) * 2, 0, 1) * (1 - back) * body
+        shade = 1 - (0.2 if look.get("blend") else 0.55) * np.clip(nd.gaussian_filter(back, 2.2 * unit) * 2, 0, 1) * (1 - back) * body
     base, r, g = MATERIAL[look.get("shell", "shell")]
     colour = np.empty((*body.shape, 3), np.float32); colour[:] = base
     rough = np.full(body.shape, r, np.float32)
@@ -268,6 +272,7 @@ def render(shape: dict) -> Image.Image:
         well = plate(w / 2 + 2.6, h / 2 + 3.4, (w / 2 + 2.6) * 0.9)
         wheel = plate(w / 2, h / 2, w * 0.36)
         paint(well, "dark")
+        shade = np.where(well > 0.5, 1, shade)  # Fugen enden am Schacht
         level = nd.gaussian_filter(height, 6 * unit)
         height = np.where(well > 0.5, level - 5 * unit, height)
         roll = np.sqrt(np.clip(1 - (v / (h / 2 + 0.5)) ** 2, 0, 1))
@@ -280,9 +285,39 @@ def render(shape: dict) -> Image.Image:
             shade = shade * (1 - wheel * (1 - (0.22 + 0.78 * roll ** 1.6) * (0.62 + 0.38 * crown)))
         shade = shade * (1 - 0.92 * well * (1 - wheel)) * (1 - wheel * (0.55 * (1 - roll) + 0.28 * (1 - ribs)))
 
+    def barrel(x, y, w, h, angle):
+        """Breite Walze, deren Achse längs liegt: feine Längsriffel und glänzende Ringe an den Enden"""
+        nonlocal height, shade
+        a = np.deg2rad(angle)
+        u = (xx - x) * np.cos(a) + (yy - y) * np.sin(a)
+        v = -(xx - x) * np.sin(a) + (yy - y) * np.cos(a)
+
+        def plate(half_w, half_h, radius):
+            q = np.hypot(np.maximum(np.abs(u) - half_w + radius, 0), np.maximum(np.abs(v) - half_h + radius, 0)) - radius
+            return np.clip(0.5 - q * unit, 0, 1)
+
+        well = plate(w / 2 + 2.4, h / 2 + 1.6, 3)
+        wheel = plate(w / 2, h / 2, 2.2)
+        cap = wheel * np.clip((np.abs(v) - h / 2 + 3.0) * unit, 0, 1)
+        paint(well, "dark")
+        shade = np.where(well > 0.5, 1, shade)  # Fugen enden am Schacht
+        level = nd.gaussian_filter(height, 6 * unit)
+        roll = np.sqrt(np.clip(1 - (u / (w / 2 + 0.6)) ** 2, 0, 1))
+        turn = np.arcsin(np.clip(u / (w / 2 + 0.6), -1, 1))
+        ribs = np.cos(turn * 46) * 0.5 + 0.5
+        height = np.where(well > 0.5, level - 5 * unit, height)
+        height = np.where(wheel > 0.5, level + (10 * roll - 3 + 0.35 * ribs * (1 - cap)) * unit, height)
+        paint(wheel, "wheel")
+        paint(cap, "graphite")
+        shade = shade * (1 - 0.9 * well * (1 - wheel)) * (1 - wheel * (0.45 * (1 - roll) + 0.34 * (1 - ribs) * (1 - cap)))
+
     x = shape.get("wheelX", 120)
-    roller(x, shape["wheel"], 17, 46, look.get("tilt", 0), 7, look.get("wheel", "wheel"))
-    if "sideWheel" in shape:
+    wheel_w, wheel_h, wheel_angle = shape.get("wheelSize", (17, 46, look.get("tilt", 0)))
+    roller(x, shape["wheel"], wheel_w, wheel_h, wheel_angle, look.get("wheelRise", 7), look.get("wheel", "wheel"))
+    if "sideWheel" in shape and shape["sideWheel"].get("barrel"):
+        s = shape["sideWheel"]
+        barrel(s["x"], s["y"], s["w"], s["h"], s["angle"])
+    elif "sideWheel" in shape:
         s = shape["sideWheel"]
         roller(s["x"], s["y"], s["w"], s["h"], s["angle"], 4, s.get("material", "wheel"))
 
@@ -298,7 +333,7 @@ def render(shape: dict) -> Image.Image:
 
     # Oberfläche: Normalen, feines Korn
     rng = np.random.default_rng(8)
-    grain = nd.gaussian_filter(rng.standard_normal(body.shape), 0.9) * 0.022
+    grain = nd.gaussian_filter(rng.standard_normal(body.shape), 0.9) * look.get("grain", 0.022)
     smooth = nd.gaussian_filter(height, 0.8) + grain
     gy, gx = np.gradient(smooth)
     normal = np.dstack((-gx, -gy, np.ones_like(gx)))

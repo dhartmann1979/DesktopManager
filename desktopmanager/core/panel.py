@@ -29,6 +29,10 @@ class Panel:
     fixed_stages = False  # die Zahl der Stufen liegt fest
     title = ""  # Name, falls er sich erst beim Öffnen herausstellt
     zones: tuple = ()
+    gap = 400  # Millisekunden zwischen zwei Werten beim Ziehen eines Reglers, weil das Gerät jeden speichert
+    watched = True  # Ist das Gerät gerade in der App zu sehen? Dann lohnt es sich, öfter nachzusehen.
+    live = False  # gerade wird gezogen: noch nicht dauerhaft speichern
+    leds_kind, fps = "matrix", 10  # siehe leds(); "keys" heißt: die Nummern sind Zonen aus keys.zone_of
 
     def __init__(self, port, memory: dict):
         self.port, self.memory = port, memory
@@ -54,11 +58,15 @@ class Panel:
     def set_stages(self, values: list[int], active: int) -> None:
         raise NotImplementedError
 
-    def leds(self) -> list | None:
-        """Einzeln färbbare Leuchten für das Lichtstudio: Nummer und Lage in Tastenbreiten"""
-        return None
+    def leds(self) -> list | dict | None:
+        """Leuchten für das Lichtstudio, wenn sich Farben ohne Speichern setzen lassen: Nummer und Lage in Tastenbreiten.
+        Bei einer Maus reicht die Breite von 0 bis 1 und die Länge von 0 bis etwa 4. Fertige Angaben aus ``studio`` gehen auch."""
 
-    def draw(self, colors: dict | None) -> None: ...
+    def forget(self) -> None:
+        """Das nächste Bild muss ganz hinaus, auch wenn es dem letzten gleicht."""
+
+    def draw(self, colors: dict[int, tuple[int, int, int]] | None) -> None:
+        """Malt ein Bild. None: wieder die gewählten Farben."""
 
     def close(self) -> None: ...
 
@@ -73,6 +81,7 @@ class PanelWorker(Worker):
         self.panel: Panel | None = None
         self.ready = False
         self.refused = False
+        self.painting = False
         self.next_check = 0.0
         self.devices[self.id] = self.state(self.id, **fields)
 
@@ -84,6 +93,7 @@ class PanelWorker(Worker):
         self.publish(self.id)
 
     def tick(self) -> None:
+        self.panel.watched = self.watched(self.id)
         try:
             changes = self.panel.poll()
         except PanelError:
@@ -130,11 +140,14 @@ class PanelWorker(Worker):
             caps["fixed_stages"] = panel.fixed_stages
             settings.update(self._stages())
         if leds := panel.leds():
-            caps["leds"] = {"kind": "matrix", "list": leds, "fps": 10}
+            caps["leds"] = leds if isinstance(leds, dict) else {"kind": panel.leds_kind, "list": leds, "fps": panel.fps}
+        self.painting = False
         if panel.title:
             self.devices[self.id]["name"] = panel.title
+        self.devices[self.id]["gap"] = panel.gap
         self.ready = True
-        self.publish(self.id, online=True, configurable=True, caps=caps, settings=settings, firmware=panel.firmware(),
+        usable = bool(panel.controls or panel.max_stages)
+        self.publish(self.id, online=True, configurable=usable, error="" if usable else panel.note, caps=caps, settings=settings, firmware=panel.firmware(),
                      battery=battery_state(battery) if battery else self.devices[self.id]["battery"])
 
     def _stages(self) -> dict:
@@ -144,6 +157,21 @@ class PanelWorker(Worker):
     def handle(self, device_id: str, key: str, value) -> None:
         if not self.ready:
             raise Asleep()
+        self.panel.live = self.live
+        swap = self.painting and not self.live
+        if swap:  # Das Gerät speichert beim Einstellen alles, was gerade gilt. Das soll nicht das Bild sein.
+            self.panel.draw(None)
+        try:
+            self._set(key, value)
+        finally:
+            if swap and (picture := self.latest.get((self.id, "light"))):
+                self.panel.forget()
+                self.panel.draw(picture)
+        if not self.live:
+            self.manager.save()
+        self.publish(self.id, online=True)
+
+    def _set(self, key: str, value) -> None:
         settings = self.devices[self.id]["settings"]
         if key in ("stage", "stages") and self.panel.max_stages:
             low, high, step = self.panel.dpi
@@ -158,15 +186,18 @@ class PanelWorker(Worker):
             control = next(c for c in self.panel.controls if c.key == key)
             control.write(control.clean(value))
             settings[key] = control.read()
-        self.manager.save()
-        self.publish(self.id, online=True)
 
-    def draw(self, device_id: str, colors: dict | None) -> None:
-        if self.ready:
+    def draw(self, device_id: str, colors: dict[int, tuple[int, int, int]] | None) -> None:
+        if self.ready and (colors is not None or self.painting):
+            self.painting = colors is not None
+            if self.again:
+                self.panel.forget()
             self.panel.draw(colors)
 
     def finish(self) -> None:
         if self.panel:
+            if self.painting:
+                self.panel.draw(None)
             self.panel.close()
 
 

@@ -12,11 +12,16 @@
 8. [Saiggi TM-025](#saiggi-tm-025)
 9. [SteelSeries](#steelseries)
 10. [ASUS](#asus)
-11. [Headsets](#headsets)
-12. [Updates](#updates)
-13. [Einstellungen](#einstellungen)
-14. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
-15. [Entfernen](#entfernen)
+11. [Roccat, Turtle Beach und Corsair](#roccat-turtle-beach-und-corsair)
+12. [Headsets](#headsets)
+13. [Redragon, Sharkoon und HXSJ](#redragon-sharkoon-und-hxsj)
+14. [Lichtstudio](#lichtstudio)
+15. [Displays](#displays)
+16. [Zusatzprogramme](#zusatzprogramme)
+17. [Updates](#updates)
+18. [Einstellungen](#einstellungen)
+19. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
+20. [Entfernen](#entfernen)
 
 Die Bilder zeigen die App mit nachgebauten Geräten. So kannst du sie auch selbst ansehen: `desktopmanager --demo`
 
@@ -76,6 +81,10 @@ Ein Klick auf das Icon öffnet die App. Im Menü stehen alle Geräte mit Akkusta
 „Nur Anzeige“ heißt: Die App kennt das Gerät, darf es aber nicht einstellen, weil sein Protokoll nicht bekannt ist.
 
 Stellst du etwas am Gerät um, zum Beispiel mit der DPI-Taste, ändert sich die Anzeige von selbst.
+
+### Regler
+
+Schieberegler und Farbfelder wirken schon beim Ziehen. Geräte, die jeden Wert dauerhaft speichern, bekommen dabei höchstens alle 0,4 Sekunden einen neuen. Das schont ihren Speicher. Beim Loslassen gilt immer der letzte Wert.
 
 ## Rapoo-Maus
 
@@ -188,11 +197,40 @@ Mäuse der Reihen ROG, TUF, Strix und ProArt zeigen, was in ihnen gespeichert is
 - **Tasten:** Eine Taste muss Linksklick bleiben. Bei Chakram, Chakram X und Spatha X lassen sich die Tasten noch nicht belegen.
 - **Omni-Empfänger:** Die App fragt ihn, welche Maus gekoppelt ist.
 
+## Roccat, Turtle Beach und Corsair
+
+| Modell | Was geht |
+| --- | --- |
+| **Kone XP** | DPI-Stufen, Abtastrate, Linien begradigen, Effekt, Farben |
+| **Kone Pro, Burst Core, Burst Pro** | Effekt, Tempo, Helligkeit und Farben |
+| **Kone Pure Ultra** | DPI-Stufe, Abtastrate, Linien begradigen |
+| **Kone EMP, Kone Pure, Kone XTD** | DPI, Tasten, Abtastrate und Licht, je nach Modell, mit ratbagd |
+| **Kone Pro Air, Kain 200** | Akku |
+| **Vulcan (alle Reihen), Pyro, Magma**, auch von Turtle Beach | Effekt, Farbe, Tempo und Helligkeit |
+| **Corsair, kabellose Mäuse und Tastaturen** | Akku und Firmware-Stand |
+
+- **Effekte der Tastaturen** speichert die Tastatur. Welcher gerade läuft, verrät sie nicht. Die App zeigt deine letzte Wahl.
+- **Corsair:** Lass ckb-next oder OpenLinkHub nicht gleichzeitig laufen, sonst stören sich die Programme.
+
 ## Headsets
 
 ![Regler eines Headsets](bilder/mmx.webp)
 
 Lautstärke, Mikrofon und Stummschalten gehen bei jedem Headset der unterstützten Marken. Es sind dieselben Regler wie in den Systemeinstellungen, Änderungen dort erscheinen sofort. Bei Bluetooth wählst du dazu, ob das Mikrofon mitläuft. Mit Mikrofon klingt Musik dumpfer.
+
+### Razer Nari
+
+| Modell | Was geht |
+| --- | --- |
+| **Nari Essential** | Akku, Lautstärke, Mikrofon, eigene Stimme mithören, Ruhezustand bei Stille, Firmware-Version |
+| **Nari** | dazu Effekt, Farbe und Helligkeit des Lichts |
+| **Nari Ultimate** | dazu Licht und Stärke der Vibration |
+
+- **Akku:** Das Headset meldet nur grobe Stufen: 100, 80, 50, 30 und 10 Prozent.
+- **Was fehlt:** Die Nari Essential hat weder Licht noch Vibration. THX Spatial Audio rechnet das Windows-Programm von Razer, nicht das Headset. Unter Linux gibt es das nicht.
+- **Regler fehlen:** Die App zeigt nur, worauf dein Headset antwortet. Schalte es ein und warte bis zu einer Minute.
+
+Eingebaut nach beschriebenen Protokollen und mit nachgebauten Headsets geprüft, noch nicht mit echten.
 
 ### beyerdynamic MMX
 
@@ -204,9 +242,130 @@ Lautstärke, Mikrofon und Stummschalten gehen bei jedem Headset der unterstützt
 
 ¹ Das Headset muss den Akkustand an Linux melden.
 
-- **Akku am Funk-Adapter:** Der Adapter des MMX 200 sendet ihn nicht. Verbinde das Headset zusätzlich mit Bluetooth, dann steht er beim selben Gerät.
+- **Akku am Funk-Adapter:** Die Adapter des MMX 100 wireless und des MMX 200 wireless bieten dem Rechner keinen Akkustand an. Über Bluetooth erscheint er beim selben Gerät.
 - **Klinkenstecker:** Der Rechner kann ein solches Headset nicht erkennen. Wähle es unter „Einstellungen“, „Headset mit Klinkenstecker“ aus.
 - **Equalizer, Tastenbelegung und Geräuschunterdrückung** gehen nur in der App von beyerdynamic auf dem Handy. Das Protokoll dafür ist nicht bekannt.
+
+## Redragon, Sharkoon und HXSJ
+
+### Redragon
+
+DesktopManager liest alle Werte aus der Maus und prüft nach jeder Änderung, ob sie angekommen ist. Die DPI-Taste an der Maus zeigt sich sofort in der App.
+
+| Modell | Was geht |
+|---|---|
+| M612 Predator, M724, M808 Storm, M901 Perdition, M908 Impact | fünf DPI-Stufen, Abtastrate, Abhebehöhe, Tasten, Profile und Licht, je nach Modell |
+| M690 PRO, M910-KS | fünf DPI-Stufen, Abtastrate, Tasten, Licht und Akku, über Funk und am Kabel |
+| M719 RGB-PRO | bis zu fünf DPI-Stufen, Abtastrate, Tasten, Licht und Akku in Schritten von 10 Prozent |
+
+- **Linksklick:** Eine Taste muss Linksklick bleiben, damit du die Maus immer bedienen kannst.
+- **Eigene Belegung:** So heißt eine Taste, die du mit dem Programm von Redragon mit etwas belegt hast, das DesktopManager nicht kennt, zum Beispiel einem Makro. Sie bleibt erhalten, solange du nichts anderes wählst.
+- **Akku am Kabel:** M690 PRO und M910-KS nennen beim Laden keinen Prozentwert. Die App zeigt dann nur, wenn der Akku voll ist.
+
+### Sharkoon und HXSJ
+
+| Modell | Was geht |
+|---|---|
+| Sharkoon Light² 200 | sieben DPI-Stufen, Abhebehöhe und Licht |
+| Sharkoon Drakonia | Profil, Abtastrate, Farbe und Licht |
+| Sharkoon Skiller Pro+ | Profil, Abtastrate und Licht je Profil |
+| Sharkoon Skiller Mech SGK3 | Profil und Licht mit allen Effekten |
+| HXSJ X600 | sechs DPI-Stufen, Tasten und Licht |
+
+- **Drakonia und Skiller Pro+** verraten ihre Werte nicht. Die App zeigt deine letzte Wahl.
+- **Tasten der Drakonia** stellt die App nicht um, weil das Makros in der Tastatur überschreiben würde.
+
+Diese Modelle sind nach der Beschreibung des Protokolls eingebaut und mit nachgebauten Mäusen geprüft, noch nicht mit echten.
+
+## Lichtstudio
+
+![Lichtstudio mit allen Geräten](bilder/lichtstudio.webp)
+
+Hier leuchten alle Geräte zusammen. Eine Szene besteht aus Ebenen, die übereinander liegen, zum Beispiel ein Verlauf mit funkelnden Sternen darauf. Die Vorschau läuft immer mit, auch wenn das Lichtstudio aus ist. Du kannst also alles in Ruhe vorbereiten.
+
+1. Oben eine **Szene** wählen: Polarlicht, Regenbogen, Glut, Tiefsee oder Datenregen. „Neue Szene“ legt eine eigene an, leer oder nach einer Vorlage.
+2. Den **Schalter** oben rechts einschalten. Erst jetzt geht das Bild an die Geräte.
+3. Darunter die Ebenen nach deinem Geschmack ändern. „Rückgängig“ nimmt bis zu 30 Schritte zurück.
+
+### Bereich wählen
+
+![Eine Ebene wirkt nur auf WASD und die Pfeiltasten](bilder/studiobereich.webp)
+
+Mit „Bereich wählen“ bestimmst du, wo die gewählte Ebene wirkt. Klicke eine Taste oder LED an oder ziehe einen Rahmen auf, auch über mehrere Geräte. Was dazugehört, ist hell hinterlegt. Mit gedrückter Umschalttaste kommt etwas dazu. Ganz unten bei „Wo die Ebene wirkt“ wählst du ganze Geräte oder wieder „Überall“.
+
+### Malen
+
+![Einzeln bemalte Tasten über einer Szene](bilder/studiomalen.webp)
+
+Mit „Malen“ ziehst du die Pinselfarbe über Tasten und LEDs. Die rechte Maustaste radiert. Das Gemalte ist eine eigene Ebene und liegt über den anderen, darunter läuft der Effekt weiter.
+
+### Ebenen einstellen
+
+![Effekt einstellen, die Vorschau bleibt oben stehen](bilder/studioebenen.webp)
+
+Beim Rollen bleibt die Vorschau oben stehen, damit du jede Änderung sofort siehst.
+
+| Einstellung | Bedeutung |
+| --- | --- |
+| Effekt | Eine Farbe, Malen, Verlauf, Welle, Farbrad, Farbkreis, Atmen, Ringe, Sterne, Regen, Feuer, Akkustand |
+| Farben | bis zu acht je Effekt, mit Plus und Minus |
+| Tempo, Größe, Dichte, Richtung | je nach Effekt |
+| Deckkraft | wie stark die Ebene die unteren verdeckt |
+| Mischmodus | „Normal“ deckt ab, „Aufhellen“ zählt das Licht dazu, „Abdunkeln“ filtert die Farben darunter |
+| Akku von | nur beim Akkustand: Jedes Gerät zeigt seinen eigenen Akku oder alle den eines bestimmten Geräts, zum Beispiel die Tastatur den der Maus |
+
+### Geräte anordnen
+
+Mit „Anordnen“ schiebst du die Geräte so hin, wie sie auf deinem Tisch stehen. Eine Welle läuft dann richtig von der Tastatur zur Maus. Ganz unten nimmst du Geräte aus dem Lichtstudio heraus. Sie behalten ihr eigenes Licht.
+
+### Gut zu wissen
+
+- Schaltest du das Lichtstudio aus oder beendest die App, bekommt jedes Gerät das Licht zurück, das du dafür eingestellt hast. Hast du für ein Razer-Gerät noch nie einen Effekt in der App gewählt, zeigt es bis zum nächsten Aus- und Einschalten den Farbkreis, weil es den vorigen Effekt nicht verrät.
+- Bilder aus dem Lichtstudio werden nicht dauerhaft im Gerät gespeichert.
+- Bewegtes Licht kostet bei Funkgeräten Akku. Weniger „Bilder pro Sekunde“ hilft.
+- Bei Mäusen und Headsets ist die Lage der LEDs ungefähr gezeichnet, denn die Geräte nennen nur ihre Zahl.
+- Mitmachen können Logitech-Geräte mit RGB, viele Modelle von Razer, SteelSeries, ASUS und Roccat und Geräte, die OpenRGB steuert. Rapoo-Mäuse haben kein RGB, das sich steuern lässt.
+- Effekte, die auf Tastendruck, Musik oder den Bildschirm reagieren, gibt es nicht.
+
+## Displays
+
+![Akkustände auf dem Display einer Tastatur](bilder/display.webp)
+
+Hat eine Tastatur ein Display, das die App kennt, steht bei ihr die Seite „Display“. Die Vorschau zeigt jedes Pixel so, wie es am Gerät ankommt.
+
+| Seite | Inhalt |
+| --- | --- |
+| Uhr | Uhrzeit und Datum |
+| Akkustände | die Akkus aller verbundenen Geräte |
+| Auslastung | Prozessor und Speicher |
+| Text | ein eigener Text, so groß wie möglich |
+| Bild | ein Bild von deinem Rechner, gerastert auf Schwarz und Weiß |
+| Zeichnung | selbst gezeichnet, Pixel für Pixel |
+
+![Eigener Text auf dem Display](bilder/displaytext.webp)
+
+Klicke eine Seite an, um sie zu bearbeiten. „Alle im Wechsel“ zeigt sie reihum. In ein Bild oder eine Zeichnung malst du direkt in der Vorschau, die rechte Maustaste radiert.
+
+| Gerät | Display |
+| --- | --- |
+| SteelSeries Apex 5, Apex 7, Apex 7 TKL, Apex Pro, Apex Pro TKL (bis Firmware 1.19.6), Apex Pro Gen 3 | OLED, 128 × 40 |
+| Logitech G13, G15, G510 | LCD, 160 × 43 |
+| Saiggi TM-025 | nur an, atmend und aus, siehe [dort](#saiggi-tm-025) |
+
+Die Displays der Apex Pro TKL 2023, der Apex Pro TKL Gen 3, der Arctis-Basisstation und der Logitech G19 gehen noch nicht, weil ihre Befehle nicht sicher bekannt sind.
+
+## Zusatzprogramme
+
+Manche Geräte bedient DesktopManager über ein anderes freies Programm. Es erkennt sie von selbst, sobald sie installiert sind.
+
+| Programm | Wofür | Installieren unter Arch und CachyOS |
+| --- | --- | --- |
+| **HeadsetControl** | Akku, Mithörton, Klangbild und Licht der Headsets von SteelSeries, Corsair und Roccat | Paket `headsetcontrol` aus dem AUR |
+| **ratbagd** | Kone EMP, Pure und XTD, Mäuse mit SinoWealth-Chip | `sudo pacman -S libratbag`, danach DesktopManager neu starten |
+| **OpenRGB** | Licht von Geräten, die DesktopManager nicht selbst beleuchtet, zum Beispiel von Corsair und Redragon | `sudo pacman -S openrgb` |
+
+- **OpenRGB** muss mit seinem Server laufen: `openrgb --server`. Welche Modelle gehen, bestimmt OpenRGB.
+- **Headsets** verraten die meisten Werte nicht. Die App zeigt dann deine letzte Wahl. Nach dem Einschalten kann es bis zu einer Minute dauern, bis das Headset erscheint.
 
 ## Updates
 

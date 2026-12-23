@@ -21,10 +21,13 @@ from desktopmanager.qt import QtCore, QtGui, QtQuick, QtWidgets
 
 MOUSE, KEYBOARD, MASTER = "rapoo-vt0-pro-4k-b", "logitech-g915", "logitech-b034"
 HEADSET, RAZER = "logitech-0ab5", "razer-basilisk-v3-pro"
+APEX = "steelseries-apex-pro"
 SAIGGI, STEELSERIES = "saiggi-tm-025", "steelseries-aerox-3-wireless"
 PAGES = {
     "uebersicht": ("Overview", ""), "leistung": ("MousePower", MOUSE), "tasten": ("MouseButtons", MOUSE),
     "sensor": ("MouseSensor", MOUSE), "vorlagen": ("MousePresets", MOUSE), "licht": ("KeyLight", KEYBOARD),
+    "lichtstudio": ("Studio", ""), "studiobereich": ("Studio", ""), "studiomalen": ("Studio", ""), "studioebenen": ("Studio", ""),
+    "display": ("Screen", APEX), "displaytext": ("Screen", APEX),
     "gtasten": ("KeyMacros", KEYBOARD), "spielmodus": ("KeyGame", KEYBOARD), "verbindung": ("KeyLink", KEYBOARD),
     "logitech": ("Controls", MASTER), "headset": ("Controls", HEADSET), "razer": ("Controls", RAZER),
     "asus": ("Controls", "asus-rog-keris-wireless-aimpoint"), "mmx": ("Controls", "audio-beyerdynamic-mmx-150-wireless"),
@@ -33,6 +36,17 @@ PAGES = {
 
 
 SCROLL = ("saiggi",)  # Bilder vom unteren Ende der Seite
+WASD, ARROWS = [23, 1, 19, 4], [76, 77, 78, 79]
+PAINTED = {str(zone): color for zones, color in ((WASD, "#ff453a"), (ARROWS, "#ffd60a"), ((180, 181, 182, 183, 184), "#bf5af2")) for zone in zones}
+# Was vor dem Bild auf der Seite passiert: Aufrufe ihrer Funktionen und gesetzte Eigenschaften
+STEPS = {
+    "lichtstudio": ([("set", {"on": True, "current": 1})], {}),
+    "studiobereich": ([("set", {"current": 2}), ("addLayer", "static"), ("choose", {KEYBOARD: WASD + ARROWS}, False)], {}),
+    "studiomalen": ([("set", {"current": 3}), ("usePaint",), ("change", {"keys": {KEYBOARD: PAINTED}})], {}),
+    "studioebenen": ([("set", {"current": 0})], {"tool": "area", "contentY": 520}),
+    "display": ([("set", {"on": True}), ("choose", 1)], {}),
+    "displaytext": ([("set", {"pages": [{"type": "clock"}, {"type": "text", "text": "Bin gleich zurück"}]}), ("choose", 1)], {}),
+}
 
 
 def items(item: QtQuick.QQuickItem):
@@ -80,6 +94,16 @@ def main() -> None:
             QtCore.QTimer.singleShot(1500, snap)
 
         def snap() -> None:
+            calls, values = STEPS.get(steps[0], ((), {}))
+            if calls:
+                page = next(i for i in items(window.contentItem()) if i.property("title") in ("Lichtstudio", "Display") and i.property("contentY") is not None)
+                for name, *args in calls:
+                    QtCore.QMetaObject.invokeMethod(page, name, *(QtCore.Q_ARG("QVariant", a) for a in args))
+                for name, value in values.items():
+                    page.setProperty(name, value)
+                loop = QtCore.QEventLoop()
+                QtCore.QTimer.singleShot(1200, loop.quit)
+                loop.exec()
             if steps[0] in SCROLL:
                 page = next(i for i in items(window.contentItem()) if i.property("title") == "Funktionen")
                 page.setProperty("contentY", max(0, page.property("contentHeight") - page.height()))

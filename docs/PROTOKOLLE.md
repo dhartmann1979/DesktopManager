@@ -9,13 +9,31 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [pedro3z0/rapoo-software-linux](https://github.com/pedro3z0/rapoo-software-linux) | MIT | Speicheraufteilung und Befehle der Mäuse |
 | [matheusgomes062/rvt](https://github.com/matheusgomes062/rvt) | MIT | N54-Dialekt, an einer VT7 MAX geprüft |
 | [nico2525nn/rapoo-control](https://github.com/nico2525nn/rapoo-control) | MIT | 4K-Serie, an einer VT9 Pro 4K geprüft, Modellliste |
-| [OpenMouse-Project/mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) | AGPL-3.0 | Gegenprobe |
+| [OpenMouse-Project/mouse-protocol](https://github.com/OpenMouse-Project/mouse-protocol) | AGPL-3.0, nur Fakten | Mäuse von Redragon (Stand `f9aa90b`), Gegenprobe für Rapoo |
 | [weaponmasterjax/rapoo-mouse-GUI](https://github.com/weaponmasterjax/rapoo-mouse-GUI) | keine | Gegenprobe |
+| [axel-dd/sharkoon-light2-200](https://github.com/axel-dd/sharkoon-light2-200) | GPL-3.0 | Sharkoon Light² 200 (Stand `8b1b8ff`) |
+| [glockma98/lindwurm](https://github.com/glockma98/lindwurm) | MIT | Sharkoon Drakonia (Stand `523e175`) |
+| [anyc/skiller-ctl](https://github.com/anyc/skiller-ctl) | GPL-3.0 | Sharkoon Skiller Pro+ (Stand `47960f7`) |
+| [thiagovespa/sgk3-rgb](https://github.com/thiagovespa/sgk3-rgb) | MIT | Sharkoon Skiller Mech SGK3 (Stand `9891698`) |
+| [F1tixx/x600-linux-config](https://github.com/F1tixx/x600-linux-config) | MIT | HXSJ X600, Speicherabbild für die Tests (Stand `0ddc201`) |
+| [Modzeleczek/RazerNariBatteryLevel](https://github.com/Modzeleczek/RazerNariBatteryLevel) | keine, nur Fakten | Akku der Razer Nari (Stand `0540d42`) |
+| [indina853/NariMeter](https://github.com/indina853/NariMeter) | MIT | Akku und Ladezustand der Nari (Stand `481977c`) |
+| [d22592/NariCTL](https://github.com/d22592/NariCTL) | GPL-3.0 | Licht und Vibration der Nari Ultimate (Stand `6a034ae`) |
+| [A1mAssist/OpenSynapse](https://github.com/A1mAssist/OpenSynapse) | AGPL-3.0, nur Fakten | Befehle der drei Nari-Modelle (Stand `4f0d7b7`) |
 | [pwr-Solaar/Solaar](https://github.com/pwr-Solaar/Solaar) | GPL-2.0 oder neuer | HID++ 1.0 und 2.0 der Logitech-Geräte |
 | [openrazer/openrazer](https://github.com/openrazer/openrazer) | GPL-2.0 oder neuer | Befehle und Modellliste der Razer-Geräte |
 | [silverrrsurferrr/TM-025-Control-Center](https://github.com/silverrrsurferrr/TM-025-Control-Center) | MIT, Copyright (c) 2026 Trevor D | Befehle der Saiggi TM-025 |
 | [seerge/g-helper](https://github.com/seerge/g-helper) | GPL-3.0 | Befehle und Modellliste der ASUS-Mäuse |
+| [eruption-project/eruption](https://github.com/eruption-project/eruption) | GPL-3.0 | Mäuse und Tastaturen von Roccat |
+| [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) | GPL-2.0 oder neuer | Lage der Leuchten, Profile und Vulcan-Tastaturen |
+| [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) | GPL-2.0-or-later | Netzwerkprotokoll des OpenRGB-Servers, kein Quelltext übernommen |
+| [kevincardwell/apex-oled](https://github.com/kevincardwell/apex-oled) | keine Angabe geprüft | Gegenprobe zum OLED der Apex 7, kein Quelltext übernommen |
+| [milescoviello/apex-oled](https://github.com/milescoviello/apex-oled) | MIT | Bildformat der Apex Pro Gen 3 |
+| [g13-linux](https://pypi.org/project/g13-linux/) | keine Angabe geprüft | Bildformat der LCDs von G13, G15 und G510, kein Quelltext übernommen |
 | [flozz/rivalcfg](https://github.com/flozz/rivalcfg) | WTFPL | SteelSeries, Quelltext in `desktopmanager/vendor/rivalcfg` |
+| [Sapd/HeadsetControl](https://github.com/Sapd/HeadsetControl) | GPL-3.0 | Headsets, als eigenes Programm aufgerufen, dazu die Produkt-IDs |
+| [ckb-next/ckb-next](https://github.com/ckb-next/ckb-next) | GPL-2.0 | Bragi-Protokoll von Corsair |
+| [jurkovic-nikola/OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) | GPL-3.0 | Modellliste und Gegenprobe für Corsair |
 | [MoridaDE/mmx200-battery-tray](https://github.com/MoridaDE/mmx200-battery-tray) | MIT | Meldungen des Funk-Adapters von beyerdynamic |
 
 Bis auf rivalcfg wurden Fakten über die Protokolle übernommen, kein Quelltext. Von rivalcfg stammen die Modelldaten und die Umrechnung der Werte (Stand `189ff05`, unverändert), das Senden übernimmt DesktopManager.
@@ -134,6 +152,112 @@ Die Mäuse nehmen Befehle an und lassen sich nicht auslesen. Nur Akku und Firmwa
 ## ASUS
 
 Rahmen von 64 Byte. `12 xx` liest, `51 xx` ändert, `50 03` speichert, `FF AA` heißt abgelehnt. `asus_models.json` entstand aus den Modellklassen von G-Helper (Stand `ddece35`), Abweichungen älterer Modelle stehen dort als `quirks`. Meldet die Maus mit `12 xx` von selbst etwas, liest die App neu. Am Omni-Empfänger `1ACE` nennt der Report `01 A0` die gekoppelte Maus. In den Tests nimmt jedes Modell jeden Wert an und liefert ihn beim Auslesen wieder.
+
+## Redragon
+
+- **Kabelmäuse mit Holtek-Chip (`04D9`):** Feature-Report 2 mit 16 Byte. `F3` schreibt, `F2` liest, `F5` öffnet und schließt die Sitzung, `F1` übernimmt die Werte. Die Zahl der DPI-Stufen liegt fest.
+- **M690 PRO und M910-KS (`258A:002E`, `258A:002F`):** Feature-Report 5 nimmt Befehle an, Report 8 liefert Blöcke von 154 Byte (Werte) und 88 Byte (Tasten). Befehl `01` nennt das Modell. Nur bei bekannter Antwort wird geschrieben.
+- **M719 RGB-PRO (`25A7:FA7E`, `25A7:FAB0`):** Pakete von 17 Byte mit der Quersumme `55`. Befehl `08` liest und `07` schreibt den Speicher, `04` nennt den Akkustand. Befehl `09` setzt die Maus zurück und kommt in der App nicht vor.
+
+## Roccat und Turtle Beach
+
+Quellen sind Eruption (Stand `4884ace`) und OpenRGB (Stand `a4d6ce2`). Eingestellt wird über Feature-Reports.
+
+| Report | Bedeutung |
+| --- | --- |
+| `04` | Byte 1 ist `01`, sobald das Gerät bereit ist |
+| `06` | Profil der Maus, die letzten zwei Bytes sind die Summe aller anderen |
+| `09`, erste Vulcan-Reihe `0F` | Firmware, bei Tastaturen in Byte 6 das Layout |
+| `0D` | Farben der Maus, werden nicht gespeichert |
+| `0E`, erste Vulcan-Reihe `15` | eigenes Licht oder Farben vom Rechner |
+| `11`, erste Vulcan-Reihe `0D` | gespeicherter Effekt der Tastatur |
+
+- **Tastaturen:** Die Farben je Taste gehen in Paketen zu 64 Byte mit `A1` an einen zweiten Knoten. Welche Leuchte zu welcher Taste gehört, steht in `roccat_keys.json`. Die Tastatur verrät ihren Effekt nicht, die App merkt ihn sich.
+- **Profil der Mäuse:** Die App liest es, ersetzt nur die betroffenen Bytes und prüft danach, ob die Maus sie übernommen hat. Hat es eine andere Länge als erwartet, schreibt die App nichts.
+- **Kone Pro Air:** `90 0A` liefert den Akku in Byte 10, `90 70` den Funk. **Kain 200:** `08 03 40` liefert ihn in Fünfteln.
+- **Licht der Funkmäuse:** Es ist kein Befehl bekannt, der ihnen ihr eigenes Licht zurückgibt. Deshalb bleibt es unverändert.
+- **Kova:** Farben gehen nur über das gespeicherte Profil. Die Modelle werden deshalb nur angezeigt.
+- **Kone EMP, Pure und XTD** übernimmt libratbag.
+
+Nicht an echter Hardware geprüft:
+
+- **DPI der Kone XP:** Einheit 50 DPI, abgeleitet aus den Werten ab Werk.
+- **Zurückgeben des Lichts** mit `0E` bei Kone AIMO, Kone Pure Ultra und Kain 100: belegt ist es nur für Burst, Kone Pro und Kone XP.
+- **Kone Pure Ultra:** Eruption schreibt ohne Prüfsumme. Die App rechnet sie nur nach, wenn die Maus eine benutzt.
+- **Tempo der Burst und Kone Pro:** Die Quelle nennt 11 als schnellsten Wert, bei der Kone XP ist es 1.
+
+## Corsair
+
+Kabellose Mäuse und Tastaturen am Slipstream-Empfänger oder am Kabel, Interface 1, Rahmen von 64 Byte ohne Report-ID.
+
+- Anfrage: `08 | Platz`, `02`, Wert. Antwort: Platz, `02`, Fehler (`00` heißt gut), ab Byte 3 der Wert, niedriges Byte zuerst. Platz 0 ist der Empfänger selbst oder das Gerät am Kabel.
+- Gelesen werden Akku in Zehntelprozent (`0F`), Laden (`10`, 1 heißt ja), Kennung (`11`, `12`), Firmware (`13`) und am Empfänger die belegten Plätze als Bits (`36`).
+- Die App schreibt nichts. Einstellungen nimmt ein Gerät erst an, wenn ein Programm es ganz übernimmt (Wert `03` auf 2). Dann müsste es auch Tasten und Licht selbst bedienen.
+- Offen: ckb-next und OpenLinkHub übernehmen das Gerät, bevor sie den Akku lesen. Für die Virtuoso-Headsets ist belegt, dass es auch ohne geht. Für Mäuse und Tastaturen fehlt der Nachweis an echter Hardware.
+- Antworten nennen den gefragten Wert nicht. Läuft gleichzeitig ckb-next oder OpenLinkHub, können sich die Programme stören.
+
+## Sharkoon und HXSJ
+
+- **Light² 200** (`2EA8:2203`): 64 Byte über Report `04`, `A0 01 01` liest, `A0 01 02` schreibt alle Werte auf einmal.
+- **Drakonia** (`04D9:A067`): Feature-Report `07`, der Inhalt ist verwürfelt. Antworten gibt es nicht.
+- **Skiller Pro+** (`04D9:A096`): Feature-Report `07`, unverschlüsselt, ohne Antwort.
+- **Skiller Mech SGK3** (`0C45:8513`): 64 Byte über Report `04` mit Prüfsumme, lesbar.
+- **HXSJ X600** (`1BCF:08A0`): Feature-Report `04`. Die App liest die 258 Byte Speicher, ändert nur die nötigen Bytes samt Prüfsumme und schreibt alles zurück.
+
+`04D9`, `0C45` und `1BCF` gehören den Chip-Herstellern. Dort zählen nur diese genauen Produkt-IDs.
+
+## Razer Nari
+
+Funk-Adapter `1532:051A` (Ultimate), `051C` (Nari) und `051E` (Essential), Feature-Report `FF` mit 64 Byte: `FF 0A 00`, `FD` lesen oder `FF` schreiben, `04`, Bereich, `F1`, Länge, Befehl, Daten.
+
+- Der Adapter reicht die Frage per Funk weiter. Beginnt die Antwort mit `FF 01`, ist es eine alte Kopie. Die App fragt dann nach.
+- Akku: Bereich `12`, Befehl `05`. Eine Spannung von 0 mV heißt, dass das Headset aus ist.
+- Belegt ist das Protokoll an Nari und Nari Ultimate. Für die Essential führt OpenSynapse dieselben Befehle, ein Nachweis an einem echten Gerät fehlt.
+- Befehle zum Koppeln sendet die App nie.
+
+## Headsets über HeadsetControl
+
+Die App ruft `headsetcontrol -o json` auf, höchstens einmal je Minute, und baut aus `capabilities` die Regler. Geprüft gegen den Stand `580e62d` mit dem eingebauten Testgerät. Ändern geht einzeln, zum Beispiel mit `--sidetone 64`, bei mehreren Headsets mit `-d VID:PID`.
+
+- Nur Mithörton, Klangbild, Rauschfilter und Lautstärke lassen sich bei manchen Modellen auslesen. Alles andere merkt sich DesktopManager.
+- Meldet das Programm keinen Akkustand, gilt das Headset als ausgeschaltet. Dann fragt die App alle 20 Sekunden nach.
+- Logitech-Headsets mit HID++ bedient DesktopManager selbst.
+- Der parametrische Equalizer, der Benachrichtigungston und die Belegung der ANC-Taste sind nicht eingebaut.
+
+## OpenRGB
+
+Licht, das die App nicht selbst steuern kann, kommt vom OpenRGB-Server auf `127.0.0.1:6742`. Jedes Paket beginnt mit `ORGB`, Gerät, Befehl und Länge. Beide Seiten nennen ihre Fassung, die App spricht höchstens Fassung 5. Der Server antwortet auch in neueren Versionen in der gewünschten Fassung.
+
+- Zugeordnet wird über den hidraw-Knoten, den OpenRGB nennt. Beleuchtet die App ein Gerät selbst, übergeht sie den Eintrag von OpenRGB. Dasselbe gilt für alles an einem Empfänger mit mehreren Geräten und für Geräte, die gerade ein Firmware-Update bekommen.
+- Nach jeder Änderung liest die App nach, ob OpenRGB sie übernommen hat. Der Befehl zum dauerhaften Speichern (`1102`) kommt nicht vor. Manche Effekte speichert ein Gerät trotzdem von selbst.
+- Einzeln gefärbt wird nur in Modi, die nicht jedes Bild im Gerät speichern. Danach stellt die App den vorigen Effekt wieder her.
+- Die Tests laufen gegen einen Server, der nach dem Quelltext (Stand `a4d6ce2`) nachgebaut ist, in den Fassungen 1, 3, 4, 5 und 6.
+
+## Lichtstudio
+
+Jede Geräteklasse nennt in `caps["leds"]` ihre LEDs mit Lage in Tastenbreiten und nimmt über `draw()` ein Bild entgegen. `core/studio.py` rechnet, `Manager.show_frame()` verteilt. Es zählt immer nur das neueste Bild, und nur an Geräte aus den Modelllisten.
+
+| Geräte | Befehl | Gespeichert |
+| --- | --- | --- |
+| Logitech je Taste | HID++ 0x8081: Funktion 1 (vier Tasten), 6 (dreizehn Tasten einer Farbe), 7 (anzeigen) | nein |
+| Logitech je Zone | 0x8071 oder 0x8070, Byte 12 der Nachricht ist 0 | nein |
+| Razer | eigene Bilder je Reihe: 0x0F/0x03, 0x03/0x0B oder 0x03/0x0C, danach einschalten mit 0x0F/0x02 oder 0x03/0x0A. Raster aller Modelle in `razer_matrix.json`, erzeugt aus openrazer 3.7.0 | nein |
+| SteelSeries-Mäuse | Farbbefehl aus rivalcfg ohne den Speicherbefehl danach | nein |
+| SteelSeries Apex | Feature-Report 0x3A, 0x40 oder 0x61 mit Taste und Farbe, 0x3B oder 0x41 gibt zurück | nein |
+| ASUS | Farbe je Zone ohne 0x50 0x03 | nein |
+
+Ändert man bei SteelSeries oder ASUS während des Lichtstudios etwas anderes, speichert das Gerät alles, was gerade gilt. Deshalb zeigt die App davor kurz das eigene Licht und danach wieder das Bild.
+
+## Displays
+
+| Geräte | Befehl |
+| --- | --- |
+| Apex mit OLED | Feature-Report 0x61 mit 640 Byte, Zeile für Zeile, links das höchste Bit. Apex Pro Gen 3 in Seiten zu acht Zeilen, oben das niedrigste Bit |
+| G13, G15, G510 | Ausgabe-Report 0x03 mit 992 Byte: 32 Byte Kopf, danach Seiten zu acht Zeilen |
+
+Offen: Apex Pro TKL 2023 und Gen 3, Apex Pro TKL ab Firmware 1.19.7, Arctis Nova Pro, Logitech G19. Für sie fehlt eine belegte Quelle, deshalb sendet die App ihren Displays nichts.
+
+Lichtstudio und Displays sind bisher nur mit nachgebauten Geräten geprüft.
 
 ## Ton
 

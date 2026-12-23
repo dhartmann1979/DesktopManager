@@ -107,7 +107,8 @@ Item {
     }
     Txt {
         x: (parent.width - width) / 2 + (root.drawing.textX || 0) * root.unit
-        y: root.drawing.text * root.unit
+        visible: root.drawing.text !== undefined
+        y: (root.drawing.text || 0) * root.unit
         text: root.lettering
         color: Qt.rgba(1, 1, 1, 0.34)
         font.weight: 700

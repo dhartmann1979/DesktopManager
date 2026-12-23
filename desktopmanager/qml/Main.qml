@@ -33,6 +33,7 @@ ApplicationWindow {
     ]
     readonly property var devicePages: [
         { page: "KeyLight", icon: "light", label: "Beleuchtung" },
+        { page: "Screen", icon: "display", label: "Display" },
         { page: "KeyMacros", icon: "grid", label: "G-Tasten" },
         { page: "KeyGame", icon: "lock", label: "Spielmodus" },
         { page: "Controls", icon: "sliders", label: "Funktionen" },
@@ -50,6 +51,8 @@ ApplicationWindow {
         const caps = device.caps
         return devicePages.filter(p =>
             p.page === "KeyLight" ? (caps.effects || []).length > 0 || !!caps.brightness
+            : p.page === "Screen" ? !!caps.screen
+            : p.page === "KeyLink" ? device.vendor !== "steelseries" || !caps.leds || device.kind !== "keyboard"
             : p.page === "KeyMacros" ? caps.g_keys > 0
             : p.page === "KeyGame" ? !!caps.disable_keys
             : p.page === "Controls" ? (caps.controls || []).length > 0 || !!caps.stages : true)
@@ -70,7 +73,7 @@ ApplicationWindow {
         }
     }
     function send(key, value) {
-        backend.set(deviceId, key, JSON.stringify(value))
+        backend.set(deviceId, key, JSON.stringify(value), Theme.live)
     }
     function status(device) {
         if (!device.access) return "Zugriff fehlt"
@@ -160,6 +163,7 @@ ApplicationWindow {
                 NavTabs {
                     tabs: [
                         { page: "Overview", icon: "home", label: "Übersicht" },
+                        { page: "Studio", icon: "light", label: "Lichtstudio" },
                         { page: "Updates", icon: "download", label: "Updates", dot: app.news },
                         { page: "Settings", icon: "gear", label: "Einstellungen" },
                         { page: "About", icon: "info", label: "Info" }

@@ -10,16 +10,13 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["QT_QUICK_BACKEND"] = "software"
 qt = pytest.importorskip("desktopmanager.qt")
 
-from desktopmanager import app as app_module
 from desktopmanager import tray as tray_module
-from desktopmanager.backend import Backend
-from desktopmanager.core.demo import DemoFwupd, DemoSource
-from desktopmanager.updates import Updates
 
 QtCore, QtGui, QtQml, QtWidgets = qt.QtCore, qt.QtGui, qt.QtQml, qt.QtWidgets
 MOUSE, KEYBOARD = "rapoo-vt0-pro-4k-b", "logitech-g915"
+APEX = "steelseries-apex-pro"
 OFFICE, HEADSET, RAZER = "logitech-b034", "logitech-0ab5", "razer-basilisk-v3-pro"
-PAGES = [("Overview", ""), ("Settings", ""), ("About", ""), ("Updates", ""), ("MousePower", MOUSE), ("MouseButtons", MOUSE),
+PAGES = [("Studio", ""), ("Screen", APEX), ("KeyLight", APEX), ("Overview", ""), ("Settings", ""), ("About", ""), ("Updates", ""), ("MousePower", MOUSE), ("MouseButtons", MOUSE),
          ("MouseSensor", MOUSE), ("MousePresets", MOUSE), ("KeyLight", KEYBOARD), ("KeyMacros", KEYBOARD),
          ("KeyGame", KEYBOARD), ("KeyLink", KEYBOARD),
          ("Controls", OFFICE), ("KeyLink", OFFICE), ("Controls", HEADSET), ("KeyLight", HEADSET), ("KeyLink", HEADSET),
@@ -31,21 +28,8 @@ PAGES = [("Overview", ""), ("Settings", ""), ("About", ""), ("Updates", ""), ("M
 
 
 @pytest.fixture(scope="module")
-def ui():
-    application = QtWidgets.QApplication.instance() or QtWidgets.QApplication(["test"])
-    messages = []
-    QtCore.qInstallMessageHandler(lambda kind, context, text: messages.append(text))
-    backend = Backend(app_module._manager(True), demo=True)
-    engine = QtQml.QQmlApplicationEngine()
-    engine.rootContext().setContextProperty("backend", backend)
-    updates = Updates(backend, fwupd=DemoFwupd(), app=DemoSource)
-    engine.rootContext().setContextProperty("updates", updates)
-    backend.updates = updates
-    engine.load(QtCore.QUrl.fromLocalFile(str(app_module.PACKAGE / "qml/Main.qml")))
-    assert engine.rootObjects(), messages
-    window = engine.rootObjects()[0]
-    window.show()
-    backend.manager.start()
+def ui(oberflaeche):
+    application, backend, window, messages = oberflaeche.application, oberflaeche.backend, oberflaeche.window, oberflaeche.messages
 
     def spin(check, seconds=8):
         end = time.monotonic() + seconds
@@ -61,12 +45,14 @@ def ui():
         end = time.monotonic() + 0.15
         spin(lambda: time.monotonic() > end)
 
-    spin(lambda: sum(d["configurable"] for d in backend.devices) == 9 and len(backend.devices) == 10)
-    yield backend, open_page, spin, messages
-    backend.manager.changed = lambda devices: None
-    backend.manager.message = lambda *_: None
-    backend.manager.stop()
-    QtCore.qInstallMessageHandler(None)
+    spin(lambda: sum(d["configurable"] for d in backend.devices) == 10 and len(backend.devices) == 11)
+    return backend, open_page, spin, messages
+
+
+def items(item):
+    yield item
+    for child in item.childItems():
+        yield from items(child)
 
 
 def device(backend, device_id):
@@ -87,11 +73,6 @@ def test_alle_seiten_ohne_fehler(ui, theme):
 def test_gleiche_seite_anderes_geraet(ui):
     backend, open_page, _, _ = ui
 
-    def items(item):
-        yield item
-        for child in item.childItems():
-            yield from items(child)
-
     for device_id in ("saiggi-tm-025", "steelseries-aerox-3-wireless", "razer-basilisk-v3-pro"):
         open_page("Controls", device_id)
         window = next(w for w in QtGui.QGuiApplication.topLevelWindows() if w.property("deviceId") == device_id)
@@ -106,6 +87,48 @@ def test_werte_erscheinen_sofort_und_bleiben(ui):
     assert device(backend, MOUSE)["settings"]["sleep"] == 33
     spin(lambda: not backend._pending)
     assert device(backend, MOUSE)["settings"]["sleep"] == 33
+
+
+def test_regler_wirken_beim_ziehen(ui, monkeypatch):
+    """Während der Bewegung geht immer nur ein Wert auf einmal hinaus, am Ende gilt der letzte."""
+    backend, _, spin, _ = ui
+    spin(lambda: not backend._pending)
+    sent, submit = [], backend.manager.submit
+    monkeypatch.setattr(backend.manager, "submit", lambda *a, live=False: (sent.append((a[2], live)), submit(*a, live=live)))
+    backend._sent.clear()
+    for value in range(10, 40):
+        backend.set(MOUSE, "sleep", str(value), True)
+    assert device(backend, MOUSE)["settings"]["sleep"] == 39 and sent == [(10, True)]
+    spin(lambda: not backend._waiting and not backend._pending)
+    assert sent == [(10, True), (39, True)]
+    backend.set(MOUSE, "sleep", "40", False)
+    spin(lambda: not backend._pending)
+    assert sent[-1] == (40, False) and device(backend, MOUSE)["settings"]["sleep"] == 40
+
+
+def test_schieber_meldet_schon_beim_ziehen(ui):
+    from PyQt6 import QtCore, QtTest
+
+    backend, open_page, spin, _ = ui
+    device_id = "audio-beyerdynamic-mmx-150-wireless"
+    open_page("Controls", device_id)
+    window = next(w for w in QtGui.QGuiApplication.topLevelWindows() if w.property("deviceId") == device_id)
+    end = time.monotonic() + 0.4
+    spin(lambda: time.monotonic() > end)
+    slide = next(i for i in items(window.contentItem()) if i.property("label") == "Lautstärke" and i.property("dragging") is not None and i.isVisible())
+
+    def at(part):
+        return slide.mapToScene(QtCore.QPointF(10 + part * (slide.width() - 20), slide.height() - 12)).toPoint()
+
+    QtTest.QTest.mousePress(window, QtCore.Qt.MouseButton.LeftButton, QtCore.Qt.KeyboardModifier.NoModifier, at(0.2))
+    for step in range(21, 81):
+        QtTest.QTest.mouseMove(window, at(step / 100))
+    volume = lambda: backend.manager.audio.headsets[0].sink["volume"]["front-left"]["value_percent"]
+    spin(lambda: volume() == "80%")
+    assert slide.property("dragging")
+    QtTest.QTest.mouseMove(window, at(0.3))
+    QtTest.QTest.mouseRelease(window, QtCore.Qt.MouseButton.LeftButton, QtCore.Qt.KeyboardModifier.NoModifier, at(0.3))
+    spin(lambda: volume() == "30%" and not backend._pending)
 
 
 def test_abgelehnter_wert_springt_zurueck(ui):
@@ -133,7 +156,7 @@ def test_vorlagen(ui):
 def test_tray(ui):
     backend, _, _, _ = ui
     tray = tray_module.Tray(backend, QtGui.QIcon())
-    assert set(tray.icons) == {d["id"] for d in backend.devices} and len(tray.icons) == 10
+    assert set(tray.icons) == {d["id"] for d in backend.devices if d["id"] != APEX} and len(tray.icons) == 10
     assert "73 %" in tray.icons[MOUSE].toolTip()
     backend.setApp("tray", '{"per_device": false}')
     assert set(tray.icons) == {"app"}

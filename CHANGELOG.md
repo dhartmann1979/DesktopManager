@@ -1,5 +1,30 @@
 # Änderungen
 
+## 0.7.0
+
+- Neues Lichtstudio: zwölf Effekte in Ebenen übereinander, über alle Geräte mit RGB hinweg und mit Live-Vorschau
+- Einzelne Tasten und LEDs bemalen, Effekte auf einen Bereich begrenzen, Geräte wie auf dem Tisch anordnen, Szenen speichern
+- Displays: Uhr, Akkustände, Auslastung, Text, Bilder und eigene Zeichnungen auf SteelSeries Apex 5, 7 und Pro sowie Logitech G13, G15 und G510
+- SteelSeries-Apex-Tastaturen: Farbe je Taste und Helligkeit
+- Razer Nari Essential, Nari und Nari Ultimate: Akku am Funk-Adapter, eigene Stimme mithören und Ruhezustand bei Stille. Bei Nari und Nari Ultimate dazu Licht, bei der Ultimate auch die Vibration
+- Redragon: M612 Predator, M724, M808 Storm, M901 Perdition und M908 Impact, dazu mit Akku M690 PRO, M910-KS und M719 RGB-PRO
+- Sharkoon: Light² 200, Drakonia, Skiller Pro+ und Skiller Mech SGK3
+- HXSJ: X600 mit DPI-Stufen, Tasten und Licht
+- Handbuch mit Kapiteln zu Lichtstudio, Displays und den neuen Geräten
+
+Lichtstudio, Displays und die neuen Geräte sind bisher nur mit nachgebauten Geräten geprüft.
+
+## 0.6.0
+
+- Behoben: Die G915 fehlte am USB-Kabel, und am Empfänger fehlten ihre Einstellungen. Das betraf auch andere Logitech-Geräte.
+- Behoben: Der Funk-Adapter des MMX 100 wireless von beyerdynamic erscheint als Funk statt USB
+- Alle Schieberegler, Farbfelder und das Bemalen der Tasten wirken schon beim Ziehen
+- Roccat und Turtle Beach: Tastaturen der Reihen Vulcan und Magma, Mäuse der Reihen Kone, Burst und Kain
+- Corsair: Akku der kabellosen Mäuse und Tastaturen, Headsets einstellen
+- Headsets von SteelSeries, Corsair und Roccat: Akku, Mithörton, Klangbild und Licht über HeadsetControl
+- Mäuse mit SinoWealth-Chip und die älteren Roccat Kone über ratbagd
+- Licht vieler weiterer Geräte über OpenRGB
+
 ## 0.5.0
 
 - ASUS: Mäuse der Reihen ROG, TUF, Strix und ProArt mit Akku, DPI-Stufen, Abtastrate, Tasten, Sensor und Licht, auch am Omni-Empfänger

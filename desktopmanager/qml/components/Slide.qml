@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Schieberegler. Während des Ziehens zählt ``live``, übernommen wird beim Loslassen.
+// Schieberegler. Meldet seinen Wert schon beim Ziehen, dann ist ``Theme.live`` gesetzt. Beim Loslassen kommt er endgültig.
 Item {
     id: root
     property string label
@@ -18,6 +18,12 @@ Item {
     signal commit(real value)
 
     onValueChanged: if (!dragging) live = value
+    onLiveChanged: if (dragging) pace.start()
+    Timer {
+        id: pace
+        interval: 40
+        onTriggered: if (root.dragging) { Theme.live = true; root.commit(root.live); Theme.live = false }
+    }
     Layout.fillWidth: true
     implicitWidth: 260
     implicitHeight: (label === "" ? 0 : head.implicitHeight + 6) + 24

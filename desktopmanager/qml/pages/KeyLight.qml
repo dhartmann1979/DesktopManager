@@ -12,6 +12,16 @@ PageArea {
     readonly property bool logitech: page.dev.vendor === "logitech"
     readonly property bool mine: light.source === "app"
     property string brush: "#ff453a"
+    readonly property var studioState: JSON.parse(studio.json)
+    readonly property bool painted: studioState.on && !!page.dev.caps.leds && studioState.skip.indexOf(page.dev.id) < 0
+
+    property var frame: ({})
+    Timer {
+        interval: 60
+        repeat: true
+        running: page.painted && page.visible && !!page.Window.window && page.Window.window.visible
+        onTriggered: page.frame = JSON.parse(studio.frame())
+    }
 
     function change(values) {
         app.send("lighting", Object.assign({}, light, { source: "app" }, values))
@@ -51,7 +61,8 @@ PageArea {
                 height: implicitHeight
                 board: page.dev.art
                 light: page.light
-                mode: page.mine && page.light.effect === "keys" ? "paint" : "view"
+                colors: page.painted ? page.frame[page.dev.id] || null : null
+                mode: page.mine && !page.painted && page.light.effect === "keys" ? "paint" : "view"
                 brushColor: page.brush
                 onPainted: zones => {
                     const keys = Object.assign({}, page.light.keys)
@@ -67,7 +78,7 @@ PageArea {
             Layout.preferredWidth: 3
             icon: "light"
             title: "Effekt"
-            hint: page.mine ? (page.light.effect === "keys" ? "Pinselfarbe wählen und über die Tasten ziehen." : "DesktopManager steuert das Licht.")
+            hint: page.painted ? "Gilt erst wieder, wenn das Lichtstudio aus ist." : page.mine ? (page.light.effect === "keys" ? "Pinselfarbe wählen und über die Tasten ziehen." : "DesktopManager steuert das Licht.")
                             : page.logitech ? "Zurzeit läuft das Profil aus dem Speicher des Geräts. Mit einem Effekt übernimmt DesktopManager." : "Welcher Effekt gerade läuft, verrät das Gerät nicht. Deine Wahl speichert es selbst."
             extra: Pill { visible: page.mine && page.logitech; text: "Geräteprofil nutzen"; onClicked: app.send("lighting", Object.assign({}, page.light, { source: "keyboard" })) }
             Flow {
@@ -99,6 +110,15 @@ PageArea {
             }
             Item { visible: !page.keyboard; Layout.fillHeight: true }
         }
+    }
+
+    Card {
+        visible: !!page.dev.caps.leds
+        icon: "light"
+        title: page.painted ? "Das Lichtstudio malt gerade" : "Lichtstudio"
+        hint: page.painted ? "Was du hier einstellst, gilt wieder, sobald das Lichtstudio aus ist oder dieses Gerät nicht mehr mitmacht."
+                           : "Mehrere Effekte übereinander, einzelne LEDs malen und alle Geräte zusammen beleuchten."
+        extra: Pill { text: "Lichtstudio öffnen"; icon: "light"; primary: !page.painted; onClicked: app.open("Studio", "") }
     }
 
     GridLayout {

@@ -21,11 +21,11 @@ def test_marken_erkennen():
 
 def test_nur_mause_und_tastaturen_anzeigen(start):  # noqa: F811
     _, state, _, _ = start(
-        HidNode("/dev/a", 3, 0x258A, 0x1007, "Redragon M686", "usb-1/input0", collections=MOUSE),
+        HidNode("/dev/a", 3, 0x258A, 0x1006, "Redragon M686", "usb-1/input0", collections=MOUSE),
         HidNode("/dev/b", 3, 0x258A, 0x1008, "USB Gaming Mouse", "usb-2/input0", collections=MOUSE),
         HidNode("/dev/c", 3, 0x1B1C, 0x0C10, "Corsair Commander", "usb-3/input0", collections=(Collection(0xFF42, 1),)),
     )
-    found = wait(lambda: state("redragon-1007"))
+    found = wait(lambda: state("redragon-1006"))
     assert found["name"] == "Redragon M686" and not found["configurable"] and state("258a-1008")["name"] == "USB Gaming Mouse"
     assert state("corsair-0c10") is None
 

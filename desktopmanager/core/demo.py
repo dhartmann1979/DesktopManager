@@ -8,7 +8,22 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 
-from . import asus, audio, hidpp, razer, saiggi, steelseries
+from . import (
+    apex,
+    asus,
+    audio,
+    corsair,
+    headsets,
+    hidpp,
+    hxsj,
+    nari,
+    razer,
+    redragon,
+    redragon_radio,
+    roccat,
+    saiggi,
+    steelseries,
+)
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, Collection, HidError, HidNode
 from .keys import key_zones
 
@@ -203,6 +218,7 @@ class G915Sim(SimPort):
         self.disabled: set[int] = set()
         self.zones: dict[int, bytes] = {}
         self.keys: dict[int, bytes] = {}
+        self.frames = 0  # abgeschlossene Bilder
         self.controlled = False
         self.calls: list[tuple[int, int, bytes]] = []
         self.foreign: list[bytes] = []  # Meldungen, die vor der nächsten Antwort kommen
@@ -286,7 +302,13 @@ class G915Sim(SimPort):
                     if zone:
                         self.keys[zone] = bytes(args[:3])
                 return b""
+            case hidpp.PER_KEY, 1:
+                for start in range(0, 16, 4):
+                    if args[start]:
+                        self.keys[args[start]] = bytes(args[start + 1 : start + 4])
+                return b""
             case hidpp.PER_KEY, 7:
+                self.frames += 1
                 return b""
             case hidpp.ONBOARD, 1:
                 self.host_mode = args[0] == 2
@@ -659,6 +681,61 @@ class AsusSim(SimPort):
             self.pointer[place[what]] = args[0]
 
 
+class RoccatSim(SimPort):
+    """Eine Maus oder Tastatur von Roccat. ``light`` ist der zweite Knoten der Tastaturen."""
+
+    def __init__(self, model: roccat.Mouse | roccat.Board, *, percent: int = 80, layout: int = 1):
+        super().__init__()
+        self.model, self.percent = model, percent
+        self.direct = self.asleep = self.stubborn = False
+        self.sent: list[bytes] = []
+        self.light = SimLight()
+        self.reports = {0x04: bytearray([4, 1, 0, 0]), 0x05: bytearray([5, 4, 2, 0]), 0x09: bytearray([9, 9, 123, 0, 0, 0, layout, 0, 0]),
+                        0x0F: bytearray([15, 8, 123, 0, 0, 0, layout, 0])}
+        profile = getattr(model, "profile", None)
+        if profile:
+            data = bytearray(profile.length)
+            data[:7] = [6, profile.length, 0, 6, 6, 0x1F, 1]
+            for i in range(10):
+                data[7 + 2 * i] = (8, 16, 24, 32, 64)[i % 5]
+            data[29:33] = [3, 1, 6, 255]
+            self.reports[0x06] = data
+        if getattr(model, "family", "") == "ultra":
+            self.reports |= {0x06: bytearray([6, 31, 0, 0, 0, 31, 2] + [0] * 24), 0x11: bytearray([17, 64] + [0] * 27 + [3] + [0] * 34)}
+
+    def get_feature(self, report: int, length: int) -> bytes:
+        if report not in self.reports:
+            raise HidError(32, "Broken pipe")
+        return bytes(self.reports[report][:length])
+
+    def set_feature(self, data: bytes) -> None:
+        self.sent.append(data)
+        if data[0] in (0x0E, 0x15):
+            self.direct = bool(data[2 if isinstance(self.model, roccat.Board) else 3])
+        elif data[0] in (0x06, 0x11) and data[0] in self.reports and not self.stubborn:
+            assert data[0] != 0x06 or not self.model.profile or sum(data[:-2]) & 0xFFFF == int.from_bytes(data[-2:], "little")
+            self.reports[data[0]] = bytearray(data)
+        elif data[0] == 0x08:
+            answer = {0x53: b"\7\7\x53\0\0\0" + bytes([not self.asleep]) + b"\x20\0", 0x40: b"\7\4\x40\0\0\x41\0\0\0"}[data[2]]
+            self.inbox += [b"\1\0\0\0", answer]
+
+    def write(self, data: bytes) -> None:
+        assert data[:2] == b"\0\x90" and len(data) == 65
+        answer = bytearray(64)
+        answer[0], answer[1] = 0x90, data[2]
+        answer[4 if data[2] == 0x70 else 10] = (236 if self.asleep else 60) if data[2] == 0x70 else self.percent
+        self.inbox.append(bytes(answer))
+
+
+class SimLight(SimPort):
+    def __init__(self) -> None:
+        super().__init__()
+        self.frames: list[bytes] = []
+
+    def write(self, data: bytes) -> None:
+        self.frames.append(data)
+
+
 class BeyerSim(SimPort):
     """Funk-Adapter von beyerdynamic: spricht nur, wenn das Headset an- oder ausgeht."""
 
@@ -681,6 +758,107 @@ class SteelSeriesSim(SimPort):
             self.inbox.append(bytes([data[1], self.percent // 5 + 1]).ljust(battery["response_length"], b"\0"))
 
     set_feature = write
+
+
+class ApexSim(SimPort):
+    """Eine Apex-Tastatur mit OLED: merkt sich das letzte Bild für Tasten und Display."""
+
+    def __init__(self, pid: int = 0x1610, *, firmware: bytes = b"1.11.2"):
+        super().__init__()
+        self.pid, self.firmware = pid, firmware
+        self.model = apex.MODELS[pid]
+        self.keys: dict[int, bytes] = {}
+        self.screen = b""
+        self.brightness, self.own = 7, True
+        self.commands: list[int] = []
+
+    def write(self, data: bytes) -> None:
+        assert len(data) == 65 and data[0] == 0
+        self.commands.append(data[1])
+        if data[1] == apex.FIRMWARE:
+            self.inbox.append(bytes([apex.FIRMWARE, 0]) + self.firmware.ljust(62, b"\0"))
+        elif data[1] == apex.GET_BRIGHTNESS:
+            self.inbox.append(bytes([data[1], 0, self.brightness]).ljust(64, b"\0"))
+        elif data[1] == apex.SET_BRIGHTNESS:
+            self.brightness = data[2]
+        elif data[1] in (0x3B, 0x41):
+            self.own = True
+
+    def set_feature(self, data: bytes) -> None:
+        assert data[0] == 0
+        self.commands.append(data[1])
+        if data[1] == 0x4B:
+            return
+        if data[1] == apex.SCREEN and self.model.screen:
+            assert len(data) == 643
+            self.screen = bytes(data[2:642])
+            return
+        assert len(data) == self.model.size + 1
+        self.own = False
+        self.keys = {data[3 + 4 * i]: bytes(data[4 + 4 * i : 7 + 4 * i]) for i in range(data[2])}
+
+
+class LcdSim(SimPort):
+    """G13, G15 oder G510: nur das Display"""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.screen = b""
+
+    def write(self, data: bytes) -> None:
+        assert len(data) == 992 and data[0] == 3
+        self.screen = bytes(data[32:])
+
+
+class CorsairSim(SimPort):
+    """Ein Gerät am Kabel (Platz 0) oder ein Empfänger mit Geräten auf den Plätzen 1 bis 7. Nimmt nur Lesebefehle an."""
+
+    def __init__(self, devices: dict[int, int], *, dongle: bool = False, percent: int = 66):
+        super().__init__()
+        self.devices, self.dongle, self.percent = devices, dongle, percent
+        self.charging, self.lists = 2, True
+        self.asleep: set[int] = set()
+
+    def write(self, data: bytes) -> None:
+        assert len(data) == 65 and data[0] == 0 and data[1] & 0xF8 == 8 and data[2] == 2, "nur lesen"
+        slot, prop = data[1] & 7, data[3]
+        if slot in self.asleep:
+            return
+        known = {}
+        if slot in self.devices:
+            known = {corsair.BATTERY: self.percent * 10 + 3, corsair.CHARGING: self.charging, corsair.PRODUCT_VID: corsair.VID,
+                     corsair.PRODUCT_PID: self.devices[slot], corsair.FIRMWARE: 5 | 6 << 8 | 24 << 16}
+        elif self.dongle and slot == 0 and self.lists:
+            known = {corsair.CHILDREN: sum(1 << s for s in self.devices if s not in self.asleep)}
+        value = known.get(prop)
+        self.inbox.append(bytes([slot, 1, 0x36]).ljust(64, b"\0"))  # Meldung, die keine Antwort ist
+        self.inbox.append(bytes([slot, 2, 5 if value is None else 0, *(value or 0).to_bytes(4, "little")]).ljust(64, b"\0"))
+
+
+class HeadsetControlSim:
+    """Das Programm HeadsetControl mit Ausgabe im Format der Fassung 4"""
+
+    def __init__(self, vid: int = headsets.STEELSERIES, pid: int = 0x2202):
+        self.battery = {"status": "BATTERY_AVAILABLE", "level": 75, "voltage_mv": 3900}
+        self.device = {
+            "status": "success", "device": "Test", "id_vendor": f"0x{vid:04x}", "id_product": f"0x{pid:04x}",
+            "capabilities": ["CAP_BATTERY_STATUS", "CAP_EQUALIZER_PRESET", "CAP_EQUALIZER", *headsets.FEATURES],
+            "equalizer": {"bands": 3, "baseline": 0, "step": 0.5, "min": -10, "max": 10},
+            "equalizer_presets_count": 2, "equalizer_presets": {"flat": [0, 0, 0], "bass boost": [4, 1, 0]},
+            "sidetone": {"level": 64, "device_level": 2}, "equalizer_preset": 1, "noise_filter": 2, "headset_volume": {"level": 77, "device_level": 15},
+        }
+        self.others: list[dict] = []
+        self.orders: list[tuple[str, ...]] = []
+        self.refuse = False
+
+    def __call__(self, *args: str) -> dict:
+        answer = {"api_version": "1.10", "devices": [self.device | {"battery": self.battery}, *self.others]}
+        if args:
+            self.orders.append(args)
+            answer["actions"] = [{"status": "failure" if self.refuse else "success", "value": 0}]
+            if args[-2] == "--sidetone":
+                self.device["sidetone"]["level"] = int(args[-1])
+        return answer
 
 
 @dataclass(frozen=True)
@@ -738,6 +916,288 @@ def asus_node(port: AsusSim, path: str = "/dev/demo10") -> SimNode:
                    collections=(Collection(0xFF01, 1),), port=port)
 
 
+class RedragonSim(SimPort):
+    """Speicher einer Redragon mit Holtek-Chip. Schreiben ohne Sitzung gilt wie beim Vorbild nur für das Profil."""
+
+    def __init__(self, pid: int = 0xFC4D):
+        super().__init__()
+        self.model, self.memory, self.answer = redragon.MODELS[pid], bytearray(0x800), b""
+        self.open, self.committed = False, set()
+        for p, (base, keys) in enumerate(zip(redragon.BASES, redragon.KEYS, strict=True)):
+            self.memory[redragon.POLL + 2 * p] = 2
+            for i, code in enumerate(list(self.model.dpi.values())[:50:10]):
+                self.memory[base + 2 + 6 * i : base + 7 + 6 * i] = bytes([1, *code, *code])
+            for i, slot in enumerate(self.model.slots):
+                self.memory[keys + slot : keys + slot + 4] = bytes([0x81 + min(i, 4), 0, 0, 0])
+            if self.model.light and not self.model.blocks:
+                mode, kind, _ = self.model.light[redragon.STATIC]
+                self.memory[redragon.LIGHT + 8 * p : redragon.LIGHT + 8 * p + 8] = bytes([1, 255, 0, 0, mode, 4, kind, 2])
+        if self.model.blocks:
+            self.memory[redragon.EFFECT] = 0x10
+            for address in range(0x448, 0x470, 8):
+                self.memory[address : address + 8] = bytes([1, 255, 0, 0, 1, 4, 1, 2])
+
+    def set_feature(self, data: bytes) -> None:
+        assert len(data) == 16 and data[0] == redragon.REPORT
+        command, address, size = data[1], int.from_bytes(data[2:4], "little"), data[4]
+        if command == redragon.READ:
+            self.answer = bytes([2, 8, data[2], self.model.reply + data[3], size, 0, 0xFA, 0xFA]) + self.memory[address : address + size]
+        elif command == redragon.WRITE:
+            assert self.open or address == redragon.PROFILE
+            self.memory[address : address + size] = data[8 : 8 + size]
+            self.committed.clear()
+        elif command == redragon.COMMIT:
+            self.committed.add(data[3])
+        else:
+            assert command == redragon.SESSION
+            self.open = data[2] == 0
+
+    def get_feature(self, report: int, length: int) -> bytes:
+        return self.answer.ljust(length, b"\0")
+
+
+def redragon_node(port: RedragonSim, pid: int, path: str = "/dev/demo13") -> SimNode:
+    return SimNode(path, 3, redragon.VID, pid, "USB Gaming Mouse", f"{path}/input2",
+                   collections=(Collection(redragon.PAGE, 1, features=frozenset({2, 3})),), port=port)
+
+
+class M690Sim(SimPort):
+    """Report 5 nimmt Befehle an, Report 8 liefert den zuletzt verlangten Block."""
+
+    def __init__(self, radio: bool = True, ident: bytes = b"2945", percent: int = 64):
+        super().__init__()
+        self.banks = (0x21, 0x22) if radio else (0x11, 0x12)
+        self.radio, self.ident, self.percent, self.linked, self.last, self.writes = radio, ident, percent, True, 0, 0
+        config, keys = bytearray(154), bytearray(88)
+        config[:4], config[9], config[0x0A], config[0x0B], config[152] = bytes([8, self.banks[0], 0, 0]), 0x13, 4, 0x25, 0xA5
+        for i, index in enumerate((2, 4, 8, 13, 24)):
+            config[0x0D + 2 * i] = index
+        config[0x45], config[0x46], config[0x48], config[0x4C] = 1, 0x32, 0x30, 0x32
+        config[0x66:0x69] = b"\xff\0\0"
+        keys[:4] = bytes([8, self.banks[1], 0, 0])
+        for place, (_, data) in zip((1, 2, 3, 4, 5, 6, 7, 8), redragon_radio.M690.actions, strict=False):
+            keys[4 + 4 * place : 8 + 4 * place] = data
+        self.blocks = dict(zip(self.banks, (config, keys), strict=True))
+
+    def set_feature(self, data: bytes) -> None:
+        if data[0] == 5:
+            assert len(data) == 8 and data[1] in (0x01, 0x80, 0x90, *self.banks)
+            self.last = data[1]
+            return
+        block = self.blocks[data[1]]
+        assert len(data) == 520 and data[3] == len(block) - 8 and self.linked
+        assert data[152 if len(block) == 154 else 88] == 0xA5
+        block[4:] = data[4 : len(block)]
+        self.writes += 1
+
+    def get_feature(self, report: int, length: int) -> bytes:
+        if report == 8:
+            return bytes(self.blocks[self.last]).ljust(length, b"\0")
+        value = {0x01: self.ident, 0x80: bytes([self.linked]), 0x90: bytes([1, self.percent] if self.radio else [0, 2])}[self.last]
+        return (bytes([5, self.last]) + value).ljust(8, b"\0")
+
+
+class M719Sim(SimPort):
+    """Pakete zu 17 Byte mit der Quersumme 0x55 und ein Speicher, dessen Einträge alle eine Prüfsumme tragen"""
+
+    def __init__(self, tenths: int = 7):
+        super().__init__()
+        self.memory, self.tenths, self.linked, self.busy = bytearray(0x200), tenths, True, 1
+        maker = redragon_radio.M719
+        stages = [(0x0C + 4 * i, (*[maker.TABLE[dpi][0]] * 2, maker.TABLE[dpi][1])) for i, dpi in enumerate((400, 800, 1600, 3200, 6400))]
+        keys = [(place, tuple(data)) for (_, place), (_, data) in zip(maker.names, maker.actions, strict=False)]
+        for address, values in ((0, (1,)), (2, (5,)), (4, (1,)), *stages, *keys, (0xA0, (2, 255, 0, 0, 0x96, 0xFF))):
+            self.memory[address : address + len(values) + 1] = bytes([*values, (0x55 - sum(values)) & 0xFF])
+
+    def set_feature(self, data: bytes) -> None:
+        assert len(data) == 17 and data[0] == 8 and sum(data) & 0xFF == 0x55
+        command, address, size = data[1], int.from_bytes(data[3:5], "big"), data[5]
+        assert command in (1, 3, 4, 7, 8)
+        if not self.linked and command != 3:
+            return
+        status, reply = 0, b""
+        if command == 3:
+            reply, size = bytes([self.linked]), 1
+        elif command == 4:
+            reply, size = bytes([self.tenths, 0]), 2
+        elif command == 8:
+            reply = bytes(self.memory[address : address + size])
+        elif command == 7:
+            assert sum(data[6 : 6 + size]) & 0xFF == 0x55
+            status, self.busy = self.busy, 0
+            if not status:
+                self.memory[address : address + size] = data[6 : 6 + size]
+        body = (bytes([9, command, status]) + address.to_bytes(2, "big") + bytes([size]) + reply).ljust(16, b"\0")
+        self.inbox.append(body + bytes([(0x55 - sum(body)) & 0xFF]))
+
+
+class NariSim(SimPort):
+    """Antwortet auf Report FF. Jede zweite Abfrage liefert zuerst die alte Kopie wie der echte Adapter."""
+
+    def __init__(self, percent: int = 80, *, extras: bool = False):
+        super().__init__()
+        self.values = {(0x12, 0x05): bytes([3, 5, 2, 0x0F, 0x28, percent]), (0, 0x81): b"\x60\xb4\xc8", (0x12, 0x41): bytes([1, 15, 0]), (0x07, 0x02): b"1310"}
+        if extras:
+            self.values |= {(0x02, 0x20): bytes([1, 50, 0]), (0x12, 0x70): bytes([1, 0, 255, 0]), (0x12, 0x71): bytes([200])}
+        self.on, self.stale, self.answer, self.writes = True, 1, b"", []
+
+    def set_feature(self, data: bytes) -> None:
+        assert len(data) == 64 and data[:3] == b"\xff\x0a\0" and data[3] in (0xFD, 0xFF) and data[6] == 0xF1
+        area, command, body = data[5], data[8], data[9 : 8 + data[7]]
+        self.answer, self.stale = b"", 1
+        if not self.on:
+            return
+        if data[3] == 0xFF:
+            self.writes.append((area, command))
+            if (area, command) == (0x0E, 0x01):
+                self.values[0, 0x81] = b"\x60\xb4" + body[2:3]
+            else:
+                assert (area, command) in self.values
+                self.values[area, command] = body
+        elif (area, command) in self.values:
+            value = self.values[area, command]
+            self.answer = bytes([0xFF, 0x0F, 5, 0xFE, area, 4, 0x1F, len(value) + 2, command]) + value
+
+    def get_feature(self, report: int, length: int) -> bytes:
+        assert report == 0xFF
+        if self.stale or not self.answer:
+            self.stale = 0
+            return b"\xff\x01".ljust(length, b"\0")
+        return self.answer.ljust(length, b"\0")
+
+
+def nari_node(port: NariSim, pid: int = 0x051E, path: str = "/dev/demo15") -> SimNode:
+    return SimNode(path, 3, VID_RAZER, pid, f"Razer Razer {nari.MODELS[pid][0]}", f"{path}/input3",
+                   collections=(Collection(nari.PAGE, 1, features=frozenset({nari.REPORT})),), port=port)
+
+
+class Light2Sim(SimPort):
+    def __init__(self) -> None:
+        super().__init__()
+        self.data = bytearray.fromhex("04a001010102a5017f000808001010001818003030004040008080114040000000020200a502010a010000ff00000000000000000000000000000000000000")
+        self.data = self.data.ljust(64, b"\0")
+
+    def write(self, frame: bytes) -> None:
+        assert len(frame) == 64 and frame[:3] == b"\x04\xa0\x01" and frame[3] in (1, 2)
+        if frame[3] == 2:
+            assert frame[4:7] == b"\x01\x02\xa5" and frame[36] == 0xA5
+            self.data[4:] = frame[4:]
+        self.inbox.append(frame[:4] + bytes(self.data[4:]))
+
+
+class Sgk3Sim(SimPort):
+    def __init__(self) -> None:
+        super().__init__()
+        self.settings = bytearray.fromhex("aa550215000000000000005000000000") + bytes([*range(1, 16), 0, 16, 18, 20]) + bytes(9)
+        self.config, self.open, self.busy = bytearray(3 * 0x2A), False, 1
+        for base in range(0, 126, 0x2A):
+            self.config[base : base + 8] = bytes([6, 5, 4, 0, 0, 255, 0, 0])
+
+    def write(self, frame: bytes) -> None:
+        assert len(frame) == 64 and frame[0] == 4 and sum(frame[3:]) == int.from_bytes(frame[1:3], "little")
+        command, size, address = frame[3], frame[4], int.from_bytes(frame[5:7], "little")
+        if self.busy:
+            self.busy = 0
+            self.inbox.append(frame[:7] + b"\xfe" + bytes(56))
+            return
+        data = b""
+        if command in (1, 2):
+            self.open = command == 1
+        elif command == 3:
+            data = bytes(self.settings[:size])
+        elif command == 4:
+            self.settings[:size] = frame[8 : 8 + size]
+        elif command == 5:
+            data = bytes(self.config[address : address + size])
+        else:
+            assert command == 6 and self.open
+            self.config[address : address + size] = frame[8 : 8 + size]
+        self.inbox.append(frame[:7] + b"\x01" + data.ljust(56, b"\0"))
+
+
+class BlindSim(SimPort):
+    """Nimmt Feature-Reports an und verrät nichts, wie Drakonia und Skiller Pro+"""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.sent: list[bytes] = []
+
+    def set_feature(self, data: bytes) -> None:
+        assert len(data) == 8 and data[0] == 7
+        self.sent.append(data)
+
+
+def sharkoon_node(vid: int, pid: int, port, path: str = "/dev/demo16") -> SimNode:
+    page = Collection(0xFF1C, 0x92, inputs=frozenset({4}), outputs=frozenset({4}), features=frozenset({7}))
+    return SimNode(path, 3, vid, pid, "Gaming Device", f"{path}/input1", collections=(page,), port=port)
+
+
+class X600Sim(SimPort):
+    """Speicher einer echten HXSJ X600 aus den Prüfdaten von x600-linux-config (MIT)"""
+
+    IMAGE = ("45F80638FF000304050709010701040300020506FF007FFFFFFF00FF00FF00FF0000FFFF000000FFFFFFFF00FFFFFF7805FAC63900FFFFFFFFFFFFFFFEFFFFFF"
+             "0101000104000102000108000110000500000700000800001000000101000104000301920108000110000500000700000800000A000047FFFEFFFFFFFFFFFE99")
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.memory, self.place, self.phase, self.answer, self.uploads = bytearray.fromhex(self.IMAGE).ljust(258, b"\xff"), 0, "", b"", 0
+        self.fresh = bytearray()
+
+    def set_feature(self, data: bytes) -> None:
+        assert len(data) == 8 and data[0] == 4
+        command, body = data[1], bytes(6)
+        if command == 4:
+            self.place, self.phase = 0, "read" if data[4] == 0xFF else "ready"
+        elif command == 5 and self.phase == "read":
+            body, self.place = bytes(self.memory[self.place : self.place + 6]), self.place + 6
+        elif command == 6:
+            self.phase, self.fresh = "write", bytearray()
+        elif command == 7:
+            assert self.phase == "write"
+            body = data[2:8]
+            self.fresh += body
+        elif command == 8 and self.phase == "write":
+            assert len(self.fresh) == 258 and self.fresh[0x2F] == hxsj.checksum(self.fresh[:0x2F]) and self.fresh[0x76] == hxsj.checksum(self.fresh[0x40:0x76])
+            self.memory, self.phase, self.uploads = self.fresh, "", self.uploads + 1
+        else:
+            assert command in (1, 2, 3, 5, 8)
+        self.answer = b"\x04" + body + b"\xcc"
+
+    def get_feature(self, report: int, length: int) -> bytes:
+        assert (report, length) == (4, 8)
+        return self.answer
+
+
+def x600_node(port: X600Sim, path: str = "/dev/demo17") -> SimNode:
+    return SimNode(path, 3, hxsj.VID, hxsj.PID, "Gaming mouse", f"{path}/input1", collections=(Collection(0xFF00, 1, features=frozenset({4})),), port=port)
+
+
+def redragon_radio_node(port, vid: int = 0x258A, pid: int = 0x002F, path: str = "/dev/demo14") -> SimNode:
+    kind, _ = redragon_radio.KINDS[vid, pid]
+    pages = (Collection(kind.PAGE, 1, inputs=frozenset({9}), features=frozenset({5, 8})),)
+    return SimNode(path, 3, vid, pid, "Wireless Receiver", f"{path}/input1", collections=pages, port=port)
+
+
+def roccat_nodes(port: RoccatSim, vid: int, pid: int, path: str = "/dev/demo11") -> list[SimNode]:
+    board = isinstance(port.model, roccat.Board)
+    nodes = [SimNode(path, 3, vid, pid, port.model.name, f"{path}/input{1 if board else port.model.interface}",
+                     collections=(Collection(0xFF01, 1, features=frozenset({4, 6, 9, 0x0D, 0x0E, 0x11})),), port=port)]
+    if board:
+        nodes.append(SimNode(path + "b", 3, vid, pid, port.model.name, f"{path}/input{port.model.led_interface}",
+                             collections=(Collection(0xFF00, 1, frozenset({0}), frozenset({0})),), port=port.light))
+    return nodes
+
+
+def corsair_node(port: CorsairSim, pid: int, path: str = "/dev/demo11") -> SimNode:
+    return SimNode(path, 3, corsair.VID, pid, "Corsair Gaming Device", f"{path}/input{corsair.INTERFACE}",
+                   collections=(Collection(0xFF42, 1),), port=port)
+
+
+def headset_node(pid: int = 0x2202, path: str = "/dev/demo12", vid: int = headsets.STEELSERIES, name: str = "SteelSeries Arctis Nova 7",
+                 interface: int = 3) -> SimNode:
+    return SimNode(path, 3, vid, pid, name, f"{path[:11]}/input{interface}", collections=(Collection(0xFFC0, 1),), port=SimPort())
+
+
 def beyer_node(port: BeyerSim, path: str = "/dev/demo9") -> SimNode:
     return SimNode(path, 3, 0x2E50, 0x002F, "beyerdynamic MMX 200 wireless", f"{path}/input3",
                    collections=(Collection(0xFF55, 1, frozenset({0x55, 0x07})),), port=port)
@@ -746,6 +1206,16 @@ def beyer_node(port: BeyerSim, path: str = "/dev/demo9") -> SimNode:
 def steelseries_node(port: SteelSeriesSim, path: str = "/dev/demo8") -> SimNode:
     return SimNode(path, 3, steelseries.VID, port.pid, port.profile["name"], f"{path}/input{port.profile['endpoint']}",
                    collections=(Collection(0xFFC0, 1),), port=port)
+
+
+def apex_node(port: ApexSim, path: str = "/dev/demo10") -> SimNode:
+    return SimNode(path, 3, steelseries.VID, port.pid, f"SteelSeries {port.model.name}", f"{path}/input{port.model.interface}",
+                   collections=(Collection(apex.PAGE, 1, features=frozenset({0})),), port=port)
+
+
+def lcd_node(port: LcdSim, pid: int = 0xC22D, path: str = "/dev/demo11") -> SimNode:
+    return SimNode(path, 3, VID_LOGITECH, pid, "G510 Gaming Keyboard", f"{path}/input1",
+                   collections=(Collection(0xFF00, 0, outputs=frozenset({3})),), port=port)
 
 
 def _sound(name: str, card: str, bus: str, **properties) -> dict:
@@ -845,6 +1315,7 @@ def demo_nodes() -> list[SimNode]:
         *rapoo_nodes(RapooSim(turning=2.5)), *g915_nodes(G915Sim()), hidpp_node(mx_master(), hidpp.BOLT, "/dev/demo3", "Logitech USB Receiver"),
         hidpp_node(headset(), 0x0AB5, "/dev/demo4", "G733 Gaming Headset"), razer_node(RazerSim()),
         rapoo_node(office, 0x1870, "/dev/demo6"), saiggi_node(Tm025Sim()), steelseries_node(SteelSeriesSim()),
+        apex_node(ApexSim()),
         asus_node(AsusSim(asus.find(0x1A68))),
     ]
 

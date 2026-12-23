@@ -8,7 +8,7 @@
 
 # DesktopManager
 
-Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tastaturen und Headsets im Tray und stellt sie ein. Dabei sind Rapoo, Logitech, Razer, ASUS, SteelSeries, Saiggi und beyerdynamic, weitere Marken folgen.
+Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tastaturen und Headsets im Tray und stellt sie ein. Dabei sind Rapoo, Logitech, Razer, ASUS, SteelSeries, Roccat, Turtle Beach, Corsair, Redragon, Sharkoon, HXSJ, Saiggi und beyerdynamic.
 
 ![Übersicht](docs/bilder/uebersicht.webp)
 
@@ -19,6 +19,13 @@ Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tasta
 - Menü mit Restlaufzeit, DPI-Stufen und Lichtschalter
 - Warnung, wenn ein Akku schwach wird
 - Was du am Gerät umstellst, steht sofort in der App
+
+**Lichtstudio** ([Anleitung](docs/HANDBUCH.md#lichtstudio))
+- Zwölf Effekte in Ebenen übereinander, über alle Geräte mit RGB hinweg, mit Live-Vorschau
+- Einzelne Tasten und LEDs bemalen, Szenen speichern, Geräte wie auf dem Tisch anordnen
+
+**Displays** ([Anleitung](docs/HANDBUCH.md#displays))
+- Uhr, Akkustände, Auslastung, Text, Bilder und Zeichnungen auf Tastaturen der Reihe SteelSeries Apex und auf Logitech G13, G15 und G510
 
 **Rapoo-Gaming-Mäuse** (VT- und V-Serie, 115 einstellbare Modelle, darunter alle VT0)
 - Bis zu sieben DPI-Stufen, Abtastrate, Abhebehöhe, Motion Sync, Glasmodus, Sensorwinkel
@@ -42,7 +49,20 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 **ASUS** (ROG, TUF, Strix und ProArt)
 - Akku, DPI-Stufen, Abtastrate, Tasten, Sensor, Schlafzeit und Licht je Zone, je nach Modell
 
+**Redragon**
+- Fünf Kabelmäuse und drei Funkmäuse mit DPI-Stufen, Abtastrate, Tastenbelegung und Licht, bei den Funkmäusen mit Akku
+
+**Sharkoon und HXSJ**
+- Light² 200 mit DPI-Stufen, Abhebehöhe und Licht, Tastaturen Drakonia, Skiller Pro+ und Skiller Mech SGK3
+- HXSJ X600 mit DPI-Stufen, Tasten und Licht
+
+**Roccat, Turtle Beach und Corsair**
+- Vulcan-Tastaturen mit Effekten, Roccat-Mäuse je nach Modell mit DPI, Abtastrate und Licht
+- Akku der kabellosen Mäuse und Tastaturen von Corsair
+
 **Headsets**
+- Razer Nari Essential, Nari und Nari Ultimate mit Akku, Mithörton und Ruhezustand
+- Akku, Mithörton, Klangbild und Licht bei Modellen von SteelSeries, Corsair und Roccat, mit HeadsetControl
 - Lautstärke, Mikrofon, Stummschalten und Bluetooth-Klang, zum Beispiel für alle MMX von beyerdynamic
 
 **Saiggi TM-025** (auch als MiniLuxis, avakot, TSQQST und SIBEITU)
@@ -57,12 +77,16 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 | --- | --- | --- | --- |
 | **Rapoo** | 115 Gaming-Mäuse der VT- und V-Serie | Büromäuse, Tastaturen und unbekannte Modelle. Akku, wenn das Gerät ihn von selbst oder über Bluetooth meldet | Büromodelle einstellen, dafür ist kein Protokoll bekannt |
 | **Logitech** | Mäuse, Tastaturen und Headsets mit HID++ 2.0, direkt oder an Unifying, Bolt und Lightspeed. Ältere Geräte mit HID++ 1.0: Akku und Radoptionen | Einfache Geräte ohne HID++ | Neuere Headsets mit eigenem Protokoll, zum Beispiel PRO X 2 |
-| **Razer** | 278 Mäuse, Tastaturen, Tastenfelder, Mauspads und Zubehör, 86 Einträge mit Akku | Headsets und Modelle, die OpenRazer nicht kennt | Tastenbelegung, Makros und Farbe je Taste |
+| **Razer** | 278 Mäuse, Tastaturen, Tastenfelder, Mauspads und Zubehör, 86 Einträge mit Akku. Headsets Nari Essential, Nari und Nari Ultimate mit Akku | Andere Headsets und Modelle, die OpenRazer nicht kennt | Tastenbelegung, Makros und Farbe je Taste |
 | **ASUS** | Mäuse der Reihen ROG, TUF, Strix und ProArt, am Kabel, am Empfänger und am Omni-Empfänger | Tastaturen und andere Mäuse | Tasten von Chakram, Chakram X und Spatha X |
 | **SteelSeries** | 76 Einträge der Serien Aerox, Prime, Rival, Sensei, Kana und Kinzu | Tastaturen und andere Mäuse | Headsets einstellen |
 | **Saiggi** | TM-025 am Funk-Empfänger | andere Modelle, wenn sie sich mit ihrem Namen melden | andere Modelle einstellen, dafür ist kein Protokoll bekannt |
 | **beyerdynamic** | Lautstärke, Mikrofon und Bluetooth-Klang | Akku über Bluetooth. Der Funk-Adapter des MMX 200 meldet, ob es an ist | Equalizer und Geräuschunterdrückung, dafür ist kein Protokoll bekannt |
-| **Corsair, Redragon, HXSJ, Sharkoon, Roccat, Turtle Beach** | noch nicht | Mäuse und Tastaturen, die sich mit Kennung oder Namen zu erkennen geben | |
+| **Roccat, Turtle Beach** | Tastaturen Vulcan und Magma, Mäuse Kone XP, Kone Pro, Burst, Kone Pure Ultra. Kone EMP, Pure und XTD mit [ratbagd](docs/HANDBUCH.md#zusatzprogramme) | Akku von Kone Pro Air und Kain 200, andere Modelle | Makros, Tastenbelegung der neueren Mäuse |
+| **Corsair** | Headsets VOID, HS70, HS80 MAX und Virtuoso mit [HeadsetControl](docs/HANDBUCH.md#zusatzprogramme), Licht mit OpenRGB | Akku der kabellosen Mäuse und Tastaturen | Tasten und DPI |
+| **Redragon** | M612 Predator, M724, M808 Storm, M901 Perdition, M908 Impact, mit Akku M690 PRO, M910-KS und M719 RGB-PRO. Weitere Mäuse mit SinoWealth-Chip über ratbagd, Licht mit OpenRGB | Mäuse und Tastaturen, die sich mit Kennung oder Namen zu erkennen geben | Makros |
+| **Sharkoon** | Light² 200, Drakonia, Skiller Pro+, Skiller Mech SGK3. Mäuse mit SinoWealth-Chip über ratbagd, Licht mit OpenRGB | andere Modelle, die sich mit Kennung oder Namen zu erkennen geben | Makros |
+| **HXSJ** | X600. Mäuse mit SinoWealth-Chip, die ratbagd kennt, Licht mit OpenRGB | Mäuse und Tastaturen, die sich mit Kennung oder Namen zu erkennen geben | andere Modelle, für sie gibt es keine Beschreibung |
 
 Über Bluetooth lassen sich nur Logitech-Geräte einstellen. Bei Rapoo und Razer zeigt die App dann den Akkustand, wenn das Gerät ihn an das System meldet.
 

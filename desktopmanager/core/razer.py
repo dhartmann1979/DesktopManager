@@ -12,9 +12,11 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from importlib import resources
 
+from . import art, studio
 from .controls import Control
 from .hidpp import Battery
-from .lighting import rgb
+from .keys import zone_of
+from .lighting import EXTRA, rgb
 
 STORE = 0x01
 BUSY, OK, FAILED, TIMEOUT, UNSUPPORTED = 1, 2, 3, 4, 5
@@ -72,6 +74,37 @@ def catalog() -> dict[int, Model]:
     return models
 
 
+@dataclass(frozen=True)
+class Matrix:
+    """Raster der einzeln steuerbaren LEDs und die Bauform der Befehle dafür"""
+
+    rows: int
+    columns: int
+    proto: str  # ext, exact (Länge genau angegeben), std, row (nur eine Reihe)
+    transaction: int
+    effect: str  # ext oder std: Befehl, der auf die gemalten Farben umschaltet
+    effect_transaction: int
+    answers: bool
+
+
+@lru_cache(maxsize=1)
+def matrices() -> dict[int, Matrix]:
+    entries = json.loads(resources.files("desktopmanager.data").joinpath("razer_matrix.json").read_text())
+    return {int(pid, 16): Matrix(*values) for pid, values in entries.items()}
+
+
+# Reihe und erste Spalte im Raster der großen Tastaturen, dazu die HID-Codes von links nach rechts (0: keine Taste)
+_CELLS = (
+    (0, 1, (0x29, 0, *range(0x3A, 0x49))),
+    (1, 1, (0x35, *range(0x1E, 0x28), 0x2D, 0x2E, 0x2A, 0x49, 0x4A, 0x4B, 0x53, 0x54, 0x55, 0x56)),
+    (2, 1, (0x2B, 0x14, 0x1A, 0x08, 0x15, 0x17, 0x1C, 0x18, 0x0C, 0x12, 0x13, 0x2F, 0x30, 0, 0x4C, 0x4D, 0x4E, 0x5F, 0x60, 0x61, 0x57)),
+    (3, 1, (0x39, 0x04, 0x16, 0x07, 0x09, 0x0A, 0x0B, 0x0D, 0x0E, 0x0F, 0x33, 0x34, 0x32, 0x28, 0, 0, 0, 0x5C, 0x5D, 0x5E)),
+    (4, 1, (0xE1, 0x64, 0x1D, 0x1B, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38, 0, 0xE5, 0, 0x52, 0, 0x59, 0x5A, 0x5B, 0x58)),
+    (5, 1, (0xE0, 0xE3, 0xE2, 0, 0, 0, 0x2C, 0, 0, 0, 0xE6, 0, 0x65, 0xE4, 0x50, 0x51, 0x4F, 0, 0x62, 0x63)),
+)
+FULL_CELLS = {(row, first + i): zone_of(usage) for row, first, usages in _CELLS for i, usage in enumerate(usages) if usage}
+
+
 def frame(transaction: int, group: int, command: int, size: int, args: bytes = b"") -> bytes:
     data = bytearray(90)
     data[1], data[5], data[6], data[7] = transaction, size, group, command
@@ -90,6 +123,8 @@ def checksum(data: bytes) -> int:
 class RazerDevice:
     def __init__(self, port, model: Model, sleep=time.sleep):
         self.port, self.model, self.sleep = port, model, sleep
+        self.matrix = matrices().get(model.pid)
+        self._shown: dict[int, bytes] = {}
 
     def ask(self, transaction: int, group: int, command: int, size: int, args: bytes = b"") -> bytes:
         """Schickt einen Befehl und gibt die Argumente der Antwort zurück."""
@@ -185,13 +220,76 @@ class RazerDevice:
             else:
                 self.ask(entry["tx"], 0x03, 0x03, 3, bytes([STORE, entry["led"], value]))
 
+    # ---- Farbe je LED ----
+
+    @property
+    def _full(self) -> bool:
+        return bool(self.matrix and self.model.kind == "keyboard" and (self.matrix.rows, self.matrix.columns) == (6, 22)
+                    and art.board(self.model.name) == "full")
+
+    @property
+    def leds(self) -> dict | None:
+        """Für ``caps``: große Tastaturen mit ihren Tasten, alles andere als Raster"""
+        matrix = self.matrix
+        if matrix is None:
+            return None
+        fps = max(2, min(20, int(0.7 / ((matrix.rows + 1) * (0.002 + self.model.wait_us / 1e6)))))  # je Reihe ein Befehl
+        found = studio.matrix_leds(matrix.rows, matrix.columns)
+        if matrix.rows == 1:
+            return studio.around(self.model.kind, [led[0] for led in found], fps)
+        if self._full:
+            keys = {zone: (x, y) for zone, x, y in studio.key_leds("full")}
+            found = [(FULL_CELLS[cell], *keys[FULL_CELLS[cell]]) if (cell := divmod(led - EXTRA, matrix.columns)) in FULL_CELLS
+                     else (led, x - 1, y + (0.25 if cell[0] else 0)) for led, x, y in found]
+        return studio.public(found, "keys" if self._full else "matrix", fps)
+
+    def forget(self) -> None:
+        self._shown = {}
+
+    def frame(self, colors: dict[int, tuple[int, int, int]]) -> None:
+        """Malt alle LEDs. Das Gerät behält das Bild nur, bis es einen Effekt bekommt oder ausgeht."""
+        matrix, cells = self.matrix, FULL_CELLS if self._full else {}
+        changed = {}
+        for row in range(matrix.rows):
+            leds = [cells.get((row, column), EXTRA + row * matrix.columns + column) for column in range(matrix.columns)]
+            data = b"".join(bytes(colors.get(led, (0, 0, 0))) for led in leds)
+            if self._shown.get(row) != data:
+                changed[row] = data
+        for row, data in changed.items():
+            self._row(row, data)
+        if changed:
+            if matrix.effect == "ext":
+                self._tell(matrix.effect_transaction, 0x0F, 0x02, 0x0C, b"\0\0\x08")
+            else:
+                self._tell(matrix.effect_transaction, 0x03, 0x0A, 0x02, b"\x05\0")
+            self._shown.update(changed)
+
+    def _row(self, row: int, data: bytes) -> None:
+        matrix, last = self.matrix, self.matrix.columns - 1
+        if matrix.proto in ("ext", "exact"):
+            size = 0x47 if matrix.proto == "ext" else 5 + len(data)
+            self._tell(matrix.transaction, 0x0F, 0x03, size, bytes([0, 0, row, 0, last]) + data)
+        elif matrix.proto == "std":
+            self._tell(matrix.transaction, 0x03, 0x0B, 0x46, bytes([0xFF, row, 0, last]) + data)
+        else:
+            self._tell(matrix.transaction, 0x03, 0x0C, 0x32, bytes([0, last]) + data)
+
+    def _tell(self, transaction: int, group: int, command: int, size: int, args: bytes) -> None:
+        if self.matrix.answers:
+            self.ask(transaction, group, command, size, args)
+        else:
+            self.port.set_feature(b"\0" + frame(transaction, group, command, size, args))
+            self.sleep(max(0.001, self.model.wait_us / 1e6))
+
     @property
     def effects(self) -> list[str]:
         """Effekte, die mindestens eine Zone beherrscht."""
         names = {name for zone in self.model.zones for name in zone["effects"]}
         return [name for name, key in EFFECTS.items() if key in names or (name == "static" and "on" in names)]
 
-    def show(self, light: dict) -> None:
+    def show(self, light: dict, *, keep: bool = True) -> None:
+        """``keep``: auch im Gerät speichern, damit der Effekt das Ausschalten übersteht"""
+        store = STORE if keep else 0
         for zone in self.model.zones:
             effect = EFFECTS[light["effect"]]
             color = light["logo"] if zone["zone"] == "logo" else light["color"]
@@ -199,9 +297,9 @@ class RazerDevice:
                 # Zonen, die den Effekt nicht kennen, zeigen die Farbe oder leuchten einfach
                 effect = next((e for e in ("static", "on") if e in zone["effects"] and effect != "none"), "")
             if effect:
-                self._effect(zone, effect, rgb(color), light)
+                self._effect(zone, effect, rgb(color), light, store)
 
-    def _effect(self, zone: dict, effect: str, color: bytes, light: dict) -> None:
+    def _effect(self, zone: dict, effect: str, color: bytes, light: dict, store: int) -> None:
         transaction, led = zone["effects"][effect], zone["led"]
         speed = max(1, min(100, int(light["speed"])))
         fast = 4 - min(3, speed * 4 // 101)  # 1 schnell … 4 langsam
@@ -213,13 +311,13 @@ class RazerDevice:
                 "reactive": (0x05, bytes([0, fast, 1]) + color, 9),
                 "starlight": (0x07, bytes([0, min(3, fast), 1]) + color, 9),
             }[effect]
-            self.ask(transaction, 0x0F, 0x02, size, bytes([STORE, led, code]) + args)
+            self.ask(transaction, 0x0F, 0x02, size, bytes([store, led, code]) + args)
         elif zone["proto"] == "mouse":
             code, args, size = {
                 "none": (0x00, b"", 3), "static": (0x06, color, 6), "breath": (0x03, b"\1" + color, 10),
                 "spectrum": (0x04, b"", 3), "reactive": (0x02, bytes([fast]) + color, 7),
             }[effect]
-            self.ask(transaction, 0x03, 0x0D, size, bytes([STORE, led, code]) + args)
+            self.ask(transaction, 0x03, 0x0D, size, bytes([store, led, code]) + args)
         elif zone["proto"] == "std":
             code, args, size = {
                 "none": (0x00, b"", 1), "wave": (0x01, bytes([direction]), 2),
@@ -229,15 +327,15 @@ class RazerDevice:
             }[effect]
             self.ask(transaction, 0x03, 0x0A, size, bytes([code]) + args)
         else:
-            self._classic(transaction, led, effect, color)
+            self._classic(transaction, led, effect, color, store)
 
-    def _classic(self, transaction: int, led: int, effect: str, color: bytes) -> None:
-        self.ask(transaction, 0x03, 0x00, 3, bytes([STORE, led, effect != "none"]))
+    def _classic(self, transaction: int, led: int, effect: str, color: bytes, store: int) -> None:
+        self.ask(transaction, 0x03, 0x00, 3, bytes([store, led, effect != "none"]))
         if effect in ("static", "breath"):
-            self.ask(transaction, 0x03, 0x01, 5, bytes([STORE, led]) + color)
+            self.ask(transaction, 0x03, 0x01, 5, bytes([store, led]) + color)
         code = {"static": 0x00, "breath": 0x02, "spectrum": 0x04}.get(effect)
         if code is not None:
-            self.ask(transaction, 0x03, 0x02, 3, bytes([STORE, led, code]))
+            self.ask(transaction, 0x03, 0x02, 3, bytes([store, led, code]))
 
     # ---- Regler ----
 
