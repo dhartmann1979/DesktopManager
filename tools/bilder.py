@@ -28,7 +28,7 @@ HEADSET, RAZER = "logitech-0ab5", "razer-basilisk-v3-pro"
 APEX = "steelseries-apex-pro"
 SAIGGI, STEELSERIES = "saiggi-tm-025", "steelseries-aerox-3-wireless"
 PAGES = {
-    "uebersicht": ("Overview", ""), "leistung": ("MousePower", MOUSE), "tasten": ("MouseButtons", MOUSE),
+    "uebersicht": ("Overview", ""), "leistung": ("MousePower", MOUSE), "tasten": ("MouseButtons", MOUSE), "seitenrad": ("MouseButtons", MOUSE),
     "sensor": ("MouseSensor", MOUSE), "vorlagen": ("MousePresets", MOUSE), "licht": ("KeyLight", KEYBOARD),
     "lichtstudio": ("Studio", ""), "studiobereich": ("Studio", ""), "studiomalen": ("Studio", ""), "studioebenen": ("Studio", ""),
     "studiovorlagen": ("Templates", ""), "studiofeuerwerk": ("Studio", ""), "studiotext": ("Studio", ""),
@@ -44,7 +44,8 @@ WASD, ARROWS = [23, 1, 19, 4], [76, 77, 78, 79]
 PAINTED = {str(zone): color for zones, color in ((WASD, "#ff453a"), (ARROWS, "#ffd60a"), ((180, 181, 182, 183, 184), "#bf5af2")) for zone in zones}
 # Was vor dem Bild auf der Seite passiert: Aufrufe ihrer Funktionen und gesetzte Eigenschaften
 STEPS = {
-    "vorlagen": ([("fill", "Shooter"), ("fill", "Büro")], {}),
+    "seitenrad": ([("pick", 9)], {}),
+    "vorlagen": ([("fill", "Shooter"), ("send", "rate", 1000), ("fill", "Büro")], {}),
     "lichtstudio": ([("set", {"on": True, "current": 1})], {}),
     "studiobereich": ([("set", {"current": 2}), ("addLayer", "static"), ("choose", {KEYBOARD: WASD + ARROWS}, False)], {}),
     "studiomalen": ([("set", {"current": 3}), ("usePaint",), ("change", {"keys": {KEYBOARD: PAINTED}})], {}),
@@ -59,19 +60,20 @@ HIGHEST = 1500
 PLAIN = ("uebersicht", "licht", "tasten")  # für das README auch ohne Nummern
 # Nummern im Bild: Text auf der Seite (mit * am Ende für einen Anfang), wo die Nummer steht und der wievielte Treffer von oben
 MARKS: dict[str, list[tuple]] = {
-    "uebersicht": [("Rapoo VT0 Pro 4K", "right", 1), ("Logitech MX Master 3S", "below"), ("vor 3 Tagen",), ("noch ca. *",), ("1600", "below"), ("Einstellen", "below"), ("Info", "below")],
-    "leistung": [("DPI-Stufen",), ("5 Stufen", "left"), ("Stufe 2",), ("Abtastrate",)],
-    "tasten": [("rapoo", "below"), ("Alle Tasten",), ("Aktuell: *",)],
+    "uebersicht": [("Rapoo VT0 Pro 4K",), ("54 %",), ("noch ca. *",), ("Stufe 2 von 5",), ("Einstellen", "below"), ("800 DPI · 1000 Hz",), ("Info", "below")],
+    "leistung": [("DPI-Stufen",), ("5 Stufen", 64), ("Stufe 2 von 5",), ("1920 Pixel weit*", "left"), ("Abtastrate",), ("In 8 ms*",)],
+    "tasten": [("Alle Tasten",), ("Aktuell: *",), ("Seitenrad",), ("auf der Unterseite",)],
     "sensor": [("Abhebehöhe",), ("Sensorwinkel",), ("Motion Sync",), ("Linien begradigen",), ("Zittern glätten",), ("Glasmodus",), ("Entprellen",), ("Schlafen nach",), ("Licht bei schwachem Akku",)],
-    "vorlagen": [("Aktuellen Stand speichern",), ("Deine Vorlagen",), ("Übernehmen", "left")],
-    "licht": [("Lichtstudio öffnen", "below"), ("Effekt",), ("Geräteprofil nutzen", "left"), ("Pinselfarbe",), ("Logo und Pause*",), ("Helligkeit",)],
-    "gtasten": [("Eingeschaltet",), ("Freigeben", "below"), ("M3",), ("Wiedergabe/Pause",), ("G1 belegen",)],
+    "vorlagen": [("Aktuellen Stand speichern",), ("Shooter",), ("Übernehmen", "below")],
+    "licht": [("Effekt",), ("Geräteprofil nutzen", "left"), ("Helligkeit",), ("Lichtstudio öffnen", "below"), ("Pinselfarbe",), ("Logo und Pause*",)],
+    "gtasten": [("G-Tasten über DesktopManager",), ("Freigeben", "below"), ("Ebene M1",), ("Wiedergabe/Pause",), ("G1 belegen",)],
     "verbindung": [("Funk-Empfänger",), ("Abtastrate",), ("Profil im Gerät",), ("Zu anderem Gerät wechseln",)],
     "lichtstudio": [("Das Lichtstudio steuert deine Geräte",), ("Rückgängig", "below"), ("Datenregen",), ("Bereich wählen", "below"), ("Malen", "below"), ("Anordnen", "below")],
     "studioebenen": [("Ebenen",), ("Effekt dieser Ebene",), ("Farbe",), ("Tempo",), ("Deckkraft",), ("Mischmodus",)],
     "display": [("DesktopManager zeigt das Bild auf dem Gerät",), ("Seiten",), ("Seite wechseln nach",), ("Farben umkehren",), ("Seite 2: *",)],
-    "updates": [("DesktopManager 0*",), ("Neue Versionen",), ("Firmware",), ("Aktualisieren", "below"), ("Beim Hersteller", "below")],
-    "einstellungen": [("Farbprofil",), ("Akku im Tray zeigen als",), ("Ein Icon je Gerät",), ("Beim Anmelden starten",), ("Warnung bei schwachem Akku",)],
+    "updates": [("[0-9]*.[0-9]*.[0-9]*",), ("Neue Versionen",), ("Firmware",), ("Aktualisieren", "below"), ("Beim Hersteller", "left")],
+    "info": [("* Geräte gefunden",), ("Neu suchen", "below")],
+    "einstellungen": [("Farbprofil",), ("Akku im Tray",), ("Ein Icon je Gerät",), ("Warnung bei schwachem Akku",), ("Beim Anmelden starten",), ("Tastatur beim Beenden freigeben",), ("Gerätezugriff",), ("Headset mit Klinkenstecker",)],
 }
 
 
@@ -81,8 +83,8 @@ def items(item: QtQuick.QQuickItem):
         yield from items(child)
 
 
-def spot(window: QtQuick.QQuickWindow, name: str, text: str, side: str = "right", nth: int = 0) -> QtCore.QPointF:
-    """Wo die Nummer zu einem Text auf der Seite steht"""
+def spot(window: QtQuick.QQuickWindow, name: str, text: str, side: str | int = "right", nth: int = 0) -> QtCore.QPointF:
+    """Wo die Nummer zu einem Text auf der Seite steht. Eine Zahl als ``side`` ist der Abstand nach links."""
     found = []
     for item in items(window.contentItem()):
         shown = item.property("text")
@@ -97,7 +99,7 @@ def spot(window: QtQuick.QQuickWindow, name: str, text: str, side: str = "right"
     y, x, width, height = sorted(found)[nth]
     if side == "below":
         return QtCore.QPointF(x + width / 2, y + height + 22)
-    return QtCore.QPointF(x - 28 if side == "left" else x + width + 22, y + height / 2)
+    return QtCore.QPointF(x + width + 22 if side == "right" else x - (28 if side == "left" else side), y + height / 2)
 
 
 def number(image: QtGui.QImage, spots: list[QtCore.QPointF]) -> None:
@@ -179,14 +181,18 @@ def main() -> None:
                     next(i for i in items(view) if i.property("placeholderText")).setProperty("text", args[0])
                     QtCore.QMetaObject.invokeMethod(view, "store")
                     wait(400)
+                elif call == "send":  # Einstellung des Geräts ändern
+                    QtCore.QMetaObject.invokeMethod(window, "send", *(QtCore.Q_ARG("QVariant", a) for a in args))
+                    wait(1200)
                 else:
                     QtCore.QMetaObject.invokeMethod(view, call, *(QtCore.Q_ARG("QVariant", a) for a in args))
             if calls:
                 wait(5000 if calls[0][0] == "fill" else 1200)  # bis die Meldung „gespeichert“ wieder weg ist
-            missing = view.property("contentHeight") - view.height()
-            if name not in LOW and missing > 0:
-                window.setHeight(min(HIGHEST, height + int(missing)))
-                wait(500)
+            for _ in range(0 if name in LOW else 2):  # zweimal, denn mit der Höhe ordnet sich manche Seite neu
+                missing = view.property("contentHeight") - view.height()
+                if missing > 0:
+                    window.setHeight(min(HIGHEST, window.height() + int(missing)))
+                    wait(500)
             for key, value in values.items():
                 view.setProperty(key, value)
             wait(500)

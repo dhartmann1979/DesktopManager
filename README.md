@@ -30,7 +30,7 @@ Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tasta
 
 **Rapoo-Gaming-Mäuse** (VT- und V-Serie, 115 einstellbare Modelle, darunter alle VT0)
 - Bis zu sieben DPI-Stufen, Abtastrate, Abhebehöhe, Motion Sync, Glasmodus, Sensorwinkel
-- Tastenbelegung mit Klicks, DPI, Medientasten und Kürzeln
+- Tastenbelegung mit Klicks, DPI, Medientasten und Kürzeln, bei der VT0 Pro 4K nach einer kurzen Prüfung auch für das Seitenrad
 - Entprellen, Schlafzeit, Warnlicht
 - Vorlagen, der Ausgangszustand wird automatisch gesichert
 

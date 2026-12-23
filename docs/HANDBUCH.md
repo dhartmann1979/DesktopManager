@@ -20,8 +20,9 @@
 16. [Zusatzprogramme](#zusatzprogramme)
 17. [Updates](#updates)
 18. [Einstellungen](#einstellungen)
-19. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
-20. [Entfernen](#entfernen)
+19. [Info](#info)
+20. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
+21. [Entfernen](#entfernen)
 
 Die Bilder zeigen die App mit nachgebauten Geräten. Die gelben Nummern gehören zur Liste darunter. So kannst du dir alles ohne eigene Geräte ansehen: `desktopmanager --demo`
 
@@ -80,13 +81,13 @@ Im Tray braucht die App fast keine Rechenzeit. Schlafende Geräte fragt sie nur 
 
 ![Übersicht](bilder/uebersicht.webp)
 
-1. **Geräte:** Hier stehen alle gefundenen Geräte. Ein Klick klappt ihre Seiten auf.
-2. **Akkuleiste:** Sie zeigt die Akkustände auf jeder Seite der App.
-3. **Verlauf:** So hat sich der Akku in den letzten Tagen geleert.
-4. **Akkustand:** der Stand jetzt und, sobald genug Werte da sind, die geschätzte Restzeit.
-5. **DPI-Stufen:** Ein Klick schaltet die Maus sofort um.
-6. **Einstellen:** öffnet die Seiten dieses Geräts.
-7. **Hauptmenü:** Lichtstudio, Updates und Einstellungen gelten für die ganze App. „Info“ listet alle Geräte mit Kennung und Firmware und sucht sie auf Wunsch neu.
+1. **Geräte:** Hier stehen alle gefundenen Geräte. Der Ring um das Symbol ist der Akku. Ein Klick klappt ihre Seiten auf.
+2. **Statusleiste:** Auf jeder Seite siehst du, wie viele Geräte verbunden sind und welcher Akku am niedrigsten ist.
+3. **Restzeit und Verlauf:** So hat sich der Akku in den letzten Tagen geleert, und so lange reicht er noch ungefähr. Die Restzeit erscheint, sobald genug Werte da sind.
+4. **DPI-Stufen:** Ein Klick auf einen Balken schaltet die Maus sofort um.
+5. **Einstellen:** öffnet die Seiten dieses Geräts.
+6. **Weitere Geräte:** Ein Klick auf eine Karte zeigt das Gerät groß. Die Knöpfe darin schalten das Licht um und öffnen die Einstellungen.
+7. **Hauptmenü:** Lichtstudio, Updates und Einstellungen gelten für die ganze App. [Info](#info) listet alle Geräte. Ein Punkt neben „Updates“ heißt, dass etwas Neues da ist.
 
 „Nur Anzeige“ heißt: Die App kennt das Gerät, darf es aber nicht einstellen, weil sein Protokoll nicht bekannt ist.
 
@@ -112,20 +113,35 @@ Alle Änderungen landen im Speicher der Maus und gelten auch an anderen Rechnern
 
 ![Leistung](bilder/leistung.webp)
 
-1. **DPI-Stufen:** Ein Klick auf eine Stufe benutzt sie und öffnet den Regler darunter. Mehr DPI heißt, der Zeiger ist schneller.
+1. **DPI-Stufen:** Ein Klick auf eine Stufe benutzt sie. Mehr DPI heißt, der Zeiger ist schneller.
 2. **Anzahl:** Mit − und + änderst du, wie viele Stufen die DPI-Taste durchschaltet. Bis zu sieben sind möglich.
-3. **Wert der Stufe:** Ziehe den Regler oder tippe rechts eine Zahl ein.
-4. **Abtastrate:** So oft meldet die Maus ihre Position. Hohe Werte reagieren schneller und leeren den Akku früher. Es erscheinen nur Raten, die deine Maus an diesem Empfänger kann.
+3. **Gewählte Stufe:** Ihren Wert änderst du mit dem Regler auf der Leiste oder mit der Zahl rechts. Die Linien zeigen, wo jede Stufe auf der Leiste liegt.
+4. **Handweg:** So weit bewegst du die Maus für 1920 Pixel. Das hilft beim Vergleichen.
+5. **Abtastrate:** So oft meldet die Maus ihre Position. Hohe Werte reagieren schneller und leeren den Akku früher. Es erscheinen nur Raten, die deine Maus an diesem Empfänger kann.
+6. **Schaubild:** Jeder Punkt ist eine Meldung der Maus.
 
 ### Tasten
 
 ![Tasten](bilder/tasten.webp)
 
-1. **Zeichnung:** Klicke auf die Taste, die du ändern willst.
-2. **Liste:** Hier geht dasselbe. Rechts steht, was die Taste gerade tut.
-3. **Neue Aufgabe:** Wähle Klicks, DPI, Medientasten oder ein Tastenkürzel. Bei einem Kürzel klickst du in das Feld und drückst die Tasten.
+1. **Taste wählen:** Klicke in der Liste oder direkt in der Zeichnung auf die Taste. In der Liste steht rechts, was sie gerade tut.
+2. **Neue Aufgabe:** Wähle Klicks, DPI, Medientasten oder ein Tastenkürzel. Bei einem Kürzel klickst du in das Feld und drückst die Tasten.
+3. **Seitenrad:** Bei der VT0 Pro 4K scrollt es seitlich. Vor dem Umbelegen ist eine kurze Prüfung nötig, siehe unten.
+4. **Taste unten:** Sie sitzt auf der Unterseite und schaltet die Abtastrate um. Umbelegen lässt sie sich nicht.
 
 Eine Taste muss Linksklick bleiben, damit du die Maus immer bedienen kannst.
+
+#### Seitenrad der VT0 Pro 4K
+
+![Prüfung des Seitenrads](bilder/seitenrad.webp)
+
+Rapoo verrät nicht, wo die Maus das Seitenrad speichert. Die App findet es deshalb einmal gemeinsam mit dir heraus:
+
+- Klicke beim Seitenrad auf „Prüfen“ und dann auf „Seitenrad prüfen“. Warte, bis die App dich zum Drehen auffordert.
+- Drehe das Rad nach oben, also vom Handgelenk weg, und danach nach unten.
+- Warte, bis die App „Fertig“ meldet. Sie stellt vorher alles zurück.
+
+Danach bekommt jede Richtung ihre eigene Aufgabe. Kommt keine Taste an, lässt sich das Rad an diesen Speicherplätzen nicht umbelegen und scrollt weiter wie bisher. Schläft die Maus mitten in der Prüfung ein, bewege sie kurz, dann räumt die App auf. An einer echten Maus ist diese Prüfung noch nicht bestätigt.
 
 ### Sensor und Energie
 
@@ -148,8 +164,8 @@ Was dein Modell nicht kann, wird nicht angezeigt.
 ![Vorlagen](bilder/vorlagen.webp)
 
 1. **Speichern:** Gib einen Namen ein, zum Beispiel „Büro“ oder „Shooter“. Gibt es ihn schon, fragt der Knopf mit „Wirklich ersetzen?“ nach.
-2. **Deine Vorlagen:** Unter dem Namen stehen DPI-Stufen und Abtastrate. „Vor DesktopManager“ ist der Zustand vor deiner ersten Änderung.
-3. **Übernehmen:** schreibt die ganze Vorlage in die Maus. Der Papierkorb daneben löscht sie nach einer Rückfrage.
+2. **Deine Vorlagen:** Jede Karte zeigt DPI-Stufen, Abtastrate und die wichtigsten Werte. „Aktiv“ heißt, die Maus ist gerade genau so eingestellt. „Vor DesktopManager“ ist der Zustand vor deiner ersten Änderung.
+3. **Übernehmen:** schreibt die ganze Vorlage in die Maus. Der Papierkorb löscht sie nach einer Rückfrage.
 
 ## Logitech G915
 
@@ -157,22 +173,22 @@ Was dein Modell nicht kann, wird nicht angezeigt.
 
 ![Beleuchtung der G915](bilder/licht.webp)
 
-1. **Lichtstudio öffnen:** für Effekte über mehrere Geräte hinweg, siehe [Lichtstudio](#lichtstudio).
-2. **Effekt:** „Je Taste“ färbt jede Taste einzeln. Die anderen sind fertige Effekte, je nach Effekt mit Farbe und Tempo.
-3. **Geräteprofil nutzen:** gibt das Licht an die Tastatur zurück.
-4. **Pinselfarbe:** Farbe wählen und oben über die Tasten ziehen. Die Knöpfe darunter färben ganze Gruppen, zum Beispiel WASD.
-5. **Logo und Pause:** eigene Farbe für das Logo. „Licht aus bei Pause“ spart Akku.
-6. **Helligkeit:** gilt für die ganze Tastatur.
+1. **Effekt:** „Je Taste“ färbt jede Taste einzeln. Die anderen sind fertige Effekte, je nach Effekt mit Farbe und Tempo.
+2. **Geräteprofil nutzen:** gibt das Licht an die Tastatur zurück.
+3. **Helligkeit:** gilt für die ganze Tastatur.
+4. **Lichtstudio öffnen:** für Effekte über mehrere Geräte hinweg, siehe [Lichtstudio](#lichtstudio).
+5. **Pinselfarbe:** Farbe wählen und oben über die Tasten ziehen. Die Knöpfe darunter färben ganze Gruppen, zum Beispiel WASD.
+6. **Logo und Pause:** eigene Farbe für das Logo. „Licht aus bei Pause“ spart Akku.
 
 ### G-Tasten
 
 ![G-Tasten](bilder/gtasten.webp)
 
-1. **Eingeschaltet:** Die Belegung gilt, solange DesktopManager läuft. Danach tun die Tasten wieder, was in der Tastatur gespeichert ist.
+1. **Schalter:** Die Belegung gilt, solange DesktopManager läuft. Danach tun die Tasten wieder, was in der Tastatur gespeichert ist.
 2. **Freigeben:** Für Kürzel und Medientasten muss die App Tastendrücke senden dürfen. Danach dürfen das alle Programme deines Benutzers, deshalb fragt die App vorher.
-3. **Ebenen M1 bis M3:** drei Belegungen, zwischen denen du an der Tastatur umschaltest.
+3. **Ebenen:** M1 bis M3 sind drei Belegungen, zwischen denen du an der Tastatur umschaltest.
 4. **G1 bis G5:** Klicke auf die Taste, die du belegen willst.
-5. **Belegen:** Wähle erst die Art, zum Beispiel Tastenkürzel, Medientaste, Programm oder DPI-Wechsel, dann den Wert.
+5. **Belegen:** Wähle, was die Taste tun soll: Tastenkürzel, Medientaste, Programm, DPI-Stufe der Maus oder Licht an und aus.
 
 ### Spielmodus
 
@@ -453,14 +469,18 @@ Manche Geräte bedient DesktopManager über ein anderes freies Programm. Es erke
 1. **Farbprofil:** sieben Farbwelten, „Daylight“ ist hell.
 2. **Akku im Tray:** als Zahl, Füllstand oder Ring.
 3. **Ein Icon je Gerät:** Ausgeschaltet bleibt ein einziges Icon für das Gerät mit dem niedrigsten Akku.
-4. **Beim Anmelden starten:** startet still im Tray.
-5. **Warnung bei schwachem Akku:** ab welchem Stand du eine Nachricht bekommst.
+4. **Warnung bei schwachem Akku:** ab welchem Stand du eine Nachricht bekommst.
+5. **Beim Anmelden starten:** startet still im Tray.
+6. **Tastatur beim Beenden freigeben:** Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du die App beendest.
+7. **Gerätezugriff:** erneuert die Zugriffsregel, zum Beispiel wenn neue Marken dazukommen.
+8. **Headset mit Klinkenstecker:** Der Rechner erkennt ein solches Headset nicht. Wähle hier dein Modell.
 
-Weiter unten:
+## Info
 
-- **Beim Beenden freigeben:** Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du die App beendest.
-- **Headset mit Klinkenstecker:** Der Rechner erkennt ein solches Headset nicht. Wähle hier dein Modell.
-- **Gerätezugriff:** erneuert die Zugriffsregel, zum Beispiel wenn neue Marken dazukommen.
+![Info mit allen gefundenen Geräten](bilder/info.webp)
+
+1. **Gefundene Geräte:** mit Verbindung, Kennung und Firmware. Diese Angaben helfen, wenn du ein Problem meldest.
+2. **Neu suchen:** sucht noch einmal nach allen Geräten.
 
 ## Wenn etwas nicht klappt
 
@@ -470,7 +490,7 @@ Weiter unten:
 | Statt des Icons erscheint nach dem Anmelden das Fenster | Es gibt keinen Tray. Bei GNOME fehlt die Erweiterung AppIndicator |
 | „Zugriff fehlt“ | „Zugriff einrichten“ klicken, danach das Gerät oder den Empfänger einmal neu einstecken |
 | „Schläft oder ist aus“ | Maus bewegen oder eine Taste drücken |
-| Gerät fehlt | Empfänger prüfen, dann unter „Info“ auf „Geräte neu suchen“ |
+| Gerät fehlt | Empfänger prüfen, dann unter „Info“ auf „Neu suchen“ |
 | Gerät einer neuen Marke fehlt nach einem App-Update | „Einstellungen“, „Gerätezugriff“ erneuern |
 | Einstellungen springen zurück | Solaar, OpenRGB oder OpenRazer beenden. Je Gerät darf nur ein Programm steuern |
 | Über Bluetooth nur der Akkustand | Bei Rapoo und Razer geht Einstellen nur mit Empfänger oder Kabel |
@@ -481,6 +501,7 @@ Weiter unten:
 | Kürzel auf G-Tasten tun nichts | Auf der Seite „G-Tasten“ auf „Freigeben“ klicken |
 | Licht reagiert nicht auf die Seite „Beleuchtung“ | Das Lichtstudio ist an. Schalte es aus oder nimm das Gerät dort heraus |
 | „GitHub ist gerade nicht erreichbar“ | Später noch einmal „Suchen“ klicken. Die App läuft normal weiter |
+| Nach einer abgebrochenen Prüfung tut das Seitenrad nichts | Maus bewegen und kurz warten, sonst die Prüfung wiederholen |
 | Rapoo-Maus verhält sich seltsam | Vorlage „Vor DesktopManager“ laden |
 
 Eine Rapoo-Maus prüft `desktopmanager pruefen`. Beende vorher die App. Der Test verstellt kurz einige Werte und stellt sie zurück.
