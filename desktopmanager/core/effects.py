@@ -13,6 +13,8 @@ from collections.abc import Callable
 Color = tuple[float, float, float]
 Shade = Callable[[object], tuple[Color, float]]
 WHITE = (255.0, 255.0, 255.0)
+LETTERS = frozenset(range(1, 27))  # Zonen von A bis Z
+KEEP = 2.5  # so lange leuchtet ein Tastendruck höchstens nach, in Sekunden
 
 
 def mix(stops: list[Color], at: float, *, closed: bool = False) -> Color:
@@ -491,8 +493,69 @@ def picture(p):
     return at
 
 
+def shield(p) -> Callable[[float], Shade]:
+    """Rundschild mit Stern, auf jedem Gerät eines. Auf Tastaturen liegt der Stern über den Buchstaben und füllt die ganze Höhe."""
+    stops = [*p.stops, *((p.stops * 3)[len(p.stops):3]), p.stops[1 % len(p.stops)]][:4]  # außen, zweiter Ring, Mitte, Stern
+    looks: dict[tuple[str, int], tuple[Color, float]] = {}
+    for device in {s.device for s in p.inside}:
+        own = [s for s in p.inside if s.device == device]
+        core = [s for s in own if device in p.boards and s.led in LETTERS] or own
+        x = (min(s.x for s in core) + max(s.x for s in core)) / 2
+        rows = [s.y for s in own if s.led < 120] or [s.y for s in own]  # ohne Logo und Medientasten darüber
+        y, tall = (min(rows) + max(rows)) / 2, (max(rows) - min(rows)) / 2 + 0.5
+        reach = max(math.hypot(s.x - x, s.y - y) for s in own) or 1
+        star = (tall * 1.05 if device in p.boards else reach * 0.36) * (0.55 + p.size * 0.47)
+        for s in own:
+            away = math.hypot(s.x - x, s.y - y) / star
+            if _in_star((s.x - x) / star, (s.y - y) / star):
+                color = stops[3]
+            else:
+                color = stops[2] if away < 1.3 else stops[(0, 1)[int((away - 1.3) / 0.62) % 2]]
+            looks[device, s.led] = color, 1.0
+    return lambda t: lambda spot: looks[spot.device, spot.led]
+
+
+def _in_star(x: float, y: float) -> bool:
+    """Liegt der Punkt in einem fünfzackigen Stern mit Radius 1, Spitze nach oben?"""
+    turn = math.tau / 5
+    angle = abs((math.atan2(x, -y) + turn / 2) % turn - turn / 2)  # Winkel zur nächsten Spitze
+    away, inner = math.hypot(x, y), 0.45  # etwas dicker als üblich, damit genug Tasten darin liegen
+    # Kante von der Spitze (1, 0) zur Kerbe (inner, turn / 2)
+    ex, ey = inner * math.cos(turn / 2) - 1, inner * math.sin(turn / 2)
+    return ex * (away * math.sin(angle)) - ey * (away * math.cos(angle) - 1) >= 0
+
+
+def touch(p) -> Callable[[float], Shade]:
+    """Gedrückte Tasten blitzen auf und klingen ab. Ab mittlerer Größe leuchten die Nachbarn schwächer mit."""
+    life = min(KEEP, 0.25 / p.speed ** 0.6)
+    reach = max(0.0, (p.size - 0.35) * 2.6)
+    places: dict[int, list] = {}
+    for s in p.inside:
+        if s.device in p.boards:
+            places.setdefault(s.led, []).append(s)
+
+    def at(t: float) -> Shade:
+        lit: dict[tuple[str, int], tuple[Color, float]] = {}
+        for zone, age, number in p.taps(t):
+            if age >= life or zone not in places:
+                continue
+            power, color = min(1.0, 1.4 * (1 - max(0.0, age) / life)) ** 1.2, p.stops[number % len(p.stops)]
+            for middle in places[zone]:
+                for s in p.inside if reach else (middle,):
+                    if s.device != middle.device:
+                        continue
+                    away = math.hypot(s.x - middle.x, s.y - middle.y)
+                    level = power if s is middle else power * 0.6 * (1 - away / (reach + 1)) if away < reach + 1 else 0.0
+                    if level > lit.get((s.device, s.led), (color, 0.0))[1]:
+                        lit[s.device, s.led] = color, level
+        return lambda spot: lit.get((spot.device, spot.led), (p.stops[0], 0.0))
+    at.life = life
+    return at
+
+
 MAKERS: dict[str, Callable] = {
     "fireworks": fireworks, "meteor": meteor, "snow": snow, "bubbles": bubbles, "lightning": lightning, "warp": warp, "plasma": plasma,
     "spiral": spiral, "radar": radar, "scanner": scanner, "snake": snake, "levels": levels, "heartbeat": heartbeat, "police": police,
     "stripes": stripes, "text": ticker, "picture": picture,
+    "shield": shield, "touch": touch,
 }

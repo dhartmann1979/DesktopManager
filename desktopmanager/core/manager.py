@@ -185,8 +185,12 @@ class Manager:
         self._next_scan = 0
         self._wake.set()
 
+    def readable_nodes(self) -> list:
+        """Alle Knoten, außer denen eines Herstellers, der gerade ein Firmware-Update bekommt"""
+        return [n for n in self.scan_nodes() if n.vid != self._held]
+
     def scan(self) -> None:
-        nodes = [n for n in self.scan_nodes() if n.vid != self._held]
+        nodes = self.readable_nodes()
         self._places = {n.path: (n.vid, n.pid) for n in nodes}
         current = {}
         for node in nodes:

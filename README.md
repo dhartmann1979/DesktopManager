@@ -21,7 +21,7 @@ Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tasta
 - Was du am Gerät umstellst, steht sofort in der App
 
 **Lichtstudio** ([Anleitung](docs/HANDBUCH.md#lichtstudio))
-- 50 Vorlagen mit bewegter Vorschau, vom Feuerwerk bis zum Gewitter, dazu eigene Bilder, GIFs und Laufschrift
+- 51 Vorlagen mit bewegter Vorschau, vom Feuerwerk bis zum Schild, dessen Tasten beim Tippen aufblitzen, dazu eigene Bilder, GIFs und Laufschrift
 - 29 Effekte in Ebenen übereinander, über alle Geräte mit RGB hinweg, mit Live-Vorschau
 - Einzelne Tasten und LEDs bemalen, Szenen speichern, Geräte wie auf dem Tisch anordnen
 

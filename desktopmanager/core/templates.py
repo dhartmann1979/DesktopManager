@@ -67,6 +67,8 @@ def catalog() -> list[dict]:
             "Hologramm": [layer("stripes", colors=["#003b4d", "#00627a"], angle=90, size=12, speed=10), layer("scanner", colors=["#7df9ff"], angle=90, speed=40, size=40, blend="add")],
         },
         "Spiel und Action": {
+            "Sternenschild": [layer("shield"), layer("scanner", colors=["#ffffff"], speed=22, size=35, angle=30, opacity=30, blend="add"),
+                              layer("touch", colors=["#ffd60a"], speed=25, size=1)],
             "Comic-Held": [layer("stripes", colors=["#d10a11", "#a80008"], speed=14, size=80, angle=30), layer("text", text="BOOM! ZACK! POW!", colors=["#ffffff"], speed=50)],
             "Blaulicht": [static("#00000a"), layer("police", colors=["#0040ff", "#0040ff"], speed=50)],
             "Verfolgungsjagd": [static("#050005"), layer("police", colors=["#ff0018", "#0030ff"], speed=70)],

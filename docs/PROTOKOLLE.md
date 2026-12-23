@@ -295,6 +295,8 @@ Jede Geräteklasse nennt in `caps["leds"]` ihre LEDs mit Lage in Tastenbreiten u
 
 Ändert man bei SteelSeries oder ASUS während des Lichtstudios etwas anderes, speichert das Gerät alles, was gerade gilt. Deshalb zeigt die App davor kurz das eigene Licht und danach wieder das Bild.
 
+Für den Effekt „Tastendruck“ öffnet `core/strokes.py` die Tastaturknoten ein zweites Mal, nur zum Lesen. Wo im Report die Tasten stehen, sagt der Report-Descriptor. Der Thread läuft nur, solange eine Szene mit diesem Effekt gezeigt wird, und endet sonst nach drei Sekunden.
+
 ## Spiele
 
 `core/games` nimmt Farben an und übersetzt sie in ein `Frame`: Tasten nach HID-Code, alles andere auf einer Fläche von 0 bis 1. Das Lichtstudio zeigt es statt der Szene. Alle Anschlüsse liegen auf `127.0.0.1`. Anfragen mit `Origin` oder fremdem `Host` werden abgelehnt, damit Webseiten nicht herankommen.

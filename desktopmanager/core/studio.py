@@ -12,9 +12,11 @@ import math
 import re
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
-from .effects import MAKERS, mix, noise, read_picture, smooth
+from . import strokes
+from .effects import LETTERS, MAKERS, mix, noise, read_picture, smooth
 from .keys import LOGO_ZONE, boards
 from .lighting import EXTRA, rgb
 
@@ -53,13 +55,15 @@ EFFECTS = {
     "stripes": ("Streifen", "stripes", ("speed", "size", "angle"), ["#ffffff", "#e4002b"]),
     "text": ("Laufschrift", "text", ("speed", "text"), ["#ffffff"]),
     "picture": ("Bild", "display", ("speed", "size", "picture"), ["#ffffff"]),
+    "shield": ("Sternenschild", "shield", ("size",), ["#e0001a", "#ffffff", "#0033d6"]),
+    "touch": ("Tastendruck", "key", ("speed", "size"), ["#ffffff"]),
     "battery": ("Akkustand", "gauge", (), ["#ff453a", "#ffd60a", "#30d158"]),
 }
 GROUPS = {
-    "Grundlagen": ("static", "paint", "gradient", "text", "picture", "battery"),
+    "Grundlagen": ("static", "paint", "gradient", "text", "picture", "shield", "battery"),
     "Bewegung": ("wave", "wheel", "cycle", "breathe", "ripple", "spiral", "plasma", "stripes", "scanner", "snake"),
     "Natur": ("starlight", "rain", "snow", "fire", "bubbles", "meteor", "lightning"),
-    "Besonderes": ("fireworks", "warp", "radar", "levels", "heartbeat", "police"),
+    "Besonderes": ("touch", "fireworks", "warp", "radar", "levels", "heartbeat", "police"),
 }
 BLENDS = {"normal": "Normal", "add": "Aufhellen", "multiply": "Abdunkeln"}
 LAYER = {"on": True, "speed": 40, "size": 50, "density": 40, "angle": 0, "opacity": 100, "blend": "normal",
@@ -218,7 +222,8 @@ class Spot:
 class Painter:
     """Eine Ebene, fertig vorbereitet für viele Bilder"""
 
-    def __init__(self, config: dict, spots: list[Spot], batteries: dict[str, int]):
+    def __init__(self, config: dict, spots: list[Spot], batteries: dict[str, int],
+                 boards: frozenset[str] = frozenset(), taps: Callable[[float], list] = strokes.typing):
         config = {**LAYER, **config}
         self.effect = config["effect"] if config["effect"] in EFFECTS else "static"
         colors = [c for c in config.get("colors") or [] if isinstance(c, str)] or EFFECTS[self.effect][3]
@@ -239,6 +244,7 @@ class Painter:
             i for i, s in enumerate(spots)
             if chosen is None or (s.device in chosen and (chosen[s.device] is None or s.led in chosen[s.device]))]
         self.inside = inside = [spots[i] for i in self.spots]
+        self.boards, self.taps = boards, taps  # Geräte mit Buchstabentasten und die letzten Tastendrücke
         self.text, self.picture = config["text"], config["picture"]
         self.cx = sum(s.x for s in inside) / len(inside) if inside else 0
         self.cy = sum(s.y for s in inside) / len(inside) if inside else 0
@@ -255,8 +261,12 @@ class Painter:
 
     @property
     def moving(self) -> bool:
+        if self.effect == "touch":  # steht still, bis jemand tippt
+            return any(age < self.at.life for _, age, _ in self.taps(time.monotonic()))
         if self.effect == "picture":
             return bool(self.picture) and len(self.picture["frames"]) > 1
+        if self.effect == "shield":
+            return False
         return self.effect in MAKERS or self.effect in ("wave", "wheel", "cycle", "breathe", "ripple", "starlight", "rain", "fire")
 
     def color(self, spot: Spot, t: float) -> tuple[Color, float]:
@@ -324,7 +334,7 @@ class Scene:
     """Eine Szene auf einer bestimmten Anordnung von Geräten"""
 
     def __init__(self, layers: list[dict], devices: dict[str, list[Led]], places: dict[str, list[float]], batteries: dict[str, int],
-                 sizes: dict[str, list[float]] | None = None):
+                 sizes: dict[str, list[float]] | None = None, taps: Callable[[float], list] = strokes.typing):
         self.places = arrange(devices, places, sizes)
         raw = [(device, led, x + self.places[device][0], y + self.places[device][1])
                for device, leds in devices.items() for led, x, y in leds]
@@ -332,11 +342,17 @@ class Scene:
         width, height = max((r[2] for r in raw), default=1) - left or 1, max((r[3] for r in raw), default=1) - top or 1
         self.spots = [Spot(d, led, x, y, (x - left) / width, (y - top) / height) for d, led, x, y in raw]
         self.order = {device: [led[0] for led in leds] for device, leds in devices.items()}
-        self.painters = [Painter(config, self.spots, batteries) for config in layers if config.get("on", True)]
+        boards = frozenset(device for device, leds in self.order.items() if LETTERS <= set(leds))
+        self.painters = [Painter(config, self.spots, batteries, boards, taps) for config in layers if config.get("on", True)]
 
     @property
     def moving(self) -> bool:
         return any(p.moving for p in self.painters)
+
+    @property
+    def typed(self) -> bool:
+        """Braucht die Szene Tastendrücke?"""
+        return any(p.effect == "touch" for p in self.painters)
 
     def frame(self, t: float) -> dict[str, dict[int, tuple[int, int, int]]]:
         spots = self.spots
@@ -418,6 +434,7 @@ class Studio(threading.Thread):
         self._scene: Scene | None = None
         self._version = 0
         self._shown: dict[str, tuple[float, dict]] = {}
+        self.strokes = strokes.Strokes(manager.readable_nodes, self.wake) if manager.use_system else None
 
     # Oberfläche
 
@@ -446,15 +463,21 @@ class Studio(threading.Thread):
             if signature != self._signature:
                 devices = {s["id"]: [tuple(led) for led in s["caps"]["leds"]["list"]] for s in lit}
                 self._scene = Scene(self.config["scenes"][self.config["current"]]["layers"], devices, self.config["places"], batteries,
-                                    {s["id"]: s["caps"]["leds"]["size"] for s in lit})
+                                    {s["id"]: s["caps"]["leds"]["size"] for s in lit}, self._taps)
                 self._signature = signature
             return self._scene
+
+    def _taps(self, t: float) -> list[tuple[int, float, int]]:
+        return self.strokes.recent() if self.strokes else strokes.typing(t)
 
     def wake(self) -> None:
         self._wake.set()
 
     def preview(self) -> dict[str, dict[int, tuple[int, int, int]]]:
-        frames = self.scene().frame(time.monotonic() - self.started_at)
+        scene = self.scene()
+        if scene.typed and self.strokes:
+            self.strokes.use()
+        frames = scene.frame(time.monotonic() - self.started_at)
         if play := self.manager.games.current():
             frames |= self.manager.games.frames(play[1], [s for s in self._lit() if self.manager.games.covers(s)])
         return frames
@@ -464,6 +487,8 @@ class Studio(threading.Thread):
     def stop(self) -> None:
         self._stopping = True
         self._wake.set()
+        if self.strokes:
+            self.strokes.stop()
         if self.is_alive():
             self.join(timeout=2)
 
@@ -495,6 +520,8 @@ class Studio(threading.Thread):
         frames, moving, usual = {}, False, set(on) - played
         if usual:
             scene = self.scene()
+            if scene.typed and self.strokes:
+                self.strokes.use()
             frames, moving = scene.frame(begin - self.started_at), scene.moving
         if played:
             frames |= self.manager.games.frames(play[1], [on[d] for d in played & set(on)])

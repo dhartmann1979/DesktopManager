@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.5.0
+
+- Neue Vorlage „Sternenschild“ im Lichtstudio: roter, weißer und blauer Rundschild mit Stern, ein wandernder Lichtschein und Tasten, die beim Tippen aufblitzen. Farben, Größe und Tempo lassen sich ändern, darüber lässt sich malen
+- Zwei neue Effekte für eigene Szenen: „Sternenschild“ und „Tastendruck“. Die Farbe des Blitzes ist frei wählbar, mit mehreren Farben wechselt sie von Taste zu Taste
+- Für „Tastendruck“ liest die App mit, welche Taste gedrückt wurde, aber nur, solange eine Szene mit diesem Effekt läuft oder zu sehen ist. Nichts davon wird gespeichert oder verschickt
+- Geprüft mit nachgebauten Tastaturen, noch nicht an einer echten
+
 ## 1.4.0
 
 - Alle Geräte sind neu gezeichnet, als 3D-Modelle nach den Originalen: MMX 100, G915, VT0 Pro 4K, MX Master 3S, G502 X und Razer Nari, dazu alle übrigen Mäuse, Tastaturen und Headsets nach ihrer Bauform

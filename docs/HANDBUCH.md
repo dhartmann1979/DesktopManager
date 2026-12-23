@@ -383,7 +383,7 @@ Hier leuchten alle Geräte zusammen. Eine Szene besteht aus Ebenen, die überein
 
 1. **Schalter:** Erst wenn er an ist, geht das Bild an die Geräte.
 2. **Rückgängig:** nimmt bis zu 30 Schritte zurück.
-3. **Szenen:** Polarlicht, Regenbogen, Glut, Tiefsee oder Datenregen. „Vorlagen“ öffnet die Galerie mit 50 weiteren, „Leere Szene“ fängt bei null an.
+3. **Szenen:** Polarlicht, Regenbogen, Glut, Tiefsee oder Datenregen. „Vorlagen“ öffnet die Galerie mit 51 weiteren, „Leere Szene“ fängt bei null an.
 4. **Bereich wählen:** bestimmt, wo eine Ebene wirkt.
 5. **Malen:** färbt einzelne Tasten und LEDs.
 6. **Anordnen:** schiebt die Geräte so hin, wie sie auf deinem Tisch stehen.
@@ -399,6 +399,17 @@ Die Galerie zeigt jede Vorlage als kleine Tastatur, auf der das Licht schon läu
 **Eigener Text:** Vorlagen wie „Comic-Held“, „Silvester“ und „Geburtstag“ haben eine Laufschrift. Wähle links die Ebene „Laufschrift“ und tippe rechts deinen Text, höchstens 80 Zeichen. Lesbar ist er auf Tastaturen mit einzeln beleuchteten Tasten.
 
 ![Text und Farbe der Laufschrift ändern](bilder/studiotext.webp)
+
+**Schild mit Tastenblitz:** Die Vorlage „Sternenschild“ malt einen Rundschild mit Stern auf jedes Gerät. Darüber wandert ein Lichtschein, und jede Taste blitzt beim Tippen auf.
+
+![Der Sternenschild, getippte Tasten blitzen gelb auf](bilder/studioschild.webp)
+
+- **Farbe des Blitzes:** Wähle links die Ebene „Tastendruck“ und rechts die Farbe. Mit mehreren Farben wechselt sie von Taste zu Taste.
+- **Tempo und Größe:** Das Tempo bestimmt, wie schnell der Blitz verlischt. Ab mittlerer Größe leuchten die Tasten ringsum schwächer mit.
+- **Farben des Schilds:** Die Ebene „Sternenschild“ hat Farben für außen, den hellen Ring und die Mitte. Eine vierte Farbe färbt den Stern. Mit „Größe“ wird er größer oder kleiner.
+- **Selbst weitermalen:** „Malen“ legt deine Farben darüber.
+
+„Tastendruck“ lässt sich auch in jede andere Szene einbauen. Dafür liest die App mit, welche Taste gedrückt wurde, aber nur, solange eine Szene mit diesem Effekt läuft oder auf der Seite zu sehen ist. Sie merkt sich das wenige Sekunden im Arbeitsspeicher und speichert oder verschickt nichts. Es blitzen Tastaturen, die beim Lichtstudio mitmachen. Hast du zwei davon, blitzt dieselbe Taste auf beiden.
 
 **Eigenes Bild oder Logo:** „Bild wählen“ oben in der Galerie macht aus einem Bild von deinem Rechner eine Szene. Eine Taste ist dabei ein Bildpunkt, deshalb wirken einfache Logos mit kräftigen Farben am besten. Ein einfarbiger Rand fällt weg, und seine Farbe füllt den Rest der Tastatur. GIFs bewegen sich, mit höchstens 24 Einzelbildern. Hast du ein Gerät mit Display, bringt „Auch auf dem Display zeigen“ das Bild als neue Seite dorthin. Das Bild wird nirgendwo hochgeladen.
 
@@ -419,7 +430,7 @@ Mit „Malen“ ziehst du die Pinselfarbe über Tasten und LEDs. Die rechte Maus
 ![Effekt einstellen, die Vorschau bleibt oben stehen](bilder/studioebenen.webp)
 
 1. **Ebenen:** Obere Ebenen verdecken die unteren. Hier fügst du neue hinzu, schiebst sie nach vorn oder hinten oder schaltest sie ab.
-2. **Effekt:** 29 Stück, siehe die Liste darunter.
+2. **Effekt:** 31 Stück, siehe die Liste darunter.
 3. **Farben:** bis zu acht je Effekt, mit Plus und Minus.
 4. **Tempo, Größe, Dichte, Richtung:** je nach Effekt.
 5. **Deckkraft:** wie stark die Ebene die unteren verdeckt.
@@ -427,10 +438,10 @@ Mit „Malen“ ziehst du die Pinselfarbe über Tasten und LEDs. Die rechte Maus
 
 | Gruppe | Effekte |
 | --- | --- |
-| Grundlagen | Eine Farbe, Malen, Verlauf, Laufschrift, Bild, Akkustand |
+| Grundlagen | Eine Farbe, Malen, Verlauf, Laufschrift, Bild, Sternenschild, Akkustand |
 | Bewegung | Welle, Farbrad, Farbkreis, Atmen, Ringe, Spirale, Plasma, Streifen, Scanner, Schlange |
 | Natur | Sterne, Regen, Schnee, Feuer, Blasen, Meteore, Blitze |
-| Besonderes | Feuerwerk, Warpsprung, Radar, Pegel, Herzschlag, Blaulicht |
+| Besonderes | Tastendruck, Feuerwerk, Warpsprung, Radar, Pegel, Herzschlag, Blaulicht |
 
 Beim Akkustand kommt „Akku von“ dazu: Jedes Gerät zeigt seinen eigenen Akku oder alle den eines bestimmten Geräts, zum Beispiel die Tastatur den der Maus. Beim Rollen bleibt die Vorschau oben stehen, damit du jede Änderung sofort siehst.
 
@@ -447,7 +458,7 @@ Mit „Anordnen“ schiebst du die Geräte so hin, wie sie auf deinem Tisch steh
 - Mitmachen können Logitech-Geräte mit RGB, viele Modelle von Razer, SteelSeries, ASUS und Roccat und Geräte, die OpenRGB steuert. Rapoo-Mäuse haben kein RGB, das sich steuern lässt.
 - Gewitter, Blaulicht und Feuerwerk blitzen. Wer empfindlich auf Lichtblitze reagiert, stellt das Tempo niedrig oder nimmt eine ruhige Vorlage.
 - Der „Pegel“ tanzt nach dem Zufall, nicht nach der Musik.
-- Effekte, die auf Tastendruck, Musik oder den Bildschirm reagieren, gibt es nicht.
+- Effekte, die auf Musik oder den Bildschirm reagieren, gibt es nicht.
 
 ## Spiele
 

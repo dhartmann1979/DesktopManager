@@ -316,6 +316,7 @@ def test_raster_ohne_tastennummern_trifft_die_tasten():
 
 def test_studio_zeigt_das_spiel_und_danach_wieder_die_szene():
     class Manager:
+        use_system = False
         config = type("C", (), {"data": {}})
 
         def __init__(self):
