@@ -5,6 +5,7 @@ import json
 import os
 import time
 from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 
@@ -433,7 +434,7 @@ def test_alles_mit_tab_erreichbar(ui):
 class Source:
     """Eine App-Version steht bereit."""
 
-    loaded: list = []
+    loaded: ClassVar[list] = []
 
     @staticmethod
     def kind():
@@ -476,12 +477,12 @@ def test_rueckfrage_gilt_nur_dem_angetippten_geraet(ui):
     ui.open("Updates")
     ui.spin(lambda: len(ui.updates.known) == 2)
     ui.wait(0.05)
-    ui.click([i for i in ui.items() if i.property("text") == "Aktualisieren" and i.metaObject().className().startswith("Pill")][0])
+    ui.click(next(i for i in ui.items() if i.property("text") == "Aktualisieren" and i.metaObject().className().startswith("Pill")))
     assert ui.find("Pill", text="Jetzt einspielen")
     # Das erste hat inzwischen ein anderes Programm aktualisiert, das zweite rückt an seine Stelle
     ui.updates.known = [{**known[0], "update": ""}, known[1]]
     ui.updates.changed.emit()
     ui.wait(0.05)
-    ui.click([i for i in ui.items() if i.metaObject().className().startswith("Pill") and i.isVisible()
-              and i.property("text") in ("Aktualisieren", "Jetzt einspielen")][0])
+    ui.click(next(i for i in ui.items() if i.metaObject().className().startswith("Pill") and i.isVisible()
+              and i.property("text") in ("Aktualisieren", "Jetzt einspielen")))
     assert not ui.updates.flashing and installed == []
