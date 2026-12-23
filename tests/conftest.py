@@ -8,6 +8,11 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
+def pytest_collection_modifyitems(items):
+    """test_fix_ui.py baut sein eigenes Fenster. Neben dem gemeinsamen Fenster unten stünden darin die Zeitgeber still, deshalb zuerst."""
+    items.sort(key=lambda item: item.path.name != "test_fix_ui.py")
+
+
 @pytest.fixture(autouse=True)
 def eigenes_zuhause(tmp_path, monkeypatch):
     """Kein Test darf echte Einstellungen anfassen."""
