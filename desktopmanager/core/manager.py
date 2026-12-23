@@ -113,7 +113,7 @@ class Manager:
             worker.stop()
         for worker in workers:
             if worker.is_alive():
-                worker.join(timeout=3)
+                worker.join(timeout=worker.grace)
         self.keyboard.close()
         self.save()
 
@@ -234,7 +234,7 @@ class Manager:
         for worker in stopped:
             worker.stop()
         for worker in stopped:
-            worker.join(timeout=10)
+            worker.join(timeout=max(10, worker.grace))
             with self._lock:
                 self.states.pop(worker, None)
         self.rescan()
@@ -349,6 +349,12 @@ class Manager:
             return
         if key.startswith("rgb_") and device_id in self._light_keys:
             self.openrgb.submit(self._light_keys[device_id], device_id, key, value)
+            return
+        if (key, value) == ("side_wheel", "cancel"):  # Seit dem Start kann ein Kabel dazugekommen sein
+            with self._lock:
+                owners = [worker for worker, states in self.states.items() if device_id in states]
+            for worker in owners:
+                worker.submit(device_id, key, value)
             return
         if worker := self._owner(device_id):
             worker.submit(device_id, key, value, live)

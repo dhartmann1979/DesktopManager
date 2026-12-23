@@ -26,7 +26,7 @@ include = ["desktopmanager*"]
 
 [tool.setuptools.package-data]
 "desktopmanager.vendor.rivalcfg" = ["LICENSE"]
-desktopmanager = ["data/*", "assets/*", "assets/fonts/*", "qml/*", "qml/components/*", "qml/pages/*"]
+desktopmanager = ["data/*", "assets/*", "assets/fonts/*", "assets/keyboard/*", "assets/devices/*", "qml/*", "qml/components/*", "qml/pages/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

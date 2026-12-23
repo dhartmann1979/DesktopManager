@@ -2,21 +2,27 @@ import QtQuick
 import QtQuick.Layouts
 import "../components"
 
+// Ein Gerät groß auf der Bühne, die übrigen als Kacheln darunter
 PageArea {
     id: page
     title: "Übersicht"
-    hint: app.devices.length ? "" : "Noch kein Gerät gefunden. Schalte es ein oder stecke den Empfänger an."
+    hint: app.devices.length > 1 ? "Klicke auf ein Gerät, um es groß zu sehen." : ""
 
     readonly property bool locked: app.devices.some(d => !d.access)
+    property string chosen: app.current ? app.current.id : ""
+    Connections { target: app; function onCurrentChanged() { if (app.current) page.chosen = app.current.id } }
+    readonly property var hero: app.devices.find(d => d.id === chosen) || app.devices.find(d => d.configurable) || app.devices[0] || null
+    readonly property var others: app.devices.filter(d => !hero || d.id !== hero.id)
+    readonly property int columns: Math.min(width > 1250 ? 4 : width > 900 ? 3 : 2, Math.max(1, others.length))
 
     Glass {
         visible: page.locked
         Layout.fillWidth: true
-        implicitHeight: lockedRow.implicitHeight + 36
+        implicitHeight: lockedRow.implicitHeight + 32
         border.color: Theme.tint(Theme.orange, 0.7)
         RowLayout {
             id: lockedRow
-            anchors { fill: parent; margins: 18 }
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 18 }
             spacing: 16
             Icon { name: "lock"; size: 28; color: Theme.orange }
             Column {
@@ -29,116 +35,51 @@ PageArea {
         }
     }
 
-    Repeater {
-        model: app.devices.length
-        Glass {
-            id: hero
-            required property int index
-            readonly property var dev: app.devices[index]
-            readonly property bool wide: dev.kind === "keyboard" && !small
-            readonly property bool small: !dev.configurable && !dev.battery   // nichts einzustellen: kleine Karte
-            readonly property bool staged: full && (set.stages || []).length > 0
-            readonly property var set: dev.settings
-            readonly property bool full: dev.configurable
-            Layout.fillWidth: true
-            implicitHeight: small ? 168 : 316
-            clip: true
-
-            RowLayout {
-                anchors { fill: parent; margins: 24 }
+    // Noch nichts angeschlossen: leere Bühne
+    Glass {
+        visible: !page.hero
+        Layout.fillWidth: true
+        implicitHeight: 340
+        LightStage { anchors.fill: parent; floor: 152; reach: 180 }
+        Column {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 60, 420)
+            spacing: 14
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 26
+                Repeater { model: ["keyboard", "mouse", "headset"]; Icon { required property string modelData; name: modelData; size: 54; stroke: 1.3; color: Theme.dim } }
+            }
+            Txt { anchors.horizontalCenter: parent.horizontalCenter; text: "Noch kein Gerät gefunden"; font.pixelSize: 20; font.weight: 700; topPadding: 46 }
+            Txt { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: Theme.dim; text: "Schalte es ein oder stecke den Empfänger an." }
+            Pill { anchors.horizontalCenter: parent.horizontalCenter; icon: "refresh"; text: "Neu suchen"; onClicked: backend.rescan() }
+        }
+    }
 
-                DeviceArt {
-                    Layout.preferredWidth: hero.wide ? 330 : hero.small ? 110 : 190
-                    Layout.fillHeight: true
-                    dev: hero.dev
-                }
+    Loader {
+        Layout.fillWidth: true
+        active: !!page.hero
+        visible: active
+        sourceComponent: HeroCard {
+            dev: page.hero
+            onOpen: app.open(app.pagesOf(dev)[0].page, dev.id)
+        }
+    }
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: 10
-                    Txt { Layout.fillWidth: true; text: hero.dev.name; font.pixelSize: 24; font.weight: 700; elide: Text.ElideRight }
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: 14
-                        Row {
-                            spacing: 6
-                            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 9; height: 9; radius: 5; color: !hero.dev.access ? Theme.red : hero.dev.online ? Theme.green : Theme.faint }
-                            Txt { text: app.status(hero.dev); font.pixelSize: 13; color: Theme.dim }
-                        }
-                        Row {
-                            spacing: 6
-                            Icon { name: app.links[hero.dev.link].icon; size: 16; color: Theme.accent }
-                            Txt { text: app.links[hero.dev.link].label; font.pixelSize: 13; color: Theme.dim }
-                        }
-                    }
-                    Txt { Layout.fillWidth: true; visible: hero.dev.error !== ""; text: hero.dev.error; color: Theme.orange; font.pixelSize: 13; wrapMode: Text.Wrap }
-                    History {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.maximumHeight: 110
-                        visible: !!hero.dev.battery
-                        deviceId: hero.dev.id
-                        percent: hero.dev.battery ? hero.dev.battery.percent : -1
-                    }
-                    Item { Layout.fillHeight: true }
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        visible: hero.full
-                        Segments {
-                            visible: hero.staged
-                            mono: true
-                            options: hero.staged ? hero.set.stages.slice(0, hero.set.stage_count).map((dpi, i) => ({ label: String(dpi), value: i })) : []
-                            value: hero.staged ? hero.set.stage : -1
-                            onPicked: value => backend.set(hero.dev.id, "stage", JSON.stringify(value))
-                        }
-                        Pill {
-                            visible: (hero.dev.caps.effects || []).indexOf("off") >= 0
-                            readonly property bool off: !!hero.set.lighting && hero.set.lighting.source === "app" && hero.set.lighting.effect === "off"
-                            icon: "light"
-                            text: off ? "Licht einschalten" : "Licht ausschalten"
-                            onClicked: backend.toggleLight(hero.dev.id)
-                        }
-                        Pill {
-                            text: "Einstellen"
-                            icon: "sliders"
-                            primary: true
-                            onClicked: app.open(app.pagesOf(hero.dev)[0].page, hero.dev.id)
-                        }
-                    }
-                }
-
-                ColumnLayout {
-                    Layout.alignment: Qt.AlignVCenter
-                    visible: !hero.small
-                    spacing: 8
-                    BatteryRing {
-                        Layout.preferredWidth: 156
-                        Layout.preferredHeight: 156
-                        percent: hero.dev.battery ? hero.dev.battery.percent : -1
-                        charging: !!hero.dev.battery && hero.dev.battery.charging
-                        online: hero.dev.online
-                    }
-                    Txt {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: !hero.dev.battery ? "Akkustand unbekannt"
-                            : hero.dev.battery.charging ? "Akku lädt"
-                            : hero.dev.battery.full ? "Akku voll"
-                            : app.remaining(hero.dev) || "Akku"
-                        color: Theme.dim
-                        font.pixelSize: 13
-                    }
-                    Txt {
-                        Layout.alignment: Qt.AlignHCenter
-                        visible: !!hero.dev.battery && !!hero.dev.battery.millivolt
-                        text: hero.dev.battery ? hero.dev.battery.millivolt + " mV" : ""
-                        color: Theme.faint
-                        font.family: Theme.mono
-                        font.pixelSize: 12
-                    }
-                }
+    GridLayout {
+        visible: page.others.length > 0
+        Layout.fillWidth: true
+        columns: page.columns
+        columnSpacing: 14
+        rowSpacing: 14
+        Repeater {
+            model: page.others.length
+            DeviceTile {
+                required property int index
+                Layout.preferredWidth: 1
+                dev: page.others[index]
+                onChosen: { page.chosen = dev.id; page.contentY = 0 }
+                onOpen: app.open(app.pagesOf(dev)[0].page, dev.id)
             }
         }
     }

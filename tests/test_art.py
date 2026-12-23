@@ -23,6 +23,8 @@ def test_every_rule_leads_to_a_drawing():
     ("logitech", "keyboard", "G915 LIGHTSPEED", "g915"), ("logitech", "keyboard", "G915 TKL", "g915-tkl"),
     ("razer", "mouse", "Razer Naga V2 Pro", "mmo"), ("logitech", "mouse", "MX Vertical", "vertical"),
     ("logitech", "mouse", "MX Master 3S", "master"),
+    ("rapoo", "mouse", "Rapoo VT0 Pro 4K", "vt0pro"), ("rapoo", "mouse", "Rapoo VT0", "slim"),
+    ("rapoo", "mouse", "Rapoo VT0 Mini 4K", "slim"), ("rapoo", "mouse", "Rapoo VT0 MAX", "slim"),
 ])
 def test_known_models(vendor, kind, name, form):
     assert art.of(vendor, kind, name) == form

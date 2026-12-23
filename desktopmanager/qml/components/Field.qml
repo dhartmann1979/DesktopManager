@@ -18,6 +18,8 @@ TextField {
     background: Rectangle {
         radius: 12
         color: Theme.field
-        border.color: root.activeFocus ? Theme.accent : Theme.line
+        border.width: root.activeFocus ? 2 : 1
+        border.color: root.activeFocus ? Theme.accent : root.hovered ? Theme.tint(Theme.accent, 0.45) : Theme.line
+        Behavior on border.color { ColorAnimation { duration: 120 } }
     }
 }

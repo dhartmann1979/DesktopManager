@@ -364,7 +364,7 @@ def test_regler_vorschau_uebernehmen_zuruecknehmen(studio):
 
 
 def farbe(ui, color):
-    ui.click(next(i for i in ui.all("QQuickRectangle", ui.page) if i.property("modelData") == color and i.width() == 26))
+    ui.click(next(i for i in ui.all("QQuickRectangle", ui.page) if i.property("modelData") == color and i.width() == 28))
 
 
 def test_farben_aendern(studio):
@@ -577,7 +577,7 @@ def test_getippter_text_ueberlebt_den_wechsel(display, target):
     display.pill("2. Text")
     display.type(display.find("Field", display.page), "Moin", enter=False)
     if target == "Übersicht":
-        QTest.mouseClick(display.window, LEFT, PLAIN, display.find("Pill", text=target).mapToScene(QtCore.QPointF(20, 10)).toPoint())
+        QTest.mouseClick(display.window, LEFT, PLAIN, display.find("NavTabs").mapToScene(QtCore.QPointF(20, 10)).toPoint())
         display.spin()
     else:
         display.pill(target)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import fcntl
 import json
 import logging
 import os
@@ -94,6 +95,68 @@ class Config:
 
     def device(self, device_id: str) -> dict:
         return self.data["devices"].setdefault(device_id, {})
+
+
+class Journal:
+    """Merkzettel für einen vorübergehenden Eingriff in ein Gerät. Er überlebt Absturz und Stromausfall.
+
+    Wer eingreift, hält ihn mit ``hold`` fest. Das gilt auch zwischen zwei Programmen und endet mit dem Prozess, damit
+    niemand etwas „repariert“, das gerade noch läuft.
+    """
+
+    def __init__(self, folder: Path, name: str):
+        self.path = folder / f"{name}.json"
+        self._lock = None
+
+    @property
+    def pending(self) -> bool:
+        return self.path.exists()
+
+    @property
+    def held(self) -> bool:
+        return self._lock is not None
+
+    def hold(self) -> bool:
+        if self._lock:
+            return False
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        lock = self.path.with_suffix(".lock").open("w")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            lock.close()
+            return False
+        self._lock = lock
+        return True
+
+    def release(self) -> None:
+        if self._lock:
+            self._lock.close()
+            self._lock = None
+
+    def write(self, data: dict) -> None:
+        temporary = self.path.with_suffix(".tmp")
+        with temporary.open("w") as file:
+            json.dump(data, file)
+            file.flush()
+            os.fsync(file.fileno())
+        temporary.replace(self.path)
+        folder = os.open(self.path.parent, os.O_RDONLY)
+        try:
+            os.fsync(folder)
+        finally:
+            os.close(folder)
+
+    def read(self) -> dict:
+        """Leer bei einer beschädigten Datei. Lässt sie sich nur gerade nicht lesen, kommt ein OSError."""
+        try:
+            data = json.loads(self.path.read_text())
+        except (FileNotFoundError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def clear(self) -> None:
+        self.path.unlink(missing_ok=True)
 
 
 class History:

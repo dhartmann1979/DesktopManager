@@ -8,21 +8,22 @@ Item {
     property string mode: "view" // view, paint, pick
     property var marked: []       // HID-Codes, die hervorgehoben werden (mode pick)
     property bool animate: true
-    property var colors: null    // Karte Zone → Farbe aus dem Lichtstudio, geht vor ``light``
-    property real pad: 14
+    property var colors: null     // Karte Zone → Farbe aus dem Lichtstudio, geht vor ``light``
+    property real pad: Math.min(14, width * 0.03) // Rand um die Tasten in Pixeln, klein gezeichnet weniger
     signal painted(var zones)
     signal picked(int usage)
 
     readonly property var plan: Theme.statics.boards[board] || Theme.statics.boards.full
     readonly property var keys: plan.keys
     readonly property real cols: keys.reduce((m, k) => Math.max(m, k.x + k.w), 0)
-    readonly property real unit: (width - 2 * pad) / cols
+    readonly property real unit: Math.max(0, width - 2 * pad) / cols
     property real phase: 0
     property var stroke: ({})
     readonly property real rows: keys.reduce((m, k) => Math.max(m, k.y + k.h), 0)
     implicitHeight: unit * (plan.head + rows) + 2 * pad
 
-    readonly property bool moving: animate && visible && !colors && Theme.awake && light.source === "app"
+    readonly property bool shown: visible && Window.visibility !== Window.Hidden && Window.visibility !== Window.Minimized
+    readonly property bool moving: animate && shown && Theme.awake && !colors && light.source === "app"
                                    && ["breathe", "cycle", "wave", "ripple"].indexOf(light.effect) >= 0
     Timer {
         interval: 40
@@ -52,50 +53,84 @@ Item {
         return light.color
     }
 
-    Rectangle {
-        anchors.fill: parent
-        radius: 16
-        gradient: Gradient {
-            GradientStop { position: 0; color: "#2a3350" }
-            GradientStop { position: 0.12; color: "#171e33" }
-            GradientStop { position: 1; color: "#0b101e" }
-        }
-        border.color: Qt.rgba(1, 1, 1, 0.22)
+    // Leuchtfarbe je Taste, einmal je Bild berechnet
+    readonly property var leds: keys.map(key => Qt.color(shade(key)))
+    readonly property color logo: Qt.color(colors ? colors[210] || "#000000" : (light.source !== "app" ? Theme.accent2 : light.effect === "off" ? "#00000000" : light.logo || Theme.accent2))
+    // Lichtfelder {index, x, y, w, h}: jedes reicht bis zur Mitte der Lücke zum Nachbarn, höchstens 0,22 Breiten.
+    // Hat eine Seite nur teilweise Nachbarn, liegt darunter noch ein volles Feld, das neben ihnen hervorschaut.
+    readonly property var fields: {
+        const wide = [], exact = []
+        keys.forEach((key, index) => {
+            const start = k => k.x - (k.iso ? 0.25 : 0), left = start(key), w = key.x + key.w - left
+            const far = 0.22, all = [far, far, far, far], covered = [0, 0, 0, 0] // links, oben, rechts, unten
+            const near = (side, gap, shared) => {
+                if (gap < -0.01 || gap >= 2 * far) return
+                all[side] = Math.min(all[side], Math.max(0, gap / 2))
+                covered[side] += shared
+            }
+            for (const k of keys) {
+                if (k === key) continue
+                const high = Math.min(k.y + k.h, key.y + key.h) - Math.max(k.y, key.y), broad = Math.min(k.x + k.w, key.x + key.w) - Math.max(start(k), left)
+                if (high > 0) { near(0, left - k.x - k.w, high); near(2, start(k) - key.x - key.w, high) }
+                if (broad > 0) { near(1, key.y - k.y - k.h, broad); near(3, k.y - key.y - key.h, broad) }
+            }
+            const box = d => ({ index: index, x: left - d[0], y: key.y - d[1], w: w + d[0] + d[2], h: key.h + d[1] + d[3] })
+            if (covered.some((c, side) => c > 0 && c < (side % 2 ? w : key.h) - 0.01)) wide.push(box([far, far, far, far]))
+            exact.push(box(all))
+        })
+        return wide.concat(exact)
     }
-    // Logo, runde Tasten und Lautstärkerolle über den Tasten
+
+    // Beschriftung in der Leuchtfarbe, so weit aufgehellt, dass sie auf der dunklen Kappe lesbar bleibt
+    function ink(led) {
+        const a = led.a, mix = (c, idle) => Math.pow(c * a + idle * (1 - a), 2.2)
+        const r = mix(led.r, 0.6), g = mix(led.g, 0.63), b = mix(led.b, 0.68)
+        const lift = Math.max(0.06, (0.3 - 0.2126 * r - 0.7152 * g - 0.0722 * b))
+        const out = c => Math.pow(c + (1 - c) * lift, 1 / 2.2)
+        return Qt.rgba(out(r), out(g), out(b), 1)
+    }
+
+    // Unter der Platte: dunkler Grund und die Lichtfelder der Tasten
+    Rectangle {
+        anchors { fill: parent; margins: 2 }
+        radius: plate.corner
+        color: "#07080a"
+    }
     Repeater {
-        model: root.plan.extras
+        model: root.fields
         Rectangle {
-            id: extra
             required property var modelData
-            readonly property color led: modelData.kind === "logo" && root.colors ? root.colors[210] || Theme.faint : modelData.kind === "logo" && root.light.source === "app" && root.light.effect !== "off"
-                                         ? root.light.logo || Theme.accent2 : Theme.accent2
+            x: root.pad + modelData.x * root.unit
+            y: root.pad + (root.plan.head + modelData.y) * root.unit
+            width: modelData.w * root.unit
+            height: modelData.h * root.unit
+            color: root.leds[modelData.index] || "transparent"
+        }
+    }
+    KeyPlate {
+        id: plate
+        anchors { fill: parent; margins: -rim }
+        plan: root.plan
+        unit: root.unit
+        pad: root.pad
+        metal: root.plan.extras.length > 0
+    }
+    Repeater {
+        model: root.plan.extras.filter(part => part.label && (part.kind === "logo" || root.unit > 20))
+        Text {
+            required property var modelData
+            readonly property bool brand: modelData.kind === "logo"
             x: root.pad + modelData.x * root.unit
             y: root.pad + modelData.y * root.unit
             width: modelData.w * root.unit
             height: modelData.h * root.unit
-            radius: modelData.kind === "roller" ? root.unit * 0.12 : height / 2
-            color: modelData.kind === "logo" ? "transparent" : "#1b2338"
-            border.width: modelData.kind === "logo" ? 0 : 1
-            border.color: Qt.rgba(1, 1, 1, 0.22)
-            Row {
-                visible: extra.modelData.kind === "roller"
-                anchors.centerIn: parent
-                spacing: Math.max(1, root.unit * 0.06)
-                Repeater {
-                    model: extra.modelData.kind === "roller" ? Math.floor(extra.modelData.w * 7) : 0
-                    Rectangle { width: Math.max(1, root.unit * 0.05); height: extra.height * 0.72; color: Qt.rgba(1, 1, 1, 0.25) }
-                }
-            }
-            Text {
-                anchors.centerIn: parent
-                visible: root.unit > 20 || extra.modelData.kind === "logo"
-                text: extra.modelData.label
-                color: extra.modelData.kind === "logo" ? extra.led : Qt.rgba(1, 1, 1, 0.7)
-                font.family: Theme.sans
-                font.weight: 700
-                font.pixelSize: root.unit * (extra.modelData.kind === "logo" ? 0.62 : 0.24)
-            }
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            text: modelData.label
+            color: brand ? root.ink(root.logo) : "#d3d8e2"
+            font.family: Theme.sans
+            font.weight: 700
+            font.pixelSize: Math.max(1, root.unit * (brand ? 0.72 : 0.23))
         }
     }
     Item {
@@ -110,36 +145,48 @@ Item {
             Item {
                 id: key
                 required property var modelData
-                readonly property color led: root.shade(modelData)
-                readonly property bool marked: root.marked.indexOf(modelData.usage) >= 0 && modelData.usage > 0
+                required property int index
+                readonly property bool marked: modelData.usage > 0 && root.marked.indexOf(modelData.usage) >= 0
+                readonly property bool twin: modelData.upper !== "" && root.unit > 20
+                readonly property color ink: marked ? "#ffffff" : root.ink(root.leds[index] || Qt.color("#00000000"))
                 x: modelData.x * root.unit
                 y: modelData.y * root.unit
                 width: modelData.w * root.unit
                 height: modelData.h * root.unit
-                // Schein um die Taste
                 Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: -1
-                    radius: root.unit * 0.24
-                    color: key.led
-                    opacity: 0.28
+                    visible: key.marked
+                    anchors { fill: parent; margins: root.unit * plate.inner }
+                    radius: root.unit * 0.12
+                    color: "#b82a22"
                 }
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: Math.max(1, root.unit * 0.05)
-                    radius: root.unit * 0.17
-                    color: key.marked ? Theme.tint(Theme.red, 0.45) : "#0d1322"
-                    border.width: Math.max(1, root.unit * 0.04)
-                    border.color: key.marked ? Theme.red : key.led
-                    Text {
-                        anchors.centerIn: parent
-                        visible: root.unit > 20 // darunter unlesbar
-                        text: key.modelData.label
-                        color: key.marked ? "#ffffff" : key.led
-                        font.family: Theme.sans
-                        font.weight: 600
-                        font.pixelSize: Math.max(5, root.unit * (key.modelData.label.length > 3 ? 0.22 : 0.32))
-                    }
+                Rectangle { // Nase der Enter-Taste
+                    visible: key.marked && key.modelData.iso
+                    x: root.unit * (plate.inner - 0.25)
+                    y: root.unit * plate.inner
+                    width: root.unit * 0.6
+                    height: root.unit * (1 - 2 * plate.inner)
+                    radius: root.unit * 0.12
+                    color: "#b82a22"
+                }
+                Text {
+                    anchors.centerIn: parent
+                    anchors.verticalCenterOffset: key.twin ? root.unit * 0.17 : 0
+                    visible: root.unit > 20 // darunter unlesbar
+                    text: key.modelData.label
+                    color: key.ink
+                    font.family: Theme.sans
+                    font.weight: 600
+                    font.pixelSize: Math.max(5, root.unit * (key.modelData.label.length > 3 ? 0.23 : key.modelData.label.length > 1 ? 0.27 : 0.34))
+                }
+                Text {
+                    anchors.centerIn: parent
+                    anchors.verticalCenterOffset: -root.unit * 0.2
+                    visible: key.twin
+                    text: key.modelData.upper
+                    color: key.ink
+                    font.family: Theme.sans
+                    font.weight: 600
+                    font.pixelSize: Math.max(5, root.unit * 0.27)
                 }
             }
         }
@@ -151,6 +198,7 @@ Item {
             function hit(mouse) {
                 const x = mouse.x / root.unit, y = mouse.y / root.unit
                 return root.keys.find(k => x >= k.x && x < k.x + k.w && y >= k.y && y < k.y + k.h)
+                    || root.keys.find(k => k.iso && x >= k.x - 0.25 && x < k.x && y >= k.y && y < k.y + 1)
             }
             function brush(mouse) {
                 const key = hit(mouse)

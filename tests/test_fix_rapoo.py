@@ -1,8 +1,11 @@
 import errno
 import os
 import signal
+import tempfile
 import threading
 import time
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -17,6 +20,8 @@ RADIO, CABLE, VT7_MAX = 0x1225, 0x4425, 0x1416
 class FakeManager:
     def __init__(self, watched=""):
         self.watched, self.watched_at, self.messages, self.states = watched, float("inf"), [], []
+        self.history = SimpleNamespace(folder=Path(tempfile.mkdtemp()))
+        self.config = SimpleNamespace(device=lambda _id: {})
 
     def update(self, worker, state):
         self.states.append(state)

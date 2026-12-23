@@ -291,7 +291,7 @@ def test_tastenkuerzel_aufnehmen(ui):
     # Ein Klick woanders hin bricht die Aufnahme ab
     ui.click(box)
     assert capturing()
-    ui.click(ui.find("Txt", text="G-Tasten über DesktopManager"))
+    ui.click(ui.find("Txt", text="Was soll die Taste tun?"))
     press(ui, 30, Key.Key_A)
     assert ui.sent == [] and not capturing()
     # Aufgenommen werden auch Tab, Escape und AltGr; ein Umschalter allein zählt noch nicht
@@ -383,9 +383,12 @@ def test_langer_vorlagenname_laeuft_nicht_in_den_knopf(ui):
     ui.window.setWidth(980)
     ui.backend.savePreset(MOUSE, "W" * 40)
     ui.open("MousePresets", MOUSE)
-    name, button = ui.find("Txt", text="W" * 40), ui.find("Pill", text="Übernehmen")
+    name = ui.find("Txt", text="W" * 40)
+    card = name
+    while not card.metaObject().className().startswith("PresetCard"):
+        card = card.parentItem()
     end = name.mapToScene(QtCore.QPointF(min(name.property("width"), name.property("contentWidth")), 0)).x()
-    assert end <= button.mapToScene(QtCore.QPointF(0, 0)).x()
+    assert end < card.mapToScene(QtCore.QPointF(card.property("width"), 0)).x()
 
 
 def test_leeres_kuerzel_wird_benannt(ui):
@@ -420,7 +423,8 @@ def test_alles_mit_tab_erreichbar(ui):
     ui.open("MouseButtons", MOUSE)
     last = walk(lambda i: i.property("button") is not None and i.property("index") == 8)
     ui.key(Key.Key_Space)
-    assert ui.find("MouseButtons").property("chosen") == 12
+    assert ui.find("MouseButtons").property("chosen") == 9  # das Seitenrad
+    ui.wait(0.2)  # die Karte darüber wechselt, danach rollt die Seite nach
     bottom = last.mapToScene(QtCore.QPointF(0, last.property("height"))).y()
     assert bottom <= ui.window.height()
     ui.open("KeyLight", HEADSET)

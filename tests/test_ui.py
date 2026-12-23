@@ -202,3 +202,82 @@ def test_firmware_update(ui):
     spin(lambda: not state()["flashing"] and not state()["searching"], 12)
     assert not state()["result"]["failed"] and not any(r["state"] == "update" for r in state()["rows"])
     spin(lambda: device(backend, OFFICE)["configurable"])
+
+
+def items(item):
+    yield item
+    for child in item.childItems():
+        yield from items(child)
+
+
+def window_of():
+    return next(w for w in QtGui.QGuiApplication.topLevelWindows() if w.property("deviceId") is not None)
+
+
+def find(name, value):
+    return next(i for i in items(window_of().contentItem()) if i.property(name) == value)
+
+
+def test_getipptes_uebersteht_neue_geraetedaten(ui):
+    backend, open_page, spin, _ = ui
+    open_page("KeyMacros", KEYBOARD)
+    find("title", "G-Tasten").setProperty("chosen", 3)
+    field = find("placeholderText", "zum Beispiel firefox --private-window")
+    field.setProperty("text", "halb getippt")
+    devices = json.loads(json.dumps(backend._real))
+    next(d for d in devices if d["id"] == MOUSE)["battery"]["percent"] -= 1
+    backend._take(devices)
+    open_page("KeyMacros", KEYBOARD)
+    assert field.property("text") == "halb getippt"
+
+
+def test_tastaturbild_steht_bei_verborgenem_fenster(ui):
+    backend, open_page, spin, _ = ui
+    open_page("KeyLight", KEYBOARD)
+    before = device(backend, KEYBOARD)["settings"]["lighting"]
+    backend.set(KEYBOARD, "lighting", json.dumps({**before, "source": "app", "effect": "wave"}))
+    art = next(i for i in items(window_of().contentItem()) if i.metaObject().className().startswith("KeyboardArt") and i.isVisible())
+    spin(lambda: art.property("moving"))
+    window_of().hide()
+    spin(lambda: not art.property("moving"))
+    window_of().show()
+    spin(lambda: art.property("moving"))
+    backend.set(KEYBOARD, "lighting", json.dumps(before))
+    spin(lambda: not backend._pending)
+
+
+def test_tray_zeigt_geraet_ohne_einstellungen(ui):
+    backend, open_page, _, _ = ui
+    open_page("Overview", "")
+    display_only = next(d["id"] for d in backend.devices if not d["configurable"])
+    window_of().setProperty("wantedDevice", display_only)
+    assert find("title", "Übersicht").property("chosen") == display_only
+
+
+def test_alte_vorlage_gilt_als_aktiv(ui):
+    backend, open_page, spin, _ = ui
+    spin(lambda: not backend._pending)
+    backend.savePreset(MOUSE, "Alt")
+    backend.app["presets"][MOUSE]["Alt"]["buttons"]["6"] = [8, 0, 6, 0]
+    backend.presetsChanged.emit()
+    open_page("MousePresets", MOUSE)
+    card = next(i for i in items(window_of().contentItem()) if i.property("name") == "Alt" and i.property("liftBase") is not None)
+    assert card.property("current")
+    backend.deletePreset(MOUSE, "Alt")
+
+
+def test_formen_ragen_nicht_aus_der_navigation(ui):
+    """Der Software-Renderer schneidet Formen nicht zu, deshalb müssen sie außerhalb der Rollfläche unsichtbar sein."""
+    backend, open_page, _, _ = ui
+    window = window_of()
+    size = window.width(), window.height()
+    window.resize(980, 640)
+    open_page("Controls", "asus-rog-keris-wireless-aimpoint")
+    open_page("Controls", "audio-beyerdynamic-mmx-150-wireless")  # gleich viele Seiten: gleiche Höhe, andere Lage
+    nav = next(i for i in items(window.contentItem()) if i.metaObject().className().startswith("DeviceNav"))
+    view = next(i for i in items(nav) if i.property("contentY") is not None)
+    shapes = [i for i in items(view) if i.metaObject().className() == "QQuickShape"]
+    outside = [i for i in shapes if i.mapToItem(view, QtCore.QPointF(0, 0)).y() > view.height()]
+    inside = [i for i in shapes if 0 <= i.mapToItem(view, QtCore.QPointF(0, 0)).y() < view.height() - 40]
+    assert outside and all(i.opacity() == 0 for i in outside) and all(i.opacity() > 0 for i in inside)
+    window.resize(*size)
