@@ -1,5 +1,24 @@
 # Änderungen
 
+## 0.8.0
+
+- VT0 Pro 4K neu gezeichnet: schräge Form, Daumenablage, Seitenrad und DPI-Taste, alle Tasten im Bild anklickbar
+- Seitenrad der VT0 Pro 4K: Eine kurze Prüfung auf der Seite „Tasten“ findet heraus, wo die Maus es speichert, danach lassen sich beide Richtungen belegen. Bisher nur mit nachgebauter Maus geprüft
+- G915, alle anderen Tastaturen, Mäuse und Headsets neu gezeichnet
+- Alle Seiten überarbeitet: DPI-Leiter, Vorlagen als Karten, neue Navigation, Punkt am Reiter bei neuen Updates
+- Die App braucht im Tray weniger als halb so viel Speicher und fast keine Rechenzeit mehr, schlafende Mäuse fragt sie viel seltener
+- Startet eine neue Version zweimal nicht richtig, kommt die vorige von selbst zurück. „Nur melden“ lädt nichts mehr von selbst
+- Nach dem Ruhezustand stellt die App Licht, G-Tasten und Regler wieder her
+- Vorlagen fragen vor dem Überschreiben und Löschen nach, der Ausgangszustand ist geschützt
+- Alles ist auch mit der Tastatur bedienbar
+- Behoben: Der DPI-Regler bei Logitech- und Razer-Mäusen konnte die App beenden
+- Behoben: Rapoo-Mäuse blieben nach Lesefehlern auf „Nur Anzeige“, DPI-Taste und Einschlafen beim Speichern wurden nicht immer bemerkt
+- Behoben: Bei Logitech stoppte ein einzelner Lesefehler das ganze Gerät, nach dem Aufwachen gingen Abtastrate und DPI verloren, der Akkustand sprang beim Laden auf 0 %
+- Behoben: Bei 76 Razer-Modellen kamen Firmware, Abtastrate oder DPI nicht an, bei 22 Matten und Docks blieb das Licht unverändert
+- Behoben: Beim Anmelden wartet die App auf die Leiste, statt das Fenster zu öffnen. Die Tray-Icons sind auch auf hellen Leisten lesbar, und das Tray-Menü bleibt offen, während sich Akkustände ändern
+- Behoben: Eine abgebrochene Installation oder Dateien von root löschen die App nicht mehr
+- Handbuch mit nummerierten Bildern, Anleitung zum Loslegen und mehr Hilfe bei Problemen
+
 ## 0.7.0
 
 - Neues Lichtstudio: zwölf Effekte in Ebenen übereinander, über alle Geräte mit RGB hinweg und mit Live-Vorschau
