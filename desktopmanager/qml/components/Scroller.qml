@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 // Rollfläche, die dem Element mit der Tastatur folgt
 Flickable {
     id: root
+    signal rebuilt   // Inhalt ausgetauscht, auch wenn die Höhe gleich blieb
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ScrollThumb { }

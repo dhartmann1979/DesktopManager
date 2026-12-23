@@ -23,7 +23,10 @@ PageArea {
     }
     // Stimmt jeder Wert der Vorlage mit dem überein, was die Maus gerade meldet?
     function matches(preset) {
-        return Object.keys(preset).every(k => k === "dpi" ? Object.keys(preset.dpi).every(d => equal(preset.dpi[d], set[d])) : equal(preset[k], set[k]))
+        return Object.keys(preset).every(k => k === "dpi" ? Object.keys(preset.dpi).every(d => equal(preset.dpi[d], set[d]))
+            // Ältere Vorlagen nennen Tasten, die es an dieser Maus nicht gibt, oder kennen das Seitenrad noch nicht
+            : k === "buttons" ? Object.keys(preset.buttons).every(b => !set.buttons[b] || equal(preset.buttons[b], set.buttons[b]))
+            : equal(preset[k], set[k]))
     }
 
     Glass {

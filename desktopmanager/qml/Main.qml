@@ -94,6 +94,7 @@ ApplicationWindow {
         const device = devices.find(d => d.id === wantedDevice)
         if (device) {
             const first = pagesOf(device)[0]
+            if (!first) current = device   // die Übersicht zeigt es dann groß
             first ? open(first.page, device.id) : open("Overview", "")
         }
         wantedDevice = ""

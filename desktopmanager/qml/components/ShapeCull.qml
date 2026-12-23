@@ -24,8 +24,8 @@ Item {
         if (fresh || now - walked > 400) {
             known = known.filter(k => k.hide && k.shape && typeof k.shape.mapToItem === "function")
             collect(view.contentItem)
+            walked = now
         }
-        walked = now
         for (const k of known) {
             // Inzwischen abgebaute Formen haben keine Methoden mehr
             if (!k.hide || !k.shape || typeof k.shape.mapToItem !== "function") continue
@@ -37,11 +37,21 @@ Item {
             k.hide.when = box.y + box.height + slack < 0 || box.y - slack > view.height
         }
     }
-    Timer { id: soon; interval: 30; running: true; onTriggered: root.update(true) }
+    // Vor jedem Bild, damit eine Form auch beim ersten Mal nicht hinausragt: Was einmal außerhalb gemalt ist, räumt der
+    // Software-Renderer nicht wieder weg. Ohne neues Bild läuft hier nichts.
+    property bool stale: true
+    Connections {
+        target: root.view.Window.window
+        function onAfterAnimating() {
+            const fresh = root.stale
+            root.stale = false
+            root.update(fresh)
+        }
+    }
     Connections {
         target: root.view
-        function onContentYChanged() { root.update(false) }
-        function onContentHeightChanged() { soon.restart() }
-        function onHeightChanged() { soon.restart() }
+        function onContentHeightChanged() { root.stale = true }
+        function onHeightChanged() { root.stale = true }
+        function onRebuilt() { root.stale = true }
     }
 }

@@ -5,7 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from . import rapoo
+from .config import History, Journal
 from .hid import VID_RAPOO, HidError, HidNode, NoAccess
+from .workers import rapoo_id
 
 DPI_BUTTON = "5"
 
@@ -24,6 +26,23 @@ def check_mice(nodes: list[HidNode], say: Callable[[str], None] = print) -> bool
 
 def _check(node: HidNode, model: rapoo.Model, say: Callable[[str], None]) -> bool:
     say(f"Rapoo {model.name}, {node.vid:04x}:{node.pid:04x}, {'Kabel' if model.cable else 'Funk'}")
+    if not model.side_wheel:
+        return _run(node, model, say)
+    # Die Testtasten einer laufenden Seitenrad-Prüfung würden sonst als alter Stand gemerkt und zurückgeschrieben
+    journal = Journal(History().folder, f"seitenrad-{rapoo_id(model)}")
+    try:
+        if not journal.hold() or journal.pending:
+            say("  FEHLER: Die Prüfung des Seitenrads ist noch nicht abgeschlossen. Öffne die App und bewege die Maus.")
+            return False
+        return _run(node, model, say)
+    except OSError as error:
+        say(f"  FEHLER: {error}")
+        return False
+    finally:
+        journal.release()
+
+
+def _run(node: HidNode, model: rapoo.Model, say: Callable[[str], None]) -> bool:
     try:
         port = node.open()
     except NoAccess:

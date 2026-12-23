@@ -9,7 +9,7 @@ import pytest
 from desktopmanager.core import rapoo, workers
 from desktopmanager.core.config import Config, History, Journal
 from desktopmanager.core.demo import RapooKeys, RapooSim, rapoo_node, rapoo_nodes
-from desktopmanager.core.hid import NoAccess
+from desktopmanager.core.hid import HidError, NoAccess
 from desktopmanager.core.manager import Manager
 
 MOUSE = "rapoo-vt0-pro-4k-b"
@@ -356,3 +356,79 @@ def test_keine_threads_bleiben_haengen(rig):
     one.manager.stop()
     assert not any(t.name.startswith("hid-") for t in threading.enumerate())
     assert one.mouse.keyboard.closed and json.loads(Config().path.read_text())["devices"].get(MOUSE, {}) == {}
+
+
+def torn(rig, text, slots=rapoo.SIDE_SLOTS):
+    """Eine abgebrochene Prüfung mit beschädigtem Merkzettel"""
+    one = rig()
+    one.journal.path.parent.mkdir(parents=True, exist_ok=True)
+    one.journal.path.write_text(text)
+    for slot in slots:
+        one.mouse.memory[0x600 + 4 * slot : 0x604 + 4 * slot] = rapoo.side_key(slot)
+    one.ready()
+    return one
+
+
+@pytest.mark.parametrize("text", [
+    "", "[]", '{"7": 5}', '{"7": "zz"}', '{"x": "07000800"}', '{"7": "070008"}', '{"7": "77000000"}', '{"0": "07000000"}'])
+def test_beschaedigter_merkzettel_sperrt_die_maus_nicht(rig, text):
+    one = torn(rig, text)
+    assert not one.journal.pending and one.mouse.writes == []
+    assert one.phase == "lost" and one.send("sleep", 20) == ""
+
+
+def test_beschaedigter_eintrag_verhindert_die_uebrigen_nicht(rig):
+    one = torn(rig, json.dumps({**BEFORE, "8": "kaputt"}))
+    assert one.phase == "lost" and {address for address, _ in one.mouse.writes} == PLACES - {0x620}
+    assert one.mouse.memory[0x62C:0x634] == b"\xff" * 8 and one.send("sleep", 20) == ""
+
+
+def test_verbindung_weg_beim_zurueckstellen(rig, caplog):
+    """Bricht die Verbindung nach dem Erkennen ab, endet der Worker geordnet und die nächste Verbindung räumt auf."""
+    one = rig()
+    one.ready()
+    one.begin()
+    real = one.worker.mouse.write_side
+
+    def gone(slot, data):
+        raise HidError(19, "weg")
+
+    one.worker.mouse.write_side = gone
+    one.manager.submit(MOUSE, "side_wheel", "cancel")
+    wait(lambda: one.phase == "repaired")
+    one.begin()
+    one.worker.mouse.write_side = gone
+    one.turn(True)
+    wait(lambda: one.phase == "down")
+    one.turn(False)
+    wait(lambda: one.phase == "repaired")
+    assert one.untouched() and real and "Fehler in" not in caplog.text
+
+
+def test_zweiter_weg_uebernimmt_das_ergebnis(rig):
+    """Funk und Kabel sind zwei Worker derselben Maus. Beide müssen die gefundenen Plätze kennen."""
+    mouse = RapooSim(generation_b=False)
+    cable = rapoo_node(RapooSim(generation_b=False), 0x4425, "/dev/demo9")
+    one = rig(mouse, [*rapoo_nodes(mouse), cable])
+    one.manager.start()
+    both = wait(lambda: (found := list(one.manager.workers.values())) and
+                len(found) == 2 and all(getattr(w, "ready", False) for w in found) and found)
+    one.manager.config.device(MOUSE)["side_wheel"] = {"up": 11, "down": 12}
+    wait(lambda: all("9" in w.devices[MOUSE]["settings"]["buttons"] for w in both))
+
+
+def test_zwischen_zwei_programmen_zaehlt_der_merkzettel(rig, monkeypatch):
+    """Stürzt das andere Programm genau vor dem Start ab, darf sein Merkzettel nicht überschrieben werden."""
+    one = rig()
+    one.ready()
+    real = Journal.hold
+
+    def hold(self):
+        if done := real(self):
+            self.write(BEFORE)
+        return done
+
+    monkeypatch.setattr(Journal, "hold", hold)
+    monkeypatch.setattr(one.worker.mouse, "write_side", lambda *_: pytest.fail("geschrieben"))
+    assert one.send("side_wheel", "start") != ""
+    assert one.journal.read() == BEFORE or not one.journal.pending

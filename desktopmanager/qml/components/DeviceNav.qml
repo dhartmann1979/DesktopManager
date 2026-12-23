@@ -11,6 +11,7 @@ Glass {
         id: view
         anchors { fill: parent; margins: 1 }
         contentHeight: column.implicitHeight + 14
+        Connections { target: app; function onDeviceIdChanged() { view.rebuilt() } }
         Column {
             id: column
             x: 7

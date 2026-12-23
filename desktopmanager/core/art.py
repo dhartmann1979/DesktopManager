@@ -31,6 +31,9 @@ _BOARDS = (
     (r"BLADE|BOOK 13", "laptop"), (r"65%", "65"), (r"MINI|60%", "60"), (r"75%", "75"),
     (r"TKL|TENKEYLESS|TOURNAMENT|\bPRO X\b|G713|G733|G413 ?TKL|G915 X? ?TKL", "tkl"), (r"KEYS MINI|K380|MX KEYS S? ?MINI|JORO", "75"),
 )
+# Geräte ohne Maus und Tastatur haben je ein Bild in assets/devices, alles Unbekannte zeigt den Empfänger
+_OTHERS = {"headset", "headphones", "mousemat", "touchpad", "keypad"}
+_STUDIO = r"BEYERDYNAMIC|\bMMX ?\d{3}|\bDT ?\d{3}|KOPFHÖRER|HEADPHONE"
 
 
 def mouse_shape(vendor: str, name: str) -> str:
@@ -49,4 +52,6 @@ def of(vendor: str, kind: str, name: str) -> str:
         return mouse_shape(vendor, name)
     if kind == "keyboard":
         return "g915-tkl" if re.search(r"G915.*TKL", name.upper()) else "g915" if "G915" in name.upper() else board(name)
-    return kind
+    if kind == "headset" and (vendor == "beyerdynamic" or re.search(_STUDIO, name.upper())):
+        return "headphones"
+    return kind if kind in _OTHERS else "chip"

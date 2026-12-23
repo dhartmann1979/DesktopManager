@@ -54,6 +54,10 @@ def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
+def rapoo_id(model: rapoo.Model) -> str:
+    return "rapoo-" + slug(model.name) + ("-b" if model.rev_b else "")
+
+
 class Worker(threading.Thread):
     grace = 3  # so viele Sekunden darf das Beenden dauern
 
@@ -202,7 +206,7 @@ class RapooWorker(Worker):
     def __init__(self, manager, node: HidNode, model: rapoo.Model, kind: str = "mouse"):
         super().__init__(manager, node)
         self.model = model
-        self.id = "rapoo-" + slug(model.name) + ("-b" if model.rev_b else "")
+        self.id = rapoo_id(model)
         self.mouse: rapoo.RapooMouse | None = None
         self.next_battery = 0.0
         self.next_read = 0.0
@@ -252,8 +256,8 @@ class RapooWorker(Worker):
             self._status(status, now)
         if not self.model.configurable or self.devices[self.id]["error"]:
             return
-        if self.ready and self.next_repair and now >= self.next_repair:
-            self.ready, self.next_read = False, now
+        if self.ready and (self.next_repair and now >= self.next_repair or self.mouse.side != self._side_places()):
+            self.ready, self.next_read = False, now  # auch wenn die Prüfung am anderen Anschluss derselben Maus lief
         if now >= self.next_read and not self.ready:
             self._load(now)
         elif self.ready and now >= self.next_battery:
@@ -293,8 +297,7 @@ class RapooWorker(Worker):
         try:
             if not self.devices[self.id]["configurable"]:
                 mouse.detect()
-            if self.model.side_wheel:
-                mouse.side = rapoo.side_places(self.manager.config.device(self.id).get("side_wheel"))
+            mouse.side = self._side_places()
             settings = mouse.read_settings()
             if self._side_repair(now):
                 settings = mouse.read_settings()
@@ -380,6 +383,9 @@ class RapooWorker(Worker):
     # Vier Plätze bekommen kurz je eine andere Taste. Welche davon beim Drehen ankommt, verrät den Platz. Die Prüfung
     # läuft in kleinen Schritten aus ``tick``, damit Abbrechen und Beenden jederzeit durchkommen.
 
+    def _side_places(self) -> dict[int, int]:
+        return rapoo.side_places(self.manager.config.device(self.id).get("side_wheel")) if self.model.side_wheel else {}
+
     def _side_show(self, phase: str, text: str = "") -> None:
         self.publish(self.id, side_wheel={"phase": phase, "text": text, "seconds": SideCheck.LIMIT})
 
@@ -394,6 +400,9 @@ class RapooWorker(Worker):
         try:
             if not self.journal.hold():
                 raise rapoo.RapooError("Die Prüfung läuft schon.")
+            if self.journal.pending:  # ein anderes Programm ist eben mittendrin abgebrochen
+                self.ready, self.next_read = False, 0
+                raise rapoo.RapooError("Die Maus wird gerade zurückgestellt. Bewege sie kurz und versuche es noch einmal.")
             self.mouse.read_settings()  # passt der Speicher noch zur erwarteten Aufteilung?
             before = self.mouse.side_bytes()
             if any(data[0] not in rapoo.KNOWN_ACTIONS for data in before.values()):
@@ -429,6 +438,8 @@ class RapooWorker(Worker):
         except rapoo.RapooError as error:
             self._side_end("error", str(error))
         except HidError as error:
+            if not self.check:  # schon beim Zurückstellen: Der nächste Worker holt es nach
+                raise
             log.info("%s: %s", self.id, error)
             self._side_end("error", "Die Verbindung zur Maus brach während der Prüfung ab.")
 
@@ -523,24 +534,27 @@ class RapooWorker(Worker):
             if not self.journal.hold():  # die Prüfung läuft noch, am Kabel oder in einem zweiten Programm
                 self.next_repair = now + 2
                 return False
-            there, repaired = self.mouse.side_bytes(), False
-            for slot, data in self.journal.read().items():
-                slot, data = int(slot), bytes.fromhex(data)
-                # Nur eigene Testtasten ersetzen. Alles andere hat inzwischen jemand bewusst eingestellt.
-                if there.get(slot) == rapoo.side_key(slot):
-                    self.mouse.write_side(slot, data)
-                    repaired = True
+            saved = rapoo.side_saved(self.journal.read())
+            # Nur eigene Testtasten ersetzen. Alles andere hat inzwischen jemand bewusst eingestellt.
+            left = [slot for slot, data in self.mouse.side_bytes().items() if data == rapoo.side_key(slot)]
+            lost = [slot for slot in left if slot not in saved]
+            for slot in left:
+                if slot in saved:
+                    self.mouse.write_side(slot, saved[slot])
             self.journal.clear()
         except HidError:
             raise
-        except (OSError, ValueError, TypeError) as error:
+        except OSError as error:
             log.error("%s: Merkzettel zum Seitenrad unlesbar: %s", self.id, error)
             return False
         finally:
             self.journal.release()
-        if repaired and not self.outcome:
+        if lost:  # Ein beschädigter Merkzettel darf die Maus nicht für immer sperren
+            log.error("%s: Merkzettel zum Seitenrad beschädigt, Plätze %s behalten die Testtasten", self.id, lost)
+            self.outcome = {"phase": "lost", "text": "", "seconds": 0}
+        elif left and not self.outcome:
             self.outcome = {"phase": "repaired", "text": "", "seconds": 0}
-        return repaired
+        return bool(left)
 
 
 class RazerWorker(Worker):

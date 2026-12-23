@@ -2,6 +2,7 @@
 
 Aufruf: python tools/geraete.py [Form ...]   (braucht numpy, scipy und Pillow, nur zum Neuzeichnen)
 Ergebnis: desktopmanager/assets/devices/<form>.png im Feld 240 x 400, 2,5-fach.
+Neben den Feldern, die MouseArt liest, wertet der Renderer aus: hump, ridge, parts, keys, sphere, sideWheel, logo und look.
 """
 
 from __future__ import annotations
@@ -34,7 +35,9 @@ MATERIAL = {
     "shell": ((0.012, 0.014, 0.020), 0.36, 1.0), "button": ((0.014, 0.016, 0.023), 0.32, 1.1),
     "rubber": ((0.009, 0.010, 0.013), 0.7, 0.55), "silver": ((0.24, 0.26, 0.30), 0.26, 2.0),
     "wheel": ((0.020, 0.022, 0.028), 0.55, 1.0), "dark": ((0.004, 0.004, 0.006), 0.8, 0.2),
-    "white": ((0.62, 0.64, 0.68), 0.45, 0.9),
+    "white": ((0.62, 0.64, 0.68), 0.45, 0.9), "graphite": ((0.030, 0.033, 0.040), 0.42, 0.9),
+    "mist": ((0.058, 0.065, 0.079), 0.40, 1.0), "chrome": ((0.36, 0.38, 0.42), 0.22, 2.2),
+    "ink": ((0.006, 0.007, 0.010), 0.30, 1.0), "key": ((0.028, 0.031, 0.040), 0.40, 1.0),
 }
 
 
@@ -57,9 +60,37 @@ def mask(path: str, stroke: float = 0) -> np.ndarray:
     painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
     QSvgRenderer(QtCore.QByteArray(svg.encode())).render(painter)
     painter.end()
+    return pixels(image)
+
+
+def pixels(image) -> np.ndarray:
     bits = image.constBits()
     data = np.frombuffer(bits.asstring(image.sizeInBytes()) if hasattr(bits, "asstring") else bits, np.uint8)
     return data.reshape(H * SCALE, W * SCALE, 4)[..., 3].astype(np.float32) / 255
+
+
+def label(text: str, y: float, x: float) -> np.ndarray:
+    """Tastenbeschriftung, mittig um den Punkt im Rechenraster"""
+    if not QtGui.QFontDatabase.families().count("IBM Plex Sans"):
+        QtGui.QFontDatabase.addApplicationFont(str(ROOT / "desktopmanager/assets/fonts/IBMPlexSans-600.ttf"))
+    font = QtGui.QFont("IBM Plex Sans", weight=QtGui.QFont.Weight.DemiBold)
+    font.setPixelSize(9 * SCALE)
+    image = QtGui.QImage(W * SCALE, H * SCALE, QtGui.QImage.Format.Format_RGBA8888)
+    image.fill(0)
+    painter = QtGui.QPainter(image)
+    painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+    path = QtGui.QPainterPath()
+    path.addText(0, 0, font, text)
+    path.translate(QtCore.QPointF(x, y) - path.boundingRect().center())
+    painter.fillPath(path, QtGui.QColor("#fff"))
+    painter.end()
+    return pixels(image)
+
+
+def depth_in(shape: np.ndarray) -> np.ndarray:
+    """Abstand zum Rand in Pixeln, dank der Deckung der Randpixel ohne Treppen"""
+    distance, (iy, ix) = nd.distance_transform_edt(shape > 0.5, return_indices=True)
+    return np.where(distance > 0, distance - 0.5 + shape[iy, ix], 0).astype(np.float32)
 
 
 def inflate(shape: np.ndarray, step: int = 4) -> np.ndarray:
@@ -82,7 +113,7 @@ def inflate(shape: np.ndarray, step: int = 4) -> np.ndarray:
     ratio = ratio[tuple(nd.distance_transform_edt(~small, return_distances=False, return_indices=True))]
     ratio = nd.zoom(nd.gaussian_filter(ratio, 5), step, order=1)
     inner = nd.gaussian_filter(nd.zoom(field, step, order=1), step * 0.9)
-    far = nd.gaussian_filter(nd.distance_transform_edt(shape > 0.5).astype(np.float32), 1.5)
+    far = nd.gaussian_filter(depth_in(shape), 1.5)
     blend = np.clip(far / (7 * step), 0, 1)
     blend = blend * blend * (3 - 2 * blend)
     field = nd.gaussian_filter(ratio * far / step * (1 - blend) + inner * blend, 2.5) * (shape > 0.02)
@@ -91,9 +122,24 @@ def inflate(shape: np.ndarray, step: int = 4) -> np.ndarray:
 
 def bump(part: np.ndarray, height: float, edge: float) -> np.ndarray:
     """Aufgesetztes Teil mit runder Kante; ``edge`` in Zeichnungseinheiten"""
-    inside = nd.distance_transform_edt(part > 0.5) / (edge * SCALE)
+    inside = depth_in(part) / (edge * SCALE)
     t = np.clip(inside, 0, 1)
     return nd.gaussian_filter(np.sqrt(1 - (1 - t) ** 2).astype(np.float32) * height, 1.2)
+
+
+def slopes(shape: np.ndarray, ridge: list) -> np.ndarray:
+    """Zwei schräge Flanken, die sich am Grat treffen; ``ridge`` sind Punkte [y, x]"""
+    rows = np.arange(shape.shape[0])
+    solid = shape > 0.5
+    used = np.nonzero(solid.any(axis=1))[0]
+    left = np.interp(rows, used, solid.argmax(axis=1)[used])
+    right = np.interp(rows, used, shape.shape[1] - 1 - solid[:, ::-1].argmax(axis=1)[used])
+    ys, xs = np.array(ridge, float).T
+    top = nd.gaussian_filter1d(np.interp(rows / SCALE, ys, xs) * SCALE, 6 * SCALE)
+    left, right = np.minimum(left, top - 4), np.maximum(right, top + 4)
+    x = np.arange(shape.shape[1])[None]
+    tent = np.minimum((x - left[:, None]) / (top - left)[:, None], (right[:, None] - x) / (right - top)[:, None])
+    return nd.gaussian_filter(np.clip(tent, 0, 1).astype(np.float32), 4 * SCALE)
 
 
 def box(value, low, high, soft):
@@ -104,19 +150,47 @@ def box(value, low, high, soft):
     return a * b
 
 
+def gloss_ball(x, y, colour) -> np.ndarray:
+    """Polierte Kugel im selben Licht: Leuchtfläche links oben, Streifen rechts, Tiefe im Lack"""
+    x, y = x * 0.995, y * 0.995
+    z = np.sqrt(np.clip(1 - x * x - y * y, 1e-4, 1))
+    key = np.clip(-0.45 * x - 0.50 * y + 0.74 * z, 0, 1)
+    deep = np.clip(0.55 * x + 0.60 * y + 0.35 * z, 0, 1) ** 2.2  # Licht, das durch den Lack zurückkommt
+    lat, lon = np.arcsin(np.clip(y, -1, 1)), np.arctan2(x, z)
+    window = box(lon, -0.95, -0.22, 0.07) * box(lat, -0.80, -0.42, 0.07)
+    strip = box(lon, 0.92, 1.05, 0.08) * box(lat, -0.35, 0.50, 0.25)
+    horizon = box(lat, 0.70, 0.95, 0.22) * box(lon, -0.7, 0.7, 0.4)
+    fresnel = 0.05 + 0.95 * (1 - z) ** 4
+    rim = 1 - 0.80 * np.clip((np.hypot(x, y) - 0.80) / 0.2, 0, 1) ** 2  # die Fassung verdeckt das Licht am Rand
+    tint = np.array((0.90, 0.95, 1.06), np.float32)
+    body = colour * (0.10 + 0.95 * key + 0.75 * deep)[..., None]
+    shine = (window * 1.15 + strip * 0.30 + horizon * 0.06 + fresnel * 0.35)[..., None] * tint
+    return (body + shine) * rim[..., None]
+
+
 def render(shape: dict) -> Image.Image:
     body = mask(shape["body"])
     areas = {int(k): v for k, v in shape["areas"].items()}
     look = shape.get("look", {})
     unit = SCALE
     dome = look.get("dome", 74.0)
-    height = inflate(body) * dome * unit
-    if "hump" in shape:  # Rücken über einer flachen Daumenablage
-        height = height * 0.30 + inflate(mask(shape["hump"])) * dome * 0.80 * unit
-    colour = np.empty((*body.shape, 3), np.float32); colour[:] = MATERIAL[look.get("shell", "shell")][0]
-    rough = np.full(body.shape, MATERIAL["shell"][1], np.float32)
-    gloss = np.full(body.shape, MATERIAL["shell"][2], np.float32)
+    yy, xx = np.mgrid[0:body.shape[0], 0:body.shape[1]].astype(np.float32) / unit
     shade = np.ones(body.shape, np.float32)
+    back = mask(shape["hump"]) if "hump" in shape else body
+    rounded = inflate(back) * dome * unit
+    if "ridge" in shape:  # die kleinere von Wölbung und schräger Fläche, weich verbunden
+        tent = slopes(back, shape["ridge"]) * look.get("ridge", 90.0) * unit
+        rounded = np.maximum(tent + rounded - np.sqrt((tent - rounded) ** 2 + (18 * unit) ** 2) + 18 * unit, 0) / 2 * (back > 0.02)
+    # Schwerpunkt des Rückens: ``lean`` rückt ihn nach links, ``crest`` nach hinten
+    rounded = rounded * (1 + look.get("lean", 0) * (W / 2 - xx) / 100 + look.get("crest", 0) * (yy - H / 2) / 200)
+    height = rounded
+    if "hump" in shape:  # Rücken über einer flachen Daumenablage
+        height = inflate(body) * dome * 0.30 * unit + nd.gaussian_filter(rounded, 1.6) * 0.80
+        shade = 1 - 0.55 * np.clip(nd.gaussian_filter(back, 2.2 * unit) * 2, 0, 1) * (1 - back) * body
+    base, r, g = MATERIAL[look.get("shell", "shell")]
+    colour = np.empty((*body.shape, 3), np.float32); colour[:] = base
+    rough = np.full(body.shape, r, np.float32)
+    gloss = np.full(body.shape, g, np.float32)
 
     def paint(part, material):
         nonlocal colour, rough, gloss
@@ -138,12 +212,21 @@ def render(shape: dict) -> Image.Image:
             height = height - nd.gaussian_filter(area, part.get("soft", 5) * unit) * part["dip"] * unit
         if part.get("rise"):
             height = height + bump(area, part["rise"] * unit, part.get("edge", 4))
-        paint(area, part.get("material", "rubber"))
+        if part.get("tilt"):  # Facette: ebene, geneigte Fläche
+            tx, ty = part["tilt"]
+            cx, cy = np.average(xx, weights=area), np.average(yy, weights=area)
+            height = height + nd.gaussian_filter(((xx - cx) * tx + (yy - cy) * ty) * area, 1.5) * unit
+        if part.get("material") != "none":
+            paint(area, part.get("material", "rubber"))
         if part.get("texture"):
-            yy, xx = np.mgrid[0:body.shape[0], 0:body.shape[1]] / unit
             pitch = part["texture"]
             dots = np.cos((xx + yy) * 2 * np.pi / pitch) * np.cos((xx - yy) * 2 * np.pi / pitch)
             height = height + np.clip(dots, 0, 1) * 0.32 * unit * nd.gaussian_filter(area, 3)
+        if part.get("ribs"):  # Rillen, Winkel in Grad und Abstand
+            angle, pitch = np.deg2rad(part["ribs"][0]), part["ribs"][1]
+            wave = np.cos((xx * np.sin(angle) + yy * np.cos(angle)) * 2 * np.pi / pitch)
+            height = height + wave * 0.10 * pitch * unit * nd.gaussian_filter(area, 3)
+            shade = shade * (1 - 0.45 * np.clip(-wave, 0, 1) * area)
         if part.get("seam", True):
             groove(part["d"], 1.2, 1.0, 0.7)
     # Haupttasten
@@ -159,23 +242,22 @@ def render(shape: dict) -> Image.Image:
         if button in areas and not (button == 6 and look.get("one_dpi")):
             area = mask(areas[button])
             paint(area, look.get("side", "rubber") if button in (7, 8) else look.get("dpi", "button"))
-            height = height + bump(area, 3.4 * unit, 3)
+            height = height + bump(area, look.get("rise", 3.4) * unit, 3)
             groove(areas[button], 1.5, 1.4, 0.9)
-    grid = shape.get("grid")
-    for i in range(12 if grid else 0):
-        x = grid["x"] + (i % 3) * grid["dx"] + (i // 3) * grid["skew"]
-        y = grid["y"] + (i // 3) * grid["dy"]
-        path = f"M{x + 2} {y}h8.5a2 2 0 0 1 2 2l-1.5 19a2 2 0 0 1-2 2h-8.5a2 2 0 0 1-2-2l1.5-19a2 2 0 0 1 2-2z"
+    printed = np.zeros(body.shape, np.float32)
+    for number, path in enumerate(shape.get("keys", []), 1):
         area = mask(path)
-        paint(area, "button")
+        printed += label(str(number), *nd.center_of_mass(area))
+        paint(area, "key")
         height = height + bump(area, 3 * unit, 3)
         groove(path, 1.3, 1.2, 0.9)
+    if shape.get("light"):  # Lichtleiter: schmale dunkle Fuge, die Farbe zeichnet MouseArt darüber
+        groove(shape["light"], 3.4, 0.9, 0.55)
 
-    def roller(x, y, w, h, angle, rise, along=True):
+    def roller(x, y, w, h, angle, rise, material="wheel"):
         """Rad in einem Schacht: Zylinder, dessen Achse quer zur Laufrichtung liegt"""
         nonlocal height, shade
         a = np.deg2rad(angle)
-        yy, xx = np.mgrid[0:body.shape[0], 0:body.shape[1]].astype(np.float32) / unit
         u = (xx - x) * np.cos(a) + (yy - y) * np.sin(a)
         v = -(xx - x) * np.sin(a) + (yy - y) * np.cos(a)
 
@@ -193,18 +275,30 @@ def render(shape: dict) -> Image.Image:
         turn = np.arcsin(np.clip(v / (h / 2), -1, 1))
         ribs = np.cos(turn * look.get("ribs", 26)) * 0.5 + 0.5
         height = np.where(wheel > 0.5, level + (rise * roll + 1.6 * crown + 0.55 * ribs * (np.abs(u) < w * 0.36)) * unit - 1.5 * unit, height)
-        paint(wheel, "wheel")
+        paint(wheel, material)
+        if material != "wheel":  # Metall braucht die Rundung im Verlauf, sonst wirkt es flach
+            shade = shade * (1 - wheel * (1 - (0.22 + 0.78 * roll ** 1.6) * (0.62 + 0.38 * crown)))
         shade = shade * (1 - 0.92 * well * (1 - wheel)) * (1 - wheel * (0.55 * (1 - roll) + 0.28 * (1 - ribs)))
 
     x = shape.get("wheelX", 120)
-    roller(x, shape["wheel"], 17, 46, look.get("tilt", 0), 7)
+    roller(x, shape["wheel"], 17, 46, look.get("tilt", 0), 7, look.get("wheel", "wheel"))
     if "sideWheel" in shape:
         s = shape["sideWheel"]
-        roller(s["x"], s["y"], s["w"], s["h"], s["angle"], 4)
+        roller(s["x"], s["y"], s["w"], s["h"], s["angle"], 4, s.get("material", "wheel"))
+
+    sphere = shape.get("sphere")
+    if sphere:  # Kugel in ihrer Fassung
+        away = np.hypot(xx - sphere["x"], yy - sphere["y"])
+        ball = np.clip((sphere["r"] - away) * unit + 0.5, 0, 1)
+        ring = np.clip((sphere["r"] + 3.2 - away) * unit + 0.5, 0, 1)
+        lip = np.exp(-((away - sphere["r"] - 5.5) / 2.4) ** 2)
+        height = height + lip * 1.8 * unit - ring * 3 * unit
+        paint(ring, "dark")
+        shade = shade * (1 - 0.9 * ring * (1 - ball))
 
     # Oberfläche: Normalen, feines Korn
     rng = np.random.default_rng(8)
-    grain = nd.gaussian_filter(rng.standard_normal(body.shape), 0.9) * 0.10
+    grain = nd.gaussian_filter(rng.standard_normal(body.shape), 0.9) * 0.022
     smooth = nd.gaussian_filter(height, 0.8) + grain
     gy, gx = np.gradient(smooth)
     normal = np.dstack((-gx, -gy, np.ones_like(gx)))
@@ -228,13 +322,18 @@ def render(shape: dict) -> Image.Image:
     shine = (windows * gloss * (fresnel * (1 - 0.45 * rough) * 1.7 + 0.030 + metal * 0.30))[..., None] * tint
     linear = (diffuse * (1 - 0.35 * metal[..., None]) + shine) * (occlusion * shade)[..., None]
     if shape.get("logo"):  # aufgedruckte Teile
-        linear += (mask(shape["logo"]) * 0.22 * shade)[..., None] * tint
+        printed += mask(shape["logo"])
+    linear += (printed * 0.22)[..., None] * tint
+    if sphere:
+        linear = linear * (1 - ball[..., None]) + gloss_ball((xx - sphere["x"]) / sphere["r"], (yy - sphere["y"]) / sphere["r"],
+                                                             np.array(sphere["colour"], np.float32)) * ball[..., None]
     linear = linear * look.get("exposure", 1.9)
     linear = linear * (1 + linear * 0.12) / (1 + linear)  # sanftes Ausklingen heller Stellen
     srgb = np.where(linear <= 0.0031308, linear * 12.92, 1.055 * np.clip(linear, 1e-6, None) ** (1 / 2.4) - 0.055)
     # Kante antialiased, darunter ein weicher Bodenschatten
     alpha = nd.gaussian_filter(body, 0.7)
     ground = nd.shift(nd.gaussian_filter(body, 5 * unit), (4 * unit, 1.2 * unit), order=1) * 0.55
+    ground *= np.clip(np.minimum(np.minimum(xx, W - xx), np.minimum(yy, H - yy)) / 9, 0, 1)  # läuft vor dem Bildrand aus
     total = alpha + ground * (1 - alpha)
     rgb = np.clip(srgb, 0, 1) * (alpha / np.maximum(total, 1e-4))[..., None]
     rgba = np.dstack((rgb, total))

@@ -560,6 +560,19 @@ def side_places(stored) -> dict[int, int]:
     return {9: up, 10: down} if up in SIDE_SLOTS and down in SIDE_SLOTS and up != down else {}
 
 
+def side_saved(stored: dict) -> dict[int, bytes]:
+    """Die brauchbaren Einträge eines Merkzettels als {Platz: vier Bytes}"""
+    found = {}
+    for slot in SIDE_SLOTS:
+        try:
+            data = bytes.fromhex(stored[str(slot)])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if len(data) == 4 and data[0] in KNOWN_ACTIONS:
+            found[slot] = data
+    return found
+
+
 # ---- Tastaturmeldungen ----
 
 @dataclass(frozen=True)

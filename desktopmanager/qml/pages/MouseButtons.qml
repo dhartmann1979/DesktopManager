@@ -82,7 +82,8 @@ PageArea {
                 anchors { top: parent.top; topMargin: 48; horizontalCenter: parent.horizontalCenter }
                 width: 264
                 height: 440
-                interactive: !page.running
+                interactive: true
+                enabled: !page.running
                 buttons: page.buttons.map(b => b[0]).concat(page.sideWheel && !page.sideKnown ? [9, 10] : [])
                 selected: page.shown
                 onPicked: button => page.pick(button)
@@ -345,7 +346,8 @@ PageArea {
         half: ["Nur eine Richtung kam an", "Damit ist nicht sicher, welcher Platz wofür da ist. Alles steht wieder wie vorher."],
         cancelled: ["Abgebrochen", "Alles steht wieder wie vorher."],
         error: ["Die Prüfung hat nicht geklappt", check.text + " Alles steht wieder wie vorher."],
-        repaired: ["Eine unterbrochene Prüfung wurde aufgeräumt", "Alles steht wieder wie vorher."]
+        repaired: ["Eine unterbrochene Prüfung wurde aufgeräumt", "Alles steht wieder wie vorher."],
+        lost: ["Eine unterbrochene Prüfung ließ sich nicht ganz aufräumen", "Die Sicherung ist beschädigt. Auf dem Seitenrad liegen vielleicht noch Testtasten. Prüfe es noch einmal und belege es danach neu."]
     })
     readonly property bool troubled: check.phase in results
 }

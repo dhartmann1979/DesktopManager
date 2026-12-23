@@ -10,6 +10,7 @@ PageArea {
 
     readonly property bool locked: app.devices.some(d => !d.access)
     property string chosen: app.current ? app.current.id : ""
+    Connections { target: app; function onCurrentChanged() { if (app.current) page.chosen = app.current.id } }
     readonly property var hero: app.devices.find(d => d.id === chosen) || app.devices.find(d => d.configurable) || app.devices[0] || null
     readonly property var others: app.devices.filter(d => !hero || d.id !== hero.id)
     readonly property int columns: Math.min(width > 1250 ? 4 : width > 900 ? 3 : 2, Math.max(1, others.length))

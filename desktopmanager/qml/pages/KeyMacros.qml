@@ -12,6 +12,7 @@ PageArea {
     readonly property var actions: conf.map[mLayer] || ({})
     property int chosen: 1
     readonly property var action: actions[chosen] || ({ type: "none" })
+    readonly property string command: action.command || ""   // eigener Wert, sonst löschen neue Gerätedaten halb Getipptes
     property bool canSend: backend.canSendKeys()
     Connections { target: backend; function onAppChanged() { page.canSend = backend.canSendKeys() } }
 
@@ -199,10 +200,10 @@ PageArea {
             Field {
                 visible: page.action.type === "command"
                 placeholderText: "zum Beispiel firefox --private-window"
-                text: page.action.command || ""
+                text: page.command
                 font.family: Theme.mono
                 font.pixelSize: 13
-                onEditingFinished: if (text !== page.action.command) page.assign({ type: "command", command: text })
+                onEditingFinished: if (text !== page.command) page.assign({ type: "command", command: text })
             }
         }
     }

@@ -127,9 +127,10 @@ class Journal:
             os.close(folder)
 
     def read(self) -> dict:
+        """Leer bei einer beschädigten Datei. Lässt sie sich nur gerade nicht lesen, kommt ein OSError."""
         try:
             data = json.loads(self.path.read_text())
-        except (OSError, ValueError):
+        except (FileNotFoundError, ValueError):
             return {}
         return data if isinstance(data, dict) else {}
 
