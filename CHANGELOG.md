@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.9.0
+
+- Lichtstudio: Galerie mit 50 Vorlagen und bewegter Vorschau, ein Klick legt sie als eigene Szene an, darunter Feuerwerk, Gewitter, Warpsprung, Lava und Comic-Held
+- 17 neue Effekte, zum Beispiel Feuerwerk, Meteore, Schnee, Blitze, Plasma, Spirale, Radar, Schlange, Herzschlag und Laufschrift mit eigenem Text
+- Eigenes Bild, Logo oder GIF als Vorlage für die Tasten, auf Wunsch auch auf dem Display
+
+Vorlagen und Effekte sind bisher nur mit nachgebauten Geräten geprüft.
+
 ## 0.8.1
 
 - Handbuch: alle Bilder in der neuen Optik, dazu die Prüfung des Seitenrads, die DPI-Leiter, die Vorlagen-Karten und die Seite „Info“
