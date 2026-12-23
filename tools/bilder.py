@@ -200,7 +200,7 @@ def main() -> None:
                     tray_sheet()
                 for name in steps:
                     shoot(name)
-            except BaseException as error:  # sonst schluckt Qt den Fehler und das Fenster bleibt offen
+            except BaseException as error:  # noqa: BLE001 - sonst schluckt Qt den Fehler und das Fenster bleibt offen
                 failed.append(error)
             app.quit()
 

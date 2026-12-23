@@ -19,7 +19,7 @@ from scipy.sparse.linalg import spsolve
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from desktopmanager.qt import QtCore, QtGui, QtQml  # noqa: E402
+from desktopmanager.qt import QtCore, QtGui, QtQml
 
 try:
     from PyQt6.QtSvg import QSvgRenderer

@@ -1,7 +1,6 @@
 """Schlafende Threads und neue Marken zusammen: Alle Geräte hinter echten Dateideskriptoren"""
 
 import pytest
-
 from test_fix_tempo import rest, rig, wait  # noqa: F401
 
 from desktopmanager.core import corsair, demo, redragon, roccat
