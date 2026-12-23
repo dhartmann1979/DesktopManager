@@ -48,10 +48,11 @@ class Bedienung:
         while time.monotonic() < end:
             self.application.processEvents()
             self.application.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete.value)
-            if check and check():
-                return
+            if check and (found := check()):
+                return found
             time.sleep(0.003)
         assert not check, "Zeit abgelaufen"
+        return None
 
     def open(self, name, device_id="", title=""):
         QtCore.QMetaObject.invokeMethod(self.window, "open", QtCore.Q_ARG("QVariant", name), QtCore.Q_ARG("QVariant", device_id))
@@ -117,7 +118,7 @@ class Bedienung:
 
         self.spin(entry)
         self.spin()
-        text = entry()
+        text = self.spin(entry)  # die Liste kann inzwischen neu entstanden sein
         QTest.mouseClick(self.window, LEFT, PLAIN, text.mapToScene(QtCore.QPointF(20, 8)).toPoint())
         self.spin(lambda: not self.all("QQuickListView"))
 
