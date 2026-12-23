@@ -113,7 +113,8 @@ PageArea {
                     border.width: activeFocus ? 2 : 1
                     border.color: activeFocus ? Theme.accent2 : on ? Theme.tint(Theme.accent, 0.6) : Theme.line
                     activeFocusOnTab: true
-                    Accessible.role: Accessible.Button
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.checked: on
                     Accessible.name: "G" + number + ", " + page.describe(action)
                     Accessible.onPressAction: page.chosen = number
                     Keys.onSpacePressed: page.chosen = number

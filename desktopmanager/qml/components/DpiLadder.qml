@@ -46,11 +46,13 @@ ColumnLayout {
             Accessible.name: "DPI genau eingeben"
             text: slide.live
             validator: IntValidator { bottom: 1; top: 99999 }
-            onEditingFinished: {
-                const dpi = slide.snap(Number(text))
+            function finish() {
+                const dpi = acceptableInput ? slide.snap(Number(text)) : slide.live
                 if (dpi !== root.stages[root.stage]) root.commit(dpi)
                 text = Qt.binding(() => slide.live)
             }
+            onEditingFinished: finish()
+            onActiveFocusChanged: if (!activeFocus) finish()
         }
     }
 

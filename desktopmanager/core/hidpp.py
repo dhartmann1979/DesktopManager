@@ -184,7 +184,7 @@ class Channel:
 
 @dataclass(frozen=True)
 class Battery:
-    percent: int
+    percent: int | None  # None: das Gerät nennt gerade keinen Stand
     charging: bool
     full: bool = False
     millivolt: int | None = None
@@ -308,16 +308,19 @@ class HidppDevice:
         return ONBOARD in self.features and self.call(ONBOARD, 2)[0] == 2
 
     def onboard_profiles(self) -> list[int]:
-        """Sektoren der eingeschalteten Profile im Gerätespeicher."""
-        found = []
-        for index in range(8):
-            entry = self.call(ONBOARD, 5, bytes([0, 0, 0, index * 4]))
-            sector = int.from_bytes(entry[:2], "big")
-            if sector in (0, 0xFFFF):
-                break
-            if entry[2]:
-                found.append(sector)
-        return found
+        """Sektoren der eingeschalteten Profile. Ist der Speicher leer, gelten die Werksprofile im ROM."""
+        for memory in (0, 1):
+            found = []
+            for index in range(8):
+                entry = self.call(ONBOARD, 5, bytes([memory, 0, 0, index * 4]))
+                sector = int.from_bytes(entry[:2], "big")
+                if sector in (0, 0xFFFF):
+                    break
+                if entry[2]:
+                    found.append(sector)
+            if index:
+                return found
+        return []
 
     def onboard_profile(self) -> int:
         return int.from_bytes(self.call(ONBOARD, 4)[:2], "big")
@@ -380,7 +383,9 @@ def parse_unified(data: bytes) -> Battery:
 
 
 def parse_level(data: bytes) -> Battery:
-    return Battery(data[0], data[2] in (1, 2, 4), data[2] == 3)
+    """Verlässlich ist der Stand nur beim Entladen (0), sonst steht dort oft 0."""
+    full = data[2] == 3
+    return Battery(100 if full else data[0] if data[0] or not data[2] else None, data[2] in (1, 2, 4), full)
 
 
 def parse_adc(data: bytes) -> Battery | None:
@@ -388,7 +393,8 @@ def parse_adc(data: bytes) -> Battery | None:
     if not data[2] & 1:
         raise Unreachable()
     millivolt = int.from_bytes(data[:2], "big")
-    return Battery(percent_from_voltage(millivolt), bool(data[2] & 2), False, millivolt)
+    full = data[2] & 7 == 7
+    return Battery(100 if full else percent_from_voltage(millivolt), bool(data[2] & 2) and not full, full, millivolt)
 
 
 def parse_charge_register(data: bytes) -> Battery:
@@ -418,7 +424,7 @@ def receiver_firmware(channel: Channel) -> str:
     try:
         number = channel.register(DIRECT, GET_REGISTER, 0xF1, b"\x01", timeout=0.5)
         build = channel.register(DIRECT, GET_REGISTER, 0xF1, b"\x02", timeout=0.5)
-    except HidppError:
+    except (HidppError, Unreachable):
         return ""
     return f"{number[1]:02X}.{number[2]:02X}.B{build[1:3].hex().upper()}"
 

@@ -23,7 +23,7 @@ Item {
     implicitHeight: unit * (plan.head + rows) + 2 * pad
 
     readonly property bool shown: visible && Window.visibility !== Window.Hidden && Window.visibility !== Window.Minimized
-    readonly property bool moving: animate && shown && !colors && light.source === "app"
+    readonly property bool moving: animate && shown && Theme.awake && !colors && light.source === "app"
                                    && ["breathe", "cycle", "wave", "ripple"].indexOf(light.effect) >= 0
     Timer {
         interval: 40

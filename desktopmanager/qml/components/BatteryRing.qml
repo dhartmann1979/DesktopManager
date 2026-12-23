@@ -102,7 +102,7 @@ Item {
             color: root.tone
             // Blinkt nur kurz beim Anstecken, danach steht das Bild still
             SequentialAnimation on opacity {
-                running: root.charging && root.visible
+                running: root.charging && Theme.awake
                 loops: 3
                 NumberAnimation { to: 0.3; duration: 500 }
                 NumberAnimation { to: 1; duration: 500 }

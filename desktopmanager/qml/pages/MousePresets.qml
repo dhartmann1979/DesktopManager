@@ -11,9 +11,17 @@ PageArea {
     readonly property string original: "Vor DesktopManager"
     readonly property var set: page.dev.settings
 
+    property bool replacing: false
+    Timer { running: page.replacing; interval: 4000; onTriggered: page.replacing = false }
+
     function store() {
-        if (!name.text.trim()) return
-        backend.savePreset(app.deviceId, name.text)
+        const wanted = name.text.trim()
+        if (!wanted) return
+        if (presets[wanted] && !replacing) {
+            replacing = true
+            return
+        }
+        backend.savePreset(app.deviceId, wanted)
         name.clear()
     }
     function equal(a, b) {
@@ -44,8 +52,8 @@ PageArea {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 10
-                    Field { id: name; placeholderText: "Name, zum Beispiel Shooter oder Büro"; maximumLength: 40; onAccepted: page.store() }
-                    Pill { text: "Speichern"; icon: "plus"; primary: true; enabled: name.text.trim() !== ""; onClicked: page.store() }
+                    Field { id: name; placeholderText: "Name, zum Beispiel Shooter oder Büro"; maximumLength: 40; onTextChanged: page.replacing = false; onAccepted: page.store() }
+                    Pill { text: page.replacing ? "Wirklich ersetzen?" : "Speichern"; icon: "plus"; primary: true; enabled: name.text.trim() !== ""; onClicked: page.store() }
                 }
             }
             DpiSteps {

@@ -17,13 +17,15 @@ ApplicationWindow {
     property string deviceId
     property var current: null   // gewähltes Gerät, bleibt beim Verschwinden als letzter Stand stehen
     property string wantedDevice // vom Tray gesetzt
+    property string wantedPage   // „Seite|Gerät“ vom letzten Mal
     readonly property string watching: !visible || visibility === Window.Minimized ? "" : deviceId || "*"
     // Neue Version oder Firmware: Punkt am Reiter
     readonly property bool news: {
-        const info = JSON.parse(updates.json)
+        const info = JSON.parse(updates ? updates.json : '{"app":{},"firmware":{"rows":[]}}')
         return !!info.app.new || !!info.app.ready || info.firmware.rows.some(row => row.state === "update")
     }
-    onWatchingChanged: backend.watch(watching)
+    onWatchingChanged: { Theme.awake = watching !== ""; backend.watch(watching) }
+    onActiveChanged: if (active) backend.watch(watching)
 
     readonly property var mousePages: [
         { page: "MousePower", icon: "gauge", label: "Leistung" },
@@ -57,7 +59,13 @@ ApplicationWindow {
             : p.page === "KeyGame" ? !!caps.disable_keys
             : p.page === "Controls" ? (caps.controls || []).length > 0 || !!caps.stages : true)
     }
+    // Schließt eine angefangene Eingabe ab: Textfelder übernehmen ihren Inhalt, Kürzelfelder hören auf zu warten
+    function settle() {
+        const item = activeFocusItem
+        if (item && (item.cursorPosition !== undefined || item.capturing)) item.focus = false
+    }
     function open(pageName, id) {
+        settle()
         // Dieselbe Seite für ein anderes Gerät: neu aufbauen, sonst zeigt sie noch das vorige
         const rebuild = !!id && id !== deviceId && pageName === page
         if (id) {
@@ -92,6 +100,10 @@ ApplicationWindow {
         const found = devices.find(d => d.id === deviceId)
         if (found && found.configurable) current = found
         else open("Overview", "")
+    }
+    onWantedPageChanged: {
+        const [name, id] = wantedPage.split("|")
+        if (!id || devices.some(d => d.id === id && d.configurable)) open(name, id)
     }
     onWantedDeviceChanged: {
         const device = devices.find(d => d.id === wantedDevice)
@@ -210,6 +222,17 @@ ApplicationWindow {
                     NumberAnimation { target: loader; property: "opacity"; from: 0; to: 1; duration: 200 }
                     NumberAnimation { target: shift; property: "y"; from: 14; to: 0; duration: 260; easing.type: Easing.OutCubic }
                 }
+            }
+        }
+    }
+
+    // Ein Klick neben das Eingabefeld beendet die Eingabe, bevor er selbst etwas auslöst
+    Item {
+        anchors.fill: parent
+        PointHandler {
+            onActiveChanged: {
+                const item = app.activeFocusItem
+                if (active && item && !item.contains(item.mapFromItem(null, point.scenePosition.x, point.scenePosition.y))) app.settle()
             }
         }
     }

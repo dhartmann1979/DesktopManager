@@ -49,7 +49,7 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: popup.opened ? popup.close() : popup.open()
+        onClicked: popup.visible ? popup.close() : popup.open()
     }
     Popup {
         id: popup
@@ -59,9 +59,13 @@ Rectangle {
         margins: 8
         padding: 6
         focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent // sonst öffnet der Klick, der schließt, gleich wieder
         transformOrigin: Popup.Top
         onAboutToShow: list.currentIndex = root.at
-        onOpened: list.positionViewAtIndex(Math.max(0, root.at), ListView.Contain)
+        onOpened: {
+            list.positionViewAtIndex(Math.max(0, root.at), ListView.Contain)
+            list.forceActiveFocus()
+        }
         enter: Transition {
             NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 120 }
             NumberAnimation { property: "scale"; from: 0.97; to: 1; duration: 140; easing.type: Easing.OutCubic }
@@ -87,6 +91,7 @@ Rectangle {
                 if (option) root.picked(option.value)
             }
             Keys.onReturnPressed: choose(currentIndex)
+            Keys.onEnterPressed: choose(currentIndex)
             Keys.onSpacePressed: choose(currentIndex)
             delegate: Column {
                 id: entry

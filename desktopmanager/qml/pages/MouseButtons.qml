@@ -55,7 +55,7 @@ PageArea {
         if (bytes[0] === 2 && bytes[1] === 0) {
             const names = Object.keys(Theme.statics.modifiers).filter(m => bytes[2] & m).map(m => Theme.statics.modifiers[m])
             if (bytes[3]) names.push(Theme.statics.keys[bytes[3]] || "Taste " + bytes[3])
-            return names.join(" + ")
+            return names.join(" + ") || "Kürzel fehlt"
         }
         return "Eigene Funktion der Maus (" + bytes.map(b => b.toString(16).padStart(2, "0")).join(" ") + ")"
     }
@@ -303,13 +303,18 @@ PageArea {
                             height: 34
                             radius: 10
                             color: on ? Theme.tint(Theme.accent, 0.18) : area.containsMouse ? Theme.panelStrong : "transparent"
-                            border.color: activeFocus ? Theme.accent : "transparent"
+                            border.width: activeFocus ? 1 : 0
+                            border.color: Theme.accent2
                             activeFocusOnTab: true
-                            Accessible.role: Accessible.Button
+                            Accessible.role: Accessible.RadioButton
+                            Accessible.checked: on
                             Accessible.name: button[1]
                             Accessible.onPressAction: page.pick(button[0])
-                            Keys.onSpacePressed: page.pick(button[0])
-                            Keys.onReturnPressed: page.pick(button[0])
+                            // Die Karte darüber wechselt mit, die Zeile soll im Bild bleiben
+                            function byKey() { page.pick(button[0]); follow.start() }
+                            Timer { id: follow; interval: 40; onTriggered: page.reveal(line) }
+                            Keys.onSpacePressed: byKey()
+                            Keys.onReturnPressed: byKey()
                             MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.pick(line.button[0]) }
                             RowLayout {
                                 anchors { fill: parent; leftMargin: 12; rightMargin: line.unchecked ? 4 : 12 }

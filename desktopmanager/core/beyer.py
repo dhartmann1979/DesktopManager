@@ -27,7 +27,7 @@ def linked(data: bytes) -> bool | None:
     """Verbunden, getrennt oder keine Aussage"""
     if data[:1] == b"\x07":
         return True
-    if len(data) < 4 or data[0] != 0x55 or data[2] > 1 or (len(data) >= 20 and b"MMX" not in data):
+    if len(data) < 4 or data[0] != 0x55 or data[2] > 1 or (len(data) >= 20 and b"MMX" not in data and data[1] != 0x6B):
         return None
     return data[2] == 0
 
@@ -46,6 +46,6 @@ class BeyerWorker(Worker):
         self.publish(self.id)
 
     def tick(self) -> None:
-        online = linked(self.port.read(0.5) or b"")
+        online = linked(self.port.read(self.pause(0.5)) or b"")
         if online is not None and online != self.devices[self.id]["online"]:
             self.publish(self.id, online=online)

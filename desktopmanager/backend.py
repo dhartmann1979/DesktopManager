@@ -86,6 +86,9 @@ class Backend(QtCore.QObject):
 
     def _take(self, devices: list[dict]) -> None:
         self._real = devices
+        # Verschwindet ein Gerät mitten im Schreiben, bestätigt niemand mehr die offenen Werte
+        present = {device["id"] for device in devices}
+        self._pending = {key: entry for key, entry in self._pending.items() if key[0] in present}
         self._refresh()
 
     def _refresh(self) -> None:
@@ -96,7 +99,8 @@ class Backend(QtCore.QObject):
             shown = {place: value for place, (value, _) in self._pending.items()} | self._waiting
             for (device_id, key), value in shown.items():
                 if device_id == device["id"]:
-                    device["settings"].update(value if key == "dpi" else {key: value})
+                    # Rapoo fasst die Stufen unter „dpi“ zusammen, bei anderen ist es ein einzelner Wert
+                    device["settings"].update(value if key == "dpi" and isinstance(value, dict) else {key: value})
         text = json.dumps(devices)
         if text != self._json:
             self.devices, self._json = devices, text
@@ -209,6 +213,9 @@ class Backend(QtCore.QObject):
 
     @Slot(str, str)
     def savePreset(self, device_id: str, name: str) -> None:
+        if name.strip() == config_module.FIRST_PRESET:
+            self.toast.emit(f"„{config_module.FIRST_PRESET}“ ist für den gesicherten Ausgangszustand reserviert", True)
+            return
         self.manager.save_preset(device_id, name.strip())
         self.presetsChanged.emit()
         self.toast.emit(f"Vorlage „{name.strip()}“ gespeichert", False)

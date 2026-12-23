@@ -21,23 +21,25 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: 52
         radius: 14
-        color: activeFocus ? Theme.tint(Theme.accent, 0.14) : Theme.field
+        color: capturing ? Theme.tint(Theme.accent, 0.14) : Theme.field
         border.width: activeFocus ? 2 : 1
         border.color: activeFocus ? Theme.accent : boxArea.containsMouse ? Theme.tint(Theme.accent, 0.45) : Theme.line
         activeFocusOnTab: true
+        property bool capturing: false // erst nach Klick oder Leertaste, sonst käme man mit Tab nicht vorbei
+        onActiveFocusChanged: capturing = false
         Accessible.role: Accessible.Button
         Accessible.name: root.label || "Kürzel aufnehmen"
         Txt {
             anchors.centerIn: parent
-            visible: box.activeFocus || !root.label
-            text: box.activeFocus ? "Kürzel jetzt drücken" : "Hier klicken und Kürzel drücken"
+            visible: box.capturing || !root.label
+            text: box.capturing ? "Kürzel jetzt drücken" : root.label || "Hier klicken und Kürzel drücken"
             font.weight: 600
-            color: box.activeFocus ? Theme.accentText : Theme.dim
+            color: box.capturing ? Theme.accentText : Theme.dim
         }
         // Das Kürzel als Tastenkappen
         Row {
             anchors.centerIn: parent
-            visible: !box.activeFocus && root.label !== ""
+            visible: !box.capturing && root.label !== ""
             spacing: 7
             Repeater {
                 model: root.caps
@@ -64,15 +66,21 @@ ColumnLayout {
                 }
             }
         }
-        MouseArea { id: boxArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: box.forceActiveFocus() }
+        MouseArea { id: boxArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { box.forceActiveFocus(); box.capturing = true } }
         Keys.onPressed: event => {
+            if (!box.capturing) {
+                event.accepted = event.key === Qt.Key_Space || event.key === Qt.Key_Return
+                box.capturing = event.accepted && !event.isAutoRepeat
+                return
+            }
             event.accepted = true
+            if (event.isAutoRepeat) return
             const usage = backend.usageOf(event.nativeScanCode)
             if (!usage) return
             const m = event.modifiers
             const mods = (m & Qt.ControlModifier ? 1 : 0) | (m & Qt.ShiftModifier ? 2 : 0) | (m & Qt.AltModifier ? 4 : 0)
                        | (m & Qt.MetaModifier ? 8 : 0) | (m & Qt.GroupSwitchModifier ? 64 : 0)
-            box.focus = false
+            box.capturing = false
             root.changed(mods, usage)
         }
     }

@@ -48,7 +48,16 @@ Glass {
             Layout.fillWidth: true
             Pill { text: "Übernehmen"; icon: "check"; enabled: !root.current; onClicked: root.apply() }
             Item { Layout.fillWidth: true }
-            Pill { icon: "trash"; danger: true; Accessible.name: "Vorlage " + root.name + " löschen"; onClicked: root.remove() }
+            Pill {
+                id: trash
+                property bool armed: false
+                icon: "trash"
+                text: armed ? "Wirklich löschen?" : ""
+                danger: true
+                Accessible.name: "Vorlage " + root.name + " löschen"
+                onClicked: armed ? root.remove() : armed = true
+                Timer { running: trash.armed; interval: 4000; onTriggered: trash.armed = false }
+            }
         }
     }
 }
