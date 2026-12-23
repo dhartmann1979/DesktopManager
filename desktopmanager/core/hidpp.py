@@ -257,6 +257,11 @@ class HidppDevice:
         ids = [int.from_bytes(info[7 + 2 * i : 9 + 2 * i], "big") for i in range(min(3, count))]
         return [pid for pid in ids if pid]
 
+    def serial(self) -> str:
+        """Nummer dieses Exemplars, über jede Verbindung dieselbe. Leer, wenn das Gerät keine nennt."""
+        number = self.call(FIRMWARE, 0)[1:5]
+        return number.hex() if any(number) and number != b"\xff" * 4 else ""
+
     def firmware(self) -> str:
         if self.old:
             try:

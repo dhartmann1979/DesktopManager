@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.1.1
+
+- Logitech G915 und andere Tastaturen mit Licht je Taste: „Licht aus“ macht die Tasten jetzt dunkel. Bisher blieb bei laufender Animation das letzte Bild stehen. Dasselbe gilt für das Ausschalten des Lichtstudios und die Pause ohne Eingabe. Geprüft mit einer nachgebauten Tastatur
+- Vorlagen für Rapoo-Mäuse merken sich, ob ihre Abtastrate für Funk oder Kabel gilt. Eine am Kabel gespeicherte Vorlage senkt die Rate per Funk nicht mehr. Ältere Vorlagen einmal neu speichern
+- Zwei gleiche Logitech-Geräte an zwei Empfängern erscheinen getrennt, jedes mit eigenen Einstellungen
+- Die Helligkeit von Logitech-Tastaturen kommt nach dem Ruhezustand des Rechners zurück
+- Pinsel: Auch schnelle Striche färben jede Taste auf dem Weg
+
 ## 1.1.0
 
 - Equalizer für Headsets auf einer eigenen Seite: zehn Bänder, live beim Ziehen, acht Klangbilder und eigene Kurven zum Speichern

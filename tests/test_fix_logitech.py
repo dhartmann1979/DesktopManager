@@ -209,7 +209,7 @@ def test_aufwachen_stellt_nur_einmal_wieder_her(start):
     port.inbox.append(bytes([0x10, 1, 0x41, 0x0D, 0x01, 0x7C, 0x40]))
     wait(lambda: sent(port, hidpp.RGB_EFFECTS, 1))
     time.sleep(0.5)
-    assert len(sent(port, hidpp.ONBOARD, 5)) == 4 and len(sent(port, hidpp.FIRMWARE, 0)) == 1
+    assert len(sent(port, hidpp.ONBOARD, 5)) == 4 and len(sent(port, hidpp.FIRMWARE, 0)) == 2  # Nummer und Fassung
 
 
 def test_aufwachen_vergisst_dunkel_und_gedrueckte_tasten(start):
@@ -377,3 +377,81 @@ def test_rasterkraft_nennt_die_betriebsart():
     device.discover()
     next(c for c in controls.build(device) if c.key == "wheel_force").write(40)
     assert sent(port, hidpp.SMART_SHIFT_2, 2)[-1][:3] == bytes([2, 0, 40])
+
+
+# ---- Zwei gleiche Geräte ----
+
+def exemplar(number, path, **more):
+    port = demo.HidppSim({}, name="G502", **more)
+    head = port.table[hidpp.FIRMWARE, 0]
+    port.table[hidpp.FIRMWARE, 0] = head[:1] + bytes.fromhex(number) + head[5:]
+    return demo.hidpp_node(port, 0xC08B, path)
+
+
+def test_zwei_gleiche_geraete_bleiben_zwei(start):
+    base = "logitech-c08b"
+    first, second = exemplar("00000001", "/dev/a"), exemplar("00000002", "/dev/b")
+    nodes = [first]
+    rig = start(*nodes, prepare=lambda config: config.device(base).update(marke=1))
+    rig.ready(base)
+    rig.manager.scan_nodes = lambda: [first, second]
+    rig.manager.rescan()
+    twin = rig.ready(f"{base}-b2")
+    config = rig.manager.config
+    assert twin["name"].endswith(" (2)") and rig.state(base)["online"] and len(rig.manager.devices()) == 2
+    assert config.data["units"] == {"00000002": f"{base}-b2"} and config.data["devices"][f"{base}-b2"] == {"marke": 1}
+
+    again = start(exemplar("00000002", "/dev/b"), prepare=lambda c: c.data["units"].update(config.data["units"]))
+    assert again.ready(f"{base}-b2")  # auch allein und nach einem Neustart
+
+
+def test_dasselbe_geraet_an_zwei_knoten_bleibt_eines(start):
+    rig = start(exemplar("00000001", "/dev/a"), exemplar("00000001", "/dev/b"))
+    rig.ready("logitech-c08b")
+    time.sleep(0.3)
+    assert len(rig.manager.devices()) == 1 and not rig.manager.config.data["units"]
+
+
+# ---- Helligkeit ----
+
+def test_helligkeit_kommt_nach_dem_ruhezustand_zurueck(start):
+    port = demo.G915Sim()
+    rig = start(*demo.g915_nodes(port))
+    rig.ready(KEYBOARD)
+    assert rig.send(KEYBOARD, "brightness", 40) == "" and port.brightness == 40
+    port.brightness = 100  # ohne Ruhezustand gilt, was die Tastatur sagt
+    rig.unit().ready, rig.unit().next_check = False, 0
+    wait(lambda: rig.state(KEYBOARD)["settings"]["brightness"] == 100)
+    assert port.brightness == 100
+    rig.manager.resumed_at = time.monotonic()
+    rig.unit().ready, rig.unit().next_check = False, 0
+    for worker in rig.manager.workers.values():
+        worker.wake.set()
+    wait(lambda: port.brightness == 40 and rig.state(KEYBOARD)["settings"]["brightness"] == 40)
+
+
+# ---- Licht aus ----
+
+def glowing(port):
+    """Mit dem Aus-Effekt zeigt die G915 die zuletzt einzeln gesetzten Farben."""
+    return port.zones[0][0] == 0 and any(any(color) for color in port.keys.values())
+
+
+@pytest.mark.parametrize("way", ["schalter", "studio", "leerlauf"])
+def test_licht_aus_macht_auch_eine_animation_dunkel(start, way):
+    port = demo.G915Sim()
+    rig = start(*demo.g915_nodes(port))
+    rig.ready(KEYBOARD)
+    if way == "leerlauf":
+        rig.send(KEYBOARD, "lighting", {"source": "app", "effect": "static", "idle_minutes": 5})
+    rig.manager.studio.change({"on": True})
+    wait(lambda: port.frames > 5 and glowing(port))
+    if way == "schalter":
+        rig.manager.toggle_light(KEYBOARD)
+    elif way == "studio":
+        rig.manager.studio.change({"on": False})
+    else:
+        rig.unit().dim_at = time.monotonic()
+    wait(lambda: not any(any(color) for color in port.keys.values()))
+    time.sleep(0.3)
+    assert not glowing(port)

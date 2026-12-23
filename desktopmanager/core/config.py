@@ -29,6 +29,7 @@ DEFAULTS = {
     "devices": {},
     "presets": {},
     "equalizer": {"headsets": {}, "curves": {}},  # Kurven auf dem Rechner je Headset, eigene Klangbilder nach Namen
+    "units": {},  # zweites Exemplar eines Modells: Nummer im Gerät -> eigene Kennung
     "aliases": {},  # Produkt-ID -> Gerät, damit Kabel, Funk und Bluetooth als ein Gerät erscheinen
 }
 
@@ -76,7 +77,7 @@ class Config:
             if not isinstance(value, type(default)):
                 continue  # falscher Typ: Vorgabe behalten
             if key in DEFAULTS and isinstance(value, dict):
-                inner = {"devices": dict, "presets": dict, "aliases": str}
+                inner = {"devices": dict, "presets": dict, "units": str, "aliases": str}
                 self.data[key].update({k: v for k, v in value.items() if isinstance(v, inner.get(key) or type(default.get(k, v)))})
             else:
                 self.data[key] = value

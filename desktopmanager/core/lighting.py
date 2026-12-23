@@ -159,6 +159,8 @@ class Lighting:
         per_key = config["effect"] == "keys"
         name = "static" if per_key else config["effect"]
         main = self._main()
+        if config["effect"] == "off":
+            self.clear()
         for zone in self.zones:
             if zone.location == ZONE_LOGO and zone is not main:
                 logo = "off" if config["effect"] == "off" else "static"
@@ -170,6 +172,7 @@ class Lighting:
 
     def dim(self) -> None:
         """Alles aus, bis wieder eine Taste gedrückt wird."""
+        self.clear()
         for zone in self.zones:
             self._effect(zone, "off", "#000000", DEFAULTS)
         self._control(watch_idle=False)
@@ -199,6 +202,13 @@ class Lighting:
             for start in range(0, len(members), 13):
                 self.device.call(PER_KEY, 6, color + bytes(members[start : start + 13]))
         self.device.call(PER_KEY, 7, b"\0")
+
+    def clear(self) -> None:
+        """Färbt jede Taste schwarz. Der Aus-Effekt allein reicht nicht: Er lässt die zuletzt einzeln gesetzten Farben stehen."""
+        self.shown = {}
+        if PER_KEY in self.device.features:
+            leds = self.single or {*key_zones(self.tkl), LOGO_ZONE}
+            self._send_keys(dict.fromkeys(sorted(leds), (0, 0, 0)))
 
     # ---- Bilder aus dem Lichtstudio ----
 

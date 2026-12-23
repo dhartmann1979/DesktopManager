@@ -195,16 +195,23 @@ Item {
             enabled: root.mode !== "view"
             preventStealing: true
             cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            function hit(mouse) {
-                const x = mouse.x / root.unit, y = mouse.y / root.unit
+            property var last: null  // letzter Punkt des Strichs
+            function hit(mouse) { return keyAt(mouse.x / root.unit, mouse.y / root.unit) }
+            function keyAt(x, y) {
                 return root.keys.find(k => x >= k.x && x < k.x + k.w && y >= k.y && y < k.y + k.h)
                     || root.keys.find(k => k.iso && x >= k.x - 0.25 && x < k.x && y >= k.y && y < k.y + 1)
             }
+            // Zwischen zwei Mausmeldungen liegen bei schnellen Strichen ganze Tasten, deshalb zählt der Weg dazwischen mit
             function brush(mouse) {
-                const key = hit(mouse)
-                if (key && !root.stroke[key.zone]) {
-                    const next = Object.assign({}, root.stroke)
-                    next[key.zone] = root.brushColor
+                const to = [mouse.x / root.unit, mouse.y / root.unit], from = last || to
+                const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 0.2))
+                const next = Object.assign({}, root.stroke), before = Object.keys(next).length
+                last = to
+                for (let i = 0; i <= steps; i++) {
+                    const key = keyAt(from[0] + (to[0] - from[0]) * i / steps, from[1] + (to[1] - from[1]) * i / steps)
+                    if (key) next[key.zone] = root.brushColor
+                }
+                if (Object.keys(next).length > before) {
                     root.stroke = next
                     pace.start()
                 }
@@ -214,7 +221,7 @@ Item {
                 interval: 60
                 onTriggered: if (parent.pressed) { Theme.live = true; root.painted(Object.keys(root.stroke)); Theme.live = false }
             }
-            onPressed: mouse => { if (root.mode === "paint") brush(mouse) }
+            onPressed: mouse => { last = null; if (root.mode === "paint") brush(mouse) }
             onPositionChanged: mouse => { if (root.mode === "paint") brush(mouse) }
             onReleased: {
                 if (root.mode !== "paint") return

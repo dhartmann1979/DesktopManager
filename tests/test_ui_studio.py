@@ -255,8 +255,15 @@ def test_malen_ueber_zwei_geraete_mit_anderer_farbe(studio):
         return [studio.led(APEX, A), studio.led(G915, A)]
 
     studio.spin(lambda: points() == points())  # beim Zurückrollen wandert die Bühne noch
-    studio.drag(points())
+    for place in (0, 1):
+        studio.drag([points()[place]] * 2)
     assert studio.layers[2]["keys"] == {APEX: {str(A): "#30d158"}, G915: {str(A): "#30d158"}}
+
+
+def test_schneller_strich_laesst_keine_taste_aus(studio):
+    studio.segment("Malen")
+    studio.drag([studio.led(APEX, A), studio.led(APEX, H)])  # ein einziger Sprung: A S D F G H
+    assert set(studio.layers[2]["keys"][APEX]) == {str(led) for led in (A, S, D, 6, 7, H)}
 
 
 def test_malwerkzeug_malt_immer_oder_ist_aus(studio):
