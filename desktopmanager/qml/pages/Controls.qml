@@ -59,7 +59,7 @@ PageArea {
         ColumnLayout {
             anchors { left: art.right; leftMargin: 26; right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
             spacing: 12
-            Txt { Layout.fillWidth: true; text: page.dev.name; font.pixelSize: 24; font.weight: 700; elide: Text.ElideRight }
+            Txt { Layout.fillWidth: true; text: page.dev.name; font.pixelSize: 24; font.family: Theme.display; font.italic: Theme.edgy; font.weight: Theme.bold; elide: Text.ElideRight }
             DeviceFacts { Layout.fillWidth: true; dev: page.dev }
         }
     }

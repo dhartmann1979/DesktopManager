@@ -14,7 +14,7 @@ Rectangle {
 
     implicitWidth: row.implicitWidth + (text === "" ? 18 : 28)
     implicitHeight: 34
-    radius: height / 2
+    radius: Theme.round(height / 2)
     opacity: enabled ? 1 : 0.5
     color: primary ? (hovered ? Theme.accent2 : Theme.accent)
          : danger ? Theme.tint(Theme.red, hovered ? 0.2 : 0.1)
@@ -40,7 +40,7 @@ Rectangle {
         z: -1
         visible: root.primary && root.enabled
         anchors { fill: parent; margins: -4 }
-        radius: height / 2
+        radius: Theme.round(height / 2)
         color: Theme.tint(Theme.accent, root.hovered ? 0.26 : 0.13)
         Behavior on color { ColorAnimation { duration: 160 } }
     }
@@ -48,8 +48,16 @@ Rectangle {
     Rectangle {
         visible: !area.pressed
         anchors { fill: parent; margins: 1 }
-        radius: height / 2
-        gradient: Gradient {
+        radius: Theme.round(height / 2)
+        gradient: root.primary && Theme.edgy ? neon : gloss
+        Gradient {   // von Eisblau nach Violett wie im Logo
+            id: neon
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Theme.accent }
+            GradientStop { position: 1; color: Theme.accent2 }
+        }
+        Gradient {
+            id: gloss
             GradientStop { position: 0; color: root.primary ? Qt.rgba(1, 1, 1, 0.28) : Theme.sheen }
             GradientStop { position: 0.6; color: "#00ffffff" }
         }

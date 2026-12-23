@@ -21,6 +21,14 @@ log = logging.getLogger(__name__)
 VENDORS = {f"{vid:04X}": brand.key for vid, brand in brands.BY_VID.items()}
 QUIET = ("--no-unreported-check", "--no-metadata-check", "--no-remote-check", "--no-reboot-check")
 
+# Was die Module von fwupd auf der Welt der Eingabegeräte kennen, ausgelesen aus deren Gerätelisten am 23.12.2026.
+# Steht ein Modell hier und der Dienst nennt es trotzdem nicht, ist meist seine Version zu alt.
+FWUPD_KNOWS = {
+    "logitech": {"c52b", "c548", "405b", "b028", "b363", "b02a", "b02b", "b02c", "b032", "b36f", "b370", "b34e"},
+    "steelseries": {"1702", "1830", "1838", "183a", "2230", "2232", "2267", "2269"},
+    "corsair": {"1bac", "1b7a", "1b79", "1b94", "1ba6"},
+}
+
 ELSEWHERE = {
     "logitech": ("Für Linux bietet Logitech dieses Update nicht an. Es geht unter Windows oder macOS mit G HUB oder Logi Options+.",
                  "https://support.logi.com/hc/articles/360048967733"),
@@ -28,7 +36,7 @@ ELSEWHERE = {
               "https://shop.rapoo.com/pages/software-download"),
     "razer": ("Razer bietet keine Updates für Linux an. Es geht unter Windows mit dem Updater für dein Modell.",
               "https://mysupport.razer.com/"),
-    "corsair": ("Neuere Geräte von Corsair lassen sich im Browser aktualisieren. Ob deins dabei ist, steht dort. Sonst geht es unter Windows mit iCUE.",
+    "corsair": ("Neuere Geräte von CORSAIR lassen sich im Browser aktualisieren. Ob deins dabei ist, steht dort. Sonst geht es unter Windows mit iCUE.",
                 "https://www.corsair.com/firmware-updater/index.html"),
     "steelseries": ("fwupd kennt dieses Modell nicht. SteelSeries aktualisiert es unter Windows oder macOS mit der App GG.",
                     "https://support.steelseries.com/hc/en-us/sections/206213947-Engine"),
@@ -155,23 +163,35 @@ def rows(devices: list[dict], receivers: list[dict], known: list[dict], *, usabl
         match = next((k for k in known if k["vendor"] == item["vendor"] and k["id"] not in used
                       and (pid in k["pids"] or guids & set(k.get("guids", ())))), None)
         row = {"id": item["id"], "name": item["name"], "kind": item["kind"], "receiver": item["receiver"],
-               "usb": item["usb"], "version": item["firmware"], "fwupd": "", "update": "", "minutes": 0, "link": ""}
+               "usb": item["usb"], "version": item["firmware"], "details": _details(item), "fwupd": "", "update": "", "minutes": 0, "link": ""}
         if match:
             used.add(match["id"])
-        result.append(row | _judge(item["vendor"], match, usable))
+        result.append(row | _judge(item["vendor"], match, usable, pid, flashable=item.get("flashable", False)))
     for extra in known:
         if extra["id"] not in used:
             row = {"id": extra["id"], "name": extra["name"], "kind": "chip", "receiver": False, "usb": "",
-                   "version": extra["version"], "fwupd": "", "update": "", "minutes": 0, "link": ""}
+                   "details": "", "version": extra["version"], "fwupd": "", "update": "", "minutes": 0, "link": ""}
             result.append(row | _judge(extra["vendor"], extra, usable))
     return sorted(result, key=lambda row: row["state"] != "update")
 
 
-def _judge(vendor: str, match: dict | None, usable: bool) -> dict:
+def _details(item: dict) -> str:
+    """Was außer der Version noch bekannt ist. Der USB-Stand kommt vom Anschluss und kann der des Empfängers sein."""
+    parts = [f"{name} {version}" for name, version in item.get("parts") or ()]
+    if item.get("revision"):
+        parts.append(f"USB-Stand {item['revision']}")
+    return " · ".join(parts)
+
+
+def _judge(vendor: str, match: dict | None, usable: bool, pid: str = "", *, flashable: bool = False) -> dict:
     if match is None or not match["updatable"]:
         if match and match["problem"]:
             return {"state": "blocked", "text": f"fwupd meldet: {match['problem']}", "version": match["version"]}
+        if pid in FWUPD_KNOWS.get(vendor, ()):
+            return {"state": "unknown", "text": "fwupd kennt dieses Modell, meldet es hier aber nicht. Meist hilft eine neuere Version von fwupd."}
         text, link = ELSEWHERE.get(vendor, ("Für dieses Gerät ist kein Update-Weg bekannt.", ""))
+        if flashable and vendor == "logitech":
+            text = "Das Gerät lässt sich aktualisieren, Logitech gibt die Datei dafür aber nicht für Linux heraus. " + text.partition(". ")[2]
         return {"state": "elsewhere", "text": text, "link": link}
     found = {"version": match["version"], "fwupd": match["id"]}
     if match["update"]:

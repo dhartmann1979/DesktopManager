@@ -93,7 +93,7 @@ def test_tonregler_haengen_am_selben_geraet(start, programm):  # noqa: F811
 
 def test_name_aus_dem_geraet_und_logitech():
     node = demo.headset_node(0x0A14, vid=headsets.CORSAIR, name="Corsair CORSAIR VOID Wireless Gaming Dongle")
-    assert headsets.worker_for(None, node, [node]).devices["corsair-0a14"]["name"] == "Corsair VOID Wireless"
+    assert headsets.worker_for(None, node, [node]).devices["corsair-0a14"]["name"] == "CORSAIR VOID Wireless"
     old = demo.headset_node(0x0A66, vid=VID_LOGITECH, name="Logitech G533")
     assert headsets.served(old, [old])
     channel = Collection(0xFF43, 0x202, frozenset({hidpp.LONG}), frozenset({hidpp.LONG}))

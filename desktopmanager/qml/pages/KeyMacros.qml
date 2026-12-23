@@ -67,7 +67,7 @@ PageArea {
                 visible: page.conf.enabled && !page.canSend
                 Layout.fillWidth: true
                 implicitHeight: allow.implicitHeight + 24
-                radius: 14
+                radius: Theme.round(14)
                 color: Theme.tint(Theme.orange, 0.12)
                 border.color: Theme.tint(Theme.orange, 0.5)
                 RowLayout {
@@ -108,7 +108,7 @@ PageArea {
                     readonly property var keys: page.caps(action)
                     Layout.fillWidth: true
                     implicitHeight: 56
-                    radius: 14
+                    radius: Theme.round(14)
                     color: on ? Theme.tint(Theme.accent, 0.18) : hover.containsMouse ? Theme.panelStrong : action ? Theme.panel : "transparent"
                     border.width: activeFocus ? 2 : 1
                     border.color: activeFocus ? Theme.accent2 : on ? Theme.tint(Theme.accent, 0.6) : Theme.line
@@ -125,7 +125,7 @@ PageArea {
                         Rectangle {
                             Layout.preferredWidth: 42
                             Layout.preferredHeight: 38
-                            radius: 9
+                            radius: Theme.round(9)
                             color: "#0d1322"
                             border.color: line.on ? Theme.accent2 : line.action ? Qt.rgba(1, 1, 1, 0.4) : Qt.rgba(1, 1, 1, 0.2)
                             Txt { anchors.centerIn: parent; text: "G" + line.number; font.weight: 700; font.pixelSize: 14; color: "#ffffff"; opacity: line.action ? 1 : 0.7 }
@@ -163,7 +163,7 @@ PageArea {
                         readonly property bool on: page.action.type === modelData.value
                         Layout.fillWidth: true
                         implicitHeight: 40
-                        radius: 12
+                        radius: Theme.round(12)
                         color: on ? Theme.tint(Theme.accent, 0.18) : over.containsMouse ? Theme.panelStrong : "transparent"
                         border.width: on || activeFocus ? 1 : 0
                         border.color: activeFocus ? Theme.accent2 : Theme.tint(Theme.accent, 0.6)

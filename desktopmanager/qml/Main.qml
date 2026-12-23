@@ -43,13 +43,19 @@ ApplicationWindow {
     ]
     readonly property var devicePages: [
         { page: "KeyLight", icon: "light", label: "Beleuchtung" },
-        { page: "Screen", icon: "display", label: "Display" },
         { page: "KeyMacros", icon: "grid", label: "G-Tasten" },
         { page: "KeyGame", icon: "lock", label: "Spielmodus" },
-        { page: "Profiles", icon: "bookmark", label: "Profile" },
+        { page: "Screen", icon: "display", label: "Display" },
         { page: "Tone", icon: "levels", label: "Equalizer" },
         { page: "Controls", icon: "sliders", label: "Funktionen" },
+        { page: "Profiles", icon: "bookmark", label: "Profile" },
         { page: "KeyLink", icon: "radio", label: "Verbindung" }
+    ]
+    // Seiten, die zusammengehören: Das Menü nennt nur die erste, gewechselt wird oben auf der Seite
+    readonly property var areas: [
+        [{ page: "Settings", label: "Einstellungen" }, { page: "Updates", label: "Updates", dot: news }, { page: "About", label: "Über" }],
+        [{ page: "Studio", label: "Meine Szenen" }, { page: "Templates", label: "Vorlagen" }],
+        [{ page: "KeyMacros", label: "G-Tasten" }, { page: "KeyGame", label: "Spielmodus" }]
     ]
     readonly property var links: ({
         cable: { icon: "cable", label: "USB-Kabel" },
@@ -70,6 +76,16 @@ ApplicationWindow {
             : p.page === "Profiles" ? device.vendor === "logitech" && !!caps.profiles
             : p.page === "Tone" ? device.kind === "headset" && ((caps.controls || []).some(c => c.group === "Equalizer") || !!caps.eq_note)
             : p.page === "Controls" ? (caps.controls || []).some(c => c.group !== "Equalizer") || !!caps.stages : true)
+    }
+    function areaOf(name, device) {
+        const area = areas.find(a => a.some(p => p.page === name)) || []
+        const shown = device ? area.filter(p => pagesOf(device).some(q => q.page === p.page)) : area
+        return shown.length > 1 ? shown : []
+    }
+    // Einträge im Menü des Geräts
+    function menuOf(device) {
+        return pagesOf(device).filter(p => (areaOf(p.page, device)[0] || p).page === p.page)
+            .map(p => areaOf(p.page, device).length ? Object.assign({}, p, { label: "Tasten" }) : p)
     }
     function toggleSize() { visibility === Window.Maximized ? showNormal() : showMaximized() }
     // Schließt eine angefangene Eingabe ab: Textfelder übernehmen ihren Inhalt, Kürzelfelder hören auf zu warten
@@ -146,6 +162,33 @@ ApplicationWindow {
             onPresetChanged: requestPaint()
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
+            // Der leuchtende Planet und die Sterne aus dem Logo, ganz zurückhaltend
+            function planet(c) {
+                const x = width * 0.86, y = height * 0.98, r = Math.min(width, height) * 0.46
+                const halo = c.createRadialGradient(x, y, r * 0.92, x, y, r * 1.3)
+                halo.addColorStop(0, "rgba(40,130,255,0.34)")
+                halo.addColorStop(1, "rgba(40,130,255,0)")
+                c.fillStyle = halo
+                c.fillRect(0, 0, width, height)
+                const ball = c.createRadialGradient(x - r * 0.4, y - r * 0.5, 0, x, y, r)
+                ball.addColorStop(0, "rgba(34,96,190,0.75)")
+                ball.addColorStop(0.7, "rgba(10,34,92,0.85)")
+                ball.addColorStop(1, "rgba(5,14,48,0.95)")
+                c.fillStyle = ball
+                c.beginPath()
+                c.arc(x, y, r, 0, Math.PI * 2)
+                c.fill()
+                c.lineWidth = 1.5
+                c.strokeStyle = "rgba(120,205,255,0.32)"
+                c.stroke()
+                for (let i = 0; i < 90; i++) {   // immer dieselben Sterne, kein Zufall
+                    const sx = (i * 0.6180339 % 1) * width, sy = (i * 0.7548777 % 1) * height
+                    if (Math.hypot(sx - x, sy - y) < r * 1.05) continue
+                    c.fillStyle = i % 7 === 0 ? "rgba(214,120,255,0.7)" : "rgba(170,215,255," + (0.15 + i % 5 * 0.09) + ")"
+                    const d = i % 9 === 0 ? 2 : 1.2
+                    c.fillRect(sx, sy, d, d)
+                }
+            }
             onPaint: {
                 const c = getContext("2d")
                 c.reset()
@@ -169,6 +212,7 @@ ApplicationWindow {
                 blob(width * 0.12, height * 0.2, width * 0.42, preset.glow1, strength)
                 blob(width * 0.95, height * 0.12, width * 0.40, preset.glow2, strength * 0.85)
                 blob(width * 0.72, height * 1.04, width * 0.42, preset.glow3, strength * 0.5)
+                if (Theme.edgy) planet(c)
             }
         }
         Rectangle { // feine Lichtkante rundum
@@ -188,7 +232,7 @@ ApplicationWindow {
         // Kopfzeile
         Item {
             Layout.fillWidth: true
-            Layout.preferredHeight: 66
+            Layout.preferredHeight: 60
             Item { // schneidet die unteren Rundungen ab
                 anchors.fill: parent
                 clip: true
@@ -208,7 +252,7 @@ ApplicationWindow {
                 anchors { fill: parent; leftMargin: 20; rightMargin: 18 }
                 spacing: 14
                 Image {
-                    source: "../assets/desktopmanager.svg"
+                    source: Theme.brand + "desktopmanager.svg"
                     sourceSize: Qt.size(88, 88)
                     Layout.preferredWidth: 44
                     Layout.preferredHeight: 44
@@ -216,24 +260,22 @@ ApplicationWindow {
                 Column {
                     Layout.fillWidth: true
                     Row {
-                        Txt { text: "Desktop"; font.pixelSize: 21; font.weight: 700; font.letterSpacing: -0.3 }
-                        Txt { text: "Manager"; font.pixelSize: 21; font.weight: 700; font.letterSpacing: -0.3; color: Theme.accentText }
+                        Txt { text: Theme.edgy ? "DESKTOP" : "Desktop"; font.pixelSize: 21; font.family: Theme.display; font.italic: Theme.edgy; font.weight: Theme.bold }
+                        Txt { text: Theme.edgy ? "MANAGER" : "Manager"; font.pixelSize: 21; font.family: Theme.display; font.italic: Theme.edgy; font.weight: Theme.bold; color: Theme.accentText }
                     }
-                    Txt { text: "Alles für Maus, Tastatur und Headset"; font.pixelSize: 12; color: Theme.dim }
+                    Txt { text: "von Tafkardarso" + (Theme.statics.demo ? " · Demo" : ""); font.pixelSize: 12; color: Theme.dim }
                 }
                 NavTabs {
                     tabs: [
                         { page: "Overview", icon: "home", label: "Übersicht" },
                         { page: "Studio", icon: "light", label: "Lichtstudio" },
-                        { page: "Games", icon: "gamepad", label: "Spiele", dot: JSON.parse(games.json).playing !== null },
-                        { page: "Updates", icon: "download", label: "Updates", dot: app.news },
-                        { page: "Settings", icon: "gear", label: "Einstellungen" },
-                        { page: "About", icon: "info", label: "Info" }
+                        { page: "Games", icon: "gamepad", label: "Spiele", dot: !!games && JSON.parse(games.json).playing !== null },
+                        { page: "Settings", icon: "gear", label: "Einstellungen", dot: app.news }
                     ]
                 }
                 WindowButtons { visible: app.own }
             }
-            // Lichtkante zur Statusleiste
+            // Lichtkante zur Seite
             Rectangle {
                 anchors.bottom: parent.bottom
                 width: parent.width
@@ -247,8 +289,6 @@ ApplicationWindow {
                 }
             }
         }
-        StatusStrip { Layout.fillWidth: true }
-
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true

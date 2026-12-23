@@ -25,15 +25,15 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [openrazer/openrazer](https://github.com/openrazer/openrazer) | GPL-2.0 oder neuer | Befehle und Modellliste der Razer-Geräte |
 | [silverrrsurferrr/TM-025-Control-Center](https://github.com/silverrrsurferrr/TM-025-Control-Center) | MIT, Copyright (c) 2026 Trevor D | Befehle der Saiggi TM-025 |
 | [seerge/g-helper](https://github.com/seerge/g-helper) | GPL-3.0 | Befehle und Modellliste der ASUS-Mäuse |
-| [eruption-project/eruption](https://github.com/eruption-project/eruption) | GPL-3.0 | Mäuse und Tastaturen von Roccat |
+| [eruption-project/eruption](https://github.com/eruption-project/eruption) | GPL-3.0 | Mäuse und Tastaturen von ROCCAT |
 | [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) | GPL-2.0 oder neuer | Lage der Leuchten, Profile und Vulcan-Tastaturen, Netzwerkprotokoll des OpenRGB-Servers |
 | [kevincardwell/apex-oled](https://github.com/kevincardwell/apex-oled) | keine Angabe geprüft | Gegenprobe zum OLED der Apex 7, kein Quelltext übernommen |
 | [milescoviello/apex-oled](https://github.com/milescoviello/apex-oled) | MIT | Bildformat der Apex Pro Gen 3 |
 | [g13-linux](https://pypi.org/project/g13-linux/) | keine Angabe geprüft | Bildformat der LCDs von G13, G15 und G510, kein Quelltext übernommen |
 | [flozz/rivalcfg](https://github.com/flozz/rivalcfg) | WTFPL | SteelSeries, Quelltext in `desktopmanager/vendor/rivalcfg` |
 | [Sapd/HeadsetControl](https://github.com/Sapd/HeadsetControl) | GPL-3.0 | Headsets, als eigenes Programm aufgerufen, dazu die Produkt-IDs |
-| [ckb-next/ckb-next](https://github.com/ckb-next/ckb-next) | GPL-2.0 | Bragi-Protokoll von Corsair |
-| [jurkovic-nikola/OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) | GPL-3.0 | Modellliste und Gegenprobe für Corsair |
+| [ckb-next/ckb-next](https://github.com/ckb-next/ckb-next) | GPL-2.0 | Bragi-Protokoll von CORSAIR |
+| [jurkovic-nikola/OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) | GPL-3.0 | Modellliste und Gegenprobe für CORSAIR |
 | [MoridaDE/mmx200-battery-tray](https://github.com/MoridaDE/mmx200-battery-tray) | MIT | Meldungen des Funk-Adapters von beyerdynamic |
 | [Razer Chroma SDK REST](https://assets.razerzone.com/dev_portal/REST/html/index.html), [razerofficial/CChromaEditor](https://github.com/razerofficial/CChromaEditor) | Doku, MIT | Anfragen, Raster und Aufbau der Effekte |
 | [SteelSeries/gamesense-sdk](https://github.com/SteelSeries/gamesense-sdk) | Doku | Ereignisse und Zonen von GameSense |
@@ -206,7 +206,7 @@ Rahmen von 64 Byte. `12 xx` liest, `51 xx` ändert, `50 03` speichert, `FF AA` h
 - **M690 PRO und M910-KS (`258A:002E`, `258A:002F`):** Feature-Report 5 nimmt Befehle an, Report 8 liefert Blöcke von 154 Byte (Werte) und 88 Byte (Tasten). Befehl `01` nennt das Modell. Nur bei bekannter Antwort wird geschrieben.
 - **M719 RGB-PRO (`25A7:FA7E`, `25A7:FAB0`):** Pakete von 17 Byte mit der Quersumme `55`. Befehl `08` liest und `07` schreibt den Speicher, `04` nennt den Akkustand. Befehl `09` setzt die Maus zurück und kommt in der App nicht vor.
 
-## Roccat und Turtle Beach
+## ROCCAT und Turtle Beach
 
 Quellen sind Eruption (Stand `4884ace`) und OpenRGB (Stand `a4d6ce2`). Eingestellt wird über Feature-Reports.
 
@@ -233,7 +233,7 @@ Nicht an echter Hardware geprüft:
 - **Kone Pure Ultra:** Eruption schreibt ohne Prüfsumme. Die App rechnet sie nur nach, wenn die Maus eine benutzt.
 - **Tempo der Burst und Kone Pro:** Die Quelle nennt 11 als schnellsten Wert, bei der Kone XP ist es 1.
 
-## Corsair
+## CORSAIR
 
 Kabellose Mäuse und Tastaturen am Slipstream-Empfänger oder am Kabel, Interface 1, Rahmen von 64 Byte ohne Report-ID.
 
@@ -352,7 +352,17 @@ Der Funk-Adapter des MMX 100 wireless (`2E50:003C`) bietet nur Ton und Medientas
 
 ## Firmware-Updates
 
-Geschrieben wird nur über [fwupd](https://github.com/fwupd/fwupd). Dessen Logitech-Modul kennt die Unifying- und Bolt-Empfänger und einzelne Bürogeräte. Die G915 (`407C`) und ihr Lightspeed-Empfänger (`C547`) fehlen dort (Stand 22.12.2026), ebenso alle Geräte von Rapoo und Razer. Während eines Updates lässt die App alle Geräte dieses Herstellers los. An echter Hardware ist noch kein Update gelaufen.
+Geschrieben wird nur über [fwupd](https://github.com/fwupd/fwupd). Dessen Logitech-Modul kennt die Unifying- und Bolt-Empfänger und einzelne Bürogeräte. Die G915 (`407C`) und ihr LIGHTSPEED-Empfänger (`C547`) fehlen dort (Stand 22.12.2026), ebenso alle Geräte von Rapoo und Razer. Während eines Updates lässt die App alle Geräte dieses Herstellers los. An echter Hardware ist noch kein Update gelaufen.
+
+**Was die Geräte über sich sagen:** Logitech nennt über Funktion `0003` alle Teile mit eigenem Stand (Firmware, Bootloader, Hardware, Funk). Gibt es eine der Funktionen `00C0` bis `00C3`, `00D0` oder `00D1`, nimmt das Gerät Updates an. Die App fragt nur, ob es sie gibt, und ruft sie nie auf. Dazu kommt `bcdDevice` aus der USB-Beschreibung. Bei der G915 am Kabel steht dort `0904`, passend zu Firmware 09.04.
+
+**Dateien der Hersteller, nachgesehen am 23.12.2026:**
+
+- **Linux Vendor Firmware Service**, 4565 Einträge: für Eingabegeräte nur die Unifying-Empfänger (`RQR12`, `RQR24`), der Bolt-Empfänger, SteelSeries Aerox 3 Wireless, Arctis Nova 5 und Nova 3P, CORSAIR KATAR PRO XT, SABRE PRO und SABRE RGB PRO. Nichts für `C33E`, `407C`, `C547`, `24AE:1225` und `2E50:003C`.
+- **Logitech G HUB**, Installationsprogramm mit 71 MB: enthält keine Firmware. Es lädt je Gerät einzelne Pakete nach. Eine eigene Datei für die G915 oder ihren Empfänger veröffentlicht Logitech nicht, das frühere Firmware Update Tool wird nicht mehr gepflegt.
+- **Rapoo**: Die Download-Seite führt nur Treiberprogramme, keine Firmware. Der Server für die Dateien verweigerte den Abruf (Fehler 403), die Programme selbst sind deshalb nicht untersucht.
+
+Ein Weg, G915, LIGHTSPEED-Empfänger, VT0 Pro 4K oder MMX 100 unter Linux sicher zu aktualisieren, ist damit nicht bekannt.
 
 ## Was an echter Hardware bestätigt ist
 

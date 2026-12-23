@@ -46,3 +46,14 @@ def test_pci_adressen_sind_kein_empfaenger():
     receiver = HidNode("/dev/hidraw4", 3, 0x046D, 0xC547, "Logitech USB Receiver", sysfs=f"{usb}/0003:046D:C547.0005")
     child = HidNode("/dev/hidraw5", 3, 0x046D, 0x407C, "G915", sysfs=f"{usb}/0003:046D:C547.0005/0003:046D:407C.0006")
     assert [n.behind_receiver for n in (cable, receiver, child)] == [False, False, True]
+
+
+def test_stand_aus_der_usb_beschreibung(tmp_path):
+    from desktopmanager.core.hid import _revision
+
+    folder = tmp_path / "usb1/1-2/1-2:1.1/0003:046D:C33E.0001"
+    folder.mkdir(parents=True)
+    assert _revision(folder) == ""
+    for stored, shown in (("0904\n", "9.04"), ("0100\n", "1.00"), ("0012\n", "0.12"), ("kaputt", "")):
+        (tmp_path / "usb1/1-2/bcdDevice").write_text(stored)
+        assert _revision(folder) == shown

@@ -106,6 +106,7 @@ class HidNode:
     phys: str = ""
     uniq: str = ""
     sysfs: str = ""
+    revision: str = ""  # Gerätestand aus der USB-Beschreibung (bcdDevice), zum Beispiel „9.04“
     collections: tuple[Collection, ...] = field(default=(), repr=False)
 
     @property
@@ -147,6 +148,17 @@ class HidNode:
         return HidrawPort(self.path)
 
 
+def _revision(folder: Path) -> str:
+    """``bcdDevice`` steht ein paar Ebenen über dem HID-Gerät am USB-Gerät selbst. Über Bluetooth gibt es das nicht."""
+    for parent in list(folder.parents)[:6]:
+        try:
+            text = (parent / "bcdDevice").read_text().strip()
+        except OSError:
+            continue
+        return f"{text[:-2].lstrip('0') or '0'}.{text[-2:]}" if len(text) == 4 else ""
+    return ""
+
+
 def enumerate_nodes(wanted: Callable[[int, int], bool] = brands.wanted, root: Path = SYSFS) -> list[HidNode]:
     nodes = []
     for entry in sorted(root.glob("hidraw*"), key=lambda p: int(p.name[6:] or 0)):
@@ -163,7 +175,7 @@ def enumerate_nodes(wanted: Callable[[int, int], bool] = brands.wanted, root: Pa
                     path=f"/dev/{entry.name}", bus=bus, vid=vid, pid=pid,
                     name=uevent.get("HID_NAME", "").strip(),
                     phys=uevent.get("HID_PHYS", ""), uniq=uevent.get("HID_UNIQ", ""),
-                    sysfs=os.path.realpath(entry / "device"),
+                    sysfs=os.path.realpath(entry / "device"), revision=_revision(Path(os.path.realpath(entry / "device"))),
                     collections=tuple(parse_descriptor((entry / "device/report_descriptor").read_bytes())),
                 )
             )

@@ -1,10 +1,11 @@
-"""Die Farbprofile des N8 Designs (aus dem N8-Client)."""
+"""Die Designs: Tafkardarso als Vorgabe und die Farbprofile des N8 Designs (aus dem N8-Client)."""
 
 _FIELDS = ("name", "accent", "accent2", "bg", "glow1", "glow2", "glow3", "text")
 
 THEMES = {
-    key: dict(zip(_FIELDS, (name, *(f"#{c}" for c in colors.split()))), light=key == "daylight")
+    key: dict(zip(_FIELDS, (name, *(f"#{c}" for c in colors.split()))), light=key == "daylight", family="tafkardarso" if key == "tafkardarso" else "n8")
     for key, name, colors in (
+        ("tafkardarso", "Tafkardarso", "38C6FF C77DFF 04051A 1E6BFF B02BFF 00C8FF F4F8FF"),
         ("n8", "N8 Night", "5AC8FA 9BD8FF 070B17 0A84FF BF5AF2 30D158 F5F7FB"),
         ("ocean", "Ocean", "22D3EE 99F6E4 04121C 0EA5E9 14B8A6 3B82F6 EFFBFA"),
         ("aurora", "Aurora", "34D399 BEF264 04130E 10B981 22D3EE A3E635 F0FDF4"),

@@ -15,7 +15,7 @@ Rectangle {
     Layout.fillWidth: true
     implicitWidth: 220
     implicitHeight: 38
-    radius: 12
+    radius: Theme.round(12)
     color: area.containsMouse ? Theme.tint(Theme.field, Theme.light ? 1 : 0.18) : Theme.field
     border.color: popup.visible ? Theme.accent : area.containsMouse ? Theme.tint(Theme.accent, 0.45) : Theme.line
     opacity: enabled ? 1 : 0.5
@@ -73,7 +73,7 @@ Rectangle {
         exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 90 } }
         background: Rectangle {
             color: Theme.popup
-            radius: 16
+            radius: Theme.round(16)
             border.color: Theme.line
             Shadow { }
         }
@@ -113,7 +113,7 @@ Rectangle {
                 Rectangle {
                     width: parent.width
                     height: 34
-                    radius: 10
+                    radius: Theme.round(10)
                     color: entry.on ? Theme.tint(Theme.accent, 0.18) : hover.containsMouse || entry.ListView.isCurrentItem ? Theme.tint(Theme.text, 0.09) : "transparent"
                     border.width: entry.ListView.isCurrentItem ? 1 : 0
                     border.color: Theme.tint(Theme.accent, 0.5)

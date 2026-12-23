@@ -40,7 +40,7 @@ Glass {
         anchors.centerIn: art
         width: 56
         height: 56
-        radius: 28
+        radius: Theme.round(28)
         color: Theme.popup
         border.color: root.dev.access ? Theme.line : Theme.tint(Theme.orange, 0.7)
         Icon { anchors.centerIn: parent; name: root.dev.access ? "moon" : "lock"; size: 26; color: root.dev.access ? Theme.accent : Theme.orange }
@@ -54,7 +54,7 @@ Glass {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 10
-            Txt { Layout.fillWidth: true; text: root.dev.name; font.pixelSize: 28; font.weight: 700; elide: Text.ElideRight }
+            Txt { Layout.fillWidth: true; text: root.dev.name; font.pixelSize: 28; font.family: Theme.display; font.italic: Theme.edgy; font.weight: Theme.bold; elide: Text.ElideRight }
             DeviceFacts { Layout.fillWidth: true; dev: root.dev }
             Txt { Layout.fillWidth: true; visible: root.dev.error !== ""; text: root.dev.error; color: Theme.dim; font.pixelSize: 13; wrapMode: Text.Wrap }
         }

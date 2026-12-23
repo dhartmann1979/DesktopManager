@@ -17,7 +17,7 @@ Item {
     Rectangle {
         visible: root.due
         anchors.fill: parent
-        radius: 16
+        radius: Theme.round(16)
         color: Theme.tint(root.armed ? Theme.orange : Theme.accent, 0.12)
         border.color: Theme.tint(root.armed ? Theme.orange : Theme.accent, 0.6)
     }
@@ -31,6 +31,7 @@ Item {
             spacing: 2
             Txt { Layout.fillWidth: true; text: root.row.name || ""; font.weight: 600; elide: Text.ElideRight }
             Txt { Layout.fillWidth: true; text: root.armed ? "Akku geladen? Während des Updates darf nichts abgezogen werden." : root.row.text || ""; color: root.armed ? Theme.orange : Theme.dim; font.pixelSize: 12; wrapMode: Text.Wrap }
+            Txt { Layout.fillWidth: true; visible: text !== ""; text: root.row.details || ""; color: Theme.faint; font.family: Theme.mono; font.pixelSize: 11; wrapMode: Text.Wrap }
         }
         ColumnLayout {
             spacing: 3

@@ -377,7 +377,7 @@ def test_spiel_einrichten_und_spurlos_entfernen(games, steam):
     found = until(lambda: games.library.found)
     assert [g["name"] for g in found] == ["Counter-Strike 2", "Rennen"]
     race = found[1]
-    assert race["clues"] == ["Corsair", "Logitech"] and not race["guarded"] and not race["ready"]
+    assert race["clues"] == ["CORSAIR", "Logitech"] and not race["guarded"] and not race["ready"]
     for name in ("steam-42", "steam-730"):
         games.library.switch(name, True)
         until(lambda name=name: any(g["id"] == name and g["ready"] for g in games.library.found))

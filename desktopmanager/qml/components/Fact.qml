@@ -11,7 +11,7 @@ Rectangle {
     property color ink: Theme.text
     implicitWidth: row.implicitWidth + 20
     implicitHeight: 28
-    radius: 14
+    radius: Theme.round(14)
     color: Theme.panel
     border.color: Theme.line
     Row {

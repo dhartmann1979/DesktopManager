@@ -21,12 +21,12 @@ BRANDS = {brand.key: brand for brand in (
     Brand("rapoo", "Rapoo", (0x24AE,), lettering="rapoo", words=r"rapoo"),
     Brand("logitech", "Logitech", (0x046D,), lettering="logi", words=r"logi|\bG91[35]\b"),
     Brand("razer", "Razer", (0x1532,), lettering="RAZER", words=r"razer"),
-    Brand("corsair", "Corsair", (0x1B1C,), lettering="CORSAIR", words=r"corsair"),
+    Brand("corsair", "CORSAIR", (0x1B1C,), lettering="CORSAIR", words=r"corsair"),
     Brand("steelseries", "SteelSeries", (0x1038,), lettering="steelseries", words=r"steelseries"),
     Brand("asus", "ASUS", (0x0B05,), lettering="ROG", words=r"\basus|\brog\b|\btuf\b"),
-    Brand("roccat", "Roccat", (0x1E7D,), lettering="ROCCAT", words=r"roccat"),
+    Brand("roccat", "ROCCAT", (0x1E7D,), lettering="ROCCAT", words=r"roccat"),
     Brand("turtlebeach", "Turtle Beach", (0x10F5,), lettering="TURTLE", words=r"turtle ?beach"),
-    Brand("sharkoon", "Sharkoon", (0x1EA7, 0x2EA8), lettering="SHARK", words=r"sharkoon"),
+    Brand("sharkoon", "Sharkoon", (0x1EA7, 0x2EA8), lettering="SHARKOON", words=r"sharkoon"),
     Brand("redragon", "Redragon", lettering="REDRAGON", words=r"redragon"),
     Brand("hxsj", "HXSJ", lettering="HXSJ", words=r"hxsj"),
     Brand("beyerdynamic", "beyerdynamic", (0x2E50,),
@@ -63,6 +63,34 @@ def of(vid: int, pid: int, name: str) -> str:
 
 def title(vendor: str) -> str:
     return BRANDS[vendor].name if vendor in BRANDS else ""
+
+
+# Schreibweisen der Hersteller auf ihren Produktseiten. Die Listen, aus denen die Modelle stammen, schreiben manches anders,
+# und Geräte melden sich oft in Großbuchstaben. Kennungen von Geräten entstehen vorher und ändern sich dadurch nicht.
+SPELLING = {vendor: [(re.compile(rf"\b{pattern}\b", re.IGNORECASE), right) for pattern, right in pairs] for vendor, pairs in {
+    "rapoo": [("Max", "Max"), ("Master", "Master"), ("Ultra", "Ultra"), ("Plus", "Plus"), (r"(VT\d) SAir", r"\1S Air"), (r"Pro-4K", "Pro 4K"),
+              ("Lite-4K", "Lite 4K"), ("Mini-4K", "Mini 4K"), ("Infinity", "Infinity")],
+    "logitech": [("Lightspeed", "LIGHTSPEED"), ("Superlight", "SUPERLIGHT"), ("Superstrike", "SUPERSTRIKE"), ("Astro", "ASTRO")],
+    "razer": [("DeathStalker", "DeathStalker"), ("DeathAdder", "DeathAdder"), ("BlackWidow", "BlackWidow"), ("HyperFlux", "HyperFlux"),
+              ("HyperSpeed", "HyperSpeed")],
+    "corsair": [(name, name.upper()) for name in ("Dark Core", "Darkstar", "Harpoon", "Ironclaw", "Nightsabre", "Nightsword", "Sabre", "Scimitar",
+                                                  "Katar", "Glaive", "Elite", "Ultra", "Void", "Virtuoso", "Wireless")],
+    "asus": [("AimPoint", "AimPoint"), ("ROG", "ROG"), ("TUF Gaming", "TUF Gaming"), ("TX Gaming Mouse", "TX Gaming Mouse"), ("Eva 2", "EVA-02"),
+             ("Ace", "Ace"), (r"(?<!ROG )(Strix|Gladius|Harpe|Keris) (?=\w)", r"ROG \1 "), ("Extreme Edition", "Extreme Edition")],
+    "sharkoon": [("Skiller Mech", "SKILLER MECH"), ("Skiller", "SKILLER")],
+    "redragon": [("Predator M612", "M612 Predator")],
+}.items()}
+
+
+def spell(vendor: str, name: str) -> str:
+    """Name so geschrieben, wie ihn der Hersteller schreibt"""
+    if vendor not in BRANDS:
+        return name
+    title = BRANDS[vendor].name
+    name = re.sub(rf"\b{re.escape(title)}\b", title, name, flags=re.IGNORECASE)
+    for pattern, right in SPELLING.get(vendor, ()):
+        name = pattern.sub(right, name)
+    return name
 
 
 def strip(vendor: str, name: str) -> str:

@@ -116,7 +116,7 @@ Item {
             anchors.verticalCenterOffset: 1.5
             width: 22
             height: 22
-            radius: 11
+            radius: Theme.round(11)
             color: Qt.rgba(0, 0, 0, Theme.light ? 0.12 : 0.35)
         }
         Rectangle {
@@ -124,7 +124,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 20
             height: 20
-            radius: 10
+            radius: Theme.round(10)
             border.color: Qt.rgba(0, 0, 0, 0.12)
             color: "#ffffff"
             Rectangle { anchors.centerIn: parent; width: root.dragging ? 10 : 8; height: width; radius: width / 2; color: Theme.accent }

@@ -35,7 +35,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: 48
         height: 28
-        radius: 14
+        radius: Theme.round(14)
         color: root.on ? (area.containsMouse ? Theme.accent2 : Theme.accent) : area.containsMouse ? Theme.panelStrong : Theme.track
         border.color: root.on ? Theme.tint(Theme.accent2, 0.5) : area.containsMouse ? Theme.faint : Theme.line
         Behavior on color { ColorAnimation { duration: 140 } }
@@ -45,7 +45,7 @@ Item {
             y: 5
             width: thumb.width
             height: 22
-            radius: 11
+            radius: Theme.round(11)
             color: Qt.rgba(0, 0, 0, 0.22)
         }
         Rectangle {
@@ -54,7 +54,7 @@ Item {
             y: 3
             width: area.pressed ? 27 : 22   // gibt unter dem Finger nach
             height: 22
-            radius: 11
+            radius: Theme.round(11)
             color: "#ffffff"
             Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
             Behavior on width { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }

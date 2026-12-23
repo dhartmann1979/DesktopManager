@@ -131,3 +131,24 @@ def test_studio_listens_only_with_a_touch_layer():
     assert light.strokes.active
     light.stop()
     assert not light.strokes.active
+
+
+# Von echten Geräten abgelesen: G915 am Kabel und der LIGHTSPEED-Empfänger C547
+G915 = bytes.fromhex("05010906a101050719e029e7150025017501950881029505050819012905910295017503910395707501050719042973810295051987298b"
+                     "81029503199029928102c0")
+C547 = bytes.fromhex("05010906a1018501050719e029e7150025017501950881029505050819012905910295017503910395707501050719042973810295051987"
+                     "298b81029503199029928102c0050c0901a101850395027510150126ff0219012aff028100c005010980a1018504950175021501250309820981"
+                     "09838100750115002501099b810675058103c0")
+
+
+@pytest.mark.parametrize(("descriptor", "number"), [(G915, 0), (C547, 1)])
+def test_real_logitech_reports(descriptor, number):
+    plan = strokes.fields(descriptor)
+    for usage in (0x04, 0x28, 0x39, 0x53, 0x64, 0x87, 0x90):
+        bit = 8 + (usage - 4 if usage <= 0x73 else 112 + usage - 0x87 if usage <= 0x8B else 117 + usage - 0x90)
+        report = bytearray(17)
+        report[0], report[bit // 8] = 0x02, report[bit // 8] | 1 << bit % 8
+        found = strokes.held((bytes([number]) if number else b"") + bytes(report), plan)
+        assert found == (number, {(7, 0xE1), (7, usage)}), hex(usage)
+    if number:
+        assert strokes.held(bytes([3, 0xCD, 0, 0xE9, 0]), plan) == (3, {(12, 0xCD), (12, 0xE9)})

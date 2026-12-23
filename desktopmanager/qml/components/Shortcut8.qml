@@ -20,7 +20,7 @@ ColumnLayout {
         id: box
         Layout.fillWidth: true
         implicitHeight: 52
-        radius: 14
+        radius: Theme.round(14)
         color: capturing ? Theme.tint(Theme.accent, 0.14) : Theme.field
         border.width: activeFocus ? 2 : 1
         border.color: activeFocus ? Theme.accent : boxArea.containsMouse ? Theme.tint(Theme.accent, 0.45) : Theme.line
@@ -52,12 +52,12 @@ ColumnLayout {
                     Rectangle {
                         width: Math.max(32, capText.implicitWidth + 20)
                         height: 32
-                        radius: 8
+                        radius: Theme.round(8)
                         color: Theme.tint(Theme.text, 0.28)
                         Rectangle {
                             width: parent.width
                             height: 29
-                            radius: 8
+                            radius: Theme.round(8)
                             color: Theme.light ? "#ffffff" : Qt.tint(Theme.bg, Theme.tint(Theme.text, 0.14))
                             border.color: Theme.line
                             Txt { id: capText; anchors.centerIn: parent; text: cap.modelData; font.pixelSize: 13; font.weight: 600 }

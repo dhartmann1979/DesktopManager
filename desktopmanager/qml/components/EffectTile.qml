@@ -11,7 +11,7 @@ Rectangle {
     signal clicked
     implicitWidth: 116
     implicitHeight: 74
-    radius: 14
+    radius: Theme.round(14)
     color: selected ? Theme.tint(Theme.accent, 0.18) : area.containsMouse ? Theme.panelStrong : Theme.panel
     border.width: selected || activeFocus ? 2 : 1
     border.color: activeFocus ? Theme.accent2 : selected ? Theme.accent : Theme.line

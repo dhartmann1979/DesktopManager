@@ -30,12 +30,12 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: 130
-        radius: 12
+        radius: Theme.round(12)
         color: Qt.hsva(root.hue, 1, 1, 1)
         border.color: Theme.line
         Rectangle {
             anchors.fill: parent
-            radius: 12
+            radius: Theme.round(12)
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0; color: "#ffffff" }
@@ -44,7 +44,7 @@ ColumnLayout {
         }
         Rectangle {
             anchors.fill: parent
-            radius: 12
+            radius: Theme.round(12)
             gradient: Gradient {
                 GradientStop { position: 0; color: "#00000000" }
                 GradientStop { position: 1; color: "#000000" }
@@ -55,7 +55,7 @@ ColumnLayout {
             y: (1 - root.val) * parent.height - 9
             width: 18
             height: 18
-            radius: 9
+            radius: Theme.round(9)
             color: root.live
             border.width: 3
             border.color: "#ffffff"
@@ -77,7 +77,7 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: 18
-        radius: 9
+        radius: Theme.round(9)
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: "#ff0000" }
@@ -92,7 +92,7 @@ ColumnLayout {
             x: root.hue * (parent.width - 18)
             width: 18
             height: 18
-            radius: 9
+            radius: Theme.round(9)
             color: Qt.hsva(root.hue, 1, 1, 1)
             border.width: 3
             border.color: "#ffffff"
@@ -119,7 +119,7 @@ ColumnLayout {
                 readonly property bool on: Qt.colorEqual(root.value, modelData)
                 width: 28
                 height: 28
-                radius: 14
+                radius: Theme.round(14)
                 color: modelData
                 border.color: Theme.tint(Theme.text, 0.25)
                 scale: swatchArea.pressed ? 0.92 : swatchArea.containsMouse ? 1.1 : 1

@@ -104,3 +104,15 @@ def test_tastaturplan(tkl, count):
         for b in cells[i + 1 :]:
             assert a[2] <= b[0] + 1e-6 or b[2] <= a[0] + 1e-6 or a[3] <= b[1] + 1e-6 or b[3] <= a[1] + 1e-6 or (
                 {13.75} & {a[0], b[0]} or {15.15} & {a[0], b[0]})  # die Enter-Taste ragt in zwei Reihen
+
+
+def test_alle_teile_mit_stand(pair):
+    device, _ = pair
+    assert device.parts()[0] == ["Firmware", "MPK 18.02.B0018"]
+    # Bootloader, Hardware, Funkteil und etwas Unbekanntes
+    answers = [b"\0MPK\x18\x02\0\x09", b"\x01BL1\x05\x00\0\x02", b"\x02\x07", b"\x05S1 \x02\x01\0\0", b"\x0eXYZ\x01\x01\0\x01"]
+    device.call = lambda feature, function, params=b"", **_: (answers[params[0]] if function else bytes([len(answers)])).ljust(16, b"\0")
+    assert device.parts() == [["Firmware", "MPK 18.02.B0009"], ["Bootloader", "BL1 05.00.B0002"], ["Hardware", "7"], ["Funk", "S1 02.01"]]
+    assert not device.flashable
+    device.features[hidpp.DFU[0]] = 9
+    assert device.flashable

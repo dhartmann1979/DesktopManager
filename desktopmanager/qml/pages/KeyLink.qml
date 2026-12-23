@@ -27,7 +27,7 @@ PageArea {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 12
-                Txt { Layout.fillWidth: true; text: app.links[page.dev.link].label; font.pixelSize: 24; font.weight: 700; elide: Text.ElideRight }
+                Txt { Layout.fillWidth: true; text: app.links[page.dev.link].label; font.pixelSize: 24; font.family: Theme.display; font.italic: Theme.edgy; font.weight: Theme.bold; elide: Text.ElideRight }
                 Flow {
                     Layout.fillWidth: true
                     spacing: 8

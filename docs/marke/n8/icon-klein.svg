@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="DesktopManager">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14204a"/><stop offset="0.55" stop-color="#0c1230"/><stop offset="1" stop-color="#251055"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.3" cy="0.28" r="0.54">
+      <stop offset="0" stop-color="#ffd60a" stop-opacity="0.16"/><stop offset="1" stop-color="#ffd60a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff3b0"/><stop offset="0.5" stop-color="#ffd60a"/><stop offset="1" stop-color="#ff9f0a"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5ac8fa"/><stop offset="1" stop-color="#0a84ff"/>
+    </linearGradient>
+    <linearGradient id="txt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9dcff"/>
+    </linearGradient>
+    <linearGradient id="pill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0a84ff"/><stop offset="1" stop-color="#5e5ce6"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="496" height="496" rx="116" fill="url(#sky)"/>
+  <path transform="translate(196 -40) scale(1.35)" d="M136.9 68.2A78 78 0 1 0 210.3 183.6A70 70 0 0 1 136.9 68.2z" fill="url(#moon)"/>
+  <g transform="translate(186 272) scale(4.4)">
+    <path d="M0 -46C17 -46 25 -33 25 -14V12C25 33 16 46 0 46C-16 46 -25 33 -25 12V-14C-25 -33 -17 -46 0 -46z" fill="#5ac8fa"/>
+    <path d="M0 -46V-4M-25 -4H25" fill="none" stroke="#0c1230" stroke-width="7"/>
+    <rect x="-7" y="-36" width="14" height="24" rx="7" fill="#ffffff" stroke="#0c1230" stroke-width="5"/>
+  </g>
+</svg>

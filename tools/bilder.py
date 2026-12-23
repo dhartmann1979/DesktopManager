@@ -31,13 +31,14 @@ PAGES = {
     "uebersicht": ("Overview", ""), "leistung": ("MousePower", MOUSE), "tasten": ("MouseButtons", MOUSE), "seitenrad": ("MouseButtons", MOUSE),
     "sensor": ("MouseSensor", MOUSE), "vorlagen": ("MousePresets", MOUSE), "licht": ("KeyLight", KEYBOARD),
     "lichtstudio": ("Studio", ""), "studiobereich": ("Studio", ""), "studiomalen": ("Studio", ""), "studioebenen": ("Studio", ""),
-    "studiovorlagen": ("Templates", ""), "studiofeuerwerk": ("Studio", ""), "studiotext": ("Studio", ""), "studioschild": ("Studio", ""),
+    "studiovorlagen": ("Templates", ""), "studiofeuerwerk": ("Studio", ""), "studiotext": ("Studio", ""), "studioschild": ("Studio", ""), "studiovorschau": ("Studio", ""),
     "display": ("Screen", APEX), "displaytext": ("Screen", APEX),
     "gtasten": ("KeyMacros", KEYBOARD), "spielmodus": ("KeyGame", KEYBOARD), "profile": ("Profiles", KEYBOARD), "verbindung": ("KeyLink", KEYBOARD),
     "logitech": ("Controls", MASTER), "headset": ("Controls", HEADSET), "razer": ("Controls", RAZER),
     "asus": ("Controls", "asus-rog-keris-wireless-aimpoint"), "mmx": ("Controls", "audio-beyerdynamic-mmx-150-wireless"),
     "equalizer": ("Tone", "audio-beyerdynamic-mmx-150-wireless"),
     "saiggi": ("Controls", SAIGGI), "steelseries": ("Controls", STEELSERIES), "razerlicht": ("KeyLight", RAZER), "updates": ("Updates", ""), "einstellungen": ("Settings", ""), "info": ("About", ""), "spiele": ("Games", ""),
+    "designn8": ("Overview", ""),  # zuletzt, denn danach bleibt das andere Design eingestellt
 }
 
 
@@ -60,15 +61,17 @@ STEPS = {
     "studiofeuerwerk": ([("studio.applyTemplate", "Feuerwerk")], {}),
     "studiotext": ([("studio.applyTemplate", "Comic-Held")], {"chosen": 1, "contentY": 285}),
     "spiele": ([("games.demo",)], {}),
+    "studiovorschau": ([("set", {"current": 0})], {"chosen": 1, "contentY": 560}),
+    "designn8": ([("backend.setApp", "theme", '"n8"')], {}),
     "display": ([("set", {"on": True}), ("choose", 1)], {}),
     "displaytext": ([("set", {"pages": [{"type": "clock"}, {"type": "text", "text": "Bin gleich zurück"}]}), ("choose", 1)], {}),
 }
-LOW = ("uebersicht", "updates")  # bleiben so hoch wie das Fenster beim Öffnen, alle anderen Seiten sind ganz zu sehen
+LOW = ("uebersicht", "updates", "studiovorschau", "designn8")  # bleiben so hoch wie das Fenster beim Öffnen, alle anderen Seiten sind ganz zu sehen
 HIGHEST = 2050
 PLAIN = ("uebersicht", "licht", "tasten")  # für das README auch ohne Nummern
 # Nummern im Bild: Text auf der Seite (mit * am Ende für einen Anfang), wo die Nummer steht und der wievielte Treffer von oben
 MARKS: dict[str, list[tuple]] = {
-    "uebersicht": [("Rapoo VT0 Pro 4K",), ("54 %",), ("noch ca. *",), ("Stufe 2 von 5",), ("Einstellen", "below"), ("800 DPI · 1000 Hz",), ("Info", "below")],
+    "uebersicht": [("Rapoo VT0 Pro 4K",), ("noch ca. *",), ("Stufe 2 von 5",), ("Einstellen", "below"), ("800 DPI · 1000 Hz",), ("Spiele", "below"), ("Einstellungen", "below")],
     "leistung": [("DPI-Stufen",), ("5 Stufen", 64), ("Stufe 2 von 5",), ("1920 Pixel weit*", "left"), ("Abtastrate",), ("In 8 ms*",)],
     "tasten": [("Alle Tasten",), ("Aktuell: *",), ("Seitenrad",), ("auf der Unterseite",)],
     "sensor": [("Abhebehöhe",), ("Sensorwinkel",), ("Motion Sync",), ("Linien begradigen",), ("Zittern glätten",), ("Glasmodus",), ("Entprellen",), ("Schlafen nach",), ("Licht bei schwachem Akku",)],
@@ -84,8 +87,8 @@ MARKS: dict[str, list[tuple]] = {
     "updates": [("[0-9]*.[0-9]*.[0-9]*",), ("Neue Versionen",), ("Firmware",), ("Aktualisieren", "below"), ("Beim Hersteller", "left")],
     "spiele": [("* steuert das Licht",), ("Vorführung", "below"), ("Spiele dürfen das Licht steuern",), ("Welche Geräte machen mit?",), ("Sternenkurier",),
                ("Razer Chroma",), ("Für OpenRGB-Programme",)],
-    "info": [("* Geräte gefunden",), ("Neu suchen", "below")],
-    "einstellungen": [("Farbprofil",), ("Akku im Tray",), ("Ein Icon je Gerät",), ("Warnung bei schwachem Akku",), ("Beim Anmelden starten",), ("Runde Fenster",), ("Tastatur beim Beenden freigeben",), ("Gerätezugriff",), ("Headset mit Klinkenstecker",)],
+    "info": [("Eine Software von Tafkardarso",), ("* Geräte gefunden",), ("Neu suchen", "below")],
+    "einstellungen": [("Updates", "below"), ("Design",), ("Akku im Tray",), ("Ein Icon je Gerät",), ("Warnung bei schwachem Akku",), ("Beim Anmelden starten",), ("Runde Fenster",), ("Tastatur beim Beenden freigeben",), ("Gerätezugriff",), ("Headset mit Klinkenstecker",)],
 }
 
 

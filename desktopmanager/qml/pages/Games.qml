@@ -18,7 +18,7 @@ PageArea {
         { key: "chroma", name: "Razer Chroma", hint: "Die meisten Spiele mit eigener Beleuchtung sprechen diese Sprache." },
         { key: "local", name: "SteelSeries GameSense", hint: "Treffer, Leben und Munition als Farben." },
         { key: "bridge", name: "Logitech LED", hint: "Für Spiele, die Logitech-Tastaturen beleuchten." },
-        { key: "bridge", name: "Corsair iCUE", hint: "Alte und neue Fassung." },
+        { key: "bridge", name: "CORSAIR iCUE", hint: "Alte und neue Fassung." },
         { key: "bridge", name: "Alienware LightFX", hint: "Für ältere Spiele." },
         { key: "local", name: "Spielstand von Valve", hint: "Counter-Strike 2 und Dota 2, ganz ohne eigene Beleuchtung im Spiel." }
     ]
@@ -123,7 +123,7 @@ PageArea {
                     Layout.fillHeight: true
                     Layout.preferredWidth: 1
                     implicitHeight: words.implicitHeight + 28
-                    radius: 14
+                    radius: Theme.round(14)
                     color: Theme.panel
                     border.color: Theme.line
                     Rectangle { x: 14; y: 19; width: 9; height: 9; radius: 5; color: way.problem ? Theme.red : way.live ? Theme.green : Theme.faint }

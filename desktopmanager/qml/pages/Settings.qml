@@ -11,11 +11,11 @@ PageArea {
 
     Card {
         icon: "drop"
-        title: "Farbprofil"
-        hint: "Die Farbwelten des N8 Designs."
+        title: "Design"
+        hint: "Tafkardarso ist kantig und leuchtet in Neon. Das N8 Design ist rund und hat sieben Farbwelten."
         GridLayout {
             Layout.fillWidth: true
-            columns: page.width > 900 ? 7 : 4
+            columns: page.width > 900 ? 8 : 4
             columnSpacing: 12
             rowSpacing: 14
             Repeater {

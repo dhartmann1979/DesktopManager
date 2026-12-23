@@ -50,7 +50,7 @@ PageArea {
                 spacing: 26
                 Repeater { model: ["keyboard", "mouse", "headset"]; Icon { required property string modelData; name: modelData; size: 54; stroke: 1.3; color: Theme.dim } }
             }
-            Txt { anchors.horizontalCenter: parent.horizontalCenter; text: "Noch kein Gerät gefunden"; font.pixelSize: 20; font.weight: 700; topPadding: 46 }
+            Txt { anchors.horizontalCenter: parent.horizontalCenter; text: "Noch kein Gerät gefunden"; font.pixelSize: 20; font.family: Theme.display; font.italic: Theme.edgy; font.weight: Theme.bold; topPadding: 46 }
             Txt { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: Theme.dim; text: "Schalte es ein oder stecke den Empfänger an." }
             Pill { anchors.horizontalCenter: parent.horizontalCenter; icon: "refresh"; text: "Neu suchen"; onClicked: backend.rescan() }
         }

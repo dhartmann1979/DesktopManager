@@ -201,6 +201,7 @@ class Worker(threading.Thread):
     def state(self, device_id: str, **fields) -> dict:
         return {
             "id": device_id, "access": True, "online": False, "configurable": False, "battery": None, "firmware": "",
+            "parts": [], "flashable": False, "revision": self.node.revision,
             "error": "", "caps": {}, "settings": {}, "gap": self.GAP, "usb": f"{self.node.vid:04x}:{self.node.pid:04x}", **fields,
         }
 
@@ -231,7 +232,7 @@ class Worker(threading.Thread):
         state = next(iter(self.devices.values()), None)
         if self.node.bluetooth or not state or state["link"] != "radio":
             return None
-        return {"vendor": state["vendor"], "name": f"Empfänger von {state['name']}", "firmware": "",
+        return {"vendor": state["vendor"], "name": f"Empfänger von {state['name']}", "firmware": "", "revision": self.node.revision,
                 "usb": f"{self.node.vid:04x}:{self.node.pid:04x}"}
 
 
@@ -911,9 +912,9 @@ class LogitechWorker(Worker):
             return None
         family = {hidpp.BOLT: "Bolt", 0xC52B: "Unifying", 0xC532: "Unifying"}.get(self.node.pid)
         if family is None and 0xC539 <= self.node.pid <= 0xC547:
-            family = "Lightspeed"
+            family = "LIGHTSPEED"
         return {"vendor": "logitech", "name": f"Logitech {family}-Empfänger" if family else "Logitech-Empfänger",
-                "firmware": self.receiver_firmware, "usb": f"{self.node.vid:04x}:{self.node.pid:04x}"}
+                "firmware": self.receiver_firmware, "revision": self.node.revision, "usb": f"{self.node.vid:04x}:{self.node.pid:04x}"}
 
     def _targets(self) -> list[hidpp.Paired]:
         """Die Geräte an diesem Knoten"""
@@ -1099,6 +1100,7 @@ class LogitechWorker(Worker):
             unit.id, online=True, configurable=True, kind=kind, name=name, link=link, caps=caps,
             settings={**settings, **self._app_settings(unit)}, firmware=self._part(unit, device.firmware, default=""),
             battery=self._battery(unit, battery) if battery else None,
+            parts=state.get("parts") or self._part(unit, device.parts, default=[]), flashable=device.flashable,
         )
         # Dasselbe Aufwachen melden Empfänger und Gerät: Was bis hier kam, ist mit diesem Laden erledigt
         self.channel.pump(0)

@@ -55,7 +55,7 @@ class CorsairWorker(Worker):
     def _add(self, slot: int, pid: int) -> None:
         name, kind, _ = MODELS[pid]
         self.slots[slot] = device_id = f"corsair-{slug(name)}"
-        self.devices[device_id] = self.state(device_id, vendor="corsair", kind=kind, name=f"Corsair {name}", error=NOTE,
+        self.devices[device_id] = self.state(device_id, vendor="corsair", kind=kind, name=f"CORSAIR {name}", error=NOTE,
                                              link="radio" if slot else "cable")
 
     def no_access(self) -> None:

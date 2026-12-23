@@ -1,6 +1,6 @@
 import QtQuick
 
-// Auswahl als zusammenhängende Pillen. ``options``: [{label, value}]
+// Auswahl als zusammenhängende Pillen. ``options``: [{label, value, dot}], ``dot`` meldet Neues
 Rectangle {
     id: root
     property var options: []
@@ -13,7 +13,7 @@ Rectangle {
 
     implicitWidth: row.implicitWidth + 8
     implicitHeight: 38
-    radius: 19
+    radius: Theme.round(19)
     color: Theme.field
     border.color: Theme.line
     opacity: enabled ? 1 : 0.5
@@ -26,19 +26,19 @@ Rectangle {
         y: 4
         width: root.chosen ? root.chosen.width : 0
         height: root.height - 8
-        radius: height / 2
+        radius: Theme.round(height / 2)
         color: Theme.accent
         Behavior on x { enabled: root.settled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
         Behavior on width { enabled: root.settled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
         Rectangle {
             z: -1
             anchors { fill: parent; margins: -2 }
-            radius: height / 2
+            radius: Theme.round(height / 2)
             color: Theme.tint(Theme.accent, 0.22)
         }
         Rectangle {
             anchors.fill: parent
-            radius: height / 2
+            radius: Theme.round(height / 2)
             gradient: Gradient {
                 GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.26) }
                 GradientStop { position: 0.6; color: "#00ffffff" }
@@ -60,7 +60,7 @@ Rectangle {
                 readonly property bool on: root.at === index
                 width: label.implicitWidth + 26
                 height: 30
-                radius: 15
+                radius: Theme.round(15)
                 color: !on && area.containsMouse ? Theme.panelStrong : "transparent"
                 scale: area.pressed ? 0.96 : 1
                 activeFocusOnTab: true
@@ -84,6 +84,7 @@ Rectangle {
                     font.weight: 600
                     color: segment.on ? Theme.accentInk : area.containsMouse ? Theme.text : Theme.dim
                 }
+                Rectangle { visible: !!segment.entry.dot; x: parent.width - 11; y: 6; width: 7; height: 7; radius: 4; color: Theme.orange }
                 MouseArea {
                     id: area
                     anchors.fill: parent

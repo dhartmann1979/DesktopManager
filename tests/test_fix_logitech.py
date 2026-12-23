@@ -209,7 +209,7 @@ def test_aufwachen_stellt_nur_einmal_wieder_her(start):
     port.inbox.append(bytes([0x10, 1, 0x41, 0x0D, 0x01, 0x7C, 0x40]))
     wait(lambda: sent(port, hidpp.RGB_EFFECTS, 1))
     time.sleep(0.5)
-    assert len(sent(port, hidpp.ONBOARD, 5)) == 4 and len(sent(port, hidpp.FIRMWARE, 0)) == 2  # Nummer und Fassung
+    assert len(sent(port, hidpp.ONBOARD, 5)) == 4 and len(sent(port, hidpp.FIRMWARE, 0)) <= 3  # Nummer, Fassung und einmal alle Teile
 
 
 def test_aufwachen_vergisst_dunkel_und_gedrueckte_tasten(start):

@@ -45,7 +45,6 @@ PageArea {
     Flow {
         Layout.fillWidth: true
         spacing: 8
-        Pill { text: "Zum Lichtstudio"; icon: "undo"; onClicked: app.open("Studio", "") }
         Pill { text: "Alle " + page.catalog.templates.length; selected: page.group === ""; onClicked: { page.group = ""; page.contentY = 0 } }
         Repeater {
             model: page.groups
@@ -102,7 +101,7 @@ PageArea {
                     id: screen
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
                     height: width * 0.3 + 6
-                    radius: 10
+                    radius: Theme.round(10)
                     color: "#0a0f1c"
                     border.color: Qt.rgba(1, 1, 1, 0.14)
                     Item {

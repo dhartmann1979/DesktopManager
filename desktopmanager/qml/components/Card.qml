@@ -25,7 +25,7 @@ Glass {
             Rectangle {
                 Layout.preferredWidth: 40
                 Layout.preferredHeight: 40
-                radius: 12
+                radius: Theme.round(12)
                 border.color: Theme.tint(Theme.accent, 0.35)
                 gradient: Gradient {
                     GradientStop { position: 0; color: Theme.tint(Theme.accent, 0.28) }
@@ -36,7 +36,7 @@ Glass {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 1
-                Txt { Layout.fillWidth: true; text: root.title; font.pixelSize: 17; font.weight: 600; wrapMode: Text.Wrap }
+                Txt { Layout.fillWidth: true; text: root.title; font.pixelSize: 17; font.family: Theme.display; font.italic: Theme.edgy; font.weight: Theme.bold; wrapMode: Text.Wrap }
                 Txt {
                     Layout.fillWidth: true
                     visible: root.hint !== ""

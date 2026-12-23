@@ -85,7 +85,7 @@ def test_nur_headsets_zaehlen():
 
     found = audio.find([sink("USB Audio", "0x0b05"), sink("ROG Delta S", "0x0b05"), sink("Bose QC", "0x05a7"), sink("Z407", "0x046d"),
                         sink("Corsair VOID Elite", "0x1b1c")], [], [], "")
-    assert [h.name for h in found] == ["ASUS ROG Delta S", "Corsair VOID Elite"]
+    assert [h.name for h in found] == ["ASUS ROG Delta S", "CORSAIR VOID Elite"]
 
 
 def test_mmx_100_am_funk_adapter(ton):

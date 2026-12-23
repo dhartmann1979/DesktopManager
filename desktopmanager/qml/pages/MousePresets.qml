@@ -112,7 +112,7 @@ PageArea {
             width: Math.min(460, parent.width - 48)
             spacing: 8
             Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "bookmark"; size: 60; stroke: 1.2; color: Theme.accent }
-            Txt { anchors.horizontalCenter: parent.horizontalCenter; topPadding: 34; text: "Noch keine Vorlage"; font.pixelSize: 18; font.weight: 700 }
+            Txt { anchors.horizontalCenter: parent.horizontalCenter; topPadding: 34; text: "Noch keine Vorlage"; font.pixelSize: 18; font.family: Theme.display; font.italic: Theme.edgy; font.weight: Theme.bold }
             Txt { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: Theme.dim; text: "Vor deiner ersten Änderung wird der Ausgangszustand automatisch gesichert." }
         }
     }

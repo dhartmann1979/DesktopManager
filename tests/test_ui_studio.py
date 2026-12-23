@@ -422,7 +422,7 @@ def test_szenen_anlegen_duplizieren_umbenennen_loeschen(studio):
     studio.pill("Leere Szene")
     assert names() == (["Eins", "Zwei", "Leer", "Szene"], 3) and studio.layers == []
     studio.click(next(i for i in items(studio.page) if i.property("tones") is not None and i.property("index") == 0))
-    studio.click(next(p for p in studio.all("Pill", studio.page, text="Duplizieren") if p.property("icon") == "plus"))
+    studio.click(next(p for p in studio.all("Pill", studio.page, text="Duplizieren") if p.property("icon") == "gallery"))
     assert names() == (["Eins", "Zwei", "Leer", "Szene", "Eins 2"], 4) and studio.layers == studio.config["scenes"][0]["layers"]
     studio.pill("Umbenennen")
     studio.type(next(f for f in studio.all("Field", studio.page) if f.property("maximumLength") == 24), "Abend")

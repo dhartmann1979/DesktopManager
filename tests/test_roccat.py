@@ -26,7 +26,7 @@ def test_jedes_modell(start, vid, pid):  # noqa: F811
     port = demo.RoccatSim(roccat.model_of(vid, pid))
     manager, _, _, _ = start(*demo.roccat_nodes(port, vid, pid))
     found = wait(lambda: next((s for s in manager.devices() if s["online"]), None))
-    assert len(manager.devices()) == 1 and found["name"].startswith(("Roccat ", "Turtle Beach "))
+    assert len(manager.devices()) == 1 and found["name"].startswith(("ROCCAT ", "Turtle Beach "))
     assert not [data for data in port.sent if data[0] not in (0x04, 0x08)] and not port.light.frames  # beim Öffnen nur lesen
     leds = found["caps"].get("leds")
     if leds:

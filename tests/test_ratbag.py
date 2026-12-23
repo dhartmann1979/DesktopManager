@@ -97,7 +97,7 @@ def maus(monkeypatch):
 def test_lesen(maus):
     _, state, _ = maus
     found = state()
-    assert found["name"] == "Roccat Kone EMP" and found["firmware"] == "1.02"
+    assert found["name"] == "ROCCAT Kone EMP" and found["firmware"] == "1.02"
     settings = found["settings"]
     assert settings["stages"] == [400, 800] and settings["stage"] == 0
     assert (settings["rate"], settings["button_2"], settings["button_3"], settings["color_0"]) == (1000, ratbag.SPECIAL + 7, -1, "#ff0000")

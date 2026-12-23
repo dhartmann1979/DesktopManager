@@ -263,7 +263,7 @@ class Manager:
         found = {}
         for worker in workers:
             if info := worker.receiver_info():
-                found.setdefault(info["usb"], info)
+                found.setdefault(info["usb"], info | {"name": brands.spell(info["vendor"], info["name"])})
         return list(found.values())
 
     def _served(self, current: dict[tuple, HidNode]) -> set[tuple[int, int]]:
@@ -366,6 +366,7 @@ class Manager:
             if self.audio:
                 self._audio_keys = audio.merge(merged, self.audio.headsets, _model)
             for state in merged.values():
+                state["name"] = brands.spell(state["vendor"], state["name"])
                 if state["battery"] and state["online"]:
                     self.history.add(state["id"], state["battery"]["percent"], state["battery"]["charging"])
                 form = art.of(state["vendor"], state["kind"], state["name"])

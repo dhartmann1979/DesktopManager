@@ -218,3 +218,12 @@ def test_firmware_einspielen(fwupd):
         fwupd.codes["update"] = (code, text)
         with pytest.raises(firmware.FirmwareError, match=expected):
             fwupd.install(BOLT["DeviceId"])
+
+
+def test_firmware_sagt_genauer_woran_es_liegt():
+    g915 = ours("logitech", "046d:c33e", "G915") | {"flashable": True, "parts": [["Bootloader", "BL1 05.00.B0002"]], "revision": "9.04"}
+    aerox = ours("steelseries", "1038:1838", "Aerox 3")
+    rows = {r["name"]: r for r in firmware.rows([g915, aerox, ours("rapoo", "24ae:1225", "VT0")], [], [], usable=True)}
+    assert rows["G915"]["state"] == "elsewhere" and "lässt sich aktualisieren" in rows["G915"]["text"]
+    assert rows["G915"]["details"] == "Bootloader BL1 05.00.B0002 · USB-Stand 9.04" and rows["VT0"]["details"] == ""
+    assert rows["Aerox 3"]["state"] == "unknown" and "neuere Version" in rows["Aerox 3"]["text"]

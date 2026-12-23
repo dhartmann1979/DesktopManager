@@ -20,7 +20,8 @@ log = logging.getLogger(__name__)
 OLD_ID, OLD_PRESET, FIRST_PRESET = "rapoodesktop", "Vor RapooDesktop", f"Vor {APP_NAME}"  # hieß bis Dezember 2026 so
 
 DEFAULTS = {
-    "theme": "n8",
+    "theme": "tafkardarso",
+    "design": 2,  # fehlt in Dateien aus der Zeit, als N8 die Vorgabe war
     "frame": "auto",  # Fensterrahmen: own mit runden Ecken, system, auto: own unter GNOME
     "tray": {"style": "number", "per_device": True},
     "warn": {"enabled": True, "percent": 15},
@@ -82,6 +83,8 @@ class Config:
                 self.data[key].update({k: v for k, v in value.items() if isinstance(v, inner.get(key) or type(default.get(k, v)))})
             else:
                 self.data[key] = value
+        if "design" not in stored and self.data["theme"] == "n8":
+            self.data["theme"] = DEFAULTS["theme"]  # war die alte Vorgabe. Wer N8 danach wieder wählt, behält es
         for presets in self.data["presets"].values():
             for name in [name for name, preset in presets.items() if not isinstance(preset, dict)]:
                 del presets[name]

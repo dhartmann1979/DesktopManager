@@ -149,7 +149,7 @@ PageArea {
                         readonly property var tones: page.tones(modelData.layers)
                         width: chipRow.implicitWidth + 26
                         height: 40
-                        radius: 20
+                        radius: Theme.round(20)
                         color: on ? Theme.tint(Theme.accent, 0.2) : chipArea.containsMouse ? Theme.panelStrong : Theme.panel
                         border.color: activeFocus ? Theme.accent2 : on ? Theme.accent : Theme.line
                         activeFocusOnTab: true
@@ -184,9 +184,8 @@ PageArea {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                Pill { visible: !page.naming; text: "Vorlagen"; icon: "gallery"; primary: true; onClicked: app.open("Templates", "") }
-                Pill { visible: !page.naming; text: "Leere Szene"; onClicked: page.addScene({ name: "Szene", layers: [] }) }
-                Pill { visible: !page.naming; text: "Duplizieren"; icon: "plus"; onClicked: page.addScene(page.scene) }
+                Pill { visible: !page.naming; text: "Leere Szene"; icon: "plus"; onClicked: page.addScene({ name: "Szene", layers: [] }) }
+                Pill { visible: !page.naming; text: "Duplizieren"; icon: "gallery"; onClicked: page.addScene(page.scene) }
                 Pill { text: page.naming ? "Abbrechen" : "Umbenennen"; onClicked: { page.naming = !page.naming; if (page.naming) naming.forceActiveFocus() } }
                 Field {
                     id: naming
@@ -211,70 +210,82 @@ PageArea {
     }
 
     // ---- Bühne ----
-    // Bleibt beim Rollen oben stehen, damit man beim Einstellen sieht, was sich ändert
-    Glass {
-        id: benchCard
+    Pinned {
+        id: bench
+        readonly property bool empty: page.devices.length === 0
+        readonly property real head: tools.implicitHeight + 10
         Layout.fillWidth: true
-        implicitHeight: bench.implicitHeight + 28
-        z: 2
-        readonly property real shift: Math.max(0, Math.min(page.contentY - y - 6, editor.y + editor.height - height - y))
-        color: shift > 0 ? Theme.popup : Theme.panel
-        transform: Translate { y: benchCard.shift }
-        ColumnLayout {
-            id: bench
-            anchors { fill: parent; margins: 14 }
-            spacing: 10
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 12
-                Segments {
-                    options: [{ label: "Bereich wählen", value: "area" }, { label: "Malen", value: "paint" }, { label: "Anordnen", value: "move" }]
-                    value: page.tool
-                    onPicked: value => {
-                        page.tool = value
-                        if (value === "paint" && !page.painting) page.usePaint()
-                    }
-                }
-                Txt {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 12
-                    color: Theme.dim
-                    text: page.tool === "paint" ? "Mit der Pinselfarbe über Tasten und LEDs ziehen. Die rechte Maustaste radiert."
-                        : page.tool === "move" ? "Schiebe die Geräte so hin, wie sie auf deinem Tisch stehen. Wellen laufen dann richtig von einem zum nächsten."
-                        : "Rahmen aufziehen oder eine Taste anklicken: Nur dort wirkt die gewählte Ebene. Mit gedrückter Umschalttaste erweiterst du die Auswahl."
-                }
-                Pill { visible: page.tool === "move"; text: "Anordnung zurücksetzen"; onClicked: page.set({ places: ({}) }) }
-            }
-            StudioStage {
-                id: stage
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.max(250, Math.min(Math.max(320, page.height * 0.5), width * bounds.h / bounds.w))
-                visible: page.devices.length > 0
-                devices: page.devices
-                places: page.setup.places
-                skip: page.setup.skip
-                tool: page.tool
-                targets: page.active ? page.active.targets : null
-                marking: page.tool === "area"
-                brushColor: page.brush
-                onPainted: (strokes, erase) => { if (!page.painting) page.usePaint(); page.paint(strokes, erase) }
-                onChosen: (targets, more) => page.choose(targets, more)
-                onMoved: (device, x, y) => {
-                    const places = page.copy(page.setup.places)
-                    places[device] = [x, y]
-                    Theme.live ? studio.tryOut(JSON.stringify({ places: places })) : page.set({ places: places })
+        view: page
+        holds: !empty
+        begin: y + 20
+        end: editor.y + editor.height + 20
+        full: empty ? 160 : stage.height + head + 28
+        RowLayout {
+            id: tools
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+            opacity: 1 - 2 * bench.tight
+            visible: opacity > 0
+            spacing: 12
+            Segments {
+                options: [{ label: "Bereich wählen", value: "area" }, { label: "Malen", value: "paint" }, { label: "Anordnen", value: "move" }]
+                value: page.tool
+                onPicked: value => {
+                    page.tool = value
+                    if (value === "paint" && !page.painting) page.usePaint()
                 }
             }
             Txt {
-                visible: page.devices.length === 0
                 Layout.fillWidth: true
-                Layout.margins: 40
-                horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
+                font.pixelSize: 12
                 color: Theme.dim
-                text: "Zurzeit ist kein Gerät verbunden, dessen LEDs sich einzeln ansteuern lassen."
+                text: page.tool === "paint" ? "Mit der Pinselfarbe über Tasten und LEDs ziehen. Die rechte Maustaste radiert."
+                    : page.tool === "move" ? "Schiebe die Geräte so hin, wie sie auf deinem Tisch stehen. Wellen laufen dann richtig von einem zum nächsten."
+                    : "Rahmen aufziehen oder eine Taste anklicken: Nur dort wirkt die gewählte Ebene. Mit gedrückter Umschalttaste erweiterst du die Auswahl."
             }
+            Pill { visible: page.tool === "move"; text: "Anordnung zurücksetzen"; onClicked: page.set({ places: ({}) }) }
+        }
+        StudioStage {
+            id: stage
+            x: 14
+            y: 14 + bench.head * (1 - bench.tight)
+            width: parent.width - 28
+            height: Math.max(230, Math.min(Math.max(300, page.height * 0.46), width * bounds.h / bounds.w))
+            transformOrigin: Item.Top
+            scale: (parent.height - y - 14) / height
+            visible: page.devices.length > 0
+            devices: page.devices
+            places: page.setup.places
+            skip: page.setup.skip
+            tool: page.tool
+            targets: page.active ? page.active.targets : null
+            marking: page.tool === "area"
+            brushColor: page.brush
+            onPainted: (strokes, erase) => { if (!page.painting) page.usePaint(); page.paint(strokes, erase) }
+            onChosen: (targets, more) => page.choose(targets, more)
+            onMoved: (device, x, y) => {
+                const places = page.copy(page.setup.places)
+                places[device] = [x, y]
+                Theme.live ? studio.tryOut(JSON.stringify({ places: places })) : page.set({ places: places })
+            }
+        }
+        Column {   // sagt in der schmalen Vorschau, woran du gerade arbeitest
+            x: 20
+            width: (parent.width - stage.width * stage.scale) / 2 - 30
+            anchors.verticalCenter: parent.verticalCenter
+            visible: opacity > 0 && width > 70
+            opacity: bench.empty ? 0 : 2 * bench.tight - 1
+            spacing: 2
+            Txt { width: parent.width; text: page.scene.name; font.pixelSize: 17; font.family: Theme.display; font.italic: Theme.edgy; font.weight: Theme.bold; elide: Text.ElideRight }
+            Txt { width: parent.width; visible: !!page.kind; text: page.kind ? page.kind.label : ""; font.pixelSize: 13; color: Theme.dim; elide: Text.ElideRight }
+        }
+        Txt {
+            visible: bench.empty
+            anchors { fill: parent; margins: 40; topMargin: 40 + bench.head }
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            color: Theme.dim
+            text: "Zurzeit ist kein Gerät verbunden, dessen LEDs sich einzeln ansteuern lassen."
         }
     }
 
@@ -314,7 +325,7 @@ PageArea {
                         readonly property bool on: place === page.layerIndex
                         Layout.fillWidth: true
                         implicitHeight: 52
-                        radius: 14
+                        radius: Theme.round(14)
                         color: on ? Theme.tint(Theme.accent, 0.16) : rowArea.containsMouse ? Theme.panelStrong : Theme.field
                         border.color: activeFocus ? Theme.accent2 : on ? Theme.tint(Theme.accent, 0.6) : Theme.line
                         activeFocusOnTab: true
@@ -342,7 +353,7 @@ PageArea {
                             Rectangle {
                                 Layout.preferredWidth: 34
                                 Layout.preferredHeight: 20
-                                radius: 10
+                                radius: Theme.round(10)
                                 color: row.entry.on ? Theme.accent : Theme.track
                                 Rectangle { x: row.entry.on ? 17 : 3; y: 3; width: 14; height: 14; radius: 7; color: "#ffffff" }
                                 Accessible.role: Accessible.CheckBox
@@ -460,7 +471,7 @@ PageArea {
                             Rectangle {
                                 id: tone
                                 required property int index
-                                width: 34; height: 34; radius: 11
+                                width: 34; height: 34; radius: Theme.round(11)
                                 color: page.active && page.active.colors[index] || "#000000"
                                 border.width: page.swatch === index ? 3 : 1
                                 border.color: page.swatch === index ? Theme.text : Theme.line

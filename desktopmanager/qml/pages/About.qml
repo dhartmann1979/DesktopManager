@@ -4,32 +4,51 @@ import "../components"
 
 PageArea {
     id: page
-    title: "Info"
+    title: "Über"
 
-    // Das Logo auf der Bühne. Seine Schrift ist hell, deshalb bleibt die Fläche in jedem Farbprofil dunkel.
+    // Wer dahinter steckt. Bild und Schrift sind für dunklen Grund gemacht, deshalb bleibt die Fläche in jedem Design dunkel.
     Rectangle {
         Layout.fillWidth: true
-        implicitHeight: 336
-        radius: 18
-        color: Theme.light ? "#0b1226" : Qt.rgba(0, 0, 0, 0.28)
+        implicitHeight: 340
+        radius: Theme.round(18)
+        color: "#04051a"
         border.color: Theme.line
-        LightStage { anchors.fill: parent; tone: Theme.light ? "#5ac8fa" : Theme.accent; floor: 236; reach: Math.min(width * 0.4, 340) }
+        clip: true
         Image {
-            id: logo
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 26
-            width: Math.min(parent.width - 60, 600)
-            height: width * 0.3
-            source: "../../assets/logo-breit.svg"
-            sourceSize: Qt.size(1200, 360)
+            id: portrait
+            x: 1; y: 1
+            width: height
+            height: parent.height - 2
+            source: "../../assets/tafkardarso.webp"
+            sourceSize: Qt.size(720, 720)
             fillMode: Image.PreserveAspectFit
-            Accessible.name: "DesktopManager"
+            smooth: true
+            Accessible.role: Accessible.Graphic
+            Accessible.name: "Logo von Tafkardarso"
+        }
+        Rectangle {   // das Bild läuft in die Fläche aus
+            anchors { right: portrait.right; top: portrait.top; bottom: portrait.bottom }
+            width: 90
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "#0004051a" }
+                GradientStop { position: 1; color: "#04051a" }
+            }
         }
         Column {
-            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 20 }
-            spacing: 3
-            Txt { anchors.horizontalCenter: parent.horizontalCenter; text: "Version " + Theme.statics.version; font.pixelSize: 16; font.weight: 600; color: "#ffffff" }
-            Txt { anchors.horizontalCenter: parent.horizontalCenter; text: Theme.statics.system; font.pixelSize: 12; color: "#b8c4dc" }
+            anchors { left: portrait.right; leftMargin: 26; right: parent.right; rightMargin: 26; verticalCenter: parent.verticalCenter }
+            spacing: 10
+            Image {
+                width: Math.min(parent.width, 520)
+                height: width * 0.3
+                source: Theme.brand + "logo-breit.svg"
+                sourceSize: Qt.size(1200, 360)
+                fillMode: Image.PreserveAspectFit
+                Accessible.name: "DesktopManager"
+            }
+            Txt { text: "Eine Software von Tafkardarso"; font.pixelSize: 20; font.family: "Exo 2"; font.italic: true; font.weight: 700; color: "#ffffff" }
+            Txt { width: parent.width; text: "Version " + Theme.statics.version + " für Linux. Ein Programm für alle Mäuse, Tastaturen und Headsets, egal von welcher Marke."; color: "#c6d2ec"; wrapMode: Text.Wrap }
+            Txt { width: parent.width; text: Theme.statics.system; font.pixelSize: 12; color: "#95a3c6"; elide: Text.ElideRight }
         }
     }
 

@@ -59,7 +59,7 @@ def device(backend, device_id):
     return next(d for d in backend.devices if d["id"] == device_id)
 
 
-@pytest.mark.parametrize("theme", ["n8", "daylight"])
+@pytest.mark.parametrize("theme", ["tafkardarso", "n8", "daylight"])
 def test_alle_seiten_ohne_fehler(ui, theme):
     backend, open_page, _, messages = ui
     backend.setApp("theme", json.dumps(theme))

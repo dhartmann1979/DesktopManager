@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.6.0
+
+- Neues Design „Tafkardarso“ als Vorgabe: dunkel, kantig und mit Neonlicht. Das N8 Design bleibt mit allen sieben Farbwelten unter „Einstellungen“ wählbar. Wer bisher „N8 Night“ hatte, sieht nach dem Update einmal das neue Design
+- Neues App-Icon, neuer Banner und ein eigenes Icon-Set mit 35 Symbolen. Die Seite „Über“ zeigt, von wem die App ist
+- Schlankeres Menü: vier Bereiche statt sechs, keine Statuszeile mehr, links klappt nur das gewählte Gerät auf. Zusammengehörende Seiten wechselst du neben der Überschrift
+- Lichtstudio und Beleuchtung: Die Vorschau schrumpft beim Scrollen und bleibt klein oben stehen, statt den halben Platz zu belegen
+- Marken und Modelle stehen so da, wie die Hersteller sie schreiben, zum Beispiel CORSAIR, ROCCAT, LIGHTSPEED, AimPoint und VT0 Air Max
+- Firmware genauer: Logitech-Geräte zeigen auch Bootloader, Funkteil und Build, alle USB-Geräte den Stand aus ihrer Beschreibung. Die App sagt dazu, ob ein Logitech-Gerät Updates annimmt und ob fwupd das Modell kennt
+- Handbuch mit neuen Bildern
+
+
 ## 1.5.0
 
 - Neue Vorlage „Sternenschild“ im Lichtstudio: roter, weißer und blauer Rundschild mit Stern, ein wandernder Lichtschein und Tasten, die beim Tippen aufblitzen. Farben, Größe und Tempo lassen sich ändern, darüber lässt sich malen

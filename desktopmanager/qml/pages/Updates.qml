@@ -27,7 +27,7 @@ PageArea {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 20
-                Image { source: "../../assets/desktopmanager.svg"; sourceSize: Qt.size(192, 192); Layout.preferredWidth: 96; Layout.preferredHeight: 96 }
+                Image { source: Theme.brand + "desktopmanager.svg"; sourceSize: Qt.size(192, 192); Layout.preferredWidth: 96; Layout.preferredHeight: 96 }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
@@ -85,7 +85,7 @@ PageArea {
             visible: !!page.fw.flashing || page.fw.result.failed
             Layout.fillWidth: true
             implicitHeight: warning.implicitHeight + 24
-            radius: 14
+            radius: Theme.round(14)
             color: Theme.tint(Theme.orange, 0.14)
             border.color: Theme.tint(Theme.orange, 0.5)
             Txt {

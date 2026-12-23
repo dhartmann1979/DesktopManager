@@ -193,7 +193,7 @@ def test_defekte_konfiguration_wird_aufgehoben():
     config = Config()
     config.save()
     config.path.write_text("{kaputt")
-    assert Config().data["theme"] == "n8"
+    assert Config().data["theme"] == "tafkardarso"
     assert config.path.with_suffix(".defekt").read_text() == "{kaputt"
 
 

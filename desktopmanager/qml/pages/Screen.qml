@@ -49,7 +49,7 @@ PageArea {
                 readonly property int dot: Math.max(2, Math.floor(Math.min((body.width - 40) / page.screen.width, Math.max(130, page.height * 0.3) / page.screen.height)))
                 Layout.preferredWidth: page.screen.width * dot + 28
                 Layout.preferredHeight: page.screen.height * dot + 28
-                radius: 18
+                radius: Theme.round(18)
                 opacity: page.config.on ? 1 : 0.6
                 color: "#05070d"
                 border.color: Qt.rgba(1, 1, 1, 0.22)

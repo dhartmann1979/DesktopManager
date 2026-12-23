@@ -118,7 +118,7 @@ PageArea {
                         visible: !page.running && page.troubled
                         Layout.fillWidth: true
                         implicitHeight: last.implicitHeight + 24
-                        radius: 14
+                        radius: Theme.round(14)
                         color: Theme.tint(Theme.orange, 0.12)
                         border.color: Theme.tint(Theme.orange, 0.45)
                         RowLayout {
@@ -160,7 +160,7 @@ PageArea {
                         Rectangle {
                             Layout.preferredWidth: 64
                             Layout.preferredHeight: 64
-                            radius: 18
+                            radius: Theme.round(18)
                             color: Theme.tint(Theme.accent, guide.turning ? 0.2 : 0.1)
                             border.color: Theme.tint(Theme.accent, guide.turning ? 0.7 : 0.3)
                             clip: true
@@ -186,7 +186,7 @@ PageArea {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 3
-                            Txt { Layout.fillWidth: true; text: (page.steps[page.check.phase] || [""])[0]; font.pixelSize: 18; font.weight: 700; wrapMode: Text.Wrap }
+                            Txt { Layout.fillWidth: true; text: (page.steps[page.check.phase] || [""])[0]; font.pixelSize: 18; font.family: Theme.display; font.italic: Theme.edgy; font.weight: Theme.bold; wrapMode: Text.Wrap }
                             Txt { Layout.fillWidth: true; text: (page.steps[page.check.phase] || ["", ""])[1]; color: Theme.dim; font.pixelSize: 13; wrapMode: Text.Wrap }
                         }
                     }
@@ -232,7 +232,7 @@ PageArea {
                                 Rectangle {
                                     implicitWidth: 20
                                     implicitHeight: 20
-                                    radius: 10
+                                    radius: Theme.round(10)
                                     color: step.passed ? Theme.accent : "transparent"
                                     border.color: step.passed || step.now ? Theme.accent : Theme.line
                                     border.width: step.now ? 2 : 1
@@ -301,7 +301,7 @@ PageArea {
                             readonly property bool on: page.shown === button[0] || unchecked && page.shown === 10
                             width: parent.width
                             height: 34
-                            radius: 10
+                            radius: Theme.round(10)
                             color: on ? Theme.tint(Theme.accent, 0.18) : area.containsMouse ? Theme.panelStrong : "transparent"
                             border.width: activeFocus ? 1 : 0
                             border.color: Theme.accent2

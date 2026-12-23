@@ -21,7 +21,7 @@ PageArea {
             id: frame
             anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: 14 }
             width: Math.min(176, parent.width * 0.36)
-            radius: 12
+            radius: Theme.round(12)
             color: Theme.field
             SensorArt { id: picture; anchors { left: parent.left; right: parent.right; margins: 6; verticalCenter: parent.verticalCenter } }
         }
@@ -91,7 +91,7 @@ PageArea {
                     Layout.fillHeight: true
                     Layout.preferredWidth: 1
                     implicitHeight: toggle.implicitHeight + 118
-                    radius: 14
+                    radius: Theme.round(14)
                     color: on ? Theme.tint(Theme.accent, 0.1) : Theme.field
                     border.color: on ? Theme.tint(Theme.accent, 0.5) : Theme.line
                     SensorArt {

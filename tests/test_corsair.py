@@ -1,4 +1,4 @@
-"""Corsair: Akku und Firmware lesen, ohne je etwas zu schreiben."""
+"""CORSAIR: Akku und Firmware lesen, ohne je etwas zu schreiben."""
 
 import pytest
 from test_devices import start, wait  # noqa: F401
@@ -18,7 +18,7 @@ def test_am_kabel(start):  # noqa: F811
     port = demo.CorsairSim({0: 0x2B08})
     _, state, _, _ = start(demo.corsair_node(port, 0x2B08))
     found = wait(lambda: (s := state(M75)) and s["battery"] and s)
-    assert found["name"] == "Corsair M75 Wireless" and found["link"] == "cable" and not found["configurable"]
+    assert found["name"] == "CORSAIR M75 WIRELESS" and found["link"] == "cable" and not found["configurable"]
     assert found["battery"]["percent"] == 66 and not found["battery"]["charging"] and found["firmware"] == "5.6.24"
     port.charging = 1
     wait(lambda: state(M75)["battery"]["charging"])

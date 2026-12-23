@@ -21,7 +21,13 @@ Canvas {
         c.reset()
         if (width < 20 || height < 20) return
         c.beginPath()
-        c.roundedRect(1, 1, width - 2, height - 2, radius, radius)
+        if (Theme.edgy) {
+            const cut = Theme.cut, w = width - 1, h = height - 1
+            for (const [x, y] of [[cut, 1], [w, 1], [w, h - cut], [w - cut, h], [1, h], [1, cut]]) c.lineTo(x, y)
+            c.closePath()
+        } else {
+            c.roundedRect(1, 1, width - 2, height - 2, radius, radius)
+        }
         c.clip()
         const power = lit ? 1 : 0.3
         const fade = (g, color, alpha) => {

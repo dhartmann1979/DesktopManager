@@ -12,7 +12,7 @@
 8. [Saiggi TM-025](#saiggi-tm-025)
 9. [SteelSeries](#steelseries)
 10. [ASUS](#asus)
-11. [Roccat, Turtle Beach und Corsair](#roccat-turtle-beach-und-corsair)
+11. [ROCCAT, Turtle Beach und CORSAIR](#roccat-turtle-beach-und-corsair)
 12. [Headsets](#headsets)
 13. [Redragon, Sharkoon und HXSJ](#redragon-sharkoon-und-hxsj)
 14. [Lichtstudio](#lichtstudio)
@@ -21,7 +21,7 @@
 17. [Zusatzprogramme](#zusatzprogramme)
 18. [Updates](#updates)
 19. [Einstellungen](#einstellungen)
-20. [Info](#info)
+20. [Über](#über)
 21. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
 22. [Entfernen](#entfernen)
 
@@ -83,12 +83,18 @@ Im Tray braucht die App fast keine Rechenzeit. Schlafende Geräte fragt sie nur 
 ![Übersicht](bilder/uebersicht.webp)
 
 1. **Geräte:** Hier stehen alle gefundenen Geräte. Der Ring um das Symbol ist der Akku. Ein Klick klappt ihre Seiten auf.
-2. **Statusleiste:** Auf jeder Seite siehst du, wie viele Geräte verbunden sind und welcher Akku am niedrigsten ist.
-3. **Restzeit und Verlauf:** So hat sich der Akku in den letzten Tagen geleert, und so lange reicht er noch ungefähr. Die Restzeit erscheint, sobald genug Werte da sind.
-4. **DPI-Stufen:** Ein Klick auf einen Balken schaltet die Maus sofort um.
-5. **Einstellen:** öffnet die Seiten dieses Geräts.
-6. **Weitere Geräte:** Ein Klick auf eine Karte zeigt das Gerät groß. Die Knöpfe darin schalten das Licht um und öffnen die Einstellungen.
-7. **Hauptmenü:** Lichtstudio, Updates und Einstellungen gelten für die ganze App. [Info](#info) listet alle Geräte. Ein Punkt neben „Updates“ heißt, dass etwas Neues da ist.
+2. **Restzeit und Verlauf:** So hat sich der Akku in den letzten Tagen geleert, und so lange reicht er noch ungefähr. Die Restzeit erscheint, sobald genug Werte da sind.
+3. **DPI-Stufen:** Ein Klick auf einen Balken schaltet die Maus sofort um.
+4. **Einstellen:** öffnet die Seiten dieses Geräts.
+5. **Weitere Geräte:** Ein Klick auf eine Karte zeigt das Gerät groß. Die Knöpfe darin schalten das Licht um und öffnen die Einstellungen.
+6. **Lichtstudio und Spiele:** gelten für alle Geräte zusammen.
+7. **Einstellungen:** Hier findest du auch [Updates](#updates) und [Über](#über). Ein Punkt am Reiter heißt, dass eine neue Version oder Firmware da ist.
+
+### So ist die App aufgebaut
+
+- **Oben** stehen vier Bereiche: Übersicht, Lichtstudio, Spiele und Einstellungen.
+- **Links** stehen deine Geräte. Ein Klick klappt die Seiten des Geräts auf, das vorige klappt zu.
+- **Rechts neben der Überschrift** wechselst du zwischen Seiten, die zusammengehören. So liegen G-Tasten und Spielmodus beieinander, Szenen und Vorlagen, Einstellungen, Updates und Über.
 
 „Nur Anzeige“ heißt: Die App kennt das Gerät, darf es aber nicht einstellen, weil sein Protokoll nicht bekannt ist.
 
@@ -181,6 +187,8 @@ Was dein Modell nicht kann, wird nicht angezeigt.
 5. **Pinselfarbe:** Farbe wählen und oben über die Tasten ziehen. Die Knöpfe darunter färben ganze Gruppen, zum Beispiel WASD.
 6. **Logo und Pause:** eigene Farbe für das Logo. „Licht aus bei Pause“ spart Akku.
 
+Beim Scrollen bleibt die Tastatur klein oben stehen. So siehst du beim Einstellen immer, was sich ändert.
+
 ### G-Tasten
 
 ![G-Tasten](bilder/gtasten.webp)
@@ -195,7 +203,7 @@ Was dein Modell nicht kann, wird nicht angezeigt.
 
 ![Spielmodus](bilder/spielmodus.webp)
 
-Klicke auf Tasten, die im Spiel nichts tun sollen, zum Beispiel die Super-Taste. Den Spielmodus selbst schaltest du an der Tastatur mit der Gamepad-Taste ein.
+Du findest ihn unter „Tasten“, rechts neben der Überschrift. Klicke auf Tasten, die im Spiel nichts tun sollen, zum Beispiel die Super-Taste. Den Spielmodus selbst schaltest du an der Tastatur mit der Gamepad-Taste ein.
 
 ### Profile
 
@@ -271,7 +279,7 @@ Mäuse der Reihen ROG, TUF, Strix und ProArt zeigen, was in ihnen gespeichert is
 - **Tasten:** Eine Taste muss Linksklick bleiben. Bei Chakram, Chakram X und Spatha X lassen sich die Tasten noch nicht belegen.
 - **Omni-Empfänger:** Die App fragt ihn, welche Maus gekoppelt ist.
 
-## Roccat, Turtle Beach und Corsair
+## ROCCAT, Turtle Beach und CORSAIR
 
 | Modell | Was geht |
 | --- | --- |
@@ -281,10 +289,10 @@ Mäuse der Reihen ROG, TUF, Strix und ProArt zeigen, was in ihnen gespeichert is
 | **Kone EMP, Kone Pure, Kone XTD** | DPI, Tasten, Abtastrate und Licht, je nach Modell, mit ratbagd |
 | **Kone Pro Air, Kain 200** | Akku |
 | **Vulcan (alle Reihen), Pyro, Magma**, auch von Turtle Beach | Effekt, Farbe, Tempo und Helligkeit |
-| **Corsair, kabellose Mäuse und Tastaturen** | Akku und Firmware-Stand |
+| **CORSAIR, kabellose Mäuse und Tastaturen** | Akku und Firmware-Stand |
 
 - **Effekte der Tastaturen** speichert die Tastatur. Welcher gerade läuft, verrät sie nicht. Die App zeigt deine letzte Wahl.
-- **Corsair:** Lass ckb-next oder OpenLinkHub nicht gleichzeitig laufen, sonst stören sich die Programme.
+- **CORSAIR:** Lass ckb-next oder OpenLinkHub nicht gleichzeitig laufen, sonst stören sich die Programme.
 
 ## Headsets
 
@@ -306,7 +314,7 @@ Lautstärke, Mikrofon und Stummschalten gehen bei jedem Headset der unterstützt
 | Headset | Im Headset | Auf dem Rechner |
 | --- | --- | --- |
 | **Logitech G** mit eigenem Equalizer, zum Beispiel G733 | ja | ja |
-| **SteelSeries, Corsair und andere über HeadsetControl** | wenn HeadsetControl es für das Modell kann | ja |
+| **SteelSeries, CORSAIR und andere über HeadsetControl** | wenn HeadsetControl es für das Modell kann | ja |
 | **beyerdynamic, Razer Nari und alle übrigen** | nein | ja |
 
 - **Auf dem Rechner** hört jedes Programm die Kurve, solange DesktopManager läuft, auch nur im Tray. Standardausgabe und Lautstärke ändern sich nicht. Andere Ausgänge bleiben unverändert.
@@ -383,10 +391,14 @@ Hier leuchten alle Geräte zusammen. Eine Szene besteht aus Ebenen, die überein
 
 1. **Schalter:** Erst wenn er an ist, geht das Bild an die Geräte.
 2. **Rückgängig:** nimmt bis zu 30 Schritte zurück.
-3. **Szenen:** Polarlicht, Regenbogen, Glut, Tiefsee oder Datenregen. „Vorlagen“ öffnet die Galerie mit 51 weiteren, „Leere Szene“ fängt bei null an.
+3. **Szenen:** Polarlicht, Regenbogen, Glut, Tiefsee oder Datenregen. „Vorlagen“ rechts neben der Überschrift öffnet die Galerie mit 51 weiteren, „Leere Szene“ fängt bei null an.
 4. **Bereich wählen:** bestimmt, wo eine Ebene wirkt.
 5. **Malen:** färbt einzelne Tasten und LEDs.
 6. **Anordnen:** schiebt die Geräte so hin, wie sie auf deinem Tisch stehen.
+
+![Die Vorschau bleibt beim Scrollen klein oben stehen](bilder/studiovorschau.webp)
+
+Scrollst du zu den Ebenen, schrumpft die Vorschau und bleibt oben stehen. Links daneben steht, an welcher Szene und Ebene du gerade arbeitest. Auch in der kleinen Vorschau kannst du malen und Tasten auswählen.
 
 ### Vorlagen
 
@@ -455,14 +467,14 @@ Mit „Anordnen“ schiebst du die Geräte so hin, wie sie auf deinem Tisch steh
 - Bilder aus dem Lichtstudio werden nicht dauerhaft im Gerät gespeichert.
 - Bewegtes Licht kostet bei Funkgeräten Akku. Weniger „Bilder pro Sekunde“ hilft.
 - Bei Mäusen und Headsets ist die Lage der LEDs ungefähr gezeichnet, denn die Geräte nennen nur ihre Zahl.
-- Mitmachen können Logitech-Geräte mit RGB, viele Modelle von Razer, SteelSeries, ASUS und Roccat und Geräte, die OpenRGB steuert. Rapoo-Mäuse haben kein RGB, das sich steuern lässt.
+- Mitmachen können Logitech-Geräte mit RGB, viele Modelle von Razer, SteelSeries, ASUS und ROCCAT und Geräte, die OpenRGB steuert. Rapoo-Mäuse haben kein RGB, das sich steuern lässt.
 - Gewitter, Blaulicht und Feuerwerk blitzen. Wer empfindlich auf Lichtblitze reagiert, stellt das Tempo niedrig oder nimmt eine ruhige Vorlage.
 - Der „Pegel“ tanzt nach dem Zufall, nicht nach der Musik.
 - Effekte, die auf Musik oder den Bildschirm reagieren, gibt es nicht.
 
 ## Spiele
 
-Spiele färben deine Geräte passend zum Geschehen: Leben als Balken, Munition, Treffer, Team. DesktopManager versteht dafür die Schnittstellen von Razer, Logitech, Corsair, SteelSeries, Alienware und OpenRGB und übersetzt sie für jedes Gerät mit Farblicht, egal von welcher Marke. Beendest du das Spiel, kehrt dein eigenes Licht zurück.
+Spiele färben deine Geräte passend zum Geschehen: Leben als Balken, Munition, Treffer, Team. DesktopManager versteht dafür die Schnittstellen von Razer, Logitech, CORSAIR, SteelSeries, Alienware und OpenRGB und übersetzt sie für jedes Gerät mit Farblicht, egal von welcher Marke. Beendest du das Spiel, kehrt dein eigenes Licht zurück.
 
 ![Spiele steuern das Licht](bilder/spiele.webp)
 
@@ -484,7 +496,7 @@ Spiele färben deine Geräte passend zum Geschehen: Leben als Balken, Munition, 
 | --- | --- |
 | Razer Chroma über das Netz | sofort, ohne Einrichten |
 | Razer Chroma als DLL, Logitech, Alienware, SteelSeries | nach dem Schalter |
-| Corsair | nach dem Schalter. Die DLL des Spiels wird dabei gesichert und ersetzt |
+| CORSAIR | nach dem Schalter. Die DLL des Spiels wird dabei gesichert und ersetzt |
 | Counter-Strike 2 | nach dem Schalter: Leben auf den Zahlen, Munition auf F1 bis F12, Bombe, Blendgranate und Team |
 | Dota 2 | nach dem Schalter: Leben auf den Zahlen, Mana auf F1 bis F12. Trage in Steam noch die Startoption `-gamestateintegration` ein |
 | Programme für OpenRGB | nach dem Schalter „Für OpenRGB-Programme“ |
@@ -536,22 +548,34 @@ Manche Geräte bedient DesktopManager über ein anderes freies Programm. Es erke
 
 | Programm | Wofür | Installieren unter Arch und CachyOS |
 | --- | --- | --- |
-| **HeadsetControl** | Akku, Mithörton, Klangbild und Licht der Headsets von SteelSeries, Corsair und Roccat | Paket `headsetcontrol` aus dem AUR |
+| **HeadsetControl** | Akku, Mithörton, Klangbild und Licht der Headsets von SteelSeries, CORSAIR und ROCCAT | Paket `headsetcontrol` aus dem AUR |
 | **ratbagd** | Kone EMP, Pure und XTD, Mäuse mit SinoWealth-Chip | `sudo pacman -S libratbag`, danach DesktopManager neu starten |
-| **OpenRGB** | Licht von Geräten, die DesktopManager nicht selbst beleuchtet, zum Beispiel von Corsair und Redragon | `sudo pacman -S openrgb` |
+| **OpenRGB** | Licht von Geräten, die DesktopManager nicht selbst beleuchtet, zum Beispiel von CORSAIR und Redragon | `sudo pacman -S openrgb` |
 
 - **OpenRGB** muss mit seinem Server laufen: `openrgb --server`. Welche Modelle gehen, bestimmt OpenRGB.
 - **Headsets** verraten die meisten Werte nicht. Die App zeigt dann deine letzte Wahl. Nach dem Einschalten kann es bis zu einer Minute dauern, bis das Headset erscheint.
 
 ## Updates
 
+Klicke oben auf „Einstellungen“ und dann rechts auf „Updates“.
+
 ![Updates](bilder/updates.webp)
 
 1. **Deine Version:** „Suchen“ sieht sofort nach einer neuen. Von selbst geschieht das einmal am Tag.
 2. **Neue Versionen:** „Selbst einspielen“ lädt sie, prüft sie und benutzt sie ab dem nächsten Start. Bei „Nur melden“ wird nichts geladen, bis du „Laden“ klickst.
-3. **Firmware:** zeigt den Stand aller Geräte und Empfänger, soweit sie ihn verraten.
+3. **Firmware:** zeigt den Stand aller Geräte und Empfänger, soweit sie ihn verraten. Darunter stehen Einzelheiten, je nach Gerät Bootloader, Funkteil und der Stand aus der USB-Beschreibung.
 4. **Aktualisieren:** erscheint nur, wenn der Hersteller die Datei für Linux bereitstellt. Der Dienst fwupd prüft dabei die Signatur. Lass den Empfänger stecken und das Gerät an. Der Akku sollte geladen sein.
 5. **Beim Hersteller:** „Öffnen“ führt zu dessen Seite. Dort brauchst du meist Windows.
+
+**Welche Firmware sich unter Linux einspielen lässt** (Stand 23.12.2026, aus der Liste des Linux Vendor Firmware Service):
+
+| Hersteller | Mit Datei für Linux |
+| --- | --- |
+| **Logitech** | Unifying- und Bolt-Empfänger |
+| **SteelSeries** | Aerox 3 Wireless mit Empfänger, Arctis Nova 5, Arctis Nova 3P mit Empfänger |
+| **CORSAIR** | KATAR PRO XT, SABRE PRO, SABRE RGB PRO |
+
+Für G915, LIGHTSPEED-Empfänger, Rapoo, Razer, ROCCAT, Turtle Beach, Redragon, Sharkoon und beyerdynamic gibt es dort keine Datei. Meldet ein Logitech-Gerät, dass es sich aktualisieren lässt, sagt die App das dazu.
 
 **Wenn eine neue Version der App nicht läuft:** Die App probiert jede neue Version vor dem Einspielen aus. Startet sie danach zweimal nicht richtig, holt der dritte Start die vorige zurück. Deine Einstellungen bleiben erhalten. Die fehlerhafte Version lässt die App aus und wartet auf die nächste.
 
@@ -559,22 +583,28 @@ Manche Geräte bedient DesktopManager über ein anderes freies Programm. Es erke
 
 ![Einstellungen](bilder/einstellungen.webp)
 
-1. **Farbprofil:** sieben Farbwelten, „Daylight“ ist hell.
-2. **Akku im Tray:** als Zahl, Füllstand oder Ring.
-3. **Ein Icon je Gerät:** Ausgeschaltet bleibt ein einziges Icon für das Gerät mit dem niedrigsten Akku.
-4. **Warnung bei schwachem Akku:** ab welchem Stand du eine Nachricht bekommst.
-5. **Beim Anmelden starten:** startet still im Tray.
-6. **Runde Fenster:** DesktopManager zeichnet seinen Rahmen selbst, mit runden Ecken und weichem Schatten. Unter GNOME ist das von Anfang an so, woanders kommt der Rahmen vom System.
-7. **Tastatur beim Beenden freigeben:** Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du die App beendest.
-8. **Gerätezugriff:** erneuert die Zugriffsregel, zum Beispiel wenn neue Marken dazukommen.
-9. **Headset mit Klinkenstecker:** Der Rechner erkennt ein solches Headset nicht. Wähle hier dein Modell.
+1. **Bereiche:** Hier wechselst du zwischen Einstellungen, Updates und Über.
+2. **Design:** „Tafkardarso“ ist kantig und leuchtet in Neon. Das runde N8 Design gibt es in sieben Farbwelten, „Daylight“ ist hell.
+3. **Akku im Tray:** als Zahl, Füllstand oder Ring.
+4. **Ein Icon je Gerät:** Ausgeschaltet bleibt ein einziges Icon für das Gerät mit dem niedrigsten Akku.
+5. **Warnung bei schwachem Akku:** ab welchem Stand du eine Nachricht bekommst.
+6. **Beim Anmelden starten:** startet still im Tray.
+7. **Runde Fenster:** DesktopManager zeichnet seinen Rahmen selbst, mit runden Ecken und weichem Schatten. Unter GNOME ist das von Anfang an so, woanders kommt der Rahmen vom System.
+8. **Tastatur beim Beenden freigeben:** Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du die App beendest.
+9. **Gerätezugriff:** erneuert die Zugriffsregel, zum Beispiel wenn neue Marken dazukommen.
+10. **Headset mit Klinkenstecker:** Der Rechner erkennt ein solches Headset nicht. Wähle hier dein Modell.
 
-## Info
+![Dieselbe App im N8 Design](bilder/designn8.webp)
 
-![Info mit allen gefundenen Geräten](bilder/info.webp)
+So sieht dieselbe App im Design „N8 Night“ aus. Wechseln geht jederzeit, es ändert nur das Aussehen.
 
-1. **Gefundene Geräte:** mit Verbindung, Kennung und Firmware. Diese Angaben helfen, wenn du ein Problem meldest.
-2. **Neu suchen:** sucht noch einmal nach allen Geräten.
+## Über
+
+![Über DesktopManager, mit allen gefundenen Geräten](bilder/info.webp)
+
+1. **Von wem die App ist:** DesktopManager ist eine Software von Tafkardarso. Darunter steht deine Version.
+2. **Gefundene Geräte:** mit Verbindung, Kennung und Firmware. Diese Angaben helfen, wenn du ein Problem meldest.
+3. **Neu suchen:** sucht noch einmal nach allen Geräten.
 
 ## Wenn etwas nicht klappt
 
@@ -584,13 +614,13 @@ Manche Geräte bedient DesktopManager über ein anderes freies Programm. Es erke
 | Statt des Icons erscheint nach dem Anmelden das Fenster | Es gibt keinen Tray. Bei GNOME fehlt die Erweiterung AppIndicator |
 | „Zugriff fehlt“ | „Zugriff einrichten“ klicken, danach das Gerät oder den Empfänger einmal neu einstecken |
 | „Schläft oder ist aus“ | Maus bewegen oder eine Taste drücken |
-| Gerät fehlt | Empfänger prüfen, dann unter „Info“ auf „Neu suchen“ |
+| Gerät fehlt | Empfänger prüfen, dann unter „Über“ auf „Neu suchen“ |
 | Gerät einer neuen Marke fehlt nach einem App-Update | „Einstellungen“, „Gerätezugriff“ erneuern |
 | Einstellungen springen zurück | Solaar, OpenRGB oder OpenRazer beenden. Je Gerät darf nur ein Programm steuern |
 | Über Bluetooth nur der Akkustand | Bei Rapoo und Razer geht Einstellen nur mit Empfänger oder Kabel |
 | „Die Funkverbindung zur Maus ist gerade zu schlecht“ | Empfänger näher an die Maus, am besten mit dem Verlängerungskabel. Danach noch einmal versuchen |
 | „Diese Maus wurde noch nicht geprüft“ | Das Modell ist der App nicht sicher bekannt. Sie schreibt dann absichtlich nichts hinein |
-| „Der Speicher dieser Maus ist anders aufgebaut als erwartet“ | Die Maus wird nicht verändert. Melde bitte Modell und Firmware aus „Info“ |
+| „Der Speicher dieser Maus ist anders aufgebaut als erwartet“ | Die Maus wird nicht verändert. Melde bitte Modell und Firmware aus „Über“ |
 | Abtastrate der G915 lässt sich nicht ändern | Zuerst Licht oder G-Tasten über DesktopManager einschalten |
 | Kürzel auf G-Tasten tun nichts | Auf der Seite „G-Tasten“ auf „Freigeben“ klicken |
 | Licht reagiert nicht auf die Seite „Beleuchtung“ | Das Lichtstudio ist an. Schalte es aus oder nimm das Gerät dort heraus |

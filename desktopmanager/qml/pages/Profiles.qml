@@ -143,7 +143,7 @@ PageArea {
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 18 }
                     spacing: 5
                     Txt { text: "Platz " + (tile.index + 1); font.pixelSize: 12; color: Theme.dim }
-                    Txt { width: parent.width; text: tile.entry.state === "empty" ? "Leer" : page.title_(tile.entry); font.pixelSize: 18; font.weight: 700; elide: Text.ElideRight }
+                    Txt { width: parent.width; text: tile.entry.state === "empty" ? "Leer" : page.title_(tile.entry); font.pixelSize: 18; font.family: Theme.display; font.italic: Theme.edgy; font.weight: Theme.bold; elide: Text.ElideRight }
                     Row {
                         spacing: 7
                         Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: tile.entry.state === "damaged" ? Theme.red : tile.running ? Theme.green : Theme.faint }
@@ -294,7 +294,7 @@ PageArea {
                     readonly property string label: page.caps.buttons[index] || ""
                     Layout.fillWidth: true
                     implicitHeight: 48
-                    radius: 14
+                    radius: Theme.round(14)
                     color: on ? Theme.tint(Theme.accent, 0.18) : over.containsMouse ? Theme.panelStrong : Theme.panel
                     border.width: activeFocus ? 2 : 1
                     border.color: activeFocus ? Theme.accent2 : on ? Theme.tint(Theme.accent, 0.6) : Theme.line

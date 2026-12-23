@@ -41,7 +41,7 @@ def test_asus(start):  # noqa: F811
     _, state, ready, send = start(demo.asus_node(port))
     mouse = "asus-rog-keris-wireless-aimpoint"
     found = ready(mouse)
-    assert found["name"] == "ASUS ROG Keris Wireless Aimpoint" and found["battery"]["percent"] == 75
+    assert found["name"] == "ASUS ROG Keris Wireless AimPoint" and found["battery"]["percent"] == 75
     assert found["settings"]["stages"] == [400, 800, 1600, 3200] and found["settings"]["stage"] == 1
     assert not any(data[0] in (0x50, 0x51) for data in port.sent)  # beim Öffnen nur lesen
     assert send(mouse, "stages", [400, 850, 1600, 3200])["stages"][1] == 850
@@ -218,3 +218,16 @@ def test_getrennt():
     port.gone = True
     with pytest.raises(HidError):
         saiggi.Tm025(port, {}).poll()
+
+
+@pytest.mark.parametrize(("vendor", "name", "shown"), [
+    ("rapoo", "Rapoo VT0 Air MAX MASTER V2", "Rapoo VT0 Air Max Master V2"), ("rapoo", "Rapoo VT3 SAir MAX", "Rapoo VT3S Air Max"),
+    ("rapoo", "Rapoo VT0 Pro 4K", "Rapoo VT0 Pro 4K"), ("asus", "ASUS TUF GAMING M3", "ASUS TUF Gaming M3"),
+    ("asus", "ASUS Strix Impact", "ASUS ROG Strix Impact"), ("asus", "ASUS ROG Strix Impact II", "ASUS ROG Strix Impact II"),
+    ("corsair", "Corsair Dark Core RGB PRO SE", "CORSAIR DARK CORE RGB PRO SE"), ("logitech", "Logitech G522 Lightspeed", "Logitech G522 LIGHTSPEED"),
+    ("razer", "Razer Deathstalker Expert", "Razer DeathStalker Expert"), ("redragon", "Redragon Predator M612", "Redragon M612 Predator"),
+    ("roccat", "Roccat Kone EMP", "ROCCAT Kone EMP"), ("other", "Irgendwas MAX", "Irgendwas MAX"),
+])
+def test_schreibweise_der_hersteller(vendor, name, shown):
+    assert brands.spell(vendor, name) == shown
+    assert brands.spell(vendor, shown) == shown

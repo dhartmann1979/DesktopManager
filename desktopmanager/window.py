@@ -29,7 +29,7 @@ class Window(QtCore.QObject):
         from .qt import QtQml
 
         fonts = PACKAGE / "assets/fonts"
-        for font in () if self._last else ("IBMPlexSans-600", "JetBrainsMono-400", "JetBrainsMono-600"):
+        for font in () if self._last else ("IBMPlexSans-600", "JetBrainsMono-400", "JetBrainsMono-600", "Exo2-700-italic", "Exo2-800-italic"):
             QtGui.QFontDatabase.addApplicationFont(str(fonts / f"{font}.ttf"))
         self.engine = QtQml.QQmlApplicationEngine()
         for name, value in self.context.items():

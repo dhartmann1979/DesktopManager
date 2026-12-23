@@ -259,7 +259,7 @@ def test_gueltiges_json_mit_falschem_aufbau(text):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
     data = Config().data
-    assert data["theme"] == "n8" and data["tray"]["per_device"] is True and data["warn"]["percent"] == 15
+    assert data["theme"] == "tafkardarso" and data["tray"]["per_device"] is True and data["warn"]["percent"] == 15
     assert not any(data[key] for key in ("devices", "aliases")) and not any(data["presets"].values())
 
 
@@ -286,12 +286,12 @@ def test_schreibgeschuetztes_zuhause_startet_trotzdem(eigenes_zuhause, monkeypat
     monkeypatch.setattr(Path, "unlink", refuse)
     monkeypatch.setattr(Path, "replace", refuse)
     monkeypatch.setattr(Path, "mkdir", refuse)
-    assert Config().data["theme"] == "n8"  # ohne Umzug
+    assert Config().data["theme"] == "tafkardarso"  # ohne Umzug
     Path.write_text(old / "config.json", "{}")
     monkeypatch.setattr(config, "APP_ID", "rapoodesktop")  # Ordner vorhanden, alter Autostart nicht löschbar
-    assert Config().data["theme"] == "n8"
+    assert Config().data["theme"] == "tafkardarso"
     Path.write_text(old / "config.json", "{kaputt")
-    assert Config().data["theme"] == "n8"
+    assert Config().data["theme"] == "tafkardarso"
 
 
 @pytest.mark.parametrize("text", ["null", "{}", '[1, 2]', '[[1700000000, 80]]', '[["a", "b", "c"]]'])
@@ -376,3 +376,16 @@ def test_start_waehrend_die_alte_app_noch_endet():
         process.kill()
         process.wait()
         shutil.rmtree(folder)
+
+
+def test_neue_vorgabe_loest_nur_die_alte_ab():
+    path = Config().path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{"theme": "n8"}')  # nie selbst gewählt, das war die Vorgabe
+    found = Config()
+    assert found.data["theme"] == "tafkardarso"
+    found.data["theme"] = "n8"  # jetzt bewusst gewählt
+    found.save()
+    assert Config().data["theme"] == "n8"
+    path.write_text('{"theme": "ocean"}')
+    assert Config().data["theme"] == "ocean"

@@ -53,7 +53,7 @@ ColumnLayout {
             readonly property bool plain: String(root.value).startsWith("#")
             Layout.preferredWidth: 64
             Layout.preferredHeight: 34
-            radius: 12
+            radius: Theme.round(12)
             color: plain ? root.value : Theme.field
             border.width: root.picking ? 2 : 1
             border.color: root.picking ? Theme.accent : swatchArea.containsMouse ? Theme.tint(Theme.accent, 0.6) : Theme.line

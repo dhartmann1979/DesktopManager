@@ -29,18 +29,28 @@ PageArea {
 
     // Tastatur über die ganze Breite, alles andere steht neben der Effektwahl auf der Bühne
     GridLayout {
+        id: first
+        z: 2   // die Vorschau liegt beim Rollen über den Karten darunter
         Layout.fillWidth: true
         columns: !page.keyboard && page.width > 760 ? 2 : 1
         columnSpacing: 16
         rowSpacing: 16
 
-        Glass {
+        Pinned {
+            id: bench
+            view: page
+            holds: page.keyboard
+            begin: first.y + 20
+            end: page.contentHeight - 30
+            full: page.keyboard ? art.implicitHeight + 56 : 316
             Layout.fillWidth: true
-            Layout.fillHeight: true
+            Layout.fillHeight: !page.keyboard
             Layout.preferredWidth: 2
-            implicitHeight: page.keyboard ? art.implicitHeight + 56 : 316
             LightStage {
-                anchors.fill: parent
+                width: parent.width
+                height: page.keyboard ? bench.full : parent.height
+                visible: opacity > 0
+                opacity: 1 - 2 * bench.tight
                 tone: !page.keyboard ? device.glow : page.mine && ["static", "breathe", "ripple", "reactive", "starlight"].indexOf(page.light.effect) >= 0 ? page.light.color : Theme.accent
                 lit: page.dev.online && !(page.mine && page.light.effect === "off")
                 floor: page.keyboard ? height - 40 : height / 2 + 128
@@ -56,9 +66,11 @@ PageArea {
                 id: art
                 visible: page.keyboard
                 x: 24
-                y: 28
+                y: 28 - 14 * bench.tight
                 width: parent.width - 48
                 height: implicitHeight
+                transformOrigin: Item.Top
+                scale: page.keyboard && height > 0 ? (parent.height - 2 * y) / height : 1
                 board: page.dev.art
                 light: page.light
                 colors: page.painted ? page.frame[page.dev.id] || null : null

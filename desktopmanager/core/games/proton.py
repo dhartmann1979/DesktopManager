@@ -29,7 +29,7 @@ PROPS = "ProgramData/SteelSeries/SteelSeries Engine 3/coreProps.json"
 SYSTEM = {"RzChromaSDK64.dll": ("x64",), "RzChromaSDK.dll": ("x86",), "LightFX.dll": ("x64", "x86")}  # Name -> Fassungen
 CORSAIR = re.compile(r"(cuesdk|icuesdk)(\.x64)?(_20\d\d)?\.dll", re.IGNORECASE)
 CLUES = {"Logitech": re.compile(r"logitechled|logitechg?\w*led|lgled", re.IGNORECASE), "Chroma": re.compile(r"chroma", re.IGNORECASE),
-         "Corsair": CORSAIR, "SteelSeries": re.compile(r"gamesense|steelseries", re.IGNORECASE),
+         "CORSAIR": CORSAIR, "SteelSeries": re.compile(r"gamesense|steelseries", re.IGNORECASE),
          "Alienware": re.compile(r"lightfx", re.IGNORECASE)}
 GUARDS = re.compile(r"easyanticheat|battleye|beservice|eaanticheat|anticheatexpert|gameguard|nprotect|punkbuster|vanguard|^be(client|launcher)", re.IGNORECASE)
 MAX_ENTRIES = 30000
@@ -334,7 +334,7 @@ class Demo(Library):
         self.found = self.found or [
             {**empty, "id": "a", "name": "Counter-Strike 2", "from": "Steam", "state": "cs2", "ready": True},
             {**empty, "id": "b", "name": "Sternenkurier", "from": "Steam", "clues": ["Chroma", "Logitech"], "ready": True},
-            {**empty, "id": "c", "name": "Drachental", "from": "Heroic", "clues": ["Corsair", "SteelSeries"]},
+            {**empty, "id": "c", "name": "Drachental", "from": "Heroic", "clues": ["CORSAIR", "SteelSeries"]},
             {**empty, "id": "d", "name": "Letzte Zone", "from": "Steam", "clues": ["Chroma"], "guarded": True},
             {**empty, "id": "e", "name": "Nachtfahrt", "from": "Lutris"}]
 

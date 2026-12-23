@@ -25,21 +25,21 @@ Glass {
                     required property int index
                     readonly property var dev: app.devices[index]
                     readonly property bool chosen: app.deviceId === dev.id
-                    // Bei vielen Geräten ist nur das gewählte aufgeklappt
-                    readonly property bool open: app.devices.length <= 2 || chosen
-                    readonly property var pages: app.pagesOf(dev)
+                    // Nur das gewählte Gerät ist aufgeklappt, das hält die Liste kurz
+                    readonly property bool open: app.devices.length === 1 || chosen
+                    readonly property var pages: app.menuOf(dev)
                     readonly property bool usable: !open && pages.length > 0
                     readonly property var battery: dev.battery
                     width: column.width
                     height: head.height + (open && pages.length ? pages.length * 36 + 6 : 0)
-                    radius: 13
+                    radius: Theme.round(13)
                     color: chosen ? Theme.tint(Theme.accent, Theme.light ? 0.08 : 0.07) : "transparent"
 
                     Rectangle {
                         id: head
                         width: parent.width
                         height: 52
-                        radius: 13
+                        radius: Theme.round(13)
                         color: group.usable && headArea.containsMouse ? Theme.panelStrong : "transparent"
                         activeFocusOnTab: group.usable || activeFocus
                         Accessible.role: Accessible.Button
@@ -106,12 +106,12 @@ Glass {
                             id: item
                             required property int index
                             readonly property var info: group.pages[index] || ({ page: "", icon: "info", label: "" })
-                            readonly property bool on: app.page === info.page && group.chosen
+                            readonly property bool on: group.chosen && (app.page === info.page || app.areaOf(app.page, group.dev).some(p => p.page === info.page))
                             x: 38
                             y: head.height + index * 36
                             width: group.width - 44
                             height: 34
-                            radius: 10
+                            radius: Theme.round(10)
                             color: on ? Theme.tint(Theme.accent, 0.2) : area.containsMouse ? Theme.panelStrong : "transparent"
                             NumberAnimation on opacity { from: 0; to: 1; duration: 200; easing.type: Easing.OutCubic }
                             activeFocusOnTab: true

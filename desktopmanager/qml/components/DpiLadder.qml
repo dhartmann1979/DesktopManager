@@ -72,7 +72,7 @@ ColumnLayout {
                 x: index * (steps.cell + steps.gap)
                 width: steps.cell
                 height: 52
-                radius: 14
+                radius: Theme.round(14)
                 color: Theme.tint(tone, on ? 0.3 : area.containsMouse ? 0.2 : 0.1)
                 border.width: on || activeFocus ? 2 : 1
                 border.color: activeFocus ? Theme.accent2 : Theme.tint(tone, on ? 1 : 0.4)

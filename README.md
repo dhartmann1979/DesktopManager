@@ -8,7 +8,7 @@
 
 # DesktopManager
 
-Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tastaturen und Headsets im Tray und stellt sie ein. Dabei sind Rapoo, Logitech, Razer, ASUS, SteelSeries, Roccat, Turtle Beach, Corsair, Redragon, Sharkoon, HXSJ, Saiggi und beyerdynamic.
+Tray-App für Linux von **Tafkardarso**. Sie zeigt die Akkustände deiner Mäuse, Tastaturen und Headsets im Tray und stellt sie ein. Dabei sind Rapoo, Logitech, Razer, ASUS, SteelSeries, ROCCAT, Turtle Beach, CORSAIR, Redragon, Sharkoon, HXSJ, Saiggi und beyerdynamic.
 
 ![Übersicht](docs/bilder/start-uebersicht.webp)
 
@@ -20,13 +20,17 @@ Tray-App für Linux im N8 Design. Sie zeigt die Akkustände deiner Mäuse, Tasta
 - Warnung, wenn ein Akku schwach wird
 - Was du am Gerät umstellst, steht sofort in der App
 
+**Zwei Designs**
+- Tafkardarso: kantig, dunkel und mit Neonlicht, dazu ein eigenes [Icon-Set](docs/marke/README.md)
+- N8 Design: rund und aus Glas, in sieben Farbwelten
+
 **Lichtstudio** ([Anleitung](docs/HANDBUCH.md#lichtstudio))
 - 51 Vorlagen mit bewegter Vorschau, vom Feuerwerk bis zum Schild, dessen Tasten beim Tippen aufblitzen, dazu eigene Bilder, GIFs und Laufschrift
 - 29 Effekte in Ebenen übereinander, über alle Geräte mit RGB hinweg, mit Live-Vorschau
 - Einzelne Tasten und LEDs bemalen, Szenen speichern, Geräte wie auf dem Tisch anordnen
 
 **Spiele steuern das Licht** ([Anleitung](docs/HANDBUCH.md#spiele))
-- Versteht Razer Chroma, Logitech LED, Corsair iCUE, SteelSeries GameSense, Alienware LightFX und OpenRGB und übersetzt alles für deine Geräte
+- Versteht Razer Chroma, Logitech LED, CORSAIR iCUE, SteelSeries GameSense, Alienware LightFX und OpenRGB und übersetzt alles für deine Geräte
 - Windows-Spiele unter Proton mit einem Schalter einrichten und wieder zurücksetzen, aus Steam, Heroic, Lutris und Bottles
 - Counter-Strike 2 und Dota 2 zeigen Leben, Munition, Mana und Bombe auf der Tastatur
 
@@ -63,13 +67,13 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 - Light² 200 mit DPI-Stufen, Abhebehöhe und Licht, Tastaturen Drakonia, Skiller Pro+ und Skiller Mech SGK3
 - HXSJ X600 mit DPI-Stufen, Tasten und Licht
 
-**Roccat, Turtle Beach und Corsair**
-- Vulcan-Tastaturen mit Effekten, Roccat-Mäuse je nach Modell mit DPI, Abtastrate und Licht
-- Akku der kabellosen Mäuse und Tastaturen von Corsair
+**ROCCAT, Turtle Beach und CORSAIR**
+- Vulcan-Tastaturen mit Effekten, ROCCAT-Mäuse je nach Modell mit DPI, Abtastrate und Licht
+- Akku der kabellosen Mäuse und Tastaturen von CORSAIR
 
 **Headsets**
 - Razer Nari Essential, Nari und Nari Ultimate mit Akku, Mithörton und Ruhezustand
-- Akku, Mithörton, Klangbild und Licht bei Modellen von SteelSeries, Corsair und Roccat, mit HeadsetControl
+- Akku, Mithörton, Klangbild und Licht bei Modellen von SteelSeries, CORSAIR und ROCCAT, mit HeadsetControl
 - Lautstärke, Mikrofon, Stummschalten und Bluetooth-Klang, zum Beispiel für alle MMX von beyerdynamic
 
 **Saiggi TM-025** (auch als MiniLuxis, avakot, TSQQST und SIBEITU)
@@ -83,14 +87,14 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 | | Einstellen | Nur Anzeige | Geht nicht |
 | --- | --- | --- | --- |
 | **Rapoo** | 115 Gaming-Mäuse der VT- und V-Serie | Büromäuse, Tastaturen und unbekannte Modelle. Akku, wenn das Gerät ihn von selbst oder über Bluetooth meldet | Büromodelle einstellen, dafür ist kein Protokoll bekannt |
-| **Logitech** | Mäuse, Tastaturen und Headsets mit HID++ 2.0, direkt oder an Unifying, Bolt und Lightspeed. Ältere Geräte mit HID++ 1.0: Akku und Radoptionen | Einfache Geräte ohne HID++ | Neuere Headsets mit eigenem Protokoll, zum Beispiel PRO X 2 |
+| **Logitech** | Mäuse, Tastaturen und Headsets mit HID++ 2.0, direkt oder an Unifying, Bolt und LIGHTSPEED. Ältere Geräte mit HID++ 1.0: Akku und Radoptionen | Einfache Geräte ohne HID++ | Neuere Headsets mit eigenem Protokoll, zum Beispiel PRO X 2 |
 | **Razer** | 269 Mäuse, Tastaturen, Tastenfelder, Mauspads und Zubehör, 86 Einträge mit Akku. Headsets Nari Essential, Nari und Nari Ultimate mit Akku | Andere Headsets und Modelle, die OpenRazer nicht kennt | Tastenbelegung, Makros und Farbe je Taste |
 | **ASUS** | Mäuse der Reihen ROG, TUF, Strix und ProArt, am Kabel, am Empfänger und am Omni-Empfänger | Tastaturen und andere Mäuse | Tasten von Chakram, Chakram X und Spatha X |
 | **SteelSeries** | 76 Einträge der Serien Aerox, Prime, Rival, Sensei, Kana und Kinzu | Tastaturen und andere Mäuse | Headsets einstellen |
 | **Saiggi** | TM-025 am Funk-Empfänger | andere Modelle, wenn sie sich mit ihrem Namen melden | andere Modelle einstellen, dafür ist kein Protokoll bekannt |
 | **beyerdynamic** | Lautstärke, Mikrofon, Bluetooth-Klang und Equalizer auf dem Rechner | Akku des MMX 100 wireless am Funk-Adapter, wenn Bluetooth am Rechner an ist. Sonst Akku über Bluetooth, wenn das Headset ihn meldet. Der Funk-Adapter des MMX 200 meldet, ob es an ist | Akku der anderen Modelle am Funk-Adapter, Equalizer im Headset und Geräuschunterdrückung, dafür ist kein Protokoll bekannt |
-| **Roccat, Turtle Beach** | Tastaturen Vulcan und Magma, Mäuse Kone XP, Kone Pro, Burst, Kone Pure Ultra. Kone EMP, Pure und XTD mit [ratbagd](docs/HANDBUCH.md#zusatzprogramme) | Akku von Kone Pro Air und Kain 200, andere Modelle | Makros, Tastenbelegung der neueren Mäuse |
-| **Corsair** | Headsets VOID, HS70, HS80 MAX und Virtuoso mit [HeadsetControl](docs/HANDBUCH.md#zusatzprogramme), Licht mit OpenRGB | Akku der kabellosen Mäuse und Tastaturen | Tasten und DPI |
+| **ROCCAT, Turtle Beach** | Tastaturen Vulcan und Magma, Mäuse Kone XP, Kone Pro, Burst, Kone Pure Ultra. Kone EMP, Pure und XTD mit [ratbagd](docs/HANDBUCH.md#zusatzprogramme) | Akku von Kone Pro Air und Kain 200, andere Modelle | Makros, Tastenbelegung der neueren Mäuse |
+| **CORSAIR** | Headsets VOID, HS70, HS80 MAX und Virtuoso mit [HeadsetControl](docs/HANDBUCH.md#zusatzprogramme), Licht mit OpenRGB | Akku der kabellosen Mäuse und Tastaturen | Tasten und DPI |
 | **Redragon** | M612 Predator, M724, M808 Storm, M901 Perdition, M908 Impact, mit Akku M690 PRO, M910-KS und M719 RGB-PRO. Weitere Mäuse mit SinoWealth-Chip über ratbagd, Licht mit OpenRGB | Mäuse und Tastaturen, die sich mit Kennung oder Namen zu erkennen geben | Makros |
 | **Sharkoon** | Light² 200, Drakonia, Skiller Pro+, Skiller Mech SGK3. Mäuse mit SinoWealth-Chip über ratbagd, Licht mit OpenRGB | andere Modelle, die sich mit Kennung oder Namen zu erkennen geben | Makros |
 | **HXSJ** | X600. Mäuse mit SinoWealth-Chip, die ratbagd kennt, Licht mit OpenRGB | Mäuse und Tastaturen, die sich mit Kennung oder Namen zu erkennen geben | andere Modelle, für sie gibt es keine Beschreibung |
@@ -134,19 +138,19 @@ Kürzel und Medientasten auf den G-Tasten brauchen zusätzlich `70-desktopmanage
 
 ### Updates
 
-Die App sieht einmal am Tag auf GitHub nach einer neuen Version, prüft die Datei und spielt sie beim nächsten Start ein. Startet die neue Version zweimal nicht richtig, kommt die vorige zurück. Unter „Updates“ stellst du das auf „Nur melden“ oder „Aus“.
+Die App sieht einmal am Tag auf GitHub nach einer neuen Version, prüft die Datei und spielt sie beim nächsten Start ein. Startet die neue Version zweimal nicht richtig, kommt die vorige zurück. Unter „Einstellungen“, „Updates“ stellst du das auf „Nur melden“ oder „Aus“.
 
 ### Firmware der Geräte und Empfänger
 
-Die Seite „Updates“ zeigt die Version jedes Geräts und Empfängers. Einspielen kann die App Firmware nur, wenn der Hersteller sie für Linux bereitstellt. Das läuft über den Dienst [fwupd](https://fwupd.org), der die Signatur des Herstellers prüft.
+Die Seite „Updates“ zeigt die Version jedes Geräts und Empfängers, je nach Gerät auch Bootloader und Funkteil. Einspielen kann die App Firmware nur, wenn der Hersteller sie für Linux bereitstellt. Das läuft über den Dienst [fwupd](https://fwupd.org), der die Signatur des Herstellers prüft.
 
 | | Update aus der App | Weg beim Hersteller |
 | --- | --- | --- |
-| **Logitech** | Bolt- und Unifying-Empfänger und die Geräte daran, die fwupd kennt, zum Beispiel M550, M650, M750 und K650 | G915, Lightspeed-Empfänger und andere G-Geräte |
+| **Logitech** | Bolt- und Unifying-Empfänger und die Geräte daran, die fwupd kennt, zum Beispiel M550, M650, M750 und K650 | G915, LIGHTSPEED-Empfänger und andere G-Geräte |
 | **Rapoo** | keine | alle Mäuse und Empfänger |
 | **Razer** | keine | alle Geräte und Empfänger |
-| **SteelSeries** | wenige, zum Beispiel Rival 3 Wireless und Aerox 3 Wireless, soweit fwupd sie kennt | alle anderen |
-| **Corsair** | was fwupd kennt | neuere Geräte im Browser auf der Seite von Corsair |
+| **SteelSeries** | wenige, Aerox 3 Wireless, Arctis Nova 5 und Arctis Nova 3P | alle anderen |
+| **CORSAIR** | KATAR PRO XT, SABRE PRO und SABRE RGB PRO | neuere Geräte im Browser auf der Seite von CORSAIR |
 | **beyerdynamic** | keine | App auf dem Handy |
 | **Saiggi und HXSJ** | keine, denn die Herkunft der Dateien lässt sich nicht prüfen | keiner |
 

@@ -59,13 +59,15 @@ PER_KEY = 0x8081
 ONBOARD = 0x8100
 SIDETONE = 0x8300
 EQUALIZER = 0x8310
+DFU = (0x00C0, 0x00C1, 0x00C2, 0x00C3, 0x00D0, 0x00D1)  # Wege in den Update-Modus. Die App fragt nur, ob es sie gibt.
 FEATURES = (
     NAME, FIRMWARE, BATTERY_LEVEL, BATTERY_VOLTAGE, BATTERY_UNIFIED, BATTERY_ADC, HOSTS, HOSTS_INFO, BACKLIGHT_1,
     BACKLIGHT_2, BACKLIGHT_3, REMAP, WIRELESS_STATUS, SMART_SHIFT, SMART_SHIFT_2, HIRES_SCROLL, HIRES_WHEEL, THUMB_WHEEL,
     DPI, DPI_EXTENDED, POINTER_SPEED, FN_SWAP, FN_SWAP_NEW, FN_SWAP_HOSTS, DISABLE_LOCKS, DISABLE_KEYS, PLATFORM_DUAL,
     PLATFORM, CROWN, G_KEYS, M_KEYS, MR_KEY, BRIGHTNESS, REPORT_RATE, RATE_EXTENDED, LED_EFFECTS, RGB_EFFECTS, PER_KEY,
-    ONBOARD, SIDETONE, EQUALIZER,
+    ONBOARD, SIDETONE, EQUALIZER, *DFU,
 )
+PARTS = {0: "Firmware", 1: "Bootloader", 2: "Hardware", 3: "Touchpad", 4: "Sensor", 5: "Funk", 6: "Funk-Begleiter", 9: "Motor"}
 KINDS = {0: "keyboard", 2: "keyboard", 3: "mouse", 4: "touchpad", 5: "mouse", 8: "headset"}
 RECEIVER_KINDS = {1: "keyboard", 2: "mouse", 3: "keyboard", 8: "mouse", 9: "touchpad", 13: "headset"}
 
@@ -274,6 +276,30 @@ class HidppDevice:
             if data[0] & 0x0F == 0:
                 return f"{data[1:4].decode('ascii', 'replace').strip()} {data[4]:02X}.{data[5]:02X}"
         return ""
+
+    def parts(self) -> list[list[str]]:
+        """Alle Teile mit eigenem Stand als [Name, Version samt Build], zum Beispiel Bootloader und Funkteil"""
+        if self.old or FIRMWARE not in self.features:
+            return []
+        found = []
+        for entity in range(min(self.call(FIRMWARE, 0)[0], 12)):
+            data = self.call(FIRMWARE, 1, bytes([entity]))
+            kind = data[0] & 0x0F
+            if kind not in PARTS:
+                continue
+            if kind == 2:  # Hardware nennt nur eine Zahl
+                version = str(data[1]) if data[1] else ""
+            else:
+                build = int.from_bytes(data[6:8], "big")
+                version = f"{data[1:4].decode('ascii', 'replace').strip()} {data[4]:02X}.{data[5]:02X}" + (f".B{build:04X}" if build else "")
+            if version.strip():
+                found.append([PARTS[kind], version.strip()])
+        return found
+
+    @property
+    def flashable(self) -> bool:
+        """Das Gerät nennt selbst eine Funktion für Firmware-Updates."""
+        return any(feature in self.features for feature in DFU)
 
     def battery(self) -> Battery | None:
         if self.old:

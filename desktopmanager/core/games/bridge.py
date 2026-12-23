@@ -16,7 +16,7 @@ from .frame import Frame, rgb
 from .source import Source
 
 LIMIT = 256 * 1024
-NAMES = {"logitech": "Logitech LED", "corsair": "Corsair iCUE", "lightfx": "Alienware LightFX"}
+NAMES = {"logitech": "Logitech LED", "corsair": "CORSAIR iCUE", "lightfx": "Alienware LightFX"}
 ZONES = {"mouse", "headset", "mousemat", "keypad", "other"}
 
 

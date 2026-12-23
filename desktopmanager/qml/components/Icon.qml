@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Shapes
+import "icons.js" as Icons
 
-// Strichsymbole auf einem 24er-Raster
+// Strichsymbole auf einem 24er-Raster. Das kantige Design hat für die wichtigsten eigene, mit gefüllter Fläche.
 Item {
     id: root
     property string name: "info"
@@ -11,6 +12,7 @@ Item {
     implicitWidth: size
     implicitHeight: size
 
+    readonly property var own: Theme.edgy ? Icons.EDGY[name] : undefined   // [Striche, Fläche]
     readonly property var paths: ({
         "gamepad": "M7 7h10a5 5 0 0 1 4.8 3.8l1 4.6a2.6 2.6 0 0 1-4.5 2.2L16.5 16h-9l-1.8 1.6a2.6 2.6 0 0 1-4.5-2.2l1-4.6A5 5 0 0 1 7 7z M8 9.5v4 M6 11.5h4 M15.5 13h.1 M17.5 10.5h.1",
         "home": "M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z",
@@ -83,12 +85,18 @@ Item {
         transformOrigin: Item.TopLeft
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
+            strokeColor: "transparent"
+            strokeWidth: -1
+            fillColor: Theme.tint(root.color, 0.3 * root.color.a)
+            PathSvg { path: root.own ? root.own[1] : "" }
+        }
+        ShapePath {
             strokeColor: root.color
             strokeWidth: root.stroke
             fillColor: "transparent"
-            capStyle: ShapePath.RoundCap
-            joinStyle: ShapePath.RoundJoin
-            PathSvg { path: root.paths[root.name] || "" }
+            capStyle: root.own ? ShapePath.FlatCap : ShapePath.RoundCap
+            joinStyle: root.own ? ShapePath.MiterJoin : ShapePath.RoundJoin
+            PathSvg { path: root.own ? root.own[0] : root.paths[root.name] || "" }
         }
     }
 }
