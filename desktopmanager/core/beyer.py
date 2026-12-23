@@ -5,11 +5,12 @@ Der Adapter (geprüft: MMX 200 wireless, 2E50:002F) meldet nur, ob das Headset a
 Beschrieben in https://github.com/MoridaDE/mmx200-battery-tray (MIT). Gesendet wird nichts.
 
 Der Adapter des MMX 100 wireless (2E50:003C) verrät gar nichts. Das Headset selbst sendet aber laufend über Bluetooth aus,
-auch wenn der Ton über den Adapter läuft und es nicht gekoppelt ist. Darin steht der Akkustand, siehe ``advertised``.
+auch wenn der Ton über den Adapter läuft und es nicht gekoppelt ist. Darin stehen Akkustand und Laden, siehe ``advertised``.
 """
 
 from __future__ import annotations
 
+import math
 import subprocess
 import time
 
@@ -20,7 +21,7 @@ from .workers import Worker, battery_state
 
 ADAPTERS = {0x002F: "MMX 200 wireless"}
 SENDERS = {0x003C: "MMX 100 wireless"}  # Akku nur in der Aussendung des Headsets
-COMPANY, HEAD, LEVEL, LENGTH = "1012", b"\x5b\x12", 11, 27  # Herstellerdaten 03F4: Anfang, Platz des Akkustands, Länge
+COMPANY, HEAD, LEVEL, LENGTH = "1012", b"\x5b\x12", 11, 27  # Herstellerdaten 03F4: Anfang, Platz des Akkustands (Bit 7: lädt), Länge
 CABLES = {0x002D: "MMX 200 wireless"}
 NOTE = "Der Funk-Adapter meldet keinen Akkustand. Verbinde das Headset zusätzlich mit Bluetooth, dann erscheint er hier."
 DONGLE = ("Der Funk-Adapter dieses Headsets sendet keinen Akkustand an den Rechner. Er meldet nur Medientasten und Ton. "
@@ -63,27 +64,30 @@ class BeyerWorker(Worker):
             self.publish(self.id, online=online)
 
 
-def advertised(reply: dict, name: str) -> int | None:
-    """Akkustand in Prozent aus dem, was BlueZ gerade empfängt. Von mehreren gleichen Headsets zählt das nächste."""
+def advertised(reply: dict, name: str) -> Battery | None:
+    """Akkustand aus dem, was BlueZ gerade empfängt. Von mehreren gleichen Headsets zählt das nächste."""
     found = []
     for interfaces in reply["data"][0].values():
         device = {key: value["data"] for key, value in interfaces.get("org.bluez.Device1", {}).items()}
         data = bytes(device.get("ManufacturerData", {}).get(COMPANY, {}).get("data", []))
-        if device.get("Name") == name and "RSSI" in device and len(data) == LENGTH and data.startswith(HEAD) and 0 < data[LEVEL] <= 100:
+        if device.get("Name") == name and "RSSI" in device and len(data) == LENGTH and data.startswith(HEAD) and 0 < data[LEVEL] & 0x7F <= 100:
             found.append((device["RSSI"], data[LEVEL]))
-    return max(found)[1] if found else None
+    if not found:
+        return None
+    level = max(found)[1]
+    return Battery(level & 0x7F, bool(level & 0x80), full=level == 0x80 | 100)
 
 
 class SenderWorker(Worker):
     """Hört dem Headset alle paar Minuten kurz über Bluetooth zu. Es wird weder gekoppelt noch verbunden."""
 
-    INTERVAL, SEARCH, STEP = 600, 12, 3
+    INTERVAL, WATCHED, SEARCH, STEP = 300, 60, 12, 3  # Sekunden, beide Pausen beginnen nach dem Zuhören
 
     def __init__(self, manager, node: HidNode, objects=None):
         super().__init__(manager, node)
         self.id, self.name_sent = f"beyerdynamic-{node.pid:04x}", SENDERS[node.pid]
         self.objects = objects or power.bluez_objects
-        self.next_search, self.missed = 0.0, 0
+        self.last_search, self.missed = -math.inf, 0
         self.devices[self.id] = self.state(self.id, vendor="beyerdynamic", kind="headset", link="radio", online=True,
                                            name=f"beyerdynamic {self.name_sent}", error=SENT)
 
@@ -94,24 +98,24 @@ class SenderWorker(Worker):
         self.publish(self.id)
 
     def due(self) -> float:
-        return self.next_search
+        return self.last_search + (self.WATCHED if self.watched(self.id) else self.INTERVAL)
 
     def resumed(self) -> None:
-        self.next_search = 0
+        self.last_search = -math.inf
 
     def tick(self) -> None:
         self.port.read(self.pause(0.1))  # Medientasten verwerfen, dabei das Abziehen bemerken
-        if time.monotonic() < self.next_search:
+        if time.monotonic() < self.due():
             return
-        percent = self._search()
-        self.next_search = time.monotonic() + self.INTERVAL
-        self.missed = 0 if percent else self.missed + 1
-        if percent:
-            self.publish(self.id, battery=battery_state(Battery(percent, False)))
+        battery = self._search()
+        self.last_search = time.monotonic()
+        self.missed = 0 if battery else self.missed + 1
+        if battery:
+            self.publish(self.id, battery=battery_state(battery))
         elif self.missed == 3 and self.devices[self.id]["battery"]:  # aus oder außer Reichweite: keinen alten Wert zeigen
             self.publish(self.id, battery=None)
 
-    def _search(self) -> int | None:
+    def _search(self) -> Battery | None:
         try:
             scan = subprocess.Popen(["bluetoothctl", "--timeout", str(self.SEARCH), "scan", "le"],
                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -121,8 +125,8 @@ class SenderWorker(Worker):
             for _ in range(int(self.SEARCH / self.STEP)):
                 if self.stopping.wait(self.STEP):
                     return None
-                if percent := advertised(self.objects(), self.name_sent):
-                    return percent
+                if battery := advertised(self.objects(), self.name_sent):
+                    return battery
             return None
         finally:
             scan.terminate()

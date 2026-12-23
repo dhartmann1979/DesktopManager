@@ -276,7 +276,16 @@ Lautstärke und Mikrofon laufen über `pactl`, also PipeWire oder PulseAudio. Ei
 
 Der Funk-Adapter des MMX 200 wireless (`2E50:002F`) meldet im Report `55`, ob das Headset verbunden ist (Byte 2: `00` ja, `01` nein). Am Kabel meldet es sich als `2E50:002D`. Einen Akkustand nennt der Adapter nicht. Die App sendet ihm nichts.
 
-Der Funk-Adapter des MMX 100 wireless (`2E50:003C`) bietet nur Ton und Medientasten (Reports `01` und `03`), am 23.12.2026 an einem echten Gerät nachgesehen. Das Headset sendet nebenher Bluetooth LE mit Google Fast Pair (`FE2C`), einen Akku-Dienst (`180F`) hat es dort nicht, und das Akkufeld der Werbung stand auf 0. Ob es den Akkustand nach dem Koppeln meldet, ist offen.
+Der Funk-Adapter des MMX 100 wireless (`2E50:003C`) bietet nur Ton und Medientasten (Reports `01` und `03`), am 23.12.2026 an einem echten Gerät nachgesehen. Das Headset selbst sendet aber ungekoppelt über Bluetooth LE aus, auch während der Ton über den Adapter läuft. Name `MMX 100 wireless`, Herstellerdaten `03F4`, 27 Byte:
+
+```
+5b 12 00 00 00 22 bb xx xx xx 00  94  00 00 d4 01 00 00 00  4c 86 50 b3 29 3a 23 8c
+```
+
+- Byte 11: Prozent in den unteren sieben Bits, Bit 7 heißt „lädt“. Gefunden am 23.12.2026 an einem echten Headset: ohne Kabel fiel der Wert von `14` auf `0a`, mit Ladekabel wurde daraus `8a` und fünf Minuten später `94`.
+- Die letzten acht Bytes ändern sich ständig, Byte 14 selten. Ihre Bedeutung ist offen.
+- Google Fast Pair (`FE2C`) sendet es ebenfalls, dessen Akkufeld bleibt aber auf 0. Einen Akku-Dienst (`180F`) gibt es nicht.
+- Die App hört alle fünf Minuten kurz mit `bluetoothctl scan le` zu, bei offenem Fenster jede Minute. Sie koppelt und verbindet nichts.
 
 ## Firmware-Updates
 

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.10.0
+
+- beyerdynamic MMX 100 wireless: Akkustand und Ladeanzeige am Funk-Adapter. Das Headset sendet beides über Bluetooth aus, koppeln musst du nichts. An einem echten Headset gefunden und geprüft
+
 ## 0.9.1
 
 - Entfernen löscht jetzt auch den Zwischenspeicher der Oberfläche und nennt, wo der Akkuverlauf liegt

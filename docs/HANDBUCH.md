@@ -289,13 +289,15 @@ Eingebaut nach beschriebenen Protokollen und mit nachgebauten Headsets geprüft,
 
 | Modell | Bluetooth | Funk-Adapter | USB-Kabel | Klinke |
 | --- | --- | --- | --- | --- |
-| **MMX 100 wireless, 130 wireless, 150 wireless, 230 wireless** | Akku¹, Ton, Mikrofon | Ton, Mikrofon | Ton, Mikrofon | Ton, Mikrofon |
+| **MMX 100 wireless** | Akku¹, Ton, Mikrofon | Akku², Ton, Mikrofon | Ton, Mikrofon | Ton, Mikrofon |
+| **MMX 130 wireless, 150 wireless, 230 wireless** | Akku¹, Ton, Mikrofon | Ton, Mikrofon | Ton, Mikrofon | Ton, Mikrofon |
 | **MMX 200 wireless** | Akku¹, Ton, Mikrofon | dazu, ob das Headset an ist | Ton, Mikrofon | Ton, Mikrofon |
 | **MMX 100, 150, 300, 300 PRO, 330 PRO mit Kabel** | – | – | Ton und Mikrofon, wo es einen USB-Anschluss gibt | Ton, Mikrofon |
 
-¹ Das Headset muss den Akkustand an Linux melden.
+¹ Das Headset muss den Akkustand an Linux melden.<br>
+² Bluetooth muss am Rechner an sein, koppeln musst du nichts.
 
-- **Akku am Funk-Adapter:** Die Adapter des MMX 100 wireless und des MMX 200 wireless bieten dem Rechner keinen Akkustand an. Meldet dein Headset ihn über Bluetooth an Linux, zeigt ihn die App.
+- **Akku am Funk-Adapter:** Die Adapter selbst nennen keinen Akkustand. Das MMX 100 wireless sendet ihn aber nebenher über Bluetooth aus, dazu, ob es lädt. Die App hört dafür alle paar Minuten kurz zu. Bei den anderen Modellen ist das noch nicht geprüft. Meldet dein Headset ihn über Bluetooth an Linux, zeigt ihn die App.
 - **Klinkenstecker:** Der Rechner kann ein solches Headset nicht erkennen. Wähle es unter „Einstellungen“, „Headset mit Klinkenstecker“ aus.
 - **Equalizer, Tastenbelegung und Geräuschunterdrückung** gehen nur in der App von beyerdynamic auf dem Handy. Das Protokoll dafür ist nicht bekannt.
 

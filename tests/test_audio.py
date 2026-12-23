@@ -5,6 +5,7 @@ from test_devices import wait
 
 from desktopmanager.core import audio, beyer, demo, power
 from desktopmanager.core.config import Config, History
+from desktopmanager.core.hidpp import Battery
 from desktopmanager.core.manager import Manager
 
 HEADSET = "audio-beyerdynamic-mmx-150-wireless"
@@ -110,14 +111,15 @@ def test_mmx_100_akku_aus_der_aussendung():
         return beyer.advertised({"data": [dict(enumerate(entries))]}, "MMX 100 wireless")
 
     assert read() is None and read({"org.bluez.Adapter1": {}}) is None
-    assert read(aussendung(20), aussendung(90, rssi=-80)) == 20  # das nähere von zweien
+    assert read(aussendung(20), aussendung(90, rssi=-80)) == Battery(20, False)  # das nähere von zweien
+    assert read(aussendung(0x94)) == Battery(20, True) and read(aussendung(0xE4)) == Battery(100, True, full=True)
     assert read(aussendung(20, name="MMX 100 wireless(BLE)"), aussendung(20, company="76")) is None
-    assert read(aussendung(0)) is None and read(aussendung(180)) is None
+    assert read(aussendung(0)) is None and read(aussendung(0x80)) is None and read(aussendung(120)) is None
 
 
 def test_mmx_100_worker_hoert_zu(ton, monkeypatch):
     _, nodes, state, _ = ton
-    calls, level = [], [20]
+    calls, level = [], [0x94]
 
     class Scan:
         def __init__(self, command, **_):
@@ -132,7 +134,7 @@ def test_mmx_100_worker_hoert_zu(ton, monkeypatch):
     monkeypatch.setattr(beyer.SenderWorker, "STEP", 0.01)
     monkeypatch.setattr(beyer.SenderWorker, "SEARCH", 0.02)
     nodes.append(demo.SimNode("/dev/hidraw13", 3, 0x2E50, 0x003C, "Dongle MMX 100 wireless", "usb-1/input3", port=demo.SimPort()))
-    wait(lambda: (s := state("beyerdynamic-003c")) and s["battery"] and s["battery"]["percent"] == 20)
+    wait(lambda: (s := state("beyerdynamic-003c")) and s["battery"] and s["battery"]["percent"] == 20 and s["battery"]["charging"])
     level[0] = 0
     wait(lambda: state("beyerdynamic-003c")["battery"] is None)
     assert all(command[0] == "bluetoothctl" and command[-2:] == ["scan", "le"] for command in calls)
