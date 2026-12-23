@@ -21,7 +21,7 @@ from .workers import Worker, battery_state
 
 ADAPTERS = {0x002F: "MMX 200 wireless"}
 SENDERS = {0x003C: "MMX 100 wireless"}  # Akku nur in der Aussendung des Headsets
-COMPANY, HEAD, LEVEL, LENGTH = "1012", b"\x5b\x12", 11, 27  # Herstellerdaten 03F4: Anfang, Platz des Akkustands (Bit 7: lädt), Länge
+COMPANY, HEAD, LEVEL, LENGTH = "1012", b"\x5b\x12", 11, 27  # Herstellerdaten 03F4: Anfang, Platz des Akkustands (Bit 7: Ladekabel steckt), Länge
 CABLES = {0x002D: "MMX 200 wireless"}
 NOTE = "Der Funk-Adapter meldet keinen Akkustand. Verbinde das Headset zusätzlich mit Bluetooth, dann erscheint er hier."
 DONGLE = ("Der Funk-Adapter dieses Headsets sendet keinen Akkustand an den Rechner. Er meldet nur Medientasten und Ton. "

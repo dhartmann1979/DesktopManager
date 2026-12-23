@@ -4,7 +4,7 @@ import QtQuick
 Rectangle {
     id: root
     readonly property int online: app.devices.filter(d => d.online).length
-    readonly property int charging: app.devices.filter(d => d.battery && d.battery.charging).length
+    readonly property int charging: app.devices.filter(d => d.battery && d.battery.charging && !d.battery.full).length
     readonly property int locked: app.devices.filter(d => !d.access).length
     readonly property var weakest: app.devices.filter(d => d.battery && !d.battery.charging)
         .reduce((low, d) => !low || d.battery.percent < low.battery.percent ? d : low, null)

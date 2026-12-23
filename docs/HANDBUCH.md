@@ -297,7 +297,7 @@ Eingebaut nach beschriebenen Protokollen und mit nachgebauten Headsets geprüft,
 ¹ Das Headset muss den Akkustand an Linux melden.<br>
 ² Bluetooth muss am Rechner an sein, koppeln musst du nichts.
 
-- **Akku am Funk-Adapter:** Die Adapter selbst nennen keinen Akkustand. Das MMX 100 wireless sendet ihn aber nebenher über Bluetooth aus, dazu, ob es lädt. Die App hört dafür alle 30 Sekunden kurz zu, bei offenem Fenster alle 5 Sekunden. Ist gerade ein anderes Audiogerät über Bluetooth verbunden, hört sie seltener zu, um den Ton nicht zu stören. Bei den anderen Modellen ist das noch nicht geprüft. Meldet dein Headset ihn über Bluetooth an Linux, zeigt ihn die App.
+- **Akku am Funk-Adapter:** Die Adapter selbst nennen keinen Akkustand. Das MMX 100 wireless sendet ihn aber nebenher über Bluetooth aus, dazu, ob das Ladekabel steckt. Bei vollem Akku steht dann „voll, am Ladekabel“ da. Die App hört dafür alle 30 Sekunden kurz zu, bei offenem Fenster alle 5 Sekunden. Ist gerade ein anderes Audiogerät über Bluetooth verbunden, hört sie seltener zu, um den Ton nicht zu stören. Bei den anderen Modellen ist das noch nicht geprüft. Meldet dein Headset ihn über Bluetooth an Linux, zeigt ihn die App.
 - **Klinkenstecker:** Der Rechner kann ein solches Headset nicht erkennen. Wähle es unter „Einstellungen“, „Headset mit Klinkenstecker“ aus.
 - **Equalizer, Tastenbelegung und Geräuschunterdrückung** gehen nur in der App von beyerdynamic auf dem Handy. Das Protokoll dafür ist nicht bekannt.
 

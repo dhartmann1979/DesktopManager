@@ -75,7 +75,7 @@ Glass {
                 spacing: 6
                 Txt {
                     Layout.fillWidth: true
-                    text: !root.dev.battery ? "" : root.dev.battery.charging ? "Akku lädt" : root.dev.battery.full ? "Akku voll"
+                    text: !root.dev.battery ? "" : root.dev.battery.charging ? root.dev.battery.full ? "Voll, am Ladekabel" : "Akku lädt" : root.dev.battery.full ? "Akku voll"
                         : !root.dev.online ? "Zuletzt gemeldeter Stand"
                         : app.remaining(root.dev) || "Akku"
                     font.weight: 600

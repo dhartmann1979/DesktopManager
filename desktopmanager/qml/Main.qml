@@ -87,7 +87,7 @@ ApplicationWindow {
         if (!device.access) return "Zugriff fehlt"
         if (!device.online) return "Schläft oder ist aus"
         if (device.error) return "Nur Anzeige"
-        return device.battery && device.battery.charging ? "Lädt" : "Verbunden"
+        return device.battery && device.battery.charging ? device.battery.full ? "Voll geladen" : "Lädt" : "Verbunden"
     }
     function remaining(device) {
         const hours = device.hours_left

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.0.2
+
+- Voller Akku am Ladekabel: Die App zeigt jetzt „voll, am Ladekabel“ statt weiter „lädt“, im Tray und im Fenster. Am MMX 100 wireless ist so auch bei 100 % zu sehen, ob das Kabel steckt
+
 ## 1.0.1
 
 - beyerdynamic MMX 100 wireless: Akkustand und Laden erscheinen viel schneller. Die App hört alle 30 Sekunden statt alle 5 Minuten zu, bei offenem Fenster alle 5 Sekunden statt jede Minute

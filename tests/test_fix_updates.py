@@ -21,7 +21,7 @@ qt = pytest.importorskip("desktopmanager.qt")
 from desktopmanager import tray as tray_module
 from desktopmanager.core import actions, firmware, update
 from desktopmanager.core.demo import DemoFwupd, DemoSource
-from desktopmanager.tray import Tray
+from desktopmanager.tray import Tray, battery_text
 from desktopmanager.updates import Updates
 
 QtCore, QtGui, QtWidgets = qt.QtCore, qt.QtGui, qt.QtWidgets
@@ -272,6 +272,15 @@ def test_firmware_findet_geraete_auch_ohne_die_angaben_fuer_root(monkeypatch):
 
 
 # ---- Tray ----
+
+def test_voller_akku_am_kabel():
+    def text(percent, charging, full):
+        return battery_text(device(battery={"percent": percent, "charging": charging, "full": full}))
+
+    assert text(90, True, False) == "90 % · lädt"
+    assert text(100, True, True) == "100 % · voll, am Ladekabel"
+    assert text(100, False, False) == "100 %"
+
 
 def device(**changes):
     return {"id": "maus", "name": "Maus", "kind": "mouse", "vendor": "rapoo", "access": True, "online": True, "link": "radio",
