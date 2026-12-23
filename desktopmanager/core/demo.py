@@ -27,7 +27,7 @@ from . import (
     steelseries,
 )
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, Collection, HidError, HidNode
-from .keys import key_zones
+from .keys import LAMPS, LOGO_ZONE, key_zones
 
 
 class SimPort:
@@ -272,6 +272,7 @@ class G915Sim(SimPort):
              hidpp.G_KEYS, hidpp.M_KEYS, hidpp.BRIGHTNESS, hidpp.REPORT_RATE, hidpp.RGB_EFFECTS, hidpp.PER_KEY,
              hidpp.ONBOARD)
     LABEL = b"G915 KEYBOARD"
+    LEDS = (*range(112), *LAMPS.values(), *range(180, 185), LOGO_ZONE)  # so meldet es die echte
 
     def __init__(self, *, number: int = 1, millivolt: int = 4021):
         super().__init__()
@@ -367,6 +368,9 @@ class G915Sim(SimPort):
                 return b""
             case hidpp.RGB_EFFECTS, _:
                 return self._rgb(function, args)
+            case hidpp.PER_KEY, 0:
+                bits = sum(1 << zone for zone in self.LEDS)
+                return bytes(args[:2]) + (bits >> args[1] * 112 & (1 << 112) - 1).to_bytes(14, "little")
             case hidpp.PER_KEY, 6:
                 for zone in args[3:]:
                     if zone:
@@ -1412,7 +1416,7 @@ def demo_nodes() -> list[SimNode]:
 
 def fill_demo(config, history) -> None:
     """Beispielwerte, damit die Demo etwas zu zeigen hat."""
-    zones = key_zones(False)
+    zones = [*key_zones(False), *LAMPS.values()]
     keys = {
         str(zone): "#" + "".join(f"{round(c * 255):02x}" for c in colorsys.hsv_to_rgb(0.52 + 0.4 * i / len(zones), 0.75, 1))
         for i, zone in enumerate(zones)

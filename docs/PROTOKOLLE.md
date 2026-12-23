@@ -110,6 +110,8 @@ Benutzt werden diese HID++-2.0-Funktionen: `0003` Firmware, `0005` Name, `1000`/
 
 An einer echten G915 blieb beim Ausschalten einer Animation das letzte Bild stehen, obwohl der Aus-Effekt (`8071`) gesetzt war. Vermutlich lässt er die Farben aus `8081` stehen. Zum Ausschalten färbt die App deshalb erst jede Taste schwarz.
 
+Die echte G915 meldet über `8081` Funktion 0 die Zonen 0–111, 153, 155–158, 180–184 (G1–G5) und 210 (Logo). Nach OpenRGB (`RGBController_LogitechG915.cpp`) ist 153 die Helligkeitstaste, 155 Wiedergabe, 156 Stumm, 157 Weiter, 158 Zurück.
+
 - Licht und G-Tasten brauchen den Host-Modus. In dieser Zeit ruht das Profil in der Tastatur, auch dessen eigene Tastenbelegung. Beim Beenden gibt die App die Tastatur wieder frei.
 - Den Akkustand in Prozent nimmt die App vom Kernel, wenn er ihn kennt. So zeigen GNOME und DesktopManager dieselbe Zahl.
 - Welle (`04`): Die Dauer ist geteilt. Byte 6 ist die untere, Byte 9 die obere Hälfte, dazwischen stehen Richtung und Helligkeit. So steht es in den Werksprofilen und in OpenRGB.

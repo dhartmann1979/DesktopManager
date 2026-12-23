@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .hidpp import LED_EFFECTS, PER_KEY, RGB_EFFECTS, HidppDevice, HidppError
-from .keys import LOGO_ZONE, key_zones
+from .keys import LAMPS, LOGO_ZONE, key_zones
 
 EXTRA = 1000  # ab hier Nummern für LEDs, zu denen keine Taste gehört
 
@@ -197,7 +197,8 @@ class Lighting:
 
     def _keys(self, keys: dict[str, str], base: str, logo: str) -> None:
         by_color: dict[bytes, list[int]] = {}
-        for zone in key_zones(self.tkl):
+        lamps = sorted(set(LAMPS.values()) & (self.key_zones or set()))  # Medientasten nur, wenn das Gerät sie meldet
+        for zone in key_zones(self.tkl) + lamps:
             by_color.setdefault(rgb(keys.get(str(zone), base)), []).append(zone)
         by_color.setdefault(rgb(logo), []).append(LOGO_ZONE)
         for color, wanted in by_color.items():

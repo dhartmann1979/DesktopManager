@@ -133,12 +133,13 @@ Canvas {
         ctx.arc(x, y, r - Math.max(0.7, unit * 0.035), 0, 2 * Math.PI)
         ctx.fillStyle = fade(ctx, y - r, y + r, [[0, "#303238"], [0.25, "#222428"], [1, "#191a1e"]])
         ctx.fill()
-        if (part.icon && unit > 20) paintIcon(ctx, part.icon, x, y, r * 0.052)
+        if (part.icon && unit > 20) paintIcon(ctx, part.icon, x, y, r * 0.052, part.zone > 0)
     }
 
     // Zeichen auf den runden Tasten, gezeichnet in einem Feld von -10 bis 10
-    function paintIcon(ctx, name, x, y, scale) {
+    function paintIcon(ctx, name, x, y, scale, lit) {
         ctx.save()
+        if (lit) ctx.globalCompositeOperation = "destination-out" // Aussparung, darunter liegt das Licht
         ctx.translate(x, y)
         ctx.scale(scale, scale)
         ctx.strokeStyle = ctx.fillStyle = "#d3d8e2"

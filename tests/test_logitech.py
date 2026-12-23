@@ -63,6 +63,19 @@ def test_licht_je_taste(pair):
     assert not port.controlled
 
 
+def test_medientasten_leuchten_mit(pair):
+    device, port = pair
+    light = Lighting(device)
+    light.discover()
+    light.show({"source": "app", "effect": "keys", "color": "#000010", "keys": {"155": "#ff0000"}})
+    assert port.keys[155] == b"\xff\0\0"
+    assert all(port.keys[zone] == b"\0\0\x10" for zone in (153, 156, 157, 158))
+    port.keys.clear()
+    light.key_zones -= {155}  # nicht gemeldet, also auch nicht angesprochen
+    light.show({"source": "app", "effect": "keys", "color": "#000010", "keys": {"155": "#ff0000"}})
+    assert 155 not in port.keys and 156 in port.keys
+
+
 def test_effekte(pair):
     device, port = pair
     light = Lighting(device)

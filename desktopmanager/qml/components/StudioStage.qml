@@ -42,7 +42,7 @@ Item {
             const place = places[d.id], rects = {}
             if (d.caps.leds.kind === "keys") {
                 const plan = Theme.statics.boards[d.art] || Theme.statics.boards.full
-                plan.keys.forEach(k => rects[k.zone] = [k.x, plan.head + k.y, k.w, k.h])
+                plan.keys.concat(plan.lamps).forEach(k => rects[k.zone] = [k.x, plan.head + k.y, k.w, k.h])
             }
             d.caps.leds.list.forEach(led => {
                 const r = rects[led[0]] || [led[1] - 0.5, led[2] - 0.5, 1, 1]

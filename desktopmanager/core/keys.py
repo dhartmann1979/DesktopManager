@@ -6,6 +6,8 @@ from functools import lru_cache
 
 LOGO_ZONE = 210
 G_ZONE = 180
+# Runde Tasten der G915 mit eigener LED: Zeichen auf der Zeichnung -> Zone
+LAMPS = {"light": 153, "play": 155, "mute": 156, "next": 157, "prev": 158}
 
 # HID-Usage -> (Beschriftung auf deutscher Tastatur, Linux-Tastencode)
 KEYS: dict[int, tuple[str, int]] = {
@@ -128,7 +130,7 @@ def _g915_extras(tkl: bool) -> list[dict]:
     shift = 0 if tkl else 1.4
 
     def part(kind: str, x: float, label: str = "", icon: str = "", y: float = 0.12, w: float = 0.58, h: float = 0.58) -> dict:
-        return {"kind": kind, "label": label, "icon": icon, "x": x, "y": y, "w": w, "h": h}
+        return {"kind": kind, "label": label, "icon": icon, "zone": LAMPS.get(icon, 0), "x": x, "y": y, "w": w, "h": h}
 
     # je vier Tasten, mittig über ihren Nachbarn darunter
     parts = [] if tkl else [part("round", shift + 2.21 + i, label=label) for i, label in enumerate(("M1", "M2", "M3", "MR"))]
@@ -145,7 +147,9 @@ def boards() -> dict[str, dict]:
         keys = plan if plan and isinstance(plan[0], dict) else [
             {"zone": zone_of(u), "usage": u, "label": label, "x": x, "y": y, "w": w, "h": h} for u, label, x, y, w, h in plan]
         keys = [{**key, "upper": UPPER.get(key["usage"], ""), "iso": key["usage"] == 0x28} for key in keys]
-        return {"keys": keys, "extras": list(extras), "head": head}
+        # Leuchtende runde Tasten, im selben Maß wie die Tasten darunter
+        lamps = [{"zone": p["zone"], "usage": 0, "x": p["x"], "y": round(p["y"] - head, 3), "w": p["w"], "h": p["h"]} for p in extras if p["zone"]]
+        return {"keys": keys, "extras": list(extras), "lamps": lamps, "head": head}
 
     return {
         "g915": board(layout(False), _g915_extras(False), 0.95), "g915-tkl": board(layout(True), _g915_extras(True), 0.95),

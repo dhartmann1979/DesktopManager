@@ -149,6 +149,7 @@ PageArea {
                 Pill { text: "Pfeiltasten"; onClicked: art.painted([76, 77, 78, 79]) }
                 Pill { visible: ["g915", "full"].indexOf(page.dev.art) >= 0; text: "Ziffernblock"; onClicked: art.painted(Array.from({ length: 17 }, (_, i) => 80 + i)) }
                 Pill { visible: page.dev.art === "g915"; text: "G-Tasten"; onClicked: art.painted([180, 181, 182, 183, 184]) }
+                Pill { visible: art.lamps.length > 0; text: "Medientasten"; onClicked: art.painted([155, 156, 157, 158]) }
             }
         }
         Card {

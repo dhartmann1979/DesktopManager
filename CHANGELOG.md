@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.3.0
+
+- Profile im Speicher von Logitech-Geräten lassen sich löschen. Der Platz ist danach leer, und das Gerät überspringt ihn. Das gelöschte Profil bleibt als Sicherung auf dem Rechner
+- War das gelöschte Profil aktiv, wechselt das Gerät vorher zum nächsten. Das letzte eingeschaltete Profil bleibt immer stehen
+- Rückfragen auf der Seite „Profile“ verfallen, wenn man einen anderen Platz anklickt
+- Logitech G915: Die Medientasten und die Taste für die Helligkeit leuchten jetzt mit, bei „Je Taste“ und im Lichtstudio. Bisher ließ die App sie dunkel. Sie lassen sich auch einzeln färben. Die Tastatur meldet diese fünf Lichter selbst, das Färben ist wie das Löschen von Profilen nur an nachgebauten Geräten geprüft
+- Für Lightspeed, Bluetooth und Spielmodus meldet die G915 kein einzeln färbbares Licht, sie bleiben unverändert
+
 ## 1.2.0
 
 - Neue Seite „Profile“ für Logitech-Geräte mit eigenem Speicher, zum Beispiel G915 und Gaming-Mäuse: Profile umbenennen, aktivieren, ein- und ausschalten, auf einen anderen Platz kopieren und auf Werk zurücksetzen

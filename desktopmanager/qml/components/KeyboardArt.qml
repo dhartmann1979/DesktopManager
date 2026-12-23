@@ -15,6 +15,7 @@ Item {
 
     readonly property var plan: Theme.statics.boards[board] || Theme.statics.boards.full
     readonly property var keys: plan.keys
+    readonly property var lamps: plan.lamps // runde Tasten mit Licht
     readonly property real cols: keys.reduce((m, k) => Math.max(m, k.x + k.w), 0)
     readonly property real unit: Math.max(0, width - 2 * pad) / cols
     property real phase: 0
@@ -107,6 +108,18 @@ Item {
             color: root.leds[modelData.index] || "transparent"
         }
     }
+    Repeater { // scheint durch die ausgesparten Zeichen der runden Tasten
+        model: root.lamps
+        Rectangle {
+            required property var modelData
+            x: root.pad + modelData.x * root.unit
+            y: root.pad + (root.plan.head + modelData.y) * root.unit
+            width: modelData.w * root.unit
+            height: modelData.h * root.unit
+            radius: width / 2
+            color: root.ink(Qt.color(root.shade(modelData)))
+        }
+    }
     KeyPlate {
         id: plate
         anchors { fill: parent; margins: -rim }
@@ -192,18 +205,20 @@ Item {
         }
         MouseArea {
             anchors.fill: parent
+            anchors.topMargin: -root.plan.head * root.unit // die runden Tasten liegen über dem Feld
             enabled: root.mode !== "view"
             preventStealing: true
             cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
             property var last: null  // letzter Punkt des Strichs
-            function hit(mouse) { return keyAt(mouse.x / root.unit, mouse.y / root.unit) }
+            function hit(mouse) { return keyAt(mouse.x / root.unit, mouse.y / root.unit - root.plan.head) }
             function keyAt(x, y) {
                 return root.keys.find(k => x >= k.x && x < k.x + k.w && y >= k.y && y < k.y + k.h)
+                    || root.lamps.find(k => x >= k.x && x < k.x + k.w && y >= k.y && y < k.y + k.h)
                     || root.keys.find(k => k.iso && x >= k.x - 0.25 && x < k.x && y >= k.y && y < k.y + 1)
             }
             // Zwischen zwei Mausmeldungen liegen bei schnellen Strichen ganze Tasten, deshalb zählt der Weg dazwischen mit
             function brush(mouse) {
-                const to = [mouse.x / root.unit, mouse.y / root.unit], from = last || to
+                const to = [mouse.x / root.unit, mouse.y / root.unit - root.plan.head], from = last || to
                 const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 0.2))
                 const next = Object.assign({}, root.stroke), before = Object.keys(next).length
                 last = to

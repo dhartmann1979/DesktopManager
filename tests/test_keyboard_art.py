@@ -57,7 +57,7 @@ Window {{ width: {width}; height: 400; visible: true; color: "#000000"
 
 def center(art, zone, dx=0.5, dy=0.5):
     plan = boards()[art.property("board")]
-    key = next(k for k in plan["keys"] if k["zone"] == zone)
+    key = next(k for k in plan["keys"] + plan["lamps"] if k["zone"] == zone)
     unit, pad = art.property("unit"), art.property("pad")
     return QtCore.QPoint(round(pad + (key["x"] + dx * key["w"]) * unit), round(pad + (plan["head"] + key["y"] + dy * key["h"]) * unit))
 
@@ -105,6 +105,22 @@ def test_colors_go_before_light(draw):
     assert unit > 20
     assert gap(1).red() > 2 * gap(1).blue()  # A
     assert max(gap(4).red(), gap(4).blue()) < 70  # D fehlt in der Karte und bleibt dunkel
+
+
+@pytest.mark.parametrize("board", ["g915", "g915-tkl"])
+def test_media_keys_shine_through_and_can_be_painted(draw, board):
+    window, art, _ = draw(f'board: "{board}"; mode: "paint"; colors: ({{155: "#ff0000"}})')
+    image = window.grabWindow()
+    scale = image.width() / window.width()
+
+    def reddest(zone):
+        at, reach = center(art, zone), int(art.property("unit") * 0.2)
+        return max(c.red() - c.blue() for dx in range(-reach, reach) for dy in range(-reach, reach)
+                    for c in [image.pixelColor(round((at.x() + dx) * scale), round((at.y() + dy) * scale))])
+
+    assert reddest(155) > 120 and reddest(156) < 30
+    click(window, center(art, 155))
+    assert window.property("seen") == "paint 155"
 
 
 def test_pad_moves_the_keys(draw):

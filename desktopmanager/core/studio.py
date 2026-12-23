@@ -144,7 +144,7 @@ def key_leds(board: str, zones: set[int] | None = None) -> list[Led]:
     """Tasten einer gezeichneten Tastatur mit ihrer Mitte. ``zones``: nur diese."""
     plan = boards()[board]
     head = plan["head"]
-    found = [(k["zone"], k["x"] + k["w"] / 2, head + k["y"] + k["h"] / 2) for k in plan["keys"]]
+    found = [(k["zone"], k["x"] + k["w"] / 2, head + k["y"] + k["h"] / 2) for k in plan["keys"] + plan["lamps"]]
     if head:
         found.append((LOGO_ZONE, 0.5, 0.4))
     return [led for led in found if zones is None or led[0] in zones or led[0] == LOGO_ZONE]
