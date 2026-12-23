@@ -162,6 +162,61 @@ def test_maus_dpi_und_linksklick():
         edit(found, 0, keys={"0": {"type": "none"}})
 
 
+# ---- Löschen ----
+
+def test_geloeschtes_profil_ist_leer_und_wird_uebersprungen():
+    found, port = memory()
+    others = port.sectors[1], port.sectors[3]
+    edit(found, 1, name="Weg", shift={"0": {"type": "media", "usage": 0xCD}})
+    found.clear(1)
+    assert [s["state"] for s in found.public(2)] == ["own", "empty", "own"] and not found.slots[1].enabled
+    assert port.sectors[0][:12] == bytes.fromhex("000101ff000200ff000301ff") and onboard.intact(port.sectors[0])
+    left = found.describe(port.sectors[2], 2)
+    assert onboard.intact(port.sectors[2]) and left["name"] == "" and [x["effect"] for x in left["lights"]] == ["off", "off"]
+    assert {k["type"] for k in left["keys"][:5] + left["shift"]} == {"none"} and left["keys"][5]["type"] == "function"
+    assert (port.sectors[1], port.sectors[3]) == others
+    found.load()
+    assert found.slots[1].state == "cleared"
+    for change in (lambda: found.clear(1), lambda: found.enable(1, True), lambda: found.copy(1, 0), lambda: edit(found, 1, name="A")):
+        with pytest.raises(onboard.OnboardError):
+            change()
+
+
+@pytest.mark.parametrize("fill", [lambda m: m.copy(0, 1), lambda m: m.reset(1)])
+def test_leerer_platz_laesst_sich_neu_belegen(fill):
+    found, _ = memory()
+    found.clear(1)
+    fill(found)
+    assert found.slots[1].state == "own" and found.slots[1].enabled
+
+
+def test_letztes_profil_bleibt():
+    found, port = memory()
+    found.clear(0)
+    found.clear(2)
+    before = dict(port.sectors)
+    with pytest.raises(onboard.OnboardError, match="letzte"):
+        found.clear(1)
+    assert port.sectors == before
+
+
+def test_loeschen_aus_werksprofilen_und_bei_beschaedigtem_inhalt():
+    found, _ = memory(filled=False)
+    found.clear(2)
+    assert [s.state for s in found.slots] == ["own", "own", "cleared"]
+    found, port = memory()
+    port.sectors[2] = b"\0" * 255
+    found.load()
+    found.clear(1)
+    assert found.slots[1].state == "cleared"
+
+
+def test_maus_behaelt_beim_loeschen_den_linksklick():
+    found, port = memory(mouse=True, factory=(mouse_profile(), mouse_profile()))
+    found.clear(1)
+    assert port.sectors[2][32:44] == bytes.fromhex("80010001ffffffffffffffff") and port.sectors[2][:13] == mouse_profile()[:13]
+
+
 # ---- Fehler beim Schreiben ----
 
 def test_ein_fehlschlag_wird_wiederholt_zwei_stellen_den_alten_stand_her():
@@ -285,3 +340,35 @@ def test_aenderung_liest_nur_das_eine_profil(rig):
     rig.job(do="edit", slot=1, changes={"name": "B"})
     assert {bytes(args[:2]) for f, n, args in rig.port.calls if (f, n) == (hidpp.ONBOARD, 5)} <= {b"\0\0", b"\0\2"}
     assert len([1 for f, _, _ in rig.port.calls if f == hidpp.ONBOARD]) < 90
+
+
+def test_app_loescht_das_aktive_profil_und_hebt_es_auf(rig):
+    rig.job(do="edit", slot=0, changes={"name": "Spiel"})
+    edited = rig.port.memory.sectors[1]
+    assert rig.job(do="clear", slot=0) == ""
+    state = rig.state(KEYBOARD)
+    assert rig.port.profile == 2 == state["settings"]["onboard"] and state["caps"]["onboard"] == [2, 3]
+    assert rig.profiles()[0]["state"] == "empty"
+    assert "Spiel, gelöscht" in [f["name"] for f in state["settings"]["profile_files"]]
+    assert rig.job(do="load", slot=0, name="Spiel, gelöscht") == "" and rig.port.memory.sectors[1] == edited
+    assert rig.state(KEYBOARD)["caps"]["onboard"] == [1, 2, 3]
+
+
+def test_app_loescht_das_gewaehlte_profil_nicht_waehrend_sie_steuert(rig):
+    light = rig.state(KEYBOARD)["settings"]["lighting"]
+    rig.send(KEYBOARD, "lighting", {**light, "source": "app", "effect": "static"})
+    assert "selbst steuern" in rig.job(do="clear", slot=0) and rig.port.memory.writes == []
+    assert rig.job(do="clear", slot=1) == "" and rig.profiles()[1]["state"] == "empty"
+
+
+def test_app_laesst_das_letzte_profil_stehen(rig):
+    assert rig.job(do="clear", slot=1) == "" and rig.job(do="clear", slot=2) == ""
+    assert "letzte" in rig.job(do="clear", slot=0) and rig.port.profile == 1
+
+
+def test_app_loescht_das_aktive_werksprofil(rig):
+    """Der Speicher ist noch leer: Das Gerät landet auf dem eigenen Profil 2, nicht auf dem Werksprofil."""
+    memory = rig.port.memory
+    memory.sectors |= dict.fromkeys(range(4), b"\xff" * 255)
+    rig.port.profile = 0x101
+    assert rig.job(do="clear", slot=0) == "" and rig.port.profile == 2

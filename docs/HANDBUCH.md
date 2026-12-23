@@ -205,12 +205,12 @@ Die Profile liegen in der Tastatur selbst. Sie gelten auch ohne DesktopManager, 
 1. **Plätze:** Klicke auf den Platz, den du bearbeiten willst. „Aktiv“ ist das Profil, das die Tastatur gerade benutzt.
 2. **Aktivieren:** wechselt zum gewählten Profil. An der G915 geht das auch mit M1 bis M3. Solange DesktopManager das Licht oder die G-Tasten steuert, ruhen die Profile. „Gerät selbst steuern lassen“ beendet das.
 3. **Name und Schalter:** bis zu 24 Zeichen. Ausgeschaltete Profile überspringt das Gerät.
-4. **Kopieren und zurücksetzen:** ersetzt nach einer Rückfrage einen ganzen Platz. „Auf Werk zurücksetzen“ holt das Profil, mit dem das Gerät ausgeliefert wurde.
+4. **Kopieren, zurücksetzen und löschen:** ändert nach einer Rückfrage einen ganzen Platz. „Auf Werk zurücksetzen“ holt das Profil, mit dem das Gerät ausgeliefert wurde. „Profil löschen“ leert Name, Tasten und Licht, und das Gerät überspringt den Platz. War das Profil aktiv, wechselt das Gerät vorher zum nächsten. Ein Profil muss immer übrig bleiben. Auf einen leeren Platz kannst du ein Profil kopieren, eine Sicherung laden oder das Werksprofil legen.
 5. **Tasten:** Wähle eine Taste. „Mit G-Shift“ ist die zweite Belegung. Sie gilt, solange du eine Taste gedrückt hältst, die du mit G-Shift belegt hast.
 6. **Belegen:** Tastenkürzel, Medientaste, Mausklick oder eine Funktion des Geräts. Programme starten kann nur die Seite [G-Tasten](#g-tasten). Makros aus anderen Programmen bleiben erhalten, bis du die Taste neu belegst.
 7. **Licht im Profil:** Effekt, Farbe, Tempo und Helligkeit, getrennt für Tasten und Logo. Farben je Taste speichert die App nicht im Gerät.
 8. **Abtastrate im Profil:** gilt, solange dieses Profil aktiv ist.
-9. **Sicherungen:** Vor deiner ersten Änderung sichert die App alle Profile. Mit „Laden“ holst du sie auf den gewählten Platz zurück.
+9. **Sicherungen:** Vor deiner ersten Änderung sichert die App alle Profile, vor dem Löschen noch einmal das gelöschte. Mit „Laden“ holst du sie auf den gewählten Platz zurück.
 
 Beim Ziehen eines Reglers zeigt die Seite den Wert sofort. In das Gerät kommt er beim Loslassen, weil dessen Speicher nicht für viele Schreibvorgänge je Sekunde gebaut ist.
 
