@@ -82,7 +82,7 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 | **ASUS** | Mäuse der Reihen ROG, TUF, Strix und ProArt, am Kabel, am Empfänger und am Omni-Empfänger | Tastaturen und andere Mäuse | Tasten von Chakram, Chakram X und Spatha X |
 | **SteelSeries** | 76 Einträge der Serien Aerox, Prime, Rival, Sensei, Kana und Kinzu | Tastaturen und andere Mäuse | Headsets einstellen |
 | **Saiggi** | TM-025 am Funk-Empfänger | andere Modelle, wenn sie sich mit ihrem Namen melden | andere Modelle einstellen, dafür ist kein Protokoll bekannt |
-| **beyerdynamic** | Lautstärke, Mikrofon und Bluetooth-Klang | Akku über Bluetooth. Der Funk-Adapter des MMX 200 meldet, ob es an ist | Equalizer und Geräuschunterdrückung, dafür ist kein Protokoll bekannt |
+| **beyerdynamic** | Lautstärke, Mikrofon und Bluetooth-Klang | Akku über Bluetooth, wenn das Headset ihn meldet. Der Funk-Adapter des MMX 200 meldet, ob es an ist | Akku am Funk-Adapter, Equalizer und Geräuschunterdrückung, dafür ist kein Protokoll bekannt |
 | **Roccat, Turtle Beach** | Tastaturen Vulcan und Magma, Mäuse Kone XP, Kone Pro, Burst, Kone Pure Ultra. Kone EMP, Pure und XTD mit [ratbagd](docs/HANDBUCH.md#zusatzprogramme) | Akku von Kone Pro Air und Kain 200, andere Modelle | Makros, Tastenbelegung der neueren Mäuse |
 | **Corsair** | Headsets VOID, HS70, HS80 MAX und Virtuoso mit [HeadsetControl](docs/HANDBUCH.md#zusatzprogramme), Licht mit OpenRGB | Akku der kabellosen Mäuse und Tastaturen | Tasten und DPI |
 | **Redragon** | M612 Predator, M724, M808 Storm, M901 Perdition, M908 Impact, mit Akku M690 PRO, M910-KS und M719 RGB-PRO. Weitere Mäuse mit SinoWealth-Chip über ratbagd, Licht mit OpenRGB | Mäuse und Tastaturen, die sich mit Kennung oder Namen zu erkennen geben | Makros |
@@ -91,7 +91,7 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 
 Über Bluetooth lassen sich nur Logitech-Geräte einstellen. Bei Rapoo und Razer zeigt die App dann den Akkustand, wenn das Gerät ihn an das System meldet.
 
-An einer echten Rapoo VT0 Pro 4K am Funk-Empfänger sind Akku und Auslesen bestätigt, dazu das Schreiben von DPI-Stufen, Abtastrate, Tastenbelegung, Schlafzeit und Abhebehöhe. Alles andere ist bisher nur mit nachgebauten Geräten auf Byte-Ebene getestet. Was an echter Hardware noch offen ist, steht in [docs/PROTOKOLLE.md](docs/PROTOKOLLE.md).
+An einer echten Rapoo VT0 Pro 4K am Funk-Empfänger sind Akku und Auslesen bestätigt, dazu das Schreiben von DPI-Stufen, Abtastrate, Tastenbelegung, Schlafzeit und Abhebehöhe. An einer echten G915 am USB-Kabel ist das Auslesen samt Akku bestätigt. Alles andere ist bisher nur mit nachgebauten Geräten auf Byte-Ebene getestet. Was an echter Hardware noch offen ist, steht in [docs/PROTOKOLLE.md](docs/PROTOKOLLE.md).
 
 ![Beleuchtung](docs/bilder/start-licht.webp)
 ![Tasten](docs/bilder/start-tasten.webp)

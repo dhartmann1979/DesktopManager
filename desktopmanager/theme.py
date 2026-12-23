@@ -14,7 +14,7 @@ THEMES = {
         ("daylight", "Daylight", "0A6FD6 5E5CE6 EEF3F9 7CC4FF D6B4FF 9DE8B6 152235"),
     )
 }
-GREEN, AMBER, ORANGE, RED, BLUE = "#30D158", "#FFD60A", "#FF9F0A", "#FF453A", "#0A84FF"
+GREEN, AMBER, ORANGE, RED = "#30D158", "#FFD60A", "#FF9F0A", "#FF453A"
 
 
 def battery_color(percent: int, charging: bool = False) -> str:

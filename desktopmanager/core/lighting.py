@@ -9,7 +9,6 @@ from .keys import LOGO_ZONE, key_zones
 
 EXTRA = 1000  # ab hier Nummern für LEDs, zu denen keine Taste gehört
 
-ZONE_PRIMARY = 1
 ZONE_LOGO = 2
 
 # Effektname -> mögliche Effekt-IDs der Firmware

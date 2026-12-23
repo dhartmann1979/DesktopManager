@@ -295,7 +295,7 @@ Eingebaut nach beschriebenen Protokollen und mit nachgebauten Headsets geprüft,
 
 ¹ Das Headset muss den Akkustand an Linux melden.
 
-- **Akku am Funk-Adapter:** Die Adapter des MMX 100 wireless und des MMX 200 wireless bieten dem Rechner keinen Akkustand an. Über Bluetooth erscheint er beim selben Gerät.
+- **Akku am Funk-Adapter:** Die Adapter des MMX 100 wireless und des MMX 200 wireless bieten dem Rechner keinen Akkustand an. Meldet dein Headset ihn über Bluetooth an Linux, zeigt ihn die App.
 - **Klinkenstecker:** Der Rechner kann ein solches Headset nicht erkennen. Wähle es unter „Einstellungen“, „Headset mit Klinkenstecker“ aus.
 - **Equalizer, Tastenbelegung und Geräuschunterdrückung** gehen nur in der App von beyerdynamic auf dem Handy. Das Protokoll dafür ist nicht bekannt.
 
@@ -328,7 +328,7 @@ DesktopManager liest alle Werte aus der Maus und prüft nach jeder Änderung, ob
 - **Drakonia und Skiller Pro+** verraten ihre Werte nicht. Die App zeigt deine letzte Wahl.
 - **Tasten der Drakonia** stellt die App nicht um, weil das Makros in der Tastatur überschreiben würde.
 
-Diese Modelle sind nach der Beschreibung des Protokolls eingebaut und mit nachgebauten Mäusen geprüft, noch nicht mit echten.
+Diese Modelle sind nach der Beschreibung des Protokolls eingebaut und mit nachgebauten Geräten geprüft, noch nicht mit echten.
 
 ## Lichtstudio
 
@@ -510,4 +510,4 @@ Mehr Meldungen zeigt `desktopmanager --verbose` im Terminal.
 
 ## Entfernen
 
-Lade das Paket wie bei der Installation und starte `./install.sh --uninstall`. Deine Einstellungen bleiben in `~/.config/desktopmanager`, bis du den Ordner löschst.
+Lade das Paket wie bei der Installation und starte `./install.sh --uninstall`. Deine Einstellungen bleiben in `~/.config/desktopmanager` und der Akkuverlauf in `~/.local/state/desktopmanager`, bis du die Ordner löschst. Die Zugriffsregeln entfernst du mit `sudo rm -f /etc/udev/rules.d/70-desktopmanager*.rules`.

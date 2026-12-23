@@ -25,8 +25,7 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [silverrrsurferrr/TM-025-Control-Center](https://github.com/silverrrsurferrr/TM-025-Control-Center) | MIT, Copyright (c) 2026 Trevor D | Befehle der Saiggi TM-025 |
 | [seerge/g-helper](https://github.com/seerge/g-helper) | GPL-3.0 | Befehle und Modellliste der ASUS-Mäuse |
 | [eruption-project/eruption](https://github.com/eruption-project/eruption) | GPL-3.0 | Mäuse und Tastaturen von Roccat |
-| [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) | GPL-2.0 oder neuer | Lage der Leuchten, Profile und Vulcan-Tastaturen |
-| [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) | GPL-2.0-or-later | Netzwerkprotokoll des OpenRGB-Servers, kein Quelltext übernommen |
+| [CalcProgrammer1/OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) | GPL-2.0 oder neuer | Lage der Leuchten, Profile und Vulcan-Tastaturen, Netzwerkprotokoll des OpenRGB-Servers |
 | [kevincardwell/apex-oled](https://github.com/kevincardwell/apex-oled) | keine Angabe geprüft | Gegenprobe zum OLED der Apex 7, kein Quelltext übernommen |
 | [milescoviello/apex-oled](https://github.com/milescoviello/apex-oled) | MIT | Bildformat der Apex Pro Gen 3 |
 | [g13-linux](https://pypi.org/project/g13-linux/) | keine Angabe geprüft | Bildformat der LCDs von G13, G15 und G510, kein Quelltext übernommen |
@@ -111,7 +110,7 @@ Benutzt werden diese HID++-2.0-Funktionen: `0003` Firmware, `0005` Name, `1000`/
 - Licht und G-Tasten brauchen den Host-Modus. In dieser Zeit ruht das Profil in der Tastatur, auch dessen eigene Tastenbelegung. Beim Beenden gibt die App die Tastatur wieder frei.
 - Den Akkustand in Prozent nimmt die App vom Kernel, wenn er ihn kennt. So zeigen GNOME und DesktopManager dieselbe Zahl.
 - Profile im Speicher der Tastatur lassen sich auswählen, aber nicht bearbeiten.
-- Bluetooth und Kabel nutzen dieselben Befehle, sind aber noch nicht an echter Hardware geprüft.
+- Bluetooth und Kabel nutzen dieselben Befehle. Am Kabel ist das Lesen an echter Hardware bestätigt, Bluetooth noch nicht.
 
 ## Andere Logitech-Geräte
 
@@ -275,7 +274,9 @@ Lautstärke und Mikrofon laufen über `pactl`, also PipeWire oder PulseAudio. Ei
 
 ## beyerdynamic
 
-Der Funk-Adapter des MMX 200 wireless (`2E50:002F`) meldet im Report `55`, ob das Headset verbunden ist (Byte 2: `00` ja, `01` nein). Am Kabel meldet es sich als `2E50:002D`. Ein Akkustand kommt nur über Bluetooth. Die App sendet dem Adapter nichts.
+Der Funk-Adapter des MMX 200 wireless (`2E50:002F`) meldet im Report `55`, ob das Headset verbunden ist (Byte 2: `00` ja, `01` nein). Am Kabel meldet es sich als `2E50:002D`. Einen Akkustand nennt der Adapter nicht. Die App sendet ihm nichts.
+
+Der Funk-Adapter des MMX 100 wireless (`2E50:003C`) bietet nur Ton und Medientasten (Reports `01` und `03`), am 23.12.2026 an einem echten Gerät nachgesehen. Das Headset sendet nebenher Bluetooth LE mit Google Fast Pair (`FE2C`), einen Akku-Dienst (`180F`) hat es dort nicht, und das Akkufeld der Werbung stand auf 0. Ob es den Akkustand nach dem Koppeln meldet, ist offen.
 
 ## Firmware-Updates
 
@@ -289,5 +290,9 @@ Geschrieben wird nur über [fwupd](https://github.com/fwupd/fwupd). Dessen Logit
 - Akkustand und Speicher lassen sich lesen. DPI-Stufen, Abtastrate, Tasten und Sensorwerte liegen an den erwarteten Stellen.
 - DPI-Stufen, aktive Stufe, Abtastrate, Schlafzeit, Abhebehöhe und Tastenbelegung (geprüft an der DPI-Taste) lassen sich schreiben und zurückstellen. Geprüft ist, dass die Maus den Wert speichert, nicht wie er sich beim Benutzen auswirkt.
 - Hinter der zweiten DPI-Tabelle steht `00` statt der Stufenzahl. Die App lässt dieses Byte bei `GEN_A` unverändert.
+
+**Logitech G915, `046d:c33e`, Firmware MPK 09.04, am USB-Kabel (23.12.2026):**
+
+- Akkustand, Abtastrate, Helligkeit, Profil und die Liste der Effekte lassen sich lesen. Geschrieben wurde dabei nichts.
 
 **Alles andere** ist noch nicht an echter Hardware bestätigt. Alle Funktionen laufen in Tests gegen Simulatoren, die auf Byte-Ebene nach den Quellen oben gebaut sind. Bei Razer durchlaufen alle 269 einstellbaren Modelle jede Einstellung im Simulator. Das belegt die richtige Bauform der Befehle, nicht die Reaktion eines echten Geräts.

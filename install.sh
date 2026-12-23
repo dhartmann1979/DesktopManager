@@ -28,7 +28,8 @@ if [ "${1:-}" = "--uninstall" ]; then
         exit 1
     fi
     rmdir "$app" 2>/dev/null || true
-    echo "DesktopManager ist entfernt. Deine Einstellungen liegen noch in $config/desktopmanager."
+    rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/DesktopManager"  # übersetzte Oberfläche von Qt
+    echo "DesktopManager ist entfernt. Deine Einstellungen liegen noch in $config/desktopmanager, der Akkuverlauf in ${XDG_STATE_HOME:-$HOME/.local/state}/desktopmanager."
     echo "Die udev-Regeln entfernst du mit: sudo rm -f /etc/udev/rules.d/70-desktopmanager*.rules"
     exit 0
 fi

@@ -19,7 +19,6 @@ from pathlib import Path
 from . import brands
 
 SYSFS = Path("/sys/class/hidraw")
-BUS_USB = 0x0003
 BUS_BLUETOOTH = 0x0005
 
 VID_RAPOO = 0x24AE

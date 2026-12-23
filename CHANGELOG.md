@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.9.1
+
+- Entfernen löscht jetzt auch den Zwischenspeicher der Oberfläche und nennt, wo der Akkuverlauf liegt
+- Handbuch und README: Stand der Prüfung an echter G915 und am MMX 100 wireless nachgetragen
+- Aufgeräumt: ungenutzter Code entfernt
+
 ## 0.9.0
 
 - Lichtstudio: Galerie mit 50 Vorlagen und bewegter Vorschau, ein Klick legt sie als eigene Szene an, darunter Feuerwerk, Gewitter, Warpsprung, Lava und Comic-Held
