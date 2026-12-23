@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.0.1
+
+- beyerdynamic MMX 100 wireless: Akkustand und Laden erscheinen viel schneller. Die App hört alle 30 Sekunden statt alle 5 Minuten zu, bei offenem Fenster alle 5 Sekunden statt jede Minute
+- Ist das Headset aus, verschwindet der alte Akkustand nach gut einer Minute, bei offenem Fenster nach etwa 20 Sekunden
+- Ist ein anderes Audiogerät über Bluetooth verbunden, bleibt es beim seltenen Zuhören, damit der Ton nicht gestört wird
+
 ## 1.0.0
 
 - beyerdynamic MMX 100 wireless: Akkustand und Ladeanzeige am Funk-Adapter. Das Headset sendet beides über Bluetooth aus, koppeln musst du nichts. An einem echten Headset gefunden und geprüft

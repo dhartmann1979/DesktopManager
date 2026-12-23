@@ -151,3 +151,21 @@ def test_mmx_100_worker_hoert_zu(ton, monkeypatch):
     level[0] = 0
     wait(lambda: state("beyerdynamic-003c")["battery"] is None)
     assert state("beyerdynamic-003c")["online"] and all(command[0] == "bluetoothctl" and command[-2:] == ["scan", "le"] for command in calls)
+
+
+def test_mmx_100_rhythmus(ton, monkeypatch):
+    manager, *_ = ton
+    monkeypatch.setattr(beyer.SenderWorker, "STEP", 0.01)
+    monkeypatch.setattr(beyer.subprocess, "Popen", lambda *_, **__: type("Scan", (), {"terminate": lambda s: None, "wait": lambda s: None})())
+    other = {"org.bluez.Device1": {"Connected": {"type": "b", "data": True}, "Icon": {"type": "s", "data": "audio-headset"}}}
+    reply = {"data": [{"/x": aussendung(20)}]}
+    node = demo.SimNode("/dev/hidraw13", 3, 0x2E50, 0x003C, "Dongle MMX 100 wireless", "usb-1/input3")
+    worker = beyer.SenderWorker(manager, node, lambda: reply)
+    worker.last_search = 1000
+    assert worker._search() == Battery(20, False) and worker.due() == 1030
+    monkeypatch.setattr(worker, "watched", lambda _: True)
+    assert worker.due() == 1004
+    reply["data"][0]["/y"] = other  # Ton über Bluetooth: seltener suchen
+    assert worker._search() and worker.due() == 1060
+    other["org.bluez.Device1"]["Connected"]["data"] = False
+    assert worker._search() and worker.due() == 1004

@@ -64,6 +64,12 @@ class BeyerWorker(Worker):
             self.publish(self.id, online=online)
 
 
+def sounding(reply: dict) -> bool:
+    """Spielt der Rechner womöglich gerade über Bluetooth? Häufiges Suchen könnte dann den Ton stören."""
+    devices = (interfaces.get("org.bluez.Device1", {}) for interfaces in reply["data"][0].values())
+    return any(d.get("Connected", {}).get("data") and d.get("Icon", {}).get("data", "").startswith("audio") for d in devices)
+
+
 def advertised(reply: dict, name: str) -> Battery | None:
     """Akkustand aus dem, was BlueZ gerade empfängt. Von mehreren gleichen Headsets zählt das nächste."""
     found = []
@@ -79,16 +85,18 @@ def advertised(reply: dict, name: str) -> Battery | None:
 
 
 class SenderWorker(Worker):
-    """Hört dem Headset alle paar Minuten kurz über Bluetooth zu. Es wird weder gekoppelt noch verbunden."""
+    """Hört dem Headset immer wieder etwa eine Sekunde lang über Bluetooth zu. Es wird weder gekoppelt noch verbunden."""
 
     searching = True
-    INTERVAL, WATCHED, SEARCH, STEP = 300, 60, 12, 3  # Sekunden, beide Pausen beginnen nach dem Zuhören
+    INTERVAL, WATCHED = 30, 4  # Pausen in Sekunden, beginnen nach dem Zuhören: Fenster zu, Fenster offen
+    CAREFUL = 300, 60  # dieselben Pausen, solange der Ton eines anderen Geräts über Bluetooth läuft
+    SEARCH, STEP, LOST = 6, 1, 2  # höchstens so lange suchen, so oft nachsehen, so viele Fehlversuche bis „aus“
 
     def __init__(self, manager, node: HidNode, objects=None):
         super().__init__(manager, node)
         self.id, self.name_sent = f"beyerdynamic-{node.pid:04x}", SENDERS[node.pid]
         self.objects = objects or power.bluez_objects
-        self.last_search, self.missed = -math.inf, 0
+        self.last_search, self.missed, self.sounding = -math.inf, 0, False
         self.devices[self.id] = self.state(self.id, vendor="beyerdynamic", kind="headset", link="radio", online=True,
                                            name=f"beyerdynamic {self.name_sent}", error=SENT)
 
@@ -99,7 +107,8 @@ class SenderWorker(Worker):
         self.publish(self.id)
 
     def due(self) -> float:
-        return self.last_search + (self.WATCHED if self.watched(self.id) else self.INTERVAL)
+        closed, opened = self.CAREFUL if self.sounding else (self.INTERVAL, self.WATCHED)
+        return self.last_search + (opened if self.watched(self.id) else closed)
 
     def resumed(self) -> None:
         self.last_search = -math.inf
@@ -113,7 +122,7 @@ class SenderWorker(Worker):
         self.missed = 0 if battery else self.missed + 1
         if battery:
             self.publish(self.id, battery=battery_state(battery))
-        elif self.missed == 3 and self.devices[self.id]["battery"]:  # aus oder außer Reichweite: keinen alten Wert zeigen
+        elif self.missed >= self.LOST and self.devices[self.id]["battery"]:  # aus oder außer Reichweite: keinen alten Wert zeigen
             self.publish(self.id, battery=None)
 
     def _search(self) -> Battery | None:
@@ -126,7 +135,9 @@ class SenderWorker(Worker):
             for _ in range(int(self.SEARCH / self.STEP)):
                 if self.stopping.wait(self.STEP):
                     return None
-                if battery := advertised(self.objects(), self.name_sent):
+                reply = self.objects()
+                self.sounding = sounding(reply)
+                if battery := advertised(reply, self.name_sent):
                     return battery
             return None
         finally:

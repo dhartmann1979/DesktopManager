@@ -285,7 +285,7 @@ Der Funk-Adapter des MMX 100 wireless (`2E50:003C`) bietet nur Ton und Medientas
 - Byte 11: Prozent in den unteren sieben Bits, Bit 7 heißt „lädt“. Gefunden am 23.12.2026 an einem echten Headset: ohne Kabel fiel der Wert von `14` auf `0a`, mit Ladekabel wurde daraus `8a` und in 35 Minuten nach und nach `b2`, also 50 Prozent. Das Headset nennt nur Zehnerschritte.
 - Die letzten acht Bytes ändern sich mit dem Akkustand, Byte 14 beim Einstecken. Ihre Bedeutung ist offen.
 - Google Fast Pair (`FE2C`) sendet es ebenfalls, dessen Akkufeld bleibt aber auf 0. Einen Akku-Dienst (`180F`) gibt es nicht.
-- Die App hört alle fünf Minuten kurz mit `bluetoothctl scan le` zu, bei offenem Fenster jede Minute. Sie koppelt und verbindet nichts.
+- Die App hört alle 30 Sekunden etwa eine Sekunde lang mit `bluetoothctl scan le` zu, bei offenem Fenster alle 5 Sekunden. Läuft Ton eines anderen Geräts über Bluetooth, sind es fünf Minuten und eine Minute, damit das Suchen ihn nicht stört. Rein passives Mithören (`AdvertisementMonitor`) geht nur, wenn BlueZ mit `Experimental` läuft. Sie koppelt und verbindet nichts.
 
 ## Firmware-Updates
 
