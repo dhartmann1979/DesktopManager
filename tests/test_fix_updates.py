@@ -281,6 +281,11 @@ def test_voller_akku_am_kabel():
     assert text(100, True, True) == "100 % · voll, am Ladekabel"
     assert text(100, False, False) == "100 %"
 
+    def cable(plugged):  # nur Geräte, die das Kabel sicher erkennen
+        return battery_text(device(battery={"percent": 90, "charging": plugged, "full": False, "cable": plugged}))
+
+    assert cable(True) == "90 % · am Kabel, lädt" and cable(False) == "90 % · ohne Kabel"
+
 
 def device(**changes):
     return {"id": "maus", "name": "Maus", "kind": "mouse", "vendor": "rapoo", "access": True, "online": True, "link": "radio",

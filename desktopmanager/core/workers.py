@@ -233,6 +233,7 @@ class Worker(threading.Thread):
 
 
 def battery_state(battery) -> dict:
+    """Wer das Ladekabel sicher erkennt, ergänzt ``cable``. Ohne diesen Eintrag weiß die App nichts darüber."""
     return {
         "percent": battery.percent, "charging": battery.charging, "full": getattr(battery, "full", False),
         "millivolt": getattr(battery, "millivolt", None), "at": time.time(),

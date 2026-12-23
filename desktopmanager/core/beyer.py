@@ -121,7 +121,7 @@ class SenderWorker(Worker):
         self.last_search, self.searching = time.monotonic(), False
         self.missed = 0 if battery else self.missed + 1
         if battery:
-            self.publish(self.id, battery=battery_state(battery))
+            self.publish(self.id, battery={**battery_state(battery), "cable": battery.charging})
         elif self.missed >= self.LOST and self.devices[self.id]["battery"]:  # aus oder außer Reichweite: keinen alten Wert zeigen
             self.publish(self.id, battery=None)
 

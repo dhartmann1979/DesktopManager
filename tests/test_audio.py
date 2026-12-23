@@ -148,6 +148,9 @@ def test_mmx_100_worker_hoert_zu(ton, monkeypatch):
     monkeypatch.setattr(beyer.SenderWorker, "SEARCH", 0.02)
     nodes.append(demo.SimNode("/dev/hidraw13", 3, 0x2E50, 0x003C, "Dongle MMX 100 wireless", "usb-1/input3", port=RealPort()))
     wait(lambda: (s := state("beyerdynamic-003c")) and s["battery"] and s["battery"]["percent"] == 20 and s["battery"]["charging"])
+    assert state("beyerdynamic-003c")["battery"]["cable"] is True
+    level[0] = 0x14
+    wait(lambda: state("beyerdynamic-003c")["battery"]["cable"] is False)
     level[0] = 0
     wait(lambda: state("beyerdynamic-003c")["battery"] is None)
     assert state("beyerdynamic-003c")["online"] and all(command[0] == "bluetoothctl" and command[-2:] == ["scan", "le"] for command in calls)

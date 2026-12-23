@@ -39,11 +39,13 @@ def battery_text(state: dict) -> str:
         return "Akkustand unbekannt" if state["online"] else "schläft oder ist aus"
     parts = [f"{battery['percent']} %"]
     if battery["charging"]:
-        parts.append("voll, am Ladekabel" if battery["full"] else "lädt")
+        parts.append("voll, am Ladekabel" if battery["full"] else "am Kabel, lädt" if battery.get("cable") else "lädt")
     elif not state["online"]:
         parts.append("schläft")
     elif rest := duration(state["hours_left"]):
         parts.append(rest)
+    if battery.get("cable") is False:
+        parts.append("ohne Kabel")
     return " · ".join(parts)
 
 

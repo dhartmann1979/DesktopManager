@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.0.3
+
+- beyerdynamic MMX 100 wireless: Die App zeigt das Ladekabel jetzt immer an, im Tray und im Fenster: „am Kabel, lädt“, „voll, am Ladekabel“ oder „ohne Kabel“
+
 ## 1.0.2
 
 - Voller Akku am Ladekabel: Die App zeigt jetzt „voll, am Ladekabel“ statt weiter „lädt“, im Tray und im Fenster. Am MMX 100 wireless ist so auch bei 100 % zu sehen, ob das Kabel steckt
