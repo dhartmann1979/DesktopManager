@@ -161,8 +161,12 @@ Laufen gleichzeitig Solaar, OpenRGB oder OpenRazer, überschreiben sich die Prog
 
 ```sh
 pip install -e '.[test]'
-pytest
+pytest --ignore-glob='tests/test_ui*' --ignore=tests/test_fenster.py
+pytest tests/test_fenster.py
+pytest tests/test_ui*.py
 ```
+
+Die Bedienungstests brauchen eigene Läufe, weil die Zeitgeber von QML nur im ersten Fenster eines Prozesses laufen.
 
 - `desktopmanager/core`: Geräteschicht ohne Qt, mit Simulatoren in `demo.py`
 - `desktopmanager/qml`: Oberfläche

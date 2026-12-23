@@ -204,12 +204,6 @@ def test_firmware_update(ui):
     spin(lambda: device(backend, OFFICE)["configurable"])
 
 
-def items(item):
-    yield item
-    for child in item.childItems():
-        yield from items(child)
-
-
 def window_of():
     return next(w for w in QtGui.QGuiApplication.topLevelWindows() if w.property("deviceId") is not None)
 
@@ -219,7 +213,7 @@ def find(name, value):
 
 
 def test_getipptes_uebersteht_neue_geraetedaten(ui):
-    backend, open_page, spin, _ = ui
+    backend, open_page, _, _ = ui
     open_page("KeyMacros", KEYBOARD)
     find("title", "G-Tasten").setProperty("chosen", 3)
     field = find("placeholderText", "zum Beispiel firefox --private-window")
@@ -268,7 +262,7 @@ def test_alte_vorlage_gilt_als_aktiv(ui):
 
 def test_formen_ragen_nicht_aus_der_navigation(ui):
     """Der Software-Renderer schneidet Formen nicht zu, deshalb müssen sie außerhalb der Rollfläche unsichtbar sein."""
-    backend, open_page, _, _ = ui
+    _, open_page, _, _ = ui
     window = window_of()
     size = window.width(), window.height()
     window.resize(980, 640)
