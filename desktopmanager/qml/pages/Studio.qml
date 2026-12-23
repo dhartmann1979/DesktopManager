@@ -19,6 +19,14 @@ PageArea {
     readonly property var active: scene.layers[Math.min(chosen, scene.layers.length - 1)] || null
     readonly property int layerIndex: Math.min(chosen, scene.layers.length - 1)
     readonly property var kind: active ? catalog.effects.find(e => e.key === active.effect) : null
+    readonly property var effectOptions: catalog.effects.map(e => ({ label: e.label, value: e.key, group: e.group }))
+    function uses(control) { return !!kind && kind.controls.indexOf(control) >= 0 }
+    // Farbtupfer einer Szene: die leuchtenden Farben zuerst, dunkle Hintergründe nur zur Not
+    function tones(layers) {
+        const all = layers.reduce((found, l) => found.concat(l.effect === "picture" ? [] : l.colors), [])
+        const bright = all.filter(c => Qt.color(c).hsvValue > 0.45)
+        return Array.from(new Set(bright.length ? bright : all.length ? all : ["#333333"]))
+    }
     readonly property bool painting: !!active && active.effect === "paint"
     onLayerIndexChanged: swatch = 0
     onActiveChanged: if (active && swatch >= active.colors.length) swatch = 0
@@ -138,7 +146,7 @@ PageArea {
                         required property var modelData
                         required property int index
                         readonly property bool on: index === page.setup.current
-                        readonly property var tones: modelData.layers.length ? modelData.layers[modelData.layers.length > 1 && modelData.layers[0].effect === "static" ? 1 : 0].colors : ["#333333"]
+                        readonly property var tones: page.tones(modelData.layers)
                         width: chipRow.implicitWidth + 26
                         height: 40
                         radius: 20
@@ -176,15 +184,8 @@ PageArea {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                Pick {
-                    Layout.fillWidth: false
-                    Layout.preferredWidth: 200
-                    implicitHeight: 34
-                    fallback: "Neue Szene"
-                    value: undefined
-                    options: [{ label: "Leere Szene", value: -1 }].concat(page.catalog.templates.map((t, i) => ({ label: t.name, value: i, group: "Vorlagen" })))
-                    onPicked: value => page.addScene(value < 0 ? { name: "Szene", layers: [] } : page.catalog.templates[value])
-                }
+                Pill { visible: !page.naming; text: "Vorlagen"; icon: "gallery"; primary: true; onClicked: app.open("Templates", "") }
+                Pill { visible: !page.naming; text: "Leere Szene"; onClicked: page.addScene({ name: "Szene", layers: [] }) }
                 Pill { visible: !page.naming; text: "Duplizieren"; icon: "plus"; onClicked: page.addScene(page.scene) }
                 Pill { text: page.naming ? "Abbrechen" : "Umbenennen"; onClicked: { page.naming = !page.naming; if (page.naming) naming.forceActiveFocus() } }
                 Field {
@@ -295,7 +296,7 @@ PageArea {
             Pick {
                 fallback: "Neue Ebene hinzufügen"
                 value: undefined
-                options: page.catalog.effects.map(e => ({ label: e.label, value: e.key }))
+                options: page.effectOptions
                 onPicked: value => page.addLayer(value)
             }
             ColumnLayout {
@@ -405,25 +406,38 @@ PageArea {
             title: page.kind ? page.kind.label : ""
             hint: page.painting ? "Hier zählt, was du auf die Geräte malst." : "Gilt für die gewählte Ebene."
             Txt { text: "Effekt dieser Ebene"; font.weight: 600 }
-            Flow {
-                Layout.fillWidth: true
+            Pick {
                 Layout.topMargin: -6
-                spacing: 6
-                Repeater {
-                    model: page.catalog.effects
-                    Pill {
-                        required property var modelData
-                        text: modelData.label
-                        icon: modelData.icon
-                        selected: !!page.active && page.active.effect === modelData.key
-                        onClicked: {
-                            if (selected) return
-                            page.swatch = 0
-                            page.change({ effect: modelData.key, colors: page.copy(modelData.colors) })
-                            if (modelData.key !== "paint" && page.tool === "paint") page.tool = "area"
-                            else if (modelData.key === "paint") page.tool = "paint"
-                        }
-                    }
+                Layout.maximumWidth: 320
+                fallback: "Effekt wählen"
+                options: page.effectOptions
+                value: page.active ? page.active.effect : ""
+                onPicked: value => {
+                    if (value === page.active.effect) return
+                    page.swatch = 0
+                    page.change({ effect: value, colors: page.copy(page.catalog.effects.find(e => e.key === value).colors) })
+                    if (value !== "paint" && page.tool === "paint") page.tool = "area"
+                    else if (value === "paint") page.tool = "paint"
+                }
+            }
+            Field {
+                visible: page.uses("text")
+                placeholderText: "Text der Laufschrift"
+                maximumLength: 80
+                text: page.active && page.active.text || ""
+                onTextEdited: page.change({ text: text })
+            }
+            RowLayout {
+                visible: page.uses("picture")
+                Layout.fillWidth: true
+                spacing: 12
+                Pill { text: page.active && page.active.picture ? "Anderes Bild wählen" : "Bild wählen"; icon: "display"; primary: !page.active || !page.active.picture; onClicked: studio.loadPicture(page.layerIndex) }
+                Txt {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    color: Theme.dim
+                    font.pixelSize: 12
+                    text: "Einfache Logos mit kräftigen Farben wirken am besten, denn eine Taste ist ein Bildpunkt. GIFs bewegen sich."
                 }
             }
             GridLayout {
@@ -436,9 +450,9 @@ PageArea {
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignTop
                     spacing: 12
-                    Txt { text: page.painting ? "Pinselfarbe" : page.active && page.active.colors.length > 1 ? "Farben" : "Farbe"; font.weight: 600 }
+                    Txt { visible: !page.uses("picture"); text: page.painting ? "Pinselfarbe" : page.active && page.active.colors.length > 1 ? "Farben" : "Farbe"; font.weight: 600 }
                     Flow {
-                        visible: !page.painting
+                        visible: !page.painting && !page.uses("picture")
                         Layout.fillWidth: true
                         spacing: 8
                         Repeater {
@@ -478,6 +492,7 @@ PageArea {
                         }
                     }
                     ColorPick {
+                        visible: !page.uses("picture")
                         Layout.fillWidth: true
                         value: page.painting ? page.brush : page.active && page.active.colors[page.swatch] || "#ffffff"
                         onPicked: color => {

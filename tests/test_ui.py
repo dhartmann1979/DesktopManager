@@ -16,7 +16,7 @@ QtCore, QtGui, QtQml, QtWidgets = qt.QtCore, qt.QtGui, qt.QtQml, qt.QtWidgets
 MOUSE, KEYBOARD = "rapoo-vt0-pro-4k-b", "logitech-g915"
 APEX = "steelseries-apex-pro"
 OFFICE, HEADSET, RAZER = "logitech-b034", "logitech-0ab5", "razer-basilisk-v3-pro"
-PAGES = [("Studio", ""), ("Screen", APEX), ("KeyLight", APEX), ("Overview", ""), ("Settings", ""), ("About", ""), ("Updates", ""), ("MousePower", MOUSE), ("MouseButtons", MOUSE),
+PAGES = [("Studio", ""), ("Templates", ""), ("Screen", APEX), ("KeyLight", APEX), ("Overview", ""), ("Settings", ""), ("About", ""), ("Updates", ""), ("MousePower", MOUSE), ("MouseButtons", MOUSE),
          ("MouseSensor", MOUSE), ("MousePresets", MOUSE), ("KeyLight", KEYBOARD), ("KeyMacros", KEYBOARD),
          ("KeyGame", KEYBOARD), ("KeyLink", KEYBOARD),
          ("Controls", OFFICE), ("KeyLink", OFFICE), ("Controls", HEADSET), ("KeyLight", HEADSET), ("KeyLink", HEADSET),

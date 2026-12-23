@@ -44,7 +44,7 @@ Rectangle {
         id: popup
         y: root.height + 6
         width: root.width
-        height: Math.min(list.contentHeight + 12, 320)
+        height: Math.min(list.contentHeight + 12, 420)
         margins: 8
         padding: 6
         background: Rectangle { color: Theme.popup; radius: 14; border.color: Theme.line }

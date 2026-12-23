@@ -1,0 +1,498 @@
+"""Die aufwendigeren Effekte des Lichtstudios.
+
+Jeder Eintrag in ``MAKERS`` bekommt eine Ebene (``Painter``) und liefert ``at(t)``. Das rechnet einmal je Bild aus, wo
+gerade etwas ist, und gibt eine Funktion zurück, die für eine LED Farbe und Deckkraft nennt.
+"""
+
+from __future__ import annotations
+
+import base64
+import math
+from collections.abc import Callable
+
+Color = tuple[float, float, float]
+Shade = Callable[[object], tuple[Color, float]]
+WHITE = (255.0, 255.0, 255.0)
+
+
+def mix(stops: list[Color], at: float, *, closed: bool = False) -> Color:
+    count = len(stops)
+    if count == 1:
+        return stops[0]
+    if closed:
+        place = (at % 1.0) * count
+    else:
+        place = max(0.0, min(1.0, at)) * (count - 1)
+    index = int(place)
+    part = place - index
+    first, second = stops[index % count], stops[(index + 1) % count if closed else min(index + 1, count - 1)]
+    return (first[0] + (second[0] - first[0]) * part, first[1] + (second[1] - first[1]) * part,
+            first[2] + (second[2] - first[2]) * part)
+
+
+def noise(*parts: int) -> float:
+    """Zufall von 0 bis 1, der bei gleichen Zahlen gleich ausfällt"""
+    value = 2166136261
+    for part in parts:
+        value = ((value ^ (part & 0xFFFFFFFF)) * 16777619) & 0xFFFFFFFF
+        value ^= value >> 13
+    value = (value * 0x5BD1E995) & 0xFFFFFFFF
+    return ((value ^ (value >> 15)) & 0xFFFFFF) / 0xFFFFFF
+
+
+def smooth(a: float, b: float, part: float) -> float:
+    part = part * part * (3 - 2 * part)
+    return a + (b - a) * part
+
+
+def _pick(stops: list[Color], *seed: int) -> Color:
+    return stops[int(noise(*seed) * len(stops)) % len(stops)]
+
+
+def _to_white(color: Color, part: float) -> Color:
+    return mix([color, WHITE], part)
+
+
+def _wide(p) -> float:
+    """Wie viele Tastaturen breit die Fläche ist, damit es auf mehreren Geräten genauso dicht aussieht"""
+    return max(1.0, p.box[2] / 23)
+
+
+def _slots(count: int, t: float, period: float):
+    """Zeitversetzte Wiederholungen: (Nummer, Durchgang, Fortschritt von 0 bis 1)"""
+    for number in range(count):
+        life = t / period + number / count + noise(number, 5) * 0.5
+        yield number, int(life), life % 1
+
+
+# ---- Effekte ----
+
+
+def fireworks(p) -> Callable[[float], Shade]:
+    left, top, width, height = p.box
+    count, reach = 1 + round(p.density * 6 * _wide(p)), 2.5 + p.size * 3.2
+
+    def at(t: float) -> Shade:
+        rockets, bursts = [], []
+        for number, turn, part in _slots(count, t, 1.4 + 1.2 / (0.3 + p.speed)):
+            x, y = left + width * (0.06 + 0.88 * noise(number, turn, 1)), top + height * (0.12 + 0.4 * noise(number, turn, 2))
+            if part < 0.3:
+                rise = 1 - (1 - part / 0.3) ** 2
+                rockets.append((x, top + height + 1 - (top + height + 1 - y) * rise))
+            else:
+                q = (part - 0.3) / 0.7
+                bursts.append((x, y + 1.6 * q * q, reach * (1 - (1 - q) ** 3), (1 - q) ** 1.4, q, _pick(p.stops, number, turn, 3)))
+        blink = int(t * 11)
+
+        def shade(spot):
+            best, found = 0.0, p.stops[0]
+            for x, y in rockets:
+                if abs(spot.x - x) < 0.7 and -0.4 <= spot.y - y < 2.6 and (power := 1 - max(0.0, spot.y - y) / 2.6) > best:
+                    best, found = power, (255.0, 214.0, 150.0)
+            for x, y, radius, fade, q, color in bursts:
+                away = math.hypot(spot.x - x, spot.y - y)
+                if away > radius + 1.4:
+                    continue
+                power = max(0.0, 1 - abs(away - radius) / 1.4)
+                if away < radius:
+                    power = max(power, 0.55 if noise(int(spot.x * 7), int(spot.y * 7), blink) > 0.62 else 0.16)
+                power *= fade
+                if power > best:
+                    best, found = power, _to_white(color, max(0.0, 1 - q * 5))
+            return found, min(1.0, best * 1.15)
+        return shade
+    return at
+
+
+def plasma(p):
+    grid = 0.28 / p.size
+
+    def at(t):
+        a, b, c = t * (0.4 + p.speed * 1.5), t * (0.3 + p.speed), t * (0.2 + p.speed * 1.2)
+        cx, cy = p.cx + math.sin(b * 0.7) * 6, p.cy + math.cos(a * 0.6) * 4
+
+        def shade(spot):
+            value = (math.sin(spot.x * grid + a) + math.sin(spot.y * grid * 1.7 - b) + math.sin((spot.x + spot.y) * grid * 0.8 + c)
+                     + math.sin(math.hypot(spot.x - cx, spot.y - cy) * grid * 1.4 - a))
+            return mix(p.stops, value / 8 + 0.5 + t * p.speed * 0.05, closed=True), 1.0
+        return shade
+    return at
+
+
+def lightning(p):
+    left, top, width, height = p.box
+    period = 0.9 + 3.6 * (1 - p.density)
+
+    def at(t):
+        life = t * (0.5 + p.speed) / period
+        turn, part = int(life), life % 1
+        since = part * period
+        power = math.exp(-since * 5) if since < 0.16 else 0.75 * math.exp(-(since - 0.16) * 6)
+        color, start = _pick(p.stops, turn, 1), left + width * noise(turn, 2)
+        # Der Blitz knickt je Tastenreihe zur Seite
+        path = [start]
+        for step in range(int(height) + 3):
+            path.append(path[-1] + (noise(turn, step, 4) - 0.5) * 3.4)
+
+        def shade(spot):
+            if power < 0.02:
+                return color, 0.0
+            place = spot.y - top
+            low = path[int(place)] + (path[int(place) + 1] - path[int(place)]) * (place % 1)
+            near = max(0.0, 1 - abs(spot.x - low) / 1.1)
+            glow = 0.32 * max(0.0, 1 - abs(spot.x - low) / 14)
+            return _to_white(color, near), min(1.0, power * (near * 1.6 + glow + 0.06))
+        return shade
+    return at
+
+
+def scanner(p):
+    ahead = [(s.x * p.dx + s.y * p.dy) for s in p.inside] or [0.0]
+    low, span = min(ahead), max(ahead) - min(ahead) or 1
+    tail = 1.5 + p.size * 5
+
+    def at(t):
+        way = t * (0.15 + p.speed * 0.9) % 2
+        forth = way < 1
+        head = low + span * (way if forth else 2 - way)
+        color = p.stops[int(t * (0.15 + p.speed * 0.9)) % len(p.stops)]
+
+        def shade(spot):
+            behind = (head - spot.x * p.dx - spot.y * p.dy) * (1 if forth else -1)
+            if behind < 0:
+                power = max(0.0, 1 + behind / 0.9)
+            else:
+                power = max(0.0, 1 - behind / tail) ** 1.6
+            return _to_white(color, max(0.0, power - 0.85) * 3), power
+        return shade
+    return at
+
+
+def snake(p):
+    """Läuft in Schlangenlinien von Taste zu Taste, erst durch das eine Gerät, dann durch das nächste."""
+    rows: dict[tuple[str, int], list] = {}
+    for spot in p.inside:
+        rows.setdefault((spot.device, int(spot.y)), []).append(spot)
+    way = [spot for number, key in enumerate(sorted(rows)) for spot in sorted(rows[key], key=lambda s: s.x, reverse=number % 2 == 1)]
+    order = {(s.device, s.led): i for i, s in enumerate(way)}
+    count, length = max(1, len(way)), 3 + round(p.size * 14)
+    total = count + length
+
+    def at(t):
+        run = t * (6 + p.speed * 45)
+        head, food = run % total, int(noise(int(run // total), 9) * count)
+
+        def shade(spot):
+            place = order[spot.device, spot.led]
+            behind = head - place
+            if 0 <= behind < length:
+                return mix(p.stops, behind / length), 1 - 0.75 * behind / length
+            if place == food and head < food:
+                return p.stops[-1], 0.55 + 0.45 * math.sin(t * 6)
+            return p.stops[0], 0.0
+        return shade
+    return at
+
+
+def heartbeat(p):
+    def at(t):
+        beat = t * (0.5 + p.speed * 0.8)
+        part = beat % 1
+        color = p.stops[int(beat) % len(p.stops)]
+        waves = [(part - start) for start in (0.0, 0.22) if part >= start]
+
+        def shade(spot):
+            away = math.hypot(spot.x - p.cx, (spot.y - p.cy) * 1.4) / (p.span + 1)
+            power = 0.06
+            for i, gone in enumerate(waves):
+                late = gone - away * 0.16
+                if late >= 0:
+                    power = max(power, (1 - 0.3 * i) * math.exp(-late * 8) * (1 - away * 0.45))
+            return color, min(1.0, power)
+        return shade
+    return at
+
+
+def levels(p):
+    """Tanzende Balken wie bei einem Pegelmesser. Sie folgen dem Zufall, nicht dem Ton."""
+    boxes: dict[str, tuple[float, float]] = {}
+    for spot in p.inside:
+        low, high = boxes.get(spot.device, (spot.y, spot.y))
+        boxes[spot.device] = min(low, spot.y), max(high, spot.y)
+    wide = 1 + round(p.size)
+
+    def at(t):
+        step = t * (2 + p.speed * 7)
+        turn, part = int(step), step % 1
+        cache: dict[int, float] = {}
+
+        def bar(column: int) -> float:
+            if column not in cache:
+                swing = 0.55 + 0.45 * math.sin(t * 1.3 + column * 0.5)
+                cache[column] = smooth(noise(column, turn), noise(column, turn + 1), part) * swing * 1.25 + 0.08
+            return cache[column]
+
+        def shade(spot):
+            low, high = boxes[spot.device]
+            tall = (high - spot.y) / (high - low) if high > low else 0.2
+            over = bar(int(spot.x) // wide) - tall
+            return mix(p.stops, tall), max(0.0, min(1.0, over * 5 + 0.5))
+        return shade
+    return at
+
+
+def meteor(p):
+    left, top, width, height = p.box
+    count, tail, reach = 1 + round(p.density * 9 * _wide(p)), 3 + p.size * 6, width + height + 12
+
+    def at(t):
+        flying = []
+        for number, turn, part in _slots(count, t, 0.8 + 1.6 / (0.25 + p.speed)):
+            side = (noise(number, turn, 1) - 0.5) * (abs(p.dy) * width + abs(p.dx) * height + 2)
+            along = (part - 0.5) * reach
+            flying.append((left + width / 2 + p.dx * along - p.dy * side, top + height / 2 + p.dy * along + p.dx * side, _pick(p.stops, number, turn, 2)))
+
+        def shade(spot):
+            best, found = 0.0, p.stops[0]
+            for x, y, color in flying:
+                dx, dy = x - spot.x, y - spot.y
+                behind = dx * p.dx + dy * p.dy
+                if -0.7 < behind < tail and (off := abs(dy * p.dx - dx * p.dy)) < 0.75:
+                    power = (1 - max(0.0, behind) / tail) ** 1.5 * (1 - off * 0.6)
+                    if power > best:
+                        best, found = power, _to_white(color, max(0.0, 1 - max(0.0, behind)) * 0.8)
+            return found, best
+        return shade
+    return at
+
+
+def bubbles(p):
+    left, top, width, height = p.box
+    count, reach = 2 + round(p.density * 9 * _wide(p)), 1 + p.size * 2
+
+    def at(t):
+        rising = []
+        for number, turn, part in _slots(count, t, 2 + 3 / (0.25 + p.speed)):
+            radius = reach * (0.5 + 0.7 * noise(number, turn, 1))
+            x = left + width * noise(number, turn, 2) + math.sin(t * 1.5 + number) * 0.8
+            rising.append((x, top + height + radius - (height + 2 * radius) * part, radius, _pick(p.stops, number, turn, 3)))
+
+        def shade(spot):
+            best, found = 0.0, p.stops[0]
+            for x, y, radius, color in rising:
+                away = math.hypot(spot.x - x, spot.y - y)
+                if away < radius + 0.7 and (power := max(0.25 if away < radius else 0.0, 1 - abs(away - radius) / 0.9)) > best:
+                    best, found = power, color
+            return found, best
+        return shade
+    return at
+
+
+def spiral(p):
+    def at(t):
+        turn = t * (0.1 + p.speed * 0.7)
+
+        def shade(spot):
+            dx, dy = spot.x - p.cx, (spot.y - p.cy) * 1.5
+            arm = math.atan2(dy, dx) / math.tau * 2 + math.hypot(dx, dy) / (9 * p.size)
+            return mix(p.stops, (arm - turn) / 2, closed=True), 0.35 + 0.65 * (0.5 + 0.5 * math.cos(math.tau * (arm - turn))) ** 1.5
+        return shade
+    return at
+
+
+def stripes(p):
+    wide = 0.8 + p.size * 3
+
+    def at(t):
+        shift = t * p.speed * 5
+
+        def shade(spot):
+            return p.stops[int(((spot.x * p.dx + spot.y * p.dy) - shift) // wide) % len(p.stops)], 1.0
+        return shade
+    return at
+
+
+def police(p):
+    """Zwei Seiten blitzen im Wechsel. Höchstens drei Blitze je Sekunde und Seite, mehr kann Anfälle auslösen."""
+    left, _, width, _ = p.box
+
+    def at(t):
+        beat = t * (0.35 + min(0.4, p.speed * 0.25))
+        side, part = int(beat * 2) % 2, beat * 2 % 1
+        flash = max(math.exp(-(part * 7) ** 2), math.exp(-((part - 0.45) * 7) ** 2))
+
+        def shade(spot):
+            half = int(spot.x > left + width / 2)
+            color = p.stops[half % len(p.stops)]
+            return color, 0.08 + 0.92 * flash if half == side else 0.08
+        return shade
+    return at
+
+
+def radar(p):
+    def at(t):
+        beam = t * (0.12 + p.speed * 0.5)
+
+        def shade(spot):
+            dx, dy = spot.x - p.cx, (spot.y - p.cy) * 1.4
+            behind = (beam - math.atan2(dy, dx) / math.tau) % 1
+            power = max(0.0, 1 - behind / (0.15 + p.size * 0.35)) ** 1.7
+            ring = 0.14 if math.hypot(dx, dy) % 5 < 1 else 0.03
+            # Ab und zu leuchtet ein Ziel auf, wenn der Strahl darüberstreicht
+            hit = noise(spot.led, int(spot.x), int(beam - behind)) > 0.975 and behind < 0.7
+            return (p.stops[-1], 1 - behind) if hit else (p.stops[0], max(ring, power))
+        return shade
+    return at
+
+
+def snow(p):
+    left, top, width, height = p.box
+    count = 6 + round(p.density * width * 0.9)
+
+    def at(t):
+        flakes = []
+        for number, turn, part in _slots(count, t, 2.5 + 3.5 / (0.2 + p.speed)):
+            x = left + width * noise(number, turn, 1) + math.sin(t * 0.9 + number * 1.7) * 0.9
+            flakes.append((x, top - 1 + (height + 2) * part, 0.55 + 0.45 * noise(number, turn, 2), _pick(p.stops, number, 3)))
+
+        def shade(spot):
+            best, found = 0.0, p.stops[0]
+            for x, y, bright, color in flakes:
+                dy = spot.y - y
+                if -0.9 < dy < 0.9 and -0.9 < (dx := spot.x - x) < 0.9 and (power := bright * (1 - math.hypot(dx, dy) / 1.28)) > best:
+                    best, found = power, color
+            return found, min(1.0, best * 1.4)
+        return shade
+    return at
+
+
+def warp(p):
+    """Sterne schießen aus der Mitte nach außen."""
+    def at(t):
+        rush = t * (0.5 + p.speed * 1.6)
+
+        def shade(spot):
+            dx, dy = spot.x - p.cx, (spot.y - p.cy) * 1.6
+            away = math.hypot(dx, dy)
+            lane = int((math.atan2(dy, dx) / math.tau + 0.5) * (12 + 40 * p.density))
+            life = rush * (0.7 + 0.6 * noise(lane, 1)) + noise(lane, 2) * 9
+            behind = (life % 1) ** 2 * (p.span + 6) - away
+            power = max(0.0, 1 - behind / (1.5 + away * 0.45)) if behind >= -0.4 else 0.0
+            return _to_white(_pick(p.stops, lane, int(life)), max(0.0, power - 0.7) * 2), power * min(1.0, 0.25 + away / 6)
+        return shade
+    return at
+
+
+# ---- Laufschrift ----
+
+_FONT = {
+    "A": ".##.|#..#|####|#..#|#..#", "B": "###.|#..#|###.|#..#|###.", "C": ".###|#...|#...|#...|.###", "D": "###.|#..#|#..#|#..#|###.",
+    "E": "####|#...|###.|#...|####", "F": "####|#...|###.|#...|#...", "G": ".###|#...|#.##|#..#|.###", "H": "#..#|#..#|####|#..#|#..#",
+    "I": "###|.#.|.#.|.#.|###", "J": "..##|...#|...#|#..#|.##.", "K": "#..#|#.#.|##..|#.#.|#..#", "L": "#...|#...|#...|#...|####",
+    "M": "#...#|##.##|#.#.#|#...#|#...#", "N": "#...#|##..#|#.#.#|#..##|#...#", "O": ".##.|#..#|#..#|#..#|.##.", "P": "###.|#..#|###.|#...|#...",
+    "Q": ".##.|#..#|#..#|#.##|.###", "R": "###.|#..#|###.|#.#.|#..#", "S": ".###|#...|.##.|...#|###.", "T": "#####|..#..|..#..|..#..|..#..",
+    "U": "#..#|#..#|#..#|#..#|.##.", "V": "#...#|#...#|#...#|.#.#.|..#..", "W": "#...#|#...#|#.#.#|##.##|#...#", "X": "#...#|.#.#.|..#..|.#.#.|#...#",
+    "Y": "#...#|.#.#.|..#..|..#..|..#..", "Z": "####|...#|.##.|#...|####", "Ä": "#..#|.##.|#..#|####|#..#", "Ö": "#..#|.##.|#..#|#..#|.##.",
+    "Ü": "#..#|....|#..#|#..#|.##.", "ß": ".##.|#..#|#.#.|#..#|#.#.", "0": ".##.|#..#|#..#|#..#|.##.", "1": ".#.|##.|.#.|.#.|###",
+    "2": "###.|...#|.##.|#...|####", "3": "###.|...#|.##.|...#|###.", "4": "#..#|#..#|####|...#|...#", "5": "####|#...|###.|...#|###.",
+    "6": ".##.|#...|###.|#..#|.##.", "7": "####|...#|..#.|.#..|.#..", "8": ".##.|#..#|.##.|#..#|.##.", "9": ".##.|#..#|.###|...#|.##.",
+    " ": "..|..|..|..|..", "!": "#|#|#|.|#", "?": "###.|...#|.##.|....|.#..", ".": ".|.|.|.|#", ",": "..|..|..|.#|#.", ":": ".|#|.|#|.",
+    "-": "...|...|###|...|...", "+": "...|.#.|###|.#.|...", "'": "#|#|.|.|.", "/": "...#|..#.|.#..|#...|....", "#": ".#.#.|#####|.#.#.|#####|.#.#.",
+    "&": ".#..|#.#.|.#..|#.#.|.#.#", "<": ".#.|#..|#..|#..|.#.", "♥": ".#.#.|#####|#####|.###.|..#..", "★": "..#..|#####|.###.|.#.#.|#...#",
+}
+
+
+def columns(text: str) -> list[tuple[str, int]]:
+    """Spalten der Laufschrift: fünf Zeichen von oben nach unten und die Nummer des Buchstabens"""
+    found = []
+    for number, letter in enumerate(text):
+        rows = _FONT.get(letter if letter in _FONT else letter.upper(), _FONT["?"]).split("|")
+        found += [("".join(row[i] for row in rows), number) for i in range(len(rows[0]))]
+        found.append((".....", number))
+    return found
+
+
+def ticker(p):
+    letters = columns(p.text or "HALLO")
+    # Fünf Reihen über der Leertaste. Geräte ohne genug Reihen zeigen keine Schrift.
+    tops: dict[str, float] = {}
+    for device in {s.device for s in p.inside}:
+        own = [s for s in p.inside if s.device == device]
+        low, high = min(s.y for s in own), max(s.y for s in own)
+        if high - low >= 3.9 and max(s.x for s in own) - min(s.x for s in own) >= 9:
+            tops[device] = max(low, high - 5.27)
+    left = min((s.x for s in p.inside if s.device in tops), default=0)
+    width = max((s.x for s in p.inside if s.device in tops), default=1) - left
+    total = len(letters) + int(width) + 2
+
+    def at(t):
+        gone = int(t * (2 + p.speed * 14)) % total - int(width) - 1
+
+        def shade(spot):
+            top = tops.get(spot.device)
+            if top is None:
+                return p.stops[0], 0.0
+            row, place = int(spot.y - top + 0.02), int(spot.x - left) + gone
+            if 0 <= row < 5 and 0 <= place < len(letters) and letters[place][0][row] == "#":
+                return p.stops[letters[place][1] % len(p.stops)], 1.0
+            return p.stops[0], 0.0
+        return shade
+    return at
+
+
+# ---- Eigenes Bild ----
+
+
+def read_picture(raw) -> dict | None:
+    """Prüft ein gespeichertes Bild: Breite, Höhe und je Einzelbild vier Byte je Punkt (Rot, Grün, Blau, Deckkraft) in Base64"""
+    if not isinstance(raw, dict):
+        return None
+    width, height, frames = raw.get("w"), raw.get("h"), raw.get("frames")
+    if not (isinstance(width, int) and isinstance(height, int) and 0 < width <= 64 and 0 < height <= 64 and isinstance(frames, list)):
+        return None
+    try:
+        good = [f for f in frames[:40] if isinstance(f, str) and len(base64.b64decode(f, validate=True)) == width * height * 4]
+    except ValueError:
+        return None
+    pace = raw.get("pace")
+    return {"w": width, "h": height, "frames": good, "pace": pace if isinstance(pace, (int, float)) and 0.03 <= pace <= 5 else 0.1} if good else None
+
+
+def picture(p):
+    found = p.picture
+    if not found:
+        return lambda t: lambda spot: (p.stops[0], 0.0)
+    width, height, frames = found["w"], found["h"], [base64.b64decode(f) for f in found["frames"]]
+    zoom = 0.4 + p.size * 0.63  # in der Mitte des Reglers passt das Bild genau
+    places = {}
+    for device in {s.device for s in p.inside}:
+        own = [s for s in p.inside if s.device == device]
+        left, right = min(s.x for s in own) - 0.5, max(s.x for s in own) + 0.5
+        top, low = min(s.y for s in own) - 0.5, max(s.y for s in own) + 0.5
+        tall = min((right - left) / width, (low - top) / height) * zoom
+        # Tasten sind grobe Bildpunkte: Etwas in die Breite gezogen sind Schriftzüge besser zu lesen
+        wide = min((right - left) / width * zoom, tall * 1.5) if right - left > 9 else tall
+        for spot in own:
+            x = math.floor((spot.x - (left + right) / 2) / wide + width / 2)
+            y = math.floor((spot.y - (top + low) / 2) / tall + height / 2)
+            if 0 <= x < width and 0 <= y < height:
+                places[device, spot.led] = (y * width + x) * 4
+
+    def at(t):
+        data = frames[int(t * (0.25 + p.speed * 2.5) / found["pace"]) % len(frames)] if len(frames) > 1 else frames[0]
+
+        def shade(spot):
+            start = places.get((spot.device, spot.led))
+            if start is None:
+                return p.stops[0], 0.0
+            r, g, b, a = data[start : start + 4]
+            return (float(r), float(g), float(b)), a / 255
+        return shade
+    return at
+
+
+MAKERS: dict[str, Callable] = {
+    "fireworks": fireworks, "meteor": meteor, "snow": snow, "bubbles": bubbles, "lightning": lightning, "warp": warp, "plasma": plasma,
+    "spiral": spiral, "radar": radar, "scanner": scanner, "snake": snake, "levels": levels, "heartbeat": heartbeat, "police": police,
+    "stripes": stripes, "text": ticker, "picture": picture,
+}

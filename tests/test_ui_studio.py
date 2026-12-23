@@ -20,7 +20,7 @@ QTest = importlib.import_module(qt.BINDING + ".QtTest").QTest
 LEFT, RIGHT = QtCore.Qt.MouseButton.LeftButton, QtCore.Qt.MouseButton.RightButton
 PLAIN, SHIFT = QtCore.Qt.KeyboardModifier.NoModifier, QtCore.Qt.KeyboardModifier.ShiftModifier
 APEX, MOUSE, G915 = "steelseries-apex-pro", "razer-basilisk-v3-pro", "logitech-g915"
-W, A, S, D = 23, 1, 19, 4  # LEDs der Tasten
+W, A, S, D, H = 23, 1, 19, 4, 8  # LEDs der Tasten
 
 
 def plain(value):
@@ -107,14 +107,19 @@ class Bedienung:
         self.click(self.find("Pick", self.page, fallback=fallback))
 
         def entry():
-            found = [t for t in self.all("Txt", text=label) if "ListView" in t.parentItem().parentItem().parentItem().parentItem().metaObject().className()]
-            return found[0] if found else None
+            for view in self.all("QQuickListView"):
+                text = next((t for t in self.all("Txt", view, text=label)), None)
+                if text and 0 <= text.mapToItem(view, QtCore.QPointF(0, 0)).y() < view.height() - 16:
+                    return text
+                rest = view.property("contentHeight") - view.height()
+                view.setProperty("contentY", 0 if view.property("contentY") >= rest else min(rest, view.property("contentY") + 150))
+            return None
 
         self.spin(entry)
         self.spin()
         text = entry()
         QTest.mouseClick(self.window, LEFT, PLAIN, text.mapToScene(QtCore.QPointF(20, 8)).toPoint())
-        self.spin(lambda: not entry())
+        self.spin(lambda: not self.all("QQuickListView"))
 
     def drag(self, points, button=LEFT, keys=PLAIN, release=True):
         QTest.mousePress(self.window, button, keys, points[0])
@@ -245,7 +250,11 @@ def test_malen_ueber_zwei_geraete_mit_anderer_farbe(studio):
     studio.segment("Malen")
     studio.click(next(i for i in studio.all("QQuickRectangle", studio.page) if i.property("modelData") == "#30d158"))
     assert studio.page.property("brush") == "#30d158"
-    studio.drag([studio.led(APEX, A), studio.led(G915, A)])
+    def points():
+        return [studio.led(APEX, A), studio.led(G915, A)]
+
+    studio.spin(lambda: points() == points())  # beim Zurückrollen wandert die Bühne noch
+    studio.drag(points())
     assert studio.layers[2]["keys"] == {APEX: {str(A): "#30d158"}, G915: {str(A): "#30d158"}}
 
 
@@ -333,7 +342,7 @@ def test_gewaehlte_ebene_ausserhalb_nach_szenenwechsel(studio):
     studio.spin()
     assert studio.page.property("chosen") == 1 and studio.page.property("layerIndex") == 0
     studio.click(studio.row(0))
-    studio.pill("Feuer")
+    studio.pick("Effekt wählen", "Feuer")
     assert [e["effect"] for e in studio.layers] == ["fire"]
     studio.backend.studio.set('{"current": 2}')
     studio.spin()
@@ -402,7 +411,7 @@ def test_szenen_anlegen_duplizieren_umbenennen_loeschen(studio):
     def names():
         return [s["name"] for s in studio.config["scenes"]], studio.config["current"]
 
-    studio.pick("Neue Szene", "Leere Szene")
+    studio.pill("Leere Szene")
     assert names() == (["Eins", "Zwei", "Leer", "Szene"], 3) and studio.layers == []
     studio.click(next(i for i in items(studio.page) if i.property("tones") is not None and i.property("index") == 0))
     studio.click(next(p for p in studio.all("Pill", studio.page, text="Duplizieren") if p.property("icon") == "plus"))
@@ -414,8 +423,105 @@ def test_szenen_anlegen_duplizieren_umbenennen_loeschen(studio):
     assert names() == (["Eins", "Zwei", "Leer", "Szene"], 3)
     studio.pill("Rückgängig")
     assert names() == (["Eins", "Zwei", "Leer", "Szene", "Abend"], 4)
-    studio.pick("Neue Szene", "Glut")
-    assert names()[0][-1] == "Glut" and len(studio.layers) == 2
+
+
+# ---- Vorlagen ----
+
+
+@pytest.fixture
+def gallery(studio):
+    studio.open("Templates", title="Vorlagen")
+    studio.page.setProperty("group", "")
+    return studio
+
+
+def tile(ui, name):
+    return next(i for i in items(ui.page) if i.property("modelData") is not None and i.property("cellWidth") is None
+                and isinstance(plain(i.property("modelData")), dict) and plain(i.property("modelData")).get("name") == name)
+
+
+def test_vorlage_mit_einem_klick(gallery):
+    gallery.click(tile(gallery, "Feuerwerk"))
+    assert gallery.scene["name"] == "Feuerwerk" and [e["effect"] for e in gallery.layers] == ["gradient", "starlight", "fireworks"]
+    assert gallery.window.property("page") == "Studio"
+    # Unverändert noch einmal gewählt: keine zweite Szene. Nach einer Änderung bleibt die eigene erhalten.
+    count = len(gallery.config["scenes"])
+    gallery.backend.studio.applyTemplate("Feuerwerk")
+    assert len(gallery.config["scenes"]) == count
+    scenes = json.loads(json.dumps(gallery.config["scenes"]))
+    scenes[-1]["layers"][2]["speed"] = 99
+    gallery.backend.studio.set(json.dumps({"scenes": scenes}))
+    gallery.backend.studio.applyTemplate("Feuerwerk")
+    assert [s["name"] for s in gallery.config["scenes"]][-2:] == ["Feuerwerk", "Feuerwerk 2"]
+
+
+def test_vorschau_bewegt_sich_und_rechnet_nur_sichtbares(gallery):
+    gallery.spin(lambda: "Feuerwerk" in plain(gallery.page.property("frames")))
+    first = plain(gallery.page.property("frames"))
+    assert len(first) < len(plain(gallery.page.property("catalog"))["templates"])
+    gallery.spin(lambda: plain(gallery.page.property("frames"))["Feuerwerk"] != first["Feuerwerk"])
+    gallery.pill("Natur")
+    gallery.spin(lambda: "Gewitter" in plain(gallery.page.property("frames")))
+    assert "Feuerwerk" not in plain(gallery.page.property("frames"))
+
+
+def test_vorlage_nur_fuer_tasten(gallery):
+    gallery.backend.studio.applyTemplate("WASD-Fokus")
+    assert gallery.layers[2]["targets"] == {G915: [23, 1, 19, 4], APEX: [23, 1, 19, 4]}
+
+
+def logo(path, animated=False):
+    from PIL import Image
+
+    red, blue = Image.new("RGB", (400, 400), "#101060"), Image.new("RGB", (400, 400), "#0000e0")
+    red.paste("#e00000", (100, 150, 300, 250))  # der einfarbige Rand fällt weg
+    red.save(path, save_all=animated, **({"append_images": [blue], "duration": 200} if animated else {}))
+
+
+@pytest.mark.parametrize("animated", [False, True])
+def test_eigenes_bild_fuer_tasten_und_display(gallery, tmp_path, animated):
+    pytest.importorskip("PIL")
+    path = tmp_path / ("Mein Logo.gif" if animated else "Mein Logo.png")
+    logo(path, animated)
+    bridge = gallery.backend.studio
+    before = bridge._choose
+    gallery.screens({"type": "clock"})
+    bridge._choose = lambda: str(path)
+    try:
+        assert bridge.pictureTemplate(True)
+    finally:
+        bridge._choose = before
+    assert gallery.scene["name"] == "Mein Logo" and gallery.layers[1]["effect"] == "picture"
+    assert len(gallery.layers[1]["picture"]["frames"]) == 1 + animated
+    assert core.clean(json.loads(json.dumps(gallery.config))) == gallery.config
+    frame = core.Scene(gallery.layers, {"k": core.key_leds("full")}, {}, {}).frame(0)["k"]
+    assert gallery.layers[0]["colors"] == ["#101060"] or animated  # GIFs haben eine eigene Palette
+    if not animated:
+        assert frame[H][0] > 200 and frame[H][1] < 20 and frame[38] == (16, 16, 96)  # das Logo füllt die Höhe, daneben die Farbe des Randes
+    assert [p["type"] for p in gallery.screen["pages"]] == ["clock", "image"]
+
+
+def test_bild_abgebrochen_oder_kaputt(gallery, tmp_path):
+    bridge = gallery.backend.studio
+    before = bridge._choose
+    broken = tmp_path / "kaputt.png"
+    broken.write_text("kein Bild")
+    saved = json.dumps(gallery.config)
+    try:
+        for path in ("", str(broken)):
+            bridge._choose = lambda path=path: path
+            assert not bridge.pictureTemplate(True)
+    finally:
+        bridge._choose = before
+    assert json.dumps(gallery.config) == saved
+    note = next(i for i in items(gallery.window.contentItem()) if i.property("failed") is not None)
+    gallery.spin(lambda: not note.isVisible(), 9)
+
+
+def test_laufschrift_tippen(studio):
+    studio.pick("Effekt wählen", "Laufschrift")
+    studio.type(next(f for f in studio.all("Field", studio.page) if f.property("maximumLength") == 80), "Hallo Du", enter=False)
+    assert studio.layers[0]["text"] == "Hallo Du"
 
 
 def test_rueckgaengig_nach_geloeschter_szene(studio):

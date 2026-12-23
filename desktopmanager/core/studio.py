@@ -14,6 +14,7 @@ import threading
 import time
 from dataclasses import dataclass
 
+from .effects import MAKERS, mix, noise, read_picture, smooth
 from .keys import LOGO_ZONE, boards
 from .lighting import EXTRA, rgb
 
@@ -35,11 +36,34 @@ EFFECTS = {
     "starlight": ("Sterne", "star", ("speed", "density"), ["#ffffff", "#5ac8fa"]),
     "rain": ("Regen", "rain", ("speed", "density"), ["#30d158", "#5ac8fa"]),
     "fire": ("Feuer", "flame", ("speed", "size"), ["#ff1a00", "#ff7a00", "#ffd60a"]),
+    "fireworks": ("Feuerwerk", "fireworks", ("speed", "size", "density"), ["#ff3355", "#ffd60a", "#30d1ff", "#7dff5a", "#d06bff"]),
+    "meteor": ("Meteore", "meteor", ("speed", "size", "density", "angle"), ["#ffffff", "#ffb300"]),
+    "snow": ("Schnee", "snow", ("speed", "density"), ["#ffffff", "#cfe8ff"]),
+    "bubbles": ("Blasen", "bubbles", ("speed", "size", "density"), ["#5ac8fa", "#bf5af2"]),
+    "lightning": ("Blitze", "bolt", ("speed", "density"), ["#cfe4ff"]),
+    "warp": ("Warpsprung", "target", ("speed", "density"), ["#ffffff", "#8fc7ff"]),
+    "plasma": ("Plasma", "drop", ("speed", "size"), ["#ff0080", "#7a00ff", "#00c8ff", "#00ff9d"]),
+    "spiral": ("Spirale", "spiral", ("speed", "size"), RAINBOW),
+    "radar": ("Radar", "radar", ("speed", "size"), ["#1fff6a", "#eaffd0"]),
+    "scanner": ("Scanner", "scanner", ("speed", "size", "angle"), ["#ff1a1a"]),
+    "snake": ("Schlange", "snake", ("speed", "size"), ["#c8ff3a", "#1f7a1a", "#ff3b30"]),
+    "levels": ("Pegel", "levels", ("speed", "size"), ["#30d158", "#ffd60a", "#ff453a"]),
+    "heartbeat": ("Herzschlag", "heart", ("speed",), ["#ff1744"]),
+    "police": ("Blaulicht", "bell", ("speed",), ["#0040ff", "#0040ff"]),
+    "stripes": ("Streifen", "stripes", ("speed", "size", "angle"), ["#ffffff", "#e4002b"]),
+    "text": ("Laufschrift", "text", ("speed", "text"), ["#ffffff"]),
+    "picture": ("Bild", "display", ("speed", "size", "picture"), ["#ffffff"]),
     "battery": ("Akkustand", "gauge", (), ["#ff453a", "#ffd60a", "#30d158"]),
+}
+GROUPS = {
+    "Grundlagen": ("static", "paint", "gradient", "text", "picture", "battery"),
+    "Bewegung": ("wave", "wheel", "cycle", "breathe", "ripple", "spiral", "plasma", "stripes", "scanner", "snake"),
+    "Natur": ("starlight", "rain", "snow", "fire", "bubbles", "meteor", "lightning"),
+    "Besonderes": ("fireworks", "warp", "radar", "levels", "heartbeat", "police"),
 }
 BLENDS = {"normal": "Normal", "add": "Aufhellen", "multiply": "Abdunkeln"}
 LAYER = {"on": True, "speed": 40, "size": 50, "density": 40, "angle": 0, "opacity": 100, "blend": "normal",
-         "targets": None, "keys": {}, "source": ""}
+         "targets": None, "keys": {}, "source": "", "text": "", "picture": None}
 GAP, LABEL = 1.8, 2.4  # Abstand zwischen Geräten, die noch niemand angeordnet hat, und Platz für ihre Namen
 
 
@@ -80,6 +104,8 @@ def _clean_layer(raw) -> dict | None:
     for key, high in (("speed", 100), ("size", 100), ("density", 100), ("opacity", 100), ("angle", 360)):
         found[key] = _number(found[key], 0, high, LAYER[key])
     found["on"], found["source"] = bool(found["on"]), str(found["source"] or "")
+    found["text"] = found["text"][:80] if isinstance(found["text"], str) else ""
+    found["picture"] = read_picture(found["picture"])
     found["blend"] = found["blend"] if found["blend"] in BLENDS else "normal"
     if not isinstance(found["targets"], dict) or not all(v is None or isinstance(v, list) for v in found["targets"].values()):
         found["targets"] = None
@@ -189,36 +215,6 @@ class Spot:
     v: float
 
 
-def _mix(stops: list[Color], at: float, *, closed: bool = False) -> Color:
-    count = len(stops)
-    if count == 1:
-        return stops[0]
-    if closed:
-        place = (at % 1.0) * count
-    else:
-        place = max(0.0, min(1.0, at)) * (count - 1)
-    index = int(place)
-    part = place - index
-    first, second = stops[index % count], stops[(index + 1) % count if closed else min(index + 1, count - 1)]
-    return (first[0] + (second[0] - first[0]) * part, first[1] + (second[1] - first[1]) * part,
-            first[2] + (second[2] - first[2]) * part)
-
-
-def _noise(*parts: int) -> float:
-    """Zufall von 0 bis 1, der bei gleichen Zahlen gleich ausfällt"""
-    value = 2166136261
-    for part in parts:
-        value = ((value ^ (part & 0xFFFFFFFF)) * 16777619) & 0xFFFFFFFF
-        value ^= value >> 13
-    value = (value * 0x5BD1E995) & 0xFFFFFFFF
-    return ((value ^ (value >> 15)) & 0xFFFFFF) / 0xFFFFFF
-
-
-def _smooth(a: float, b: float, part: float) -> float:
-    part = part * part * (3 - 2 * part)
-    return a + (b - a) * part
-
-
 class Painter:
     """Eine Ebene, fertig vorbereitet für viele Bilder"""
 
@@ -242,10 +238,14 @@ class Painter:
         self.spots = [
             i for i, s in enumerate(spots)
             if chosen is None or (s.device in chosen and (chosen[s.device] is None or s.led in chosen[s.device]))]
-        inside = [spots[i] for i in self.spots]
+        self.inside = inside = [spots[i] for i in self.spots]
+        self.text, self.picture = config["text"], config["picture"]
         self.cx = sum(s.x for s in inside) / len(inside) if inside else 0
         self.cy = sum(s.y for s in inside) / len(inside) if inside else 0
         self.span = max((math.hypot(s.x - self.cx, s.y - self.cy) for s in inside), default=1) or 1
+        left, top = min((s.x for s in inside), default=0), min((s.y for s in inside), default=0)
+        self.box = left, top, max((s.x for s in inside), default=1) - left, max((s.y for s in inside), default=1) - top
+        self.at = MAKERS[self.effect](self) if self.effect in MAKERS else lambda t: lambda spot: self.color(spot, t)
         self.levels: dict[str, tuple[int, float, float]] = {}  # Akkustand, linker Rand und Breite je Gerät
         if self.effect == "battery":
             for device in {s.device for s in inside}:
@@ -255,7 +255,9 @@ class Painter:
 
     @property
     def moving(self) -> bool:
-        return self.effect in ("wave", "wheel", "cycle", "breathe", "ripple", "starlight", "rain", "fire")
+        if self.effect == "picture":
+            return bool(self.picture) and len(self.picture["frames"]) > 1
+        return self.effect in MAKERS or self.effect in ("wave", "wheel", "cycle", "breathe", "ripple", "starlight", "rain", "fire")
 
     def color(self, spot: Spot, t: float) -> tuple[Color, float]:
         """Farbe und Deckkraft an einem Ort"""
@@ -266,15 +268,15 @@ class Painter:
                 return (color, 1.0) if color else (stops[0], 0.0)
             case "gradient":
                 along = ((spot.u - 0.5) * self.dx + (spot.v - 0.5) * self.dy) / self.size * 1.75 + 0.5
-                return _mix(stops, along), 1.0
+                return mix(stops, along), 1.0
             case "wave":
                 along = (spot.x * self.dx + spot.y * self.dy) / (22 * self.size)
-                return _mix(stops, along - beat * 0.5, closed=True), 1.0
+                return mix(stops, along - beat * 0.5, closed=True), 1.0
             case "wheel":
                 turn = math.atan2((spot.y - self.cy) * 1.6, spot.x - self.cx) / math.tau
-                return _mix(stops, turn - beat * 0.5, closed=True), 1.0
+                return mix(stops, turn - beat * 0.5, closed=True), 1.0
             case "cycle":
-                return _mix(stops, beat * 0.25, closed=True), 1.0
+                return mix(stops, beat * 0.25, closed=True), 1.0
             case "breathe":
                 part = beat * 0.6
                 color = stops[int(part) % len(stops)]
@@ -286,35 +288,35 @@ class Painter:
                 away = abs(math.hypot(spot.x - self.cx, spot.y - self.cy) - (gone - turn) * reach)
                 return stops[turn % len(stops)], max(0.0, 1 - away / (1 + 2.5 * self.size))
             case "starlight":
-                seed = _noise(spot.led, len(spot.device), int(spot.x * 8))
+                seed = noise(spot.led, len(spot.device), int(spot.x * 8))
                 life = beat * 0.8 + seed * 7
                 turn = int(life)
-                if _noise(spot.led, turn, int(spot.x * 8)) > self.density:
+                if noise(spot.led, turn, int(spot.x * 8)) > self.density:
                     return stops[0], 0.0
-                return stops[int(_noise(turn, spot.led, 7) * len(stops)) % len(stops)], math.sin(math.pi * (life - turn)) ** 2
+                return stops[int(noise(turn, spot.led, 7) * len(stops)) % len(stops)], math.sin(math.pi * (life - turn)) ** 2
             case "rain":
                 column = int(spot.x)
-                seed = _noise(column, 11)
+                seed = noise(column, 11)
                 fall = beat * (0.7 + seed * 0.6) + seed * 9
                 turn = int(fall)
-                if _noise(column, turn, 3) > 0.25 + self.density * 0.75:
+                if noise(column, turn, 3) > 0.25 + self.density * 0.75:
                     return stops[0], 0.0
                 behind = (fall - turn) * 11 - spot.y
-                return stops[int(_noise(column, turn, 5) * len(stops)) % len(stops)], max(0.0, 1 - behind / 4) if behind >= 0 else 0.0
+                return stops[int(noise(column, turn, 5) * len(stops)) % len(stops)], max(0.0, 1 - behind / 4) if behind >= 0 else 0.0
             case "fire":
                 rise = t * (1.5 + self.speed * 4)
                 row, part = divmod(spot.y * 0.7 + rise, 1)
                 column, side = divmod(spot.x * 0.6, 1)
                 row, column = int(row), int(column)
-                low = _smooth(_noise(column, row), _noise(column + 1, row), side)
-                high = _smooth(_noise(column, row + 1), _noise(column + 1, row + 1), side)
-                heat = _smooth(low, high, part) * 0.75 + spot.v * 0.65 * min(1.4, 0.4 + self.size) - 0.12
-                return _mix(stops, heat), max(0.0, min(1.0, heat * 1.8))
+                low = smooth(noise(column, row), noise(column + 1, row), side)
+                high = smooth(noise(column, row + 1), noise(column + 1, row + 1), side)
+                heat = smooth(low, high, part) * 0.75 + spot.v * 0.65 * min(1.4, 0.4 + self.size) - 0.12
+                return mix(stops, heat), max(0.0, min(1.0, heat * 1.8))
             case "battery":
                 if spot.device not in self.levels:
                     return stops[0], 0.0
                 level, left, width = self.levels[spot.device]
-                return _mix(stops, level / 100), 1.0 if (spot.x - left) / width * 100 <= max(1, level) else 0.06
+                return mix(stops, level / 100), 1.0 if (spot.x - left) / width * 100 <= max(1, level) else 0.06
         return stops[0], 1.0
 
 
@@ -340,9 +342,9 @@ class Scene:
         spots = self.spots
         colors: list[Color] = [(0.0, 0.0, 0.0)] * len(spots)
         for painter in self.painters:
-            opacity, blend, shade = painter.opacity, painter.blend, painter.color
+            opacity, blend, shade = painter.opacity, painter.blend, painter.at(t)
             for i in painter.spots:
-                color, alpha = shade(spots[i], t)
+                color, alpha = shade(spots[i])
                 alpha *= opacity
                 if alpha <= 0:
                     continue

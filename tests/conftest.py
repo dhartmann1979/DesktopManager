@@ -38,7 +38,8 @@ def oberflaeche():
     nodes = manager.scan_nodes()  # dieselbe Liste, die die Suche liest
     backend = Backend(manager, demo=True)
     engine = QtQml.QQmlApplicationEngine()
-    backend.studio, backend.displays = StudioBridge(backend), Displays(backend)
+    backend.displays = Displays(backend)
+    backend.studio = StudioBridge(backend, backend.displays)
     backend.updates = Updates(backend, fwupd=DemoFwupd(), app=DemoSource)
     for name, value in (("backend", backend), ("updates", backend.updates), ("studio", backend.studio), ("displays", backend.displays)):
         engine.rootContext().setContextProperty(name, value)

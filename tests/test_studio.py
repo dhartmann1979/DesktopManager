@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from desktopmanager.core import apex, asus, demo, hidpp, razer, studio
+from desktopmanager.core import apex, asus, demo, effects, hidpp, razer, studio, templates
 from desktopmanager.core.config import Config, History
 from desktopmanager.core.keys import zone_of
 from desktopmanager.core.lighting import EXTRA, Lighting
@@ -47,13 +47,46 @@ def plain(color="#102030", **values):
 # ---- Rechnen ----
 
 
+def test_jeder_effekt_hat_eine_gruppe():
+    assert sorted(e for group in studio.GROUPS.values() for e in group) == sorted(studio.EFFECTS)
+
+
+@pytest.mark.parametrize("entry", templates.catalog(), ids=lambda t: t["name"])
+def test_vorlagen(entry):
+    """Jede Vorlage übersteht das Speichern unverändert und leuchtet, auch ohne Tastatur ohne Fehler."""
+    layers = templates.fit(entry["layers"], ["k"])
+    assert studio.clean({"scenes": [{"name": entry["name"], "layers": layers}]})["scenes"] == [{"name": entry["name"], "layers": layers}]
+    scene = studio.Scene(layers, {"k": studio.key_leds("full"), "m": studio.matrix_leds(1, 13)}, {}, {"k": 50, "m": 50})
+    assert max(sum(max(c) for c in scene.frame(t * 0.37)["k"].values()) for t in range(12)) > 1500
+    studio.Scene(templates.fit(entry["layers"], []), {"m": studio.matrix_leds(1, 1)}, {}, {}).frame(3)
+
+
+def test_namen_der_vorlagen_sind_eindeutig():
+    names = [t["name"] for t in templates.catalog()]
+    assert len(set(names)) == len(names) and max(map(len, names)) <= 24
+
+
+def test_laufschrift_ist_lesbar():
+    """Der Buchstabe L steht als senkrechter Strich mit Fuß auf den Tasten."""
+    assert ["".join(column) for column, _ in effects.columns("L")] == ["#####", "....#", "....#", "....#", "....."]
+    scene = studio.Scene([studio.layer("text", text="L")], {"k": studio.key_leds("full")}, {}, {})
+    assert max(sum(c == (255, 255, 255) for c in scene.frame(t / 5)["k"].values()) for t in range(100)) >= 7
+
+
+@pytest.mark.parametrize("raw", [None, 5, {}, {"w": 2, "h": 1, "frames": ["%%"]}, {"w": 2, "h": 1, "frames": ["AAAA"]}, {"w": 999, "h": 1, "frames": []},
+                                 {"w": 1, "h": 1, "frames": [3]}, {"w": True, "h": "x", "frames": None}])
+def test_kaputtes_bild_wird_verworfen(raw):
+    assert studio.layer("picture", picture=raw) and studio.clean({"scenes": [{"name": "x", "layers": [{"effect": "picture", "picture": raw}]}]})["scenes"][0]["layers"][0]["picture"] is None
+
+
 @pytest.mark.parametrize("effect", studio.EFFECTS)
 def test_jeder_effekt_liefert_gueltige_farben(effect):
     devices = {"a": studio.key_leds("g915"), "b": studio.matrix_leds(1, 13)}
     paint = {"a": {"23": "#ff0000"}}
-    scene = studio.Scene([studio.layer(effect, keys=paint, source="a", speed=80)], devices, {}, {"a": 40})
+    picture = {"w": 1, "h": 1, "frames": ["/wD//w=="], "pace": 0.1}
+    scene = studio.Scene([studio.layer(effect, keys=paint, source="a", speed=80, picture=picture)], devices, {}, {"a": 40})
     lit = False
-    for t in (0, 0.4, 3.7, 5000.2):
+    for t in (0, 0.4, 3.7, 5000.2, *range(20)):
         frame = scene.frame(t)
         assert {d: list(colors) for d, colors in frame.items()} == {d: [led[0] for led in leds] for d, leds in devices.items()}
         values = [v for colors in frame.values() for color in colors.values() for v in color]
@@ -65,7 +98,7 @@ def test_jeder_effekt_liefert_gueltige_farben(effect):
 @pytest.mark.parametrize("effect", [e for e in studio.EFFECTS if studio.Painter(studio.layer(e), [], {}).moving])
 def test_bewegte_effekte_bewegen_sich(effect):
     scene = studio.Scene([studio.layer(effect, speed=70)], {"a": studio.key_leds("full")}, {}, {})
-    assert scene.moving and scene.frame(1.0) != scene.frame(1.6)
+    assert scene.moving and any(scene.frame(t / 5) != scene.frame(t / 5 + 0.6) for t in range(20))
 
 
 def test_ebenen_mischen():

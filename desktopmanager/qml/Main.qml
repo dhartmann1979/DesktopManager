@@ -151,7 +151,7 @@ ApplicationWindow {
                     Txt { text: "Alles für Maus, Tastatur und Headset"; font.pixelSize: 12; color: Theme.dim }
                 }
                 Pill { text: "Übersicht"; icon: "home"; selected: app.page === "Overview"; onClicked: app.open("Overview", "") }
-                Pill { text: "Lichtstudio"; icon: "light"; selected: app.page === "Studio"; onClicked: app.open("Studio", "") }
+                Pill { text: "Lichtstudio"; icon: "light"; selected: app.page === "Studio" || app.page === "Templates"; onClicked: app.open("Studio", "") }
                 Pill { text: "Updates"; icon: "download"; selected: app.page === "Updates"; primary: false; onClicked: app.open("Updates", "") }
                 Pill { text: "Einstellungen"; icon: "gear"; selected: app.page === "Settings"; onClicked: app.open("Settings", "") }
                 Pill { text: "Info"; icon: "info"; selected: app.page === "About"; onClicked: app.open("About", "") }

@@ -1,0 +1,135 @@
+import QtQuick
+import QtQuick.Layouts
+import "../components"
+
+// Galerie der Vorlagen für das Lichtstudio, jede mit bewegter Vorschau
+PageArea {
+    id: page
+    title: "Vorlagen"
+    hint: "Ein Klick legt die Vorlage als neue Szene an. Danach kannst du Farben, Tempo, Texte und Ebenen ändern."
+    readonly property var catalog: JSON.parse(studio.staticJson)
+    readonly property var groups: Array.from(new Set(catalog.templates.map(t => t.group)))
+    readonly property var screens: app.devices.filter(d => !!d.caps.screen)
+    property string group: ""
+    property bool alsoScreens: false
+    readonly property var shown: catalog.templates.filter(t => group === "" || t.group === group)
+    property var frames: ({})
+    readonly property int columns: Math.max(2, Math.floor((width - 32 + 14) / 254))
+
+    // Nur was gerade zu sehen ist, wird gerechnet
+    function refresh() {
+        const top = contentY - grid.y, high = grid.cellHeight
+        const first = Math.max(0, Math.floor(top / high)) * columns
+        const last = Math.ceil((top + height) / high) * columns
+        const names = shown.slice(first, Math.max(first, last)).map(t => t.name)
+        if (names.length) frames = JSON.parse(studio.samples(JSON.stringify(names)))
+    }
+    Timer {
+        interval: 90
+        repeat: true
+        triggeredOnStart: true
+        running: page.visible && !!page.Window.window && page.Window.window.visible && page.Window.window.visibility !== Window.Minimized
+        onTriggered: page.refresh()
+    }
+
+    Flow {
+        Layout.fillWidth: true
+        spacing: 8
+        Pill { text: "Zum Lichtstudio"; icon: "undo"; onClicked: app.open("Studio", "") }
+        Pill { text: "Alle " + page.catalog.templates.length; selected: page.group === ""; onClicked: { page.group = ""; page.contentY = 0 } }
+        Repeater {
+            model: page.groups
+            Pill {
+                required property string modelData
+                text: modelData
+                selected: page.group === modelData
+                onClicked: { page.group = modelData; page.contentY = 0 }
+            }
+        }
+    }
+
+    Card {
+        icon: "display"
+        title: "Eigenes Bild oder Logo"
+        hint: "Lade ein Bild oder GIF von deinem Rechner. Es bleibt auf deinem Rechner und wird auf die Tasten gerastert, eine Taste ist ein Bildpunkt."
+        extra: Pill { text: "Bild wählen"; icon: "plus"; primary: true; onClicked: if (studio.pictureTemplate(page.alsoScreens && page.screens.length > 0)) app.open("Studio", "") }
+        Switch8 {
+            visible: page.screens.length > 0
+            label: "Auch auf dem Display zeigen"
+            hint: "Kommt als neue Seite dazu, in Schwarz und Weiß."
+            on: page.alsoScreens
+            onToggled: value => page.alsoScreens = value
+        }
+    }
+
+    Item {
+        id: grid
+        readonly property real cellWidth: (width + 14) / page.columns
+        readonly property real cellHeight: (cellWidth - 14 - 20) * 0.3 + 62 + 14
+        Layout.fillWidth: true
+        implicitHeight: Math.ceil(page.shown.length / page.columns) * cellHeight
+        Repeater {
+            model: page.shown
+            Glass {
+                id: tile
+                required property var modelData
+                required property int index
+                x: (index % page.columns) * grid.cellWidth
+                y: Math.floor(index / page.columns) * grid.cellHeight
+                width: grid.cellWidth - 14
+                height: grid.cellHeight - 14
+                active: area.containsMouse || activeFocus
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: "Vorlage " + modelData.name
+                Keys.onSpacePressed: use()
+                Keys.onReturnPressed: use()
+                function use() { studio.applyTemplate(modelData.name); app.open("Studio", "") }
+                scale: area.pressed ? 0.98 : 1
+                Behavior on scale { NumberAnimation { duration: 80 } }
+
+                Rectangle {
+                    id: screen
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+                    height: width * 0.3 + 6
+                    radius: 10
+                    color: "#0a0f1c"
+                    border.color: Qt.rgba(1, 1, 1, 0.14)
+                    Image {
+                        id: light
+                        anchors { fill: parent; margins: 6 }
+                        source: page.frames[tile.modelData.name] || source
+                        smooth: false
+                        cache: false
+                    }
+                    Image {
+                        anchors.fill: light
+                        source: page.catalog.mask
+                        smooth: true
+                        mipmap: true
+                    }
+                }
+                Txt {
+                    anchors { left: parent.left; right: hintIcon.left; bottom: parent.bottom; leftMargin: 14; rightMargin: 8; bottomMargin: 12 }
+                    text: tile.modelData.name
+                    font.weight: 600
+                    elide: Text.ElideRight
+                }
+                Icon {
+                    id: hintIcon
+                    anchors { right: parent.right; bottom: parent.bottom; rightMargin: 14; bottomMargin: 12 }
+                    name: "plus"
+                    size: 16
+                    color: area.containsMouse ? Theme.accent : Theme.faint
+                }
+                MouseArea {
+                    id: area
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: tile.use()
+                }
+            }
+        }
+    }
+}

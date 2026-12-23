@@ -273,6 +273,14 @@ class Displays(QtCore.QObject):
         config["pages"][page]["rows"] = base64.b64encode(self.fit(source, screen["width"], screen["height"])).decode()
         self.set(device_id, json.dumps(config))
 
+    def show(self, path: str) -> None:
+        """Zeigt ein Bild auf allen Displays: als neue Seite, die anderen bleiben erhalten."""
+        source = QtGui.QImage(path)
+        for device_id, screen in self._screens().items():
+            if not source.isNull():
+                rows = base64.b64encode(self.fit(source, screen["width"], screen["height"])).decode()
+                self.set(device_id, json.dumps({"on": True, "pages": [*self._of(device_id)["pages"], {"type": "image", "rows": rows}]}))
+
     @staticmethod
     def fit(source: QtGui.QImage, width: int, height: int) -> bytes:
         """Passt ein Bild ein und rastert es, damit Grautöne erkennbar bleiben."""
