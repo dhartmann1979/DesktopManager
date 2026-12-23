@@ -140,9 +140,13 @@ class RoccatPanel(Panel):
                 return  # nicht jedes Modell hat diesen Report
             time.sleep(0.01)
 
-    def _drain(self) -> list[bytes]:
+    @property
+    def source(self):
+        return self.port
+
+    def _drain(self, timeout: float) -> list[bytes]:
         """Wartet kurz und holt dann alles ab. So kosten schnelle Mausbewegungen kaum Rechenzeit."""
-        time.sleep(0.1)
+        time.sleep(timeout)
         found = []
         while len(found) < 64 and (data := self.port.read(0)):
             found.append(data)
@@ -299,9 +303,9 @@ class RoccatMouse(RoccatPanel):
                     changes[place], changes[place + 1] = (dpi // 50).to_bytes(2, "little")
         self._change(0x06, changes)
 
-    def poll(self) -> dict:
+    def poll(self, timeout: float = 0.1) -> dict:
         """Drückt jemand die DPI- oder Profiltaste, meldet die Maus das mit Report 03."""
-        if not any(data[0] == 0x03 for data in self._drain()) or not self.raw:
+        if not any(data[0] == 0x03 for data in self._drain(timeout)) or not self.raw:
             return {}
         self._read()
         values, active = self.stages() if self.max_stages else ([], 0)
@@ -364,8 +368,8 @@ class Kain200(RoccatPanel):
         percent = KAIN_LEVELS.get(data[5])
         return None if percent is None else Battery(percent, False)
 
-    def poll(self) -> dict:
-        for data in self._drain():
+    def poll(self, timeout: float = 0.1) -> dict:
+        for data in self._drain(timeout):
             if data[:3] == b"\x07\x04\x40" and len(data) > 5 and (battery := self._level(data)):
                 return {"battery": battery}
         return {}

@@ -102,7 +102,9 @@ class ApexWorker(Worker):
         self.publish(self.id, online=True, configurable=True, firmware=firmware, caps=caps, settings=settings)
 
     def tick(self) -> None:
-        self.port.read(self.wait)
+        time.sleep(self.pause(self.wait, only_errors=True))
+        while self.port.read(0):  # verwerfen, dabei das Trennen bemerken
+            pass
 
     def handle(self, device_id: str, key: str, value) -> None:
         settings = self.devices[self.id]["settings"]

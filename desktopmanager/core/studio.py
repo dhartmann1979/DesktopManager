@@ -482,7 +482,7 @@ class Studio(threading.Thread):
         for device_id in [d for d in self._shown if d not in on]:  # aus oder eingeschlafen: danach von vorn
             del self._shown[device_id]
         if not on:
-            return 1
+            return 1 if self.config["on"] else 60  # ``change`` weckt
         scene = self.scene()
         frames = scene.frame(begin - self.started_at)
         for device_id, state in on.items():

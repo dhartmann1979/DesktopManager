@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import copy
+import fcntl
 import json
+import logging
 import os
 import shutil
 import sys
@@ -11,6 +13,8 @@ import time
 from pathlib import Path
 
 from .. import APP_ID, APP_NAME
+
+log = logging.getLogger(__name__)
 
 OLD_ID, OLD_PRESET, FIRST_PRESET = "rapoodesktop", "Vor RapooDesktop", f"Vor {APP_NAME}"  # hieß bis Dezember 2026 so
 
@@ -32,7 +36,11 @@ def _dir(variable: str, fallback: str) -> Path:
     parent = Path(base) if base else Path.home() / fallback
     folder = parent / APP_ID
     if not folder.exists() and (parent / OLD_ID).is_dir():
-        shutil.copytree(parent / OLD_ID, folder)
+        try:
+            shutil.copytree(parent / OLD_ID, folder)
+        except OSError as error:
+            log.error("Einstellungen nicht übernommen: %s", error)
+            shutil.rmtree(folder, ignore_errors=True)  # beim nächsten Start noch einmal von vorn
     return folder
 
 
@@ -49,30 +57,106 @@ class Config:
         self.data = copy.deepcopy(DEFAULTS)
         try:
             stored = json.loads(self.path.read_text())
+            if not isinstance(stored, dict):
+                raise ValueError("kein Objekt")
         except FileNotFoundError:
             return
         except (OSError, ValueError):
             # Beschädigte Datei aufheben statt überschreiben
-            self.path.replace(self.path.with_suffix(".defekt"))
+            try:
+                self.path.replace(self.path.with_suffix(".defekt"))
+            except OSError as error:
+                log.error("Einstellungen nicht lesbar: %s", error)
             return
         for key, value in stored.items():
-            if isinstance(value, dict) and isinstance(DEFAULTS.get(key), dict):
-                self.data[key].update(value)
+            default = DEFAULTS.get(key, value)
+            if not isinstance(value, type(default)):
+                continue  # falscher Typ: Vorgabe behalten
+            if key in DEFAULTS and isinstance(value, dict):
+                inner = {"devices": dict, "presets": dict, "aliases": str}
+                self.data[key].update({k: v for k, v in value.items() if isinstance(v, inner.get(key) or type(default.get(k, v)))})
             else:
                 self.data[key] = value
         for presets in self.data["presets"].values():
+            for name in [name for name, preset in presets.items() if not isinstance(preset, dict)]:
+                del presets[name]
             if OLD_PRESET in presets:
                 presets.setdefault(FIRST_PRESET, presets.pop(OLD_PRESET))
         old_autostart = autostart_file(OLD_ID)
         if path is None and old_autostart.exists():
-            old_autostart.unlink()
-            set_autostart(True)
+            try:
+                old_autostart.unlink()
+                set_autostart(True)
+            except OSError as error:
+                log.error("Autostart nicht übernommen: %s", error)
 
     def save(self) -> None:
         _write(self.path, json.dumps(self.data, ensure_ascii=False))
 
     def device(self, device_id: str) -> dict:
         return self.data["devices"].setdefault(device_id, {})
+
+
+class Journal:
+    """Merkzettel für einen vorübergehenden Eingriff in ein Gerät. Er überlebt Absturz und Stromausfall.
+
+    Wer eingreift, hält ihn mit ``hold`` fest. Das gilt auch zwischen zwei Programmen und endet mit dem Prozess, damit
+    niemand etwas „repariert“, das gerade noch läuft.
+    """
+
+    def __init__(self, folder: Path, name: str):
+        self.path = folder / f"{name}.json"
+        self._lock = None
+
+    @property
+    def pending(self) -> bool:
+        return self.path.exists()
+
+    @property
+    def held(self) -> bool:
+        return self._lock is not None
+
+    def hold(self) -> bool:
+        if self._lock:
+            return False
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        lock = self.path.with_suffix(".lock").open("w")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            lock.close()
+            return False
+        self._lock = lock
+        return True
+
+    def release(self) -> None:
+        if self._lock:
+            self._lock.close()
+            self._lock = None
+
+    def write(self, data: dict) -> None:
+        temporary = self.path.with_suffix(".tmp")
+        with temporary.open("w") as file:
+            json.dump(data, file)
+            file.flush()
+            os.fsync(file.fileno())
+        temporary.replace(self.path)
+        folder = os.open(self.path.parent, os.O_RDONLY)
+        try:
+            os.fsync(folder)
+        finally:
+            os.close(folder)
+
+    def read(self) -> dict:
+        """Leer bei einer beschädigten Datei. Lässt sie sich nur gerade nicht lesen, kommt ein OSError."""
+        try:
+            data = json.loads(self.path.read_text())
+        except (FileNotFoundError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def clear(self) -> None:
+        self.path.unlink(missing_ok=True)
 
 
 class History:
@@ -88,19 +172,25 @@ class History:
         """[Zeitpunkt, Prozent, lädt] – älteste zuerst"""
         if device_id not in self._cache:
             try:
-                self._cache[device_id] = json.loads((self.folder / f"akku-{device_id}.json").read_text())
-            except (OSError, ValueError):
+                stored = json.loads((self.folder / f"akku-{device_id}.json").read_text())
+                self._cache[device_id] = [[int(at), int(percent), bool(charging)] for at, percent, charging in stored]
+            except (OSError, ValueError, TypeError):
                 self._cache[device_id] = []
         return self._cache[device_id]
 
     def add(self, device_id: str, percent: int, charging: bool, now: float | None = None) -> None:
         now = now or time.time()
         points = self.points(device_id)
+        if points and points[0][0] <= now < points[-1][0]:  # die Uhr ging vor und wurde gestellt
+            points[:] = [p for p in points if p[0] <= now]
         if points and points[-1][1:] == [percent, charging]:
             return
         points.append([int(now), percent, charging])
         points[:] = [p for p in points if p[0] > now - self.KEEP]
-        _write(self.folder / f"akku-{device_id}.json", json.dumps(points))
+        try:
+            _write(self.folder / f"akku-{device_id}.json", json.dumps(points))
+        except OSError as error:  # voll oder schreibgeschützt: der Verlauf gilt dann nur bis zum Beenden
+            log.warning("Akku-Verlauf nicht gespeichert: %s", error)
 
     def hours_left(self, device_id: str) -> float | None:
         """Schätzt die Restlaufzeit aus dem Verbrauch seit dem letzten Laden. Braucht 3 Prozent Unterschied."""

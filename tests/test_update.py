@@ -118,7 +118,34 @@ def test_von_der_installation_bis_zur_neuen_version(server, tmp_path):
     assert run(version) == __version__
     assert run("from desktopmanager.core import update as u; print(u.kind(), u.activate())") == "installed True"
     assert run(version) == NEW and not update._staged().exists()
+    begin = "from desktopmanager.core import update as u; print(u.revert())"
+    assert run(begin) == "False"
+    assert run("from desktopmanager.core import update as u; u.proven(); print(u.revert(), u._read('frisch'))") == "False"
+    assert not (data_home / "desktopmanager/vorher").exists()
     assert (tmp_path / ".local/bin/desktopmanager").exists()
+
+
+def test_vorige_version_kommt_zurueck(tmp_path, monkeypatch):
+    """Endet eine neue Version zweimal gleich nach dem Start, darf niemand vor einer kaputten App sitzen"""
+    home = update._home()
+    for name, text in (("desktopmanager", "neu"), ("vorher", "alt")):
+        (home / name).mkdir(parents=True)
+        (home / name / "inhalt").write_text(text)
+    monkeypatch.setattr(update, "PACKAGE", (home / "desktopmanager").resolve())
+    (home / "frisch").write_text(f"{__version__} 0")
+    assert [update.revert() for _ in range(3)] == [False, False, True]
+    assert (home / "desktopmanager/inhalt").read_text() == "alt"
+    assert {p.name for p in home.iterdir()} == {"desktopmanager", "gesperrt"}
+    assert not update.revert()
+
+
+def test_gesperrte_version_wird_nicht_noch_einmal_geladen(server, tmp_path):
+    data = bundle(tmp_path)
+    server.update(api=answer(data), archiv=data)
+    update._home().mkdir(parents=True, exist_ok=True)
+    (update._home() / "gesperrt").write_text(NEW)
+    with pytest.raises(update.UpdateError, match="wartet auf die nächste"):
+        update.latest()
 
 
 def test_umzug_von_rapoodesktop(tmp_path):

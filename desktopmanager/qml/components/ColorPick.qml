@@ -59,6 +59,7 @@ ColumnLayout {
             color: root.live
             border.width: 3
             border.color: "#ffffff"
+            Rectangle { z: -1; anchors { fill: parent; margins: -1.5 } radius: width / 2; color: Qt.rgba(0, 0, 0, 0.35) }
         }
         MouseArea {
             id: plane
@@ -95,6 +96,7 @@ ColumnLayout {
             color: Qt.hsva(root.hue, 1, 1, 1)
             border.width: 3
             border.color: "#ffffff"
+            Rectangle { z: -1; anchors { fill: parent; margins: -1.5 } radius: width / 2; color: Qt.rgba(0, 0, 0, 0.35) }
         }
         MouseArea {
             id: rail
@@ -114,16 +116,24 @@ ColumnLayout {
             Rectangle {
                 id: swatch
                 required property string modelData
-                width: 26
-                height: 26
-                radius: 13
+                readonly property bool on: Qt.colorEqual(root.value, modelData)
+                width: 28
+                height: 28
+                radius: 14
                 color: modelData
-                border.width: Qt.colorEqual(root.value, modelData) ? 3 : 1
-                border.color: Qt.colorEqual(root.value, modelData) ? Theme.text : Theme.line
+                border.color: Theme.tint(Theme.text, 0.25)
+                scale: swatchArea.pressed ? 0.92 : swatchArea.containsMouse ? 1.1 : 1
+                activeFocusOnTab: true
+                Keys.onSpacePressed: root.picked(modelData)
+                Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                Icon { visible: swatch.on; anchors.centerIn: parent; name: "check"; size: 15; stroke: 3; color: swatch.color.hslLightness > 0.6 || swatch.color.g > 0.6 ? "#101828" : "#ffffff" }
+                FocusRing { }
                 Accessible.role: Accessible.Button
                 Accessible.name: "Farbe " + modelData
                 MouseArea {
+                    id: swatchArea
                     anchors.fill: parent
+                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.picked(swatch.modelData)
                 }
@@ -137,7 +147,13 @@ ColumnLayout {
             font.family: Theme.mono
             font.pixelSize: 12
             maximumLength: 7
-            onEditingFinished: if (/^#[0-9a-f]{6}$/i.test(text) && !Qt.colorEqual(text, root.value)) root.picked(text.toLowerCase())
+            function finish() {
+                const color = (text[0] === "#" ? "" : "#") + text.toLowerCase()
+                if (/^#[0-9a-f]{6}$/.test(color) && !Qt.colorEqual(color, root.live)) root.picked(color)
+                text = Qt.binding(() => root.live)
+            }
+            onEditingFinished: finish()
+            onActiveFocusChanged: if (!activeFocus) finish()
         }
     }
 }

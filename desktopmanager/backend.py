@@ -34,11 +34,17 @@ _MOUSE_ACTIONS = [
     ("DPI", [("DPI höher", [8, 0, 5, 0]), ("DPI niedriger", [8, 0, 6, 0]), ("DPI reihum", [8, 0, 3, 0]),
              ("Sniper (DPI halten)", [9, 0, 1, 0])]),
     ("Medien", [(label, [4, 0, usage >> 8, usage & 0xFF]) for label, usage, _ in MEDIA.values()]),
-    ("Sonstiges", [("Keine Funktion", [7, 0, 0, 0])]),
+    ("Sonstiges", [("Abtastrate umschalten", [10, 0, 0, 0]), ("Keine Funktion", [7, 0, 0, 0])]),
 ]
 _WHEEL_ACTIONS = [
     ("Mausrad", [("Werkseinstellung", [0xFF] * 4), ("Scrollen", [0x0B, 0xFF, 0, 0xFF]), ("Scrollen, umgekehrt", [0x0B, 0xFF, 1, 0xFF]),
                  ("Seitlich scrollen", [0x0C, 0xFF, 0, 0xFF]), ("Seitlich, umgekehrt", [0x0C, 0xFF, 1, 0xFF])]),
+]
+
+
+_SIDE_ACTIONS = [
+    ("Seitenrad", [("Seitlich scrollen (Werk)", [0xFF] * 4), ("Seitlich, umgekehrt", [0x0C, 0xFF, 1, 0xFF]),
+                   ("Hoch und runter scrollen", [0x0B, 0xFF, 0, 0xFF]), ("Hoch und runter, umgekehrt", [0x0B, 0xFF, 1, 0xFF])]),
 ]
 
 
@@ -80,6 +86,9 @@ class Backend(QtCore.QObject):
 
     def _take(self, devices: list[dict]) -> None:
         self._real = devices
+        # Verschwindet ein Gerät mitten im Schreiben, bestätigt niemand mehr die offenen Werte
+        present = {device["id"] for device in devices}
+        self._pending = {key: entry for key, entry in self._pending.items() if key[0] in present}
         self._refresh()
 
     def _refresh(self) -> None:
@@ -90,7 +99,8 @@ class Backend(QtCore.QObject):
             shown = {place: value for place, (value, _) in self._pending.items()} | self._waiting
             for (device_id, key), value in shown.items():
                 if device_id == device["id"]:
-                    device["settings"].update(value if key == "dpi" else {key: value})
+                    # Rapoo fasst die Stufen unter „dpi“ zusammen, bei anderen ist es ein einzelner Wert
+                    device["settings"].update(value if key == "dpi" and isinstance(value, dict) else {key: value})
         text = json.dumps(devices)
         if text != self._json:
             self.devices, self._json = devices, text
@@ -164,6 +174,7 @@ class Backend(QtCore.QObject):
             "modifiers": {bit: label for bit, (label, _, _) in MODIFIERS.items()},
             "media": {name: label for name, (label, _, _) in MEDIA.items()},
             "mouse_actions": _choices(_MOUSE_ACTIONS), "wheel_actions": _choices(_WHEEL_ACTIONS),
+            "side_actions": _choices(_SIDE_ACTIONS),
             "system": f"{platform.system()} {platform.release()} · Python {platform.python_version()} · "
                       f"{BINDING} {QtCore.qVersion()}",
         })
@@ -173,6 +184,11 @@ class Backend(QtCore.QObject):
     @Slot(str, str, str, bool)
     def set(self, device_id: str, key: str, value: str, live: bool = False) -> None:
         self.submit(device_id, key, json.loads(value), live=live)
+
+    @Slot(str, bool)
+    def checkSideWheel(self, device_id: str, start: bool) -> None:
+        """Startet die geführte Prüfung des Seitenrads oder bricht sie ab. Der Stand steht am Gerät."""
+        self.manager.submit(device_id, "side_wheel", "start" if start else "cancel")
 
     @Slot(str, str)
     def setApp(self, key: str, value: str) -> None:
@@ -197,6 +213,9 @@ class Backend(QtCore.QObject):
 
     @Slot(str, str)
     def savePreset(self, device_id: str, name: str) -> None:
+        if name.strip() == config_module.FIRST_PRESET:
+            self.toast.emit(f"„{config_module.FIRST_PRESET}“ ist für den gesicherten Ausgangszustand reserviert", True)
+            return
         self.manager.save_preset(device_id, name.strip())
         self.presetsChanged.emit()
         self.toast.emit(f"Vorlage „{name.strip()}“ gespeichert", False)

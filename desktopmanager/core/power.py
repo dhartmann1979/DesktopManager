@@ -49,7 +49,9 @@ def kernel_batteries(root: Path = Path("/sys/class/power_supply")) -> list[Syste
     return found
 
 
-def bluetooth_batteries() -> list[SystemBattery]:
+def bluetooth_batteries(root: Path = Path("/sys/class/bluetooth")) -> list[SystemBattery]:
+    if not any(root.glob("hci*:*")):  # hci0 ist der Adapter, hci0:12 eine Verbindung
+        return []
     try:
         result = subprocess.run(
             ["busctl", "--system", "--json=short", "--timeout=3", "call", "org.bluez", "/",

@@ -12,6 +12,7 @@ import os
 import re
 import select
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -51,6 +52,7 @@ def parse_descriptor(data: bytes) -> list[Collection]:
     """Liest die obersten Collections aus einem Report-Descriptor."""
     found: list[Collection] = []
     page = report_id = depth = 0
+    stack: list[tuple[int, int]] = []
     usage: int | None = None
     top: tuple[int, int] | None = None
     kinds: dict[int, set[int]] = {0x80: set(), 0x90: set(), 0xB0: set()}
@@ -68,6 +70,10 @@ def parse_descriptor(data: bytes) -> list[Collection]:
             page = value
         elif tag == 0x84:
             report_id = value
+        elif tag == 0xA4:  # Push
+            stack.append((page, report_id))
+        elif tag == 0xB4 and stack:  # Pop
+            page, report_id = stack.pop()
         elif tag == 0x08:
             usage = value if usage is None else usage
         elif tag == 0xA0:
@@ -182,10 +188,22 @@ class HidrawPort:
         except OSError as error:
             raise HidError(error.errno, error.strerror, path) from error
 
+    def fileno(self) -> int:
+        return self._fd
+
     def close(self) -> None:
         if self._fd >= 0:
             os.close(self._fd)
             self._fd = -1
+
+    @contextmanager
+    def exclusive(self):
+        """Hält andere Programme, die diese Sperre auch benutzen, für die Dauer einer Anfrage vom Gerät fern."""
+        fcntl.flock(self._fd, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(self._fd, fcntl.LOCK_UN)
 
     def _ioctl(self, number: int, buffer: bytearray) -> bytes:
         try:

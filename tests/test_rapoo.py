@@ -16,6 +16,8 @@ def test_modellsuche():
     model = rapoo.find_model(REV_B)
     assert model.name == "VT0 Pro 4K" and model.dialect is rapoo.GEN_B and not model.cable
     assert max(model.rates) == 4000
+    assert model.side_wheel and model.label(5) == "DPI-Taste" and 13 in model.buttons and 6 not in model.buttons
+    assert rapoo.find_model(VT0_MAX).label(7) == "Vorwärts" and not rapoo.find_model(VT0_MAX).side_wheel
     assert rapoo.find_model(0x4425).cable and rapoo.find_model(0xFFFF) is None
 
 
@@ -102,6 +104,8 @@ def test_echte_vt0_pro_4k():
     assert (now["debounce_down"], now["debounce_up"], now["angle"]) == (4, 4, 0)
     assert not (now["angle_snap"] or now["ripple"] or now["glass"]) and now["battery_light"]
     assert now["buttons"]["5"] == [8, 0, 3, 0] and now["buttons"]["11"] == [255] * 4
+    assert now["buttons"]["13"] == [10, 0, 0, 0] and not {"6", "9", "10"} & set(now["buttons"])
+    assert device.side_bytes() == {7: bytes([7, 0, 8, 0]), 8: bytes([7, 0, 8, 0]), 11: b"\xff" * 4, 12: b"\xff" * 4}
     device.apply("dpi", {"stages": now["stages"], "stage_count": 5, "stage": 1})
     assert port.memory[0x896] == 4 and port.memory[0x8D6] == 0  # die zweite Tabelle hat keine Anzahl
 

@@ -78,7 +78,6 @@ class Displays(QtCore.QObject):
         self.timer = QtCore.QTimer(self)
         self.timer.setInterval(1000)
         self.timer.timeout.connect(self.tick)
-        self.timer.start()
         backend.devicesChanged.connect(self._devices)
 
     def _screens(self) -> dict[str, dict]:
@@ -100,6 +99,9 @@ class Displays(QtCore.QObject):
             return b""
 
     def _devices(self) -> None:
+        screens = bool(self._screens())
+        if screens != self.timer.isActive():  # ohne Display gibt es nichts zu tun
+            self.timer.start() if screens else self.timer.stop()
         if set(self._screens()) - set(self._rows):
             self.changed.emit()
             self.tick()

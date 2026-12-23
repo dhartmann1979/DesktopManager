@@ -128,7 +128,6 @@ Item {
                 buttons: [0, 1, 2, 7, 8]
                 lettering: Theme.statics.lettering[unitItem.dev.vendor] || ""
                 glow: unitItem.kind === "mouse" ? unitItem.colors[unitItem.dev.caps.leds.list[0][0]] || Theme.accent : Theme.accent
-                wheelColor: glow
             }
             Rectangle {
                 visible: unitItem.kind === "mousemat" || unitItem.kind === "matrix"

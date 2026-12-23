@@ -8,6 +8,7 @@ app=$data/desktopmanager
 launcher=$HOME/.local/bin/desktopmanager
 desktop=$data/applications/desktopmanager.desktop
 icons=$data/icons/hicolor
+config=${XDG_CONFIG_HOME:-$HOME/.config}
 
 # Bis Dezember 2026 hieß die App RapooDesktop
 remove_old() {
@@ -19,11 +20,15 @@ remove_old() {
 
 if [ "${1:-}" = "--uninstall" ]; then
     remove_old
-    rm -rf "$app/desktopmanager" "$app/update"
-    rmdir "$app" 2>/dev/null || true
+    rm -f "$config/autostart/rapoodesktop.desktop"
     rm -f "$launcher" "$desktop" "$icons"/*/apps/desktopmanager.png "$icons/scalable/apps/desktopmanager.svg" \
-        "$icons/symbolic/apps/desktopmanager-symbolic.svg" "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/desktopmanager.desktop"
-    echo "DesktopManager ist entfernt. Deine Einstellungen liegen noch in ~/.config/desktopmanager."
+        "$icons/symbolic/apps/desktopmanager-symbolic.svg" "$config/autostart/desktopmanager.desktop"
+    if ! rm -rf "$app/desktopmanager" "$app/update" "$app/vorher" "$app/frisch" "$app/gesperrt" "$app"/neu* 2>/dev/null; then
+        echo "Einige Dateien gehören root. Entferne sie mit: sudo rm -rf \"$app\"" >&2
+        exit 1
+    fi
+    rmdir "$app" 2>/dev/null || true
+    echo "DesktopManager ist entfernt. Deine Einstellungen liegen noch in $config/desktopmanager."
     echo "Die udev-Regeln entfernst du mit: sudo rm -f /etc/udev/rules.d/70-desktopmanager*.rules"
     exit 0
 fi
@@ -45,19 +50,24 @@ if ! (cd "$here" && python3 -c 'import desktopmanager.qt') 2>/dev/null; then
     exit 1
 fi
 
-remove_old
 mkdir -p "$app" "$(dirname "$launcher")" "$(dirname "$desktop")" "$icons"
-# Erst vollständig kopieren, dann tauschen, damit nie eine halbe App dasteht
-rm -rf "$app/neu"
-mkdir "$app/neu"
-cp -r "$here/desktopmanager" "$app/neu/"
-find "$app/neu" -name __pycache__ -type d -prune -exec rm -rf {} +
-rm -rf "$app/desktopmanager"
-mv "$app/neu/desktopmanager" "$app/"
-rmdir "$app/neu"
+rm -rf "$app"/neu* "$app/frisch" "$app/gesperrt" 2>/dev/null || true
+# Erst vollständig kopieren, dann tauschen. Bricht etwas ab, kommt die alte App zurück.
+new=$(mktemp -d "$app/neu.XXXXXX")
+restore() {
+    [ -e "$app/desktopmanager" ] || [ ! -e "$new/alt" ] || mv "$new/alt" "$app/desktopmanager"
+    rm -rf "$new" 2>/dev/null || true
+}
+trap restore EXIT
+trap 'exit 1' HUP INT TERM
+cp -r "$here/desktopmanager" "$new/"
+find "$new" -name __pycache__ -type d -prune -exec rm -rf {} +
+[ ! -e "$app/desktopmanager" ] || mv "$app/desktopmanager" "$new/alt"
+mv "$new/desktopmanager" "$app/"
 cat >"$launcher" <<EOF
 #!/bin/sh
-PYTHONPATH="$app\${PYTHONPATH:+:\$PYTHONPATH}" exec python3 -m desktopmanager "\$@"
+# Python sucht zuerst im aktuellen Ordner. Dort darf keine andere Kopie der App dazwischenkommen.
+cd "$app" && exec python3 -m desktopmanager "\$@"
 EOF
 chmod 755 "$launcher"
 sed "s|^Exec=.*|Exec=\"$launcher\"|" "$here/packaging/desktopmanager.desktop" >"$desktop"
@@ -65,5 +75,12 @@ cp -r "$here/packaging/icons/hicolor/." "$icons/"
 touch "$icons"  # sonst zeigt der Desktop noch das alte Icon aus seinem Zwischenspeicher
 command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null || true
 
+remove_old
+
 echo "Fertig. DesktopManager steht im Anwendungsmenü."
 echo "Fehlt der Zugriff auf ein Gerät, richtet ihn die App per Knopfdruck ein."
+echo "Läuft die App gerade noch, beende sie im Tray und starte sie neu."
+case ":$PATH:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) echo "Im Terminal startest du sie mit: $launcher" ;;
+esac

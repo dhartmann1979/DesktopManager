@@ -283,9 +283,23 @@ Diese Modelle sind nach der Beschreibung des Protokolls eingebaut und mit nachge
 
 Hier leuchten alle Geräte zusammen. Eine Szene besteht aus Ebenen, die übereinander liegen, zum Beispiel ein Verlauf mit funkelnden Sternen darauf. Die Vorschau läuft immer mit, auch wenn das Lichtstudio aus ist. Du kannst also alles in Ruhe vorbereiten.
 
-1. Oben eine **Szene** wählen: Polarlicht, Regenbogen, Glut, Tiefsee oder Datenregen. „Neue Szene“ legt eine eigene an, leer oder nach einer Vorlage.
+1. Oben eine **Szene** wählen: Polarlicht, Regenbogen, Glut, Tiefsee oder Datenregen. „Vorlagen“ öffnet die Galerie mit 50 weiteren, „Leere Szene“ fängt bei null an.
 2. Den **Schalter** oben rechts einschalten. Erst jetzt geht das Bild an die Geräte.
 3. Darunter die Ebenen nach deinem Geschmack ändern. „Rückgängig“ nimmt bis zu 30 Schritte zurück.
+
+### Vorlagen
+
+![Galerie der Vorlagen, jede mit bewegter Vorschau](bilder/studiovorlagen.webp)
+
+Die Galerie zeigt jede Vorlage als kleine Tastatur, auf der das Licht schon läuft. Oben filterst du nach Festen, Natur, Weltraum und Technik, Spiel und Action, Ruhig oder Bunt. Ein Klick legt die Vorlage als neue Szene an. Danach gehört sie dir: Farben, Tempo, Texte und Ebenen lassen sich ändern, und „Rückgängig“ nimmt sie wieder zurück.
+
+![Das Feuerwerk läuft über alle Geräte](bilder/studiofeuerwerk.webp)
+
+**Eigener Text:** Vorlagen wie „Comic-Held“, „Silvester“ und „Geburtstag“ haben eine Laufschrift. Wähle links die Ebene „Laufschrift“ und tippe rechts deinen Text, höchstens 80 Zeichen. Lesbar ist er auf Tastaturen mit einzeln beleuchteten Tasten.
+
+![Text und Farbe der Laufschrift ändern](bilder/studiotext.webp)
+
+**Eigenes Bild oder Logo:** „Bild wählen“ oben in der Galerie macht aus einem Bild von deinem Rechner eine Szene. Eine Taste ist dabei ein Bildpunkt, deshalb wirken einfache Logos mit kräftigen Farben am besten. Ein einfarbiger Rand fällt weg, und seine Farbe füllt den Rest der Tastatur. GIFs bewegen sich, mit höchstens 24 Einzelbildern. Hast du ein Gerät mit Display, bringt „Auch auf dem Display zeigen“ das Bild als neue Seite dorthin. Das Bild wird nirgendwo hochgeladen.
 
 ### Bereich wählen
 
@@ -307,7 +321,10 @@ Beim Rollen bleibt die Vorschau oben stehen, damit du jede Änderung sofort sieh
 
 | Einstellung | Bedeutung |
 | --- | --- |
-| Effekt | Eine Farbe, Malen, Verlauf, Welle, Farbrad, Farbkreis, Atmen, Ringe, Sterne, Regen, Feuer, Akkustand |
+| Effekt: Grundlagen | Eine Farbe, Malen, Verlauf, Laufschrift, Bild, Akkustand |
+| Effekt: Bewegung | Welle, Farbrad, Farbkreis, Atmen, Ringe, Spirale, Plasma, Streifen, Scanner, Schlange |
+| Effekt: Natur | Sterne, Regen, Schnee, Feuer, Blasen, Meteore, Blitze |
+| Effekt: Besonderes | Feuerwerk, Warpsprung, Radar, Pegel, Herzschlag, Blaulicht |
 | Farben | bis zu acht je Effekt, mit Plus und Minus |
 | Tempo, Größe, Dichte, Richtung | je nach Effekt |
 | Deckkraft | wie stark die Ebene die unteren verdeckt |
@@ -325,6 +342,8 @@ Mit „Anordnen“ schiebst du die Geräte so hin, wie sie auf deinem Tisch steh
 - Bewegtes Licht kostet bei Funkgeräten Akku. Weniger „Bilder pro Sekunde“ hilft.
 - Bei Mäusen und Headsets ist die Lage der LEDs ungefähr gezeichnet, denn die Geräte nennen nur ihre Zahl.
 - Mitmachen können Logitech-Geräte mit RGB, viele Modelle von Razer, SteelSeries, ASUS und Roccat und Geräte, die OpenRGB steuert. Rapoo-Mäuse haben kein RGB, das sich steuern lässt.
+- Gewitter, Blaulicht und Feuerwerk blitzen. Wer empfindlich auf Lichtblitze reagiert, stellt das Tempo niedrig oder nimmt eine ruhige Vorlage.
+- Der „Pegel“ tanzt nach dem Zufall, nicht nach der Musik.
 - Effekte, die auf Tastendruck, Musik oder den Bildschirm reagieren, gibt es nicht.
 
 ## Displays

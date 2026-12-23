@@ -49,6 +49,8 @@ Bis auf rivalcfg wurden Fakten über die Protokolle übernommen, kein Quelltext.
 - Ein Rahmen besteht aus Report-ID, Weg (`FF` Kabel, `A5` Funk), Befehl und Argumenten.
 - Der Empfänger verschluckt manchmal Rahmen und liefert dann die alte Antwort. Eine Antwort gilt nur, wenn vorher „beschäftigt“ (`02`) zu sehen war oder drei Anläufe dasselbe liefern.
 - Die Maus meldet den Akku etwa alle drei Sekunden von selbst: 4K-Serie Report `BB`, N54 Report `07`.
+- Der Empfänger hat nur einen Antwortpuffer. Jede Anfrage sperrt den Knoten deshalb mit `flock`, bis die Antwort da ist. So stören sich App, `status` und `pruefen` nicht.
+- N54 am Empfänger: Erreicht er die Maus nicht, meldet er das nicht als „beschäftigt“, sondern lehnt den Befehl ab, und die Akkumeldungen bleiben aus (laut rvt an einer VT7 MAX gesehen). Die App zeigt sie dann als nicht verbunden.
 - Die Profile liegen ab `0x600`, jedes 0x400 Byte lang. Die 4K-Serie nutzt hier nur das erste.
 
 ### Schutz vor falschem Schreiben
@@ -56,7 +58,35 @@ Bis auf rivalcfg wurden Fakten über die Protokolle übernommen, kein Quelltext.
 1. Zuerst wird nur gelesen. Passt der Inhalt nicht zur erwarteten Aufteilung, bleibt das Schreiben gesperrt.
 2. Vor jeder Änderung wird der Block gelesen, nur das betroffene Byte ersetzt und danach durch Zurücklesen geprüft.
 3. Vor der ersten Änderung sichert die App den Zustand als Vorlage „Vor DesktopManager“.
-4. Zurücksetzen auf Werk, Firmware-Update und Koppeln sind nicht eingebaut.
+4. Beim Ändern der DPI-Stufen gibt es die aktive Stufe zu jedem Zeitpunkt. Sonst passt der Speicher nach einem Abbruch nicht mehr zur erwarteten Aufteilung.
+5. Der Selbsttest stellt jeden Wert vor dem nächsten zurück, auch bei Strg+C oder geschlossenem Terminal.
+6. Zurücksetzen auf Werk, Firmware-Update und Koppeln sind nicht eingebaut.
+
+### Seitenrad der VT0 Pro 4K
+
+Die Tabelle der Tasten beginnt bei `0x600`, vier Byte je Platz.
+
+| Plätze | Inhalt der echten Maus | Bedeutung |
+| --- | --- | --- |
+| 0 bis 2, 5, 6 | `03 00 xx 00` | Links, Mitte, Rechts, Vorwärts, Zurück |
+| 3 | `08 00 03 00` | Die einzige DPI-Taste, schaltet reihum |
+| 4 | `08 00 06 00` | Wohl keine Taste an dieser Maus. Die App bietet sie nicht an und lässt die Bytes stehen. |
+| 9, 10 | `FF FF FF FF` | Mausrad hoch und runter |
+| 13 | `0A 00 00 00` | Taste auf der Unterseite, schaltet ab Werk die Abtastrate um |
+| 11, 12 | `FF FF FF FF` | **Vermutung:** Seitenrad, weil dort derselbe Werkswert wie beim Mausrad steht |
+| 7, 8 | `07 00 08 00` | **Zweite Vermutung** für das Seitenrad |
+
+Bekannt ist, dass die Maus ein Seitenrad hat und der Hersteller elf belegbare Funktionen nennt, darunter beide Drehrichtungen. Wo sie im Speicher liegen, sagt keine Quelle. Die Bytes beweisen nichts: In der VT9 Pro 4K ohne Seitenrad stehen dieselben. Deshalb gibt es eine geführte Prüfung, die nur auf Knopfdruck startet:
+
+1. Der Aufbau des Speichers wird noch einmal geprüft. Die Bytes der vier Plätze kommen in `seitenrad-<Gerät>.json` im Zustandsordner.
+2. Die Plätze 7, 8, 11 und 12 bekommen F13 bis F16 als `02 00 00 Taste`. Sonst wird nichts geschrieben.
+3. Du drehst hoch, dann runter. Die App hört an allen Knoten derselben Maus mit. Welche Taste ankommt, verrät den Platz.
+4. Die vier Plätze werden zurückgestellt und zurückgelesen, auch nach Zeitablauf (20 Sekunden je Richtung), Abbruch, Fehler und beim Beenden.
+5. Klappt das nicht, weil die Maus schläft, abgezogen wurde oder die App abstürzte, holt die App es beim nächsten Verbinden nach. Sie ersetzt dabei nur ihre eigenen Testtasten.
+
+Kommt nicht aus beiden Richtungen eine Taste an, speichert die App nichts und das Seitenrad bleibt, wie es ist.
+
+**Bis die Prüfung an der echten Maus gelaufen ist, bleibt offen,** ob einer der vier Plätze zum Seitenrad gehört, ob die Maus dort Tastenkürzel annimmt und ob die Codes `0B` und `0C` für senkrechtes und seitliches Scrollen dort wirken. Manche Desktops öffnen bei F13 bis F16 etwas, GNOME bei F13 zum Beispiel die Einstellungen. F13 liegt deshalb auf dem unwahrscheinlichsten Platz.
 
 ### Offen
 
@@ -66,6 +96,7 @@ Bis auf rivalcfg wurden Fakten über die Protokolle übernommen, kein Quelltext.
 - **Entprellen bei `GEN_B`:** Eine Quelle nennt „Rohwert minus 2“ Millisekunden, eine andere den Rohwert. Die App rechnet minus 2.
 - **Linien begradigen und Zittern glätten, 4K-Serie:** Die Quellen vertauschen die beiden Bits. Die App nimmt Bit 0 für Linien, wie die Mehrheit.
 - **Ladezustand bei `N54`:** Die Quellen deuten Byte 7 verschieden. Die App zeigt „lädt“, wenn die Meldung vom Kabel kommt und der Akku nicht voll ist.
+- **DPI-Taste, 4K-Serie:** Laut Quellen meldet die Maus das mit Report `BD`. An der echten Maus ist das nicht geprüft. Bei offenem Fenster sieht die App zusätzlich im Speicher nach.
 - **Bluetooth:** Rapoo-Mäuse haben dort keinen bekannten Kanal für Einstellungen. Die App zeigt den Akkustand aus BlueZ.
 - **Makros** in der Maus sind nicht eingebaut.
 
@@ -99,6 +130,9 @@ Ein HID++-2.0-Gerät nennt seine Funktionen selbst. Die App baut daraus die Regl
 - Meldet sich ein Gerät mit HID++ 1.0, gibt es Akku, Version und wenige Radoptionen.
 - Speichert eine Gaming-Maus ihre Profile selbst, ändert die App erst dann etwas, wenn du „DesktopManager steuert“ wählst.
 - Manche Einstellungen vergisst das Gerät beim Ausschalten. Die App setzt nach dem Aufwachen nur die Werte wieder, die du geändert hast.
+- `1000` nennt den Akkustand nur beim Entladen. Beim Laden steht dort 0, dann zeigt die App den letzten bekannten Wert.
+- Die DPI-Liste von `2201` und `2202` läuft über mehrere Antworten, ein Wert kann an der Grenze zerschnitten sein.
+- Zwei gleiche Geräte an einem Empfänger bekommen getrennte Einstellungen, das zweite trägt die Nummer seines Platzes im Namen. An zwei verschiedenen Empfängern gelten sie noch als ein Gerät.
 - Der Linksklick lässt sich nicht umlegen, damit die Maus bedienbar bleibt.
 - Neuere Headsets sprechen ein anderes Protokoll und fehlen.
 
@@ -108,6 +142,8 @@ Feature-Reports mit 90 Byte: Kennung, Länge, Klasse, Befehl, Daten und eine XOR
 
 - Ein Modell außerhalb der Liste bekommt keinen Befehl.
 - Läuft der OpenRazer-Dienst, greifen beide auf dasselbe Gerät zu. Dann bitte nur ein Programm benutzen.
+- Die Helligkeit einiger Modelle lässt sich nicht abfragen. Dann steht dort, was zuletzt in der App gewählt wurde.
+- Matten, Sockel und anderes Zubehör nehmen Farben laut OpenRazer erst im Treibermodus an. Er wird beim ersten Ändern eingeschaltet.
 - Headsets nutzen andere Protokolle und werden nur angezeigt.
 - Farbe je Taste, Makros und Tastenbelegung sind nicht eingebaut.
 
@@ -254,4 +290,4 @@ Geschrieben wird nur über [fwupd](https://github.com/fwupd/fwupd). Dessen Logit
 - DPI-Stufen, aktive Stufe, Abtastrate, Schlafzeit, Abhebehöhe und Tastenbelegung (geprüft an der DPI-Taste) lassen sich schreiben und zurückstellen. Geprüft ist, dass die Maus den Wert speichert, nicht wie er sich beim Benutzen auswirkt.
 - Hinter der zweiten DPI-Tabelle steht `00` statt der Stufenzahl. Die App lässt dieses Byte bei `GEN_A` unverändert.
 
-**Alles andere** ist noch nicht an echter Hardware bestätigt. Alle Funktionen laufen in Tests gegen Simulatoren, die auf Byte-Ebene nach den Quellen oben gebaut sind. Bei Razer durchlaufen alle 278 einstellbaren Modelle jede Einstellung im Simulator. Das belegt die richtige Bauform der Befehle, nicht die Reaktion eines echten Geräts.
+**Alles andere** ist noch nicht an echter Hardware bestätigt. Alle Funktionen laufen in Tests gegen Simulatoren, die auf Byte-Ebene nach den Quellen oben gebaut sind. Bei Razer durchlaufen alle 269 einstellbaren Modelle jede Einstellung im Simulator. Das belegt die richtige Bauform der Befehle, nicht die Reaktion eines echten Geräts.

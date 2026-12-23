@@ -7,6 +7,7 @@ und das Licht selbst bedienen. Das ist hier absichtlich nicht eingebaut.
 
 from __future__ import annotations
 
+import math
 import time
 
 from .hid import HidNode
@@ -91,7 +92,12 @@ class CorsairWorker(Worker):
             if now >= self.next_battery.get(slot, 0):
                 online = self._refresh(slot, device_id)
                 self.next_battery[slot] = now + (self.INTERVAL if online else self.SEARCH)
-        self.port.read(0.3)
+        time.sleep(self.pause(only_errors=True))
+        while self.port.read(0):  # verwerfen, dabei das Trennen bemerken
+            pass
+
+    def due(self) -> float:
+        return min([self.next_search if self.dongle else math.inf, *(self.next_battery.get(slot, 0) for slot in self.slots)])
 
     def _search(self) -> None:
         present = self.read(0, CHILDREN)

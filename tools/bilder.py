@@ -1,7 +1,7 @@
 """Macht die Bildschirmfotos für Handbuch und README mit den nachgebauten Geräten.
 
 Aufruf: QT_SCALE_FACTOR=2 python tools/bilder.py [Name ...]
-Ohne Bildschirm davor: dbus-run-session -- xvfb-run -a -s "-screen 0 2700x1800x24"
+BILDER_ZIEL=/pfad legt sie woanders ab. Ohne Bildschirm davor: dbus-run-session -- xvfb-run -a -s "-screen 0 2700x1800x24"
 """
 
 from __future__ import annotations
@@ -12,12 +12,12 @@ from os import environ
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "docs/bilder"
+OUT = Path(environ.get("BILDER_ZIEL", ROOT / "docs/bilder"))
 sys.path.insert(0, str(ROOT))
 for name in ("XDG_CONFIG_HOME", "XDG_STATE_HOME"):  # die eigenen Einstellungen bleiben unberührt
     environ[name] = tempfile.mkdtemp()
 
-from desktopmanager.qt import QtCore, QtGui, QtQuick, QtWidgets
+from desktopmanager.qt import QtCore, QtGui, QtQml, QtQuick, QtWidgets
 
 MOUSE, KEYBOARD, MASTER = "rapoo-vt0-pro-4k-b", "logitech-g915", "logitech-b034"
 HEADSET, RAZER = "logitech-0ab5", "razer-basilisk-v3-pro"
@@ -27,6 +27,7 @@ PAGES = {
     "uebersicht": ("Overview", ""), "leistung": ("MousePower", MOUSE), "tasten": ("MouseButtons", MOUSE),
     "sensor": ("MouseSensor", MOUSE), "vorlagen": ("MousePresets", MOUSE), "licht": ("KeyLight", KEYBOARD),
     "lichtstudio": ("Studio", ""), "studiobereich": ("Studio", ""), "studiomalen": ("Studio", ""), "studioebenen": ("Studio", ""),
+    "studiovorlagen": ("Templates", ""), "studiofeuerwerk": ("Studio", ""), "studiotext": ("Studio", ""),
     "display": ("Screen", APEX), "displaytext": ("Screen", APEX),
     "gtasten": ("KeyMacros", KEYBOARD), "spielmodus": ("KeyGame", KEYBOARD), "verbindung": ("KeyLink", KEYBOARD),
     "logitech": ("Controls", MASTER), "headset": ("Controls", HEADSET), "razer": ("Controls", RAZER),
@@ -44,6 +45,8 @@ STEPS = {
     "studiobereich": ([("set", {"current": 2}), ("addLayer", "static"), ("choose", {KEYBOARD: WASD + ARROWS}, False)], {}),
     "studiomalen": ([("set", {"current": 3}), ("usePaint",), ("change", {"keys": {KEYBOARD: PAINTED}})], {}),
     "studioebenen": ([("set", {"current": 0})], {"tool": "area", "contentY": 520}),
+    "studiofeuerwerk": ([("studio.applyTemplate", "Feuerwerk")], {"contentY": 0}),
+    "studiotext": ([("studio.applyTemplate", "Comic-Held")], {"chosen": 1, "contentY": 350}),
     "display": ([("set", {"on": True}), ("choose", 1)], {}),
     "displaytext": ([("set", {"pages": [{"type": "clock"}, {"type": "text", "text": "Bin gleich zurück"}]}), ("choose", 1)], {}),
 }
@@ -98,6 +101,9 @@ def main() -> None:
             if calls:
                 page = next(i for i in items(window.contentItem()) if i.property("title") in ("Lichtstudio", "Display") and i.property("contentY") is not None)
                 for name, *args in calls:
+                    if name.startswith("studio."):  # Aufruf der Brücke statt der Seite
+                        getattr(QtQml.qmlContext(window).contextProperty("studio"), name[7:])(*args)
+                        continue
                     QtCore.QMetaObject.invokeMethod(page, name, *(QtCore.Q_ARG("QVariant", a) for a in args))
                 for name, value in values.items():
                     page.setProperty(name, value)

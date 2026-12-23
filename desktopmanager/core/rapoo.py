@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from importlib import resources
 
@@ -50,6 +50,13 @@ BUTTONS = {
     11: (0x24, "Rad hoch"), 12: (0x28, "Rad runter"), 13: (0x34, "Taste unten"),
 }
 WHEEL = (11, 12)
+# Seitenrad. Welcher Speicherplatz zu welcher Richtung gehört, nennt keine Quelle. Das findet erst die geführte Prüfung
+# an der Maus heraus; bis dahin fasst die App diese vier Plätze nicht an.
+SIDE_WHEEL = {9: "Seitenrad hoch", 10: "Seitenrad runter"}
+SIDE_SLOTS = (7, 8, 11, 12)
+# F13 bis F16. 11 und 12 sind die wahrscheinlichsten Plätze; F13 öffnet auf manchem Desktop die Einstellungen.
+SIDE_KEYS = dict(zip(SIDE_SLOTS, range(0x68, 0x6C)))
+HIDDEN = (6,)  # bei Mäusen mit Seitenrad keine Taste, der Platz muss aber lesbar aussehen
 LEFT_CLICK = bytes([0x03, 0x00, 0x01, 0x00])
 KNOWN_ACTIONS = {0x00, 0x02, 0x03, 0x04, 0x05, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0xFF}
 
@@ -93,6 +100,11 @@ class Model:
     max_hz: int
     buttons: tuple[int, ...]
     sensor: str
+    side_wheel: bool = False
+    names: dict[str, str] = field(default_factory=dict, hash=False)
+
+    def label(self, button: int) -> str:
+        return self.names.get(str(button)) or SIDE_WHEEL.get(button) or BUTTONS[button][1]
 
     @property
     def dialect(self) -> Dialect:
@@ -133,6 +145,7 @@ def find_model(pid: int) -> Model | None:
                     name=entry["name"], family=entry["family"], cable=cable, pid=pid, rev_b=entry["rev_b"],
                     dpi=tuple(entry["dpi"]), max_hz=entry["max_hz"][0 if cable else 1],
                     buttons=tuple(entry["buttons"]), sensor=entry["sensor"],
+                    side_wheel=entry.get("side_wheel", False), names=entry.get("names", {}),
                 )
     return None
 
@@ -183,6 +196,19 @@ class RapooMouse:
         self.profile = 0
         self._sleep = sleep
         self._vetted = False
+        self.seen = b""  # Leistungsblock beim letzten vollständigen Lesen
+        self.side: dict[int, int] = {}  # 9 und 10 -> Speicherplatz, erst nach bestandener Prüfung
+
+    @property
+    def buttons(self) -> tuple[int, ...]:
+        """Alles, was sich gerade belegen lässt. Die Unterseite steht zuletzt."""
+        if not self.side:
+            return self.model.buttons
+        top = tuple(b for b in self.model.buttons if b != 13)
+        return top + tuple(self.side) + self.model.buttons[len(top):]
+
+    def _offset(self, button: int) -> int:
+        return 4 * self.side[button] if button in self.side else BUTTONS[button][0]
 
     # ---- Transport ----
 
@@ -198,13 +224,17 @@ class RapooMouse:
         frame = frame.ljust(self.dialect.size, b"\0")
         self.port.write(frame) if self.dialect is N54 else self.port.set_output(frame)
 
-    def _exchange(self, command: int, args: bytes = b"", *, tries: int = 6) -> bytes:
+    def _exchange(self, command: int, args: bytes = b"", *, need: int = 3, tries: int = 6) -> bytes:
         """Schickt einen Befehl und liefert die Antwort ab dem Statusbyte.
 
         Der Empfänger verschluckt Rahmen, ohne das zu melden; im Puffer steht dann noch die alte Antwort. Sicher
         neu ist eine Antwort nur, wenn vorher „beschäftigt“ zu sehen war. Sonst müssen drei Anläufe hintereinander
-        dasselbe liefern.
+        dasselbe liefern. Eine Antwort unter ``need`` Bytes zählt nicht.
         """
+        with self.port.exclusive():
+            return self._ask(command, args, need, tries)
+
+    def _ask(self, command: int, args: bytes, need: int, tries: int) -> bytes:
         window = 0.03 if self.model.cable else 0.12
         candidate, agreed, rejected = None, 0, 0
         for _ in range(tries):
@@ -217,6 +247,7 @@ class RapooMouse:
                 self._sleep(pause)
                 waited += pause
                 reply = self._fetch()
+                reply = reply if len(reply) >= need or reply[:1] == b"\x02" else b""
                 status = reply[0] if reply else 0
                 if status == STATUS_BUSY and not busy:
                     busy, limit = True, 0.6
@@ -240,7 +271,7 @@ class RapooMouse:
         while len(data) < length:
             count = min(MAX_BLOCK, length - len(data))
             args = bytes([count]) + (address + len(data)).to_bytes(4, "little")
-            data += self._exchange(self.dialect.read, args)[4 : 4 + count]
+            data += self._exchange(self.dialect.read, args, need=5)[4 : 4 + count]
         return data
 
     def write_memory(self, address: int, data: bytes) -> None:
@@ -251,7 +282,7 @@ class RapooMouse:
             return
         args = bytes([len(data)]) + address.to_bytes(4, "little") + data
         for _ in range(2):
-            self._exchange(self.dialect.write, args)
+            self._exchange(self.dialect.write, args, need=1)
             if self.read_memory(address, len(data)) == data:
                 return
         raise RapooError("Die Maus hat die Einstellung nicht übernommen.")
@@ -297,8 +328,12 @@ class RapooMouse:
         if self.dialect is N54:
             self.profile = self.read_memory(ACTIVE_PROFILE, 1)[0] % PROFILE_COUNT
         image = self._image()
-        self._check(*image)
-        self._vetted = True
+        try:
+            self._check(*image)
+        except RapooError:
+            self._vetted = False
+            raise
+        self._vetted, self.seen = True, image[0]
         return self._decode(*image)
 
     def performance(self) -> bytes:
@@ -322,7 +357,8 @@ class RapooMouse:
         plausible = (
             rate in RATE_BY_CODE and count <= STAGES and perf[0x18] < count and 1 <= perf[4] <= 11
             and all(low <= dpi <= high for dpi in stages)
-            and all(buttons[BUTTONS[b][0]] in KNOWN_ACTIONS for b in self.model.buttons)
+            and all(buttons[self._offset(b)] in KNOWN_ACTIONS
+                    for b in self.buttons + (HIDDEN if self.model.side_wheel else ()))
         )
         if not plausible:
             raise RapooError("Der Speicher dieser Maus ist anders aufgebaut als erwartet. Sie wird nicht verändert.")
@@ -349,7 +385,7 @@ class RapooMouse:
             "angle": int.from_bytes(sensor[4:5], signed=True),
             "glass": sensor[5] == 1,
             "buttons": {str(b): list(self._from_wire(buttons[o : o + 4]))
-                        for b in self.model.buttons for o in (BUTTONS[b][0],)},
+                        for b in self.buttons for o in (self._offset(b),)},
             "profile": self.profile,
             "battery_light": bool(radio[1] if radio else sensor[6]),
         }
@@ -382,11 +418,17 @@ class RapooMouse:
         count = _ranged(value["stage_count"], 1, STAGES)
         if len(stages) != STAGES:
             raise RapooError("Es müssen sieben DPI-Stufen sein.")
+        stage = min(_ranged(value["stage"], 0, STAGES - 1), count - 1)
         table = b"".join(v.to_bytes(2, "little") for v in stages)
+        # Die aktive Stufe muss es jederzeit geben, auch wenn die Maus zwischendurch einschläft
+        early = stage <= self.read_memory(self.base + OFF_DPI_X, 16)[14]
+        if early:
+            self._patch(OFF_STAGE, 4, {0: stage})
         self._patch(OFF_DPI_X, 16, {**dict(enumerate(table)), 14: count - 1})
         # Bei GEN_A steht hinter der zweiten Tabelle keine Anzahl, an echter Hardware ist das Byte 0
         self._patch(OFF_DPI_Y, 16, dict(enumerate(table)) | ({} if self.dialect is GEN_A else {14: count - 1}))
-        self._patch(OFF_STAGE, 4, {0: min(_ranged(value["stage"], 0, STAGES - 1), count - 1)})
+        if not early:
+            self._patch(OFF_STAGE, 4, {0: stage})
 
     def _set_stage(self, index: int) -> None:
         count = self.read_memory(self.base + OFF_DPI_X, 16)[14] + 1
@@ -450,21 +492,34 @@ class RapooMouse:
         wanted: dict[int, bytes] = {}
         for key, action in mapping.items():
             button, data = int(key), bytes(action)
-            if button not in self.model.buttons or len(data) != 4 or data[0] not in KNOWN_ACTIONS:
+            if button not in self.buttons or len(data) != 4 or data[0] not in KNOWN_ACTIONS:
                 raise RapooError("Ungültige Tastenbelegung.")
             if button in WHEEL and data[0] not in (0xFF, 0x0B, 0x0C) and self.dialect is N54:
                 raise RapooError("Das Mausrad lässt sich bei dieser Maus nicht umbelegen.")
-            offset = BUTTONS[button][0]
+            offset = self._offset(button)
             wire = self._to_wire(data)
             if table[offset : offset + 4] != wire:
                 wanted[offset] = wire
                 table[offset : offset + 4] = wire
-        clickable = [BUTTONS[b][0] for b in self.model.buttons if b not in WHEEL]
+        clickable = [self._offset(b) for b in self.buttons if b not in WHEEL and b not in SIDE_WHEEL]
         if not any(table[o : o + 4] == LEFT_CLICK for o in clickable):
             raise RapooError("Mindestens eine Taste muss der Linksklick bleiben.")
         # Neuer Linksklick zuerst, damit die Maus zu keinem Zeitpunkt ohne einen dasteht.
         for offset, wire in sorted(wanted.items(), key=lambda item: item[1] != LEFT_CLICK):
             self.write_memory(self.base + offset, wire)
+
+    # ---- Seitenrad ----
+
+    def side_bytes(self) -> dict[int, bytes]:
+        """Was in den vier fraglichen Plätzen steht"""
+        table = self.read_memory(self.base, 56)
+        return {slot: table[4 * slot : 4 * slot + 4] for slot in SIDE_SLOTS}
+
+    def write_side(self, slot: int, data: bytes) -> None:
+        """Der einzige Weg, auf dem die Prüfung schreibt"""
+        if not self.model.side_wheel or slot not in SIDE_SLOTS or len(data) != 4 or data[0] not in KNOWN_ACTIONS:
+            raise RapooError("Dieser Speicherplatz gehört nicht zum Seitenrad.")
+        self.write_memory(self.base + 4 * slot, data)
 
     def _set_profile(self, index: int) -> None:
         self._only_n54()
@@ -502,6 +557,113 @@ class RapooMouse:
         if self.dialect is N54 and action[0] == 0x02 and not action[1] and action[3]:
             return bytes([0x02, action[3], action[2], 0]) if action[2] else bytes([0x0D, action[3], 0, 0])
         return action
+
+
+def side_key(slot: int) -> bytes:
+    """Die Testtaste eines Platzes"""
+    return bytes([0x02, 0, 0, SIDE_KEYS[slot]])
+
+
+def side_places(stored) -> dict[int, int]:
+    """Das gespeicherte Prüfergebnis als {9: Platz, 10: Platz}, leer bei allem, was die Prüfung nie schreiben würde"""
+    if not isinstance(stored, dict):
+        return {}
+    up, down = stored.get("up"), stored.get("down")
+    return {9: up, 10: down} if up in SIDE_SLOTS and down in SIDE_SLOTS and up != down else {}
+
+
+def side_saved(stored: dict) -> dict[int, bytes]:
+    """Die brauchbaren Einträge eines Merkzettels als {Platz: vier Bytes}"""
+    found = {}
+    for slot in SIDE_SLOTS:
+        try:
+            data = bytes.fromhex(stored[str(slot)])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if len(data) == 4 and data[0] in KNOWN_ACTIONS:
+            found[slot] = data
+    return found
+
+
+# ---- Tastaturmeldungen ----
+
+@dataclass(frozen=True)
+class KeyField:
+    """Ein Feld mit Tasten in einem Report: ``start`` in Bit nach der Report-ID"""
+
+    start: int
+    size: int
+    count: int
+    first: int  # HID-Code des ersten Bits, bei Listen der Code zum Wert 0
+    listed: bool  # Liste gedrückter Codes statt eines Bits je Taste
+
+
+def key_fields(descriptor: bytes) -> tuple[bool, dict[int, list[KeyField]]]:
+    """Wo im Report Tasten stehen: (Reports tragen eine ID, {Report-ID: Felder})"""
+    fields: dict[int, list[KeyField]] = {}
+    used: dict[int, int] = {}
+    now = {0x04: 0, 0x14: 0, 0x74: 0, 0x84: 0, 0x94: 0}  # Usage Page, Minimum, Größe, Report-ID, Anzahl
+    stack, usages, first, numbered, pos = [], [], None, False, 0
+    while pos < len(descriptor):
+        prefix = descriptor[pos]
+        if prefix == 0xFE:
+            pos += 3 + (descriptor[pos + 1] if pos + 1 < len(descriptor) else 0)
+            continue
+        size = (0, 1, 2, 4)[prefix & 3]
+        value = int.from_bytes(descriptor[pos + 1 : pos + 1 + size], "little")
+        pos += 1 + size
+        tag = prefix & 0xFC
+        if tag in now:
+            now[tag] = value
+            numbered = numbered or tag == 0x84
+        elif tag == 0xA4:
+            stack.append(dict(now))
+        elif tag == 0xB4 and stack:
+            now = stack.pop()
+        elif tag == 0x08:
+            usages.append(value)
+        elif tag == 0x18:
+            first = value
+        elif tag in (0x80, 0x90, 0xB0, 0xA0, 0xC0):
+            if tag == 0x80:
+                start = used.get(now[0x84], 0)
+                used[now[0x84]] = start + now[0x74] * now[0x94]
+                code = first if first is not None else usages[0] if usages else 0
+                page = code >> 16 or now[0x04]
+                if page == 7 and not value & 1 and 0 < now[0x74] <= 16 and now[0x94] <= 1024:
+                    listed = not value & 2
+                    code = (code & 0xFFFF) - (now[0x14] if listed else 0)
+                    fields.setdefault(now[0x84], []).append(KeyField(start, now[0x74], now[0x94], code, listed))
+            usages, first = [], None
+    return numbered, fields
+
+
+class KeyReports:
+    """Liest gedrückte Tasten aus den Meldungen eines Knotens. Mausbewegungen dürfen nie als Taste gelten."""
+
+    def __init__(self, descriptor: bytes = b"", keyboard_ids=frozenset()):
+        self.numbered, self.fields = key_fields(descriptor)
+        if not descriptor and keyboard_ids:  # ohne Beschreibung: das übliche Format mit sechs Tasten
+            self.numbered = keyboard_ids != {0}
+            self.fields = {number: [KeyField(16, 8, 6, 0, True)] for number in keyboard_ids}
+
+    def pressed(self, raw: bytes) -> tuple[int, set[int]] | None:
+        """(Report-ID, gedrückte Tasten) oder None, wenn die Meldung keine von einer Tastatur ist"""
+        number = raw[0] if raw and self.numbered else 0
+        if not raw or number not in self.fields:
+            return None
+        body = raw[1:] if self.numbered else raw
+        bits, length = int.from_bytes(body, "little"), 8 * len(body)
+        keys = set()
+        for part in self.fields[number]:
+            for index in range(part.count):
+                at = part.start + index * part.size
+                if at + part.size > length:
+                    break
+                value = bits >> at & (1 << part.size) - 1
+                if value:
+                    keys.add(part.first + (value if part.listed else index))
+        return number, keys
 
 
 def _words(data: bytes) -> list[int]:
