@@ -726,7 +726,7 @@ class RazerBlueSim:
     """Der Bluetooth-Dienst einer Basilisk V3 Pro, so wie ``bluez.Gatt`` ihn zeigt"""
 
     def __init__(self):
-        self.asleep = False
+        self.asleep, self.release = False, b"3.0.1"
         self.writes: list[tuple[bytes, bytes]] = []
         self.listener: socket.socket | None = None
         self.head = b""
@@ -751,7 +751,9 @@ class RazerBlueSim:
         return other.detach()
 
     def read(self, uuid: str) -> bytes:
-        return b"3.0.1"
+        if not self.release:  # wie die echte Maus
+            raise bluez.BusError("", "missing")
+        return self.release
 
     def write(self, uuid: str, data: bytes) -> None:
         assert uuid == razer_ble.WRITE and len(data) <= 20

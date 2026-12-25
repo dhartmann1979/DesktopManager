@@ -259,7 +259,7 @@ Die Maus bleibt in der App ein einziges Gerät, egal wie sie verbunden ist. Zum 
 | | Kabel | Empfänger | Bluetooth |
 | --- | --- | --- | --- |
 | Akku und Laden | ja | ja | ja |
-| Firmware | Maus | Maus und Empfänger | Maus, wenn sie ihren Stand nennt |
+| Firmware | Maus | Maus und Empfänger | der zuletzt am Kabel oder Empfänger gelesene Stand |
 | DPI-Stufen und aktive Stufe | ja | ja | ja |
 | Schlafzeit | ja | ja | ja |
 | Helligkeit | ja | ja | ja |

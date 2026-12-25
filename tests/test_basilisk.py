@@ -156,6 +156,22 @@ def test_eine_maus_auf_drei_wegen(start):
     wait(lambda: any(key == b"\x10\3\0\1" for key, _ in sim.writes))
 
 
+def test_ohne_eigene_angabe_gilt_die_firmware_vom_kabel(start):
+    sim = demo.RazerBlueSim()
+    sim.release = b""
+    nodes = [demo.razer_node(demo.RazerSim(0x00AA))]
+    manager, state = start(*nodes)
+    wait(lambda: (s := state()) and s["firmware"] == "3.00.01")
+    manager.stop()
+    config = manager.config
+    other = Manager(config, History(), scan=lambda: [demo.razer_blue_node(sim)], system=False)
+    other.start()
+    try:
+        wait(lambda: any(s["firmware"] == "3.00.01 (zuletzt gelesen)" for s in other.devices()))
+    finally:
+        other.stop()
+
+
 def test_akku_von_linux_landet_bei_derselben_maus():
     reply = {"data": [{"/org/bluez/hci0/dev_1": {
         "org.bluez.Device1": {"Connected": {"data": True}, "Alias": {"data": "BSK V3 PRO"}, "Icon": {"data": "input-mouse"},
@@ -167,6 +183,9 @@ def test_akku_von_linux_landet_bei_derselben_maus():
     assert razer_id(battery) == MOUSE
     devices = {MOUSE: {"id": MOUSE, "vendor": "razer", "usb": "1532:00aa", "access": True, "battery": {"percent": 50, "charging": True}}}
     _merge_system(devices, battery, razer_id(battery))
+    alone = {}
+    _merge_system(alone, battery, razer_id(battery))
+    assert alone[MOUSE]["name"] == "Razer Basilisk V3 Pro"
     assert list(devices) == [MOUSE] and devices[MOUSE]["battery"] == {"percent": 71, "charging": True}
 
 

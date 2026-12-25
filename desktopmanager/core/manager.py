@@ -12,7 +12,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from . import art, audio, brands, games, openrgb, power, studio
+from . import art, audio, brands, games, openrgb, power, razer_ble, studio
 from .actions import VirtualKeyboard, key_codes, run_command
 from .config import FIRST_PRESET, Config, History
 from .factory import create_worker, passive_states
@@ -541,8 +541,11 @@ def _merge_system(devices: dict[str, dict], battery: power.SystemBattery, known_
     if known:
         known.update(battery=level, online=True)
         return
+    name = battery.name
+    if battery.vendor == "razer" and known_id:  # über Bluetooth nennt sie sich „BSK V3 PRO“
+        name = f"Razer {razer_ble.MODELS[battery.pid].name}"
     devices[device_id] = {
-        "id": device_id, "vendor": battery.vendor, "kind": battery.kind, "name": battery.name, "access": True,
+        "id": device_id, "vendor": battery.vendor, "kind": battery.kind, "name": name, "access": True,
         "online": True, "configurable": False, "battery": level, "firmware": "", "error": "", "caps": {},
         "settings": {}, "usb": f"{battery.pid:04x}", "link": "bluetooth" if battery.bluetooth else "radio",
     }

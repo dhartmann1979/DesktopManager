@@ -62,7 +62,7 @@ STEPS = {
     "studiofeuerwerk": ([("studio.applyTemplate", "Feuerwerk")], {}),
     "studiotext": ([("studio.applyTemplate", "Comic-Held")], {"chosen": 1, "contentY": 285}),
     "spiele": ([("games.demo",)], {}),
-    "rettung": ([("rescue.demo", True)], {"contentY": 330}),
+    "rettung": ([("rescue.demo", True)], {"contentY": 300}),
     "studiovorschau": ([("set", {"current": 0})], {"chosen": 1, "contentY": 560}),
     "designn8": ([("rescue.demo", False), ("backend.setApp", "theme", '"n8"')], {}),
     "display": ([("set", {"on": True}), ("choose", 1)], {}),

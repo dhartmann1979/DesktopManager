@@ -821,9 +821,19 @@ class RazerWorker(Worker):
             self._end_studio()
         self.publish(
             self.id, online=True, configurable=model.configurable, settings=settings, caps=caps, error="",
-            firmware=self.devices[self.id]["firmware"] or device.firmware(),
+            firmware=self.devices[self.id]["firmware"] or self._version(),
             battery=battery_state(battery) if battery else None,
         )
+
+    def _version(self) -> str:
+        """Über Bluetooth nennt nicht jede Maus ihre Firmware. Dann gilt der letzte Stand vom Kabel oder Empfänger, und das steht dabei."""
+        memory = self.manager.config.device(self.id)
+        if version := self.device.firmware():
+            if self.model.release and memory.get("release") != version:
+                memory["release"] = version
+                self.manager.save()
+            return version
+        return f"{memory['release']} (zuletzt gelesen)" if self.node.bluetooth and memory.get("release") else ""
 
     def _light(self) -> dict:
         return {**LIGHT_DEFAULTS, **self.manager.config.device(self.id).get("lighting", {})}
