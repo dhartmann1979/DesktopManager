@@ -366,7 +366,7 @@ Geschrieben wird nur über [fwupd](https://github.com/fwupd/fwupd). Dessen Logit
 | `83` | 5 | Länge (1), Adresse (4), Antwort ab Byte 5 | auslesen zum Vergleichen |
 | `05` | 0 | | Bootloader verlassen |
 
-Aus dem laufenden Betrieb führt Klasse `00`, Befehl `04`, Wert `01` in den Bootloader. Die Firmware liegt als Intel-HEX in `DeviceUpdater.resources` im Updater: Maus `0x27000` bis `0x4D66C`, Empfänger `0x10000` bis `0x1F3A4`. Der Bootloader selbst wird nicht überschrieben. `tools/razer_bootloader.py` geht genau diesen Weg unter Linux, nur für Mäuse und nur mit dem Updater von Razer. Geprüft an einem nachgebauten Bootloader, an einer echten Maus noch nicht.
+Aus dem laufenden Betrieb führt Klasse `00`, Befehl `04`, Wert `01` in den Bootloader. Die Firmware liegt als Intel-HEX in `DeviceUpdater.resources` im Updater: Maus `0x27000` bis `0x4D66C`, Empfänger `0x10000` bis `0x1F3A4`. Der Bootloader selbst wird nicht überschrieben. `tools/razer_bootloader.py` geht genau diesen Weg unter Linux, nur für Mäuse und nur mit dem Updater von Razer. Am 25.12.2026 an einer echten Basilisk V3 Pro bestätigt, die im Bootloader hing: gesichert, geschrieben, verglichen, danach meldete sie sich wieder als `1532:00AA`. Der Bericht des Bootloaders hat 90 Bytes ohne Nummer. Der Empfänger ist nicht geprüft.
 
 **Dateien der Hersteller, nachgesehen am 23.12.2026:**
 
