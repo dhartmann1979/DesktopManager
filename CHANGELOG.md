@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.8.0
+
+- Lichtstudio: 180 Vorlagen statt 51, neu mit den Gruppen „Maus und Unterlicht“, „Reagiert auf dich“, „Musik“, „Neon“, „Edelsteine und Metall“ und „Vereins- und Landesfarben“. Die Vorschau zeigt jetzt Tastatur und Maus, dazu gibt es eine Suche
+- 15 Farbwelten färben die ganze Galerie oder eine eigene Szene mit einem Klick um. „Überrasch mich“ würfelt Vorlage und Farben
+- 15 neue Effekte: Musikpegel, Musikpuls, Tippwelle, Nordlicht, Umlauf, Perlenkette, Kaleidoskop, Lavalampe, Nebel, Farbwechsel, Brandung, Kerzenlicht, Tanzfläche, Leiterbahnen und Störung
+- Licht zur Musik: Die App hört dafür mit, was der Rechner abspielt, nicht das Mikrofon, und nur, solange eine solche Szene läuft oder zu sehen ist
+- „Tastendruck“ und „Tippwelle“ reagieren auch auf Mausklicks. Dann leuchten Mäuse und Matten auf
+- Razer: Unterlicht, Logo und Mausrad bekommen je einen eigenen Effekt, eigene Farbe und eigene Helligkeit. Atmen und Sterne gehen je nach Modell auch mit zwei oder zufälligen Farben
+- Razer im Lichtstudio: Die LEDs von 17 Mausmodellen liegen in der Vorschau dort, wo Rad, Logo und Streifen sind. Mäuse mit langer Wartezeit wie die Basilisk V3 Pro bekommen bis zu 20 statt 10 Bilder je Sekunde
+- Das neue Licht ist an nachgebauten Geräten geprüft, noch nicht an einer echten Razer-Maus
+
 ## 1.7.0
 
 - Razer retten: Hängt eine Razer-Maus oder ihr Funk-Empfänger nach einem Update im Bootloader, erkennt die App das und schreibt die Firmware neu, ohne Windows. Die Datei kommt aus dem Updater, den du bei Razer lädst. Zu finden unter „Einstellungen“ bei „Updates“

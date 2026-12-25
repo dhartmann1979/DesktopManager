@@ -15,7 +15,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from . import strokes
+from . import listen, strokes
 from .effects import LETTERS, MAKERS, mix, noise, read_picture, smooth
 from .keys import LOGO_ZONE, boards
 from .lighting import EXTRA, rgb
@@ -57,14 +57,32 @@ EFFECTS = {
     "picture": ("Bild", "display", ("speed", "size", "picture"), ["#ffffff"]),
     "shield": ("Sternenschild", "shield", ("size",), ["#e0001a", "#ffffff", "#0033d6"]),
     "touch": ("Tastendruck", "key", ("speed", "size"), ["#ffffff"]),
+    "splash": ("Tippwelle", "ripple", ("speed", "size"), ["#5ac8fa", "#bf5af2", "#ff375f"]),
+    "spectrum": ("Musikpegel", "levels", ("size",), ["#30d158", "#ffd60a", "#ff453a"]),
+    "pulse": ("Musikpuls", "sound", ("size",), ["#ff2d55", "#bf5af2", "#0a84ff", "#64d2ff"]),
+    "aurora": ("Nordlicht", "wave", ("speed", "size"), ["#00ffa3", "#19c7ff", "#7a3cff"]),
+    "orbit": ("Umlauf", "cycle", ("speed", "size"), ["#00e5ff", "#ff2d9b"]),
+    "chase": ("Perlenkette", "scanner", ("speed", "size", "density"), ["#5ac8fa", "#ffffff"]),
+    "kaleido": ("Kaleidoskop", "wheel", ("speed", "size"), ["#ff0080", "#7a00ff", "#00c8ff", "#ffd000"]),
+    "blobs": ("Lavalampe", "drop", ("speed", "size", "density"), ["#7a0030", "#ff2d00", "#ffb300"]),
+    "clouds": ("Nebel", "snow", ("speed", "size"), ["#0b1a3a", "#3f6fd8", "#c7e0ff"]),
+    "wipe": ("Farbwechsel", "stripes", ("speed", "size", "angle"), ["#ff375f", "#ffd60a", "#30d158", "#0a84ff"]),
+    "surf": ("Brandung", "wave", ("speed", "size", "angle"), ["#c9a66b", "#0a6fa8", "#e8fbff"]),
+    "candle": ("Kerzenlicht", "flame", ("speed", "size"), ["#3a0c00", "#ff6a00", "#ffd27a"]),
+    "dancefloor": ("Tanzfläche", "grid", ("speed", "size", "density"), ["#ff2d9b", "#00e5ff", "#ffe600", "#7dff00", "#a14bff"]),
+    "circuit": ("Leiterbahnen", "chip", ("speed", "size", "density"), ["#00ffb0", "#00a8ff"]),
+    "glitch": ("Störung", "bolt", ("speed", "size", "density"), ["#ff0050", "#00f0ff", "#ffffff"]),
     "battery": ("Akkustand", "gauge", (), ["#ff453a", "#ffd60a", "#30d158"]),
 }
 GROUPS = {
     "Grundlagen": ("static", "paint", "gradient", "text", "picture", "shield", "battery"),
-    "Bewegung": ("wave", "wheel", "cycle", "breathe", "ripple", "spiral", "plasma", "stripes", "scanner", "snake"),
-    "Natur": ("starlight", "rain", "snow", "fire", "bubbles", "meteor", "lightning"),
-    "Besonderes": ("touch", "fireworks", "warp", "radar", "levels", "heartbeat", "police"),
+    "Bewegung": ("wave", "wheel", "cycle", "breathe", "ripple", "spiral", "plasma", "stripes", "scanner", "snake",
+                 "orbit", "chase", "wipe", "kaleido"),
+    "Natur": ("starlight", "aurora", "clouds", "rain", "snow", "surf", "fire", "candle", "bubbles", "blobs", "meteor", "lightning"),
+    "Reagiert": ("touch", "splash", "spectrum", "pulse"),
+    "Besonderes": ("fireworks", "warp", "radar", "circuit", "dancefloor", "glitch", "levels", "heartbeat", "police"),
 }
+TYPED, HEARD = ("touch", "splash"), ("spectrum", "pulse")
 BLENDS = {"normal": "Normal", "add": "Aufhellen", "multiply": "Abdunkeln"}
 LAYER = {"on": True, "speed": 40, "size": 50, "density": 40, "angle": 0, "opacity": 100, "blend": "normal",
          "targets": None, "keys": {}, "source": "", "text": "", "picture": None}
@@ -183,15 +201,35 @@ def settle(leds: dict, kind: str, form: str) -> dict:
     return public([(led, x - left + 0.5, y - top + 0.5) for led, x, y in found], "matrix", leds["fps"])
 
 
-def around(device: str, leds: list[int], fps: int = 20) -> dict:
-    """LEDs auf der Zeichnung verteilt. Wo sie im Gerät wirklich sitzen, verrät es nicht, deshalb nur ungefähr."""
+MOUSE_SPOTS = {"wheel": (3.1, 1.9), "logo": (3.1, 6.7), "thumb": (0.9, 4.4)}
+
+
+def _mouse_plan(plan: list[str]) -> list[tuple[float, float]]:
+    """Orte nach einer Liste wie ``["wheel", "logo", "strip:11"]``. Streifen laufen außen herum, vorn bleibt eine Lücke."""
+    spots = []
+    for part in plan:
+        name, _, count = part.partition(":")
+        if name in MOUSE_SPOTS:
+            spots.append(MOUSE_SPOTS[name])
+            continue
+        count = int(count or 1)
+        for i in range(count):
+            place = (i + 0.5) / count
+            turn = {"strip": 0.42 - 0.84 * place, "left": 0.42 - 0.38 * place, "right": 0.38 * place - 0.42}[name]  # 0 hinten, 0,5 vorn
+            spots.append((3.1 - 2.6 * math.sin(math.tau * turn), 4.6 + 4.1 * math.cos(math.tau * turn)))
+    return spots
+
+
+def around(device: str, leds: list[int], fps: int = 20, plan: list[str] | None = None) -> dict:
+    """LEDs auf der Zeichnung verteilt. Wo sie im Gerät wirklich sitzen, verrät es nicht, deshalb nur ungefähr.
+    ``plan``: welche LED zu welchem Teil der Maus gehört, falls bekannt"""
     count = len(leds)
     if device not in SIZES:
         return public([(led, i + 0.5, 0.5) for i, led in enumerate(leds)], "matrix", fps)
     width, height = SIZES[device]
     if device == "mouse":
         few = {1: [(3.1, 6.2)], 2: [(3.1, 2.4), (3.1, 6.2)]}
-        spots = few.get(count) or [(3.1 - 2.6 * math.sin(math.tau * (i + 0.5) / count), 4.6 + 4.1 * math.cos(math.tau * (i + 0.5) / count))
+        spots = _mouse_plan(plan) if plan else few.get(count) or [(3.1 - 2.6 * math.sin(math.tau * (i + 0.5) / count), 4.6 + 4.1 * math.cos(math.tau * (i + 0.5) / count))
                                    for i in range(count)]
     elif device == "headset":
         spots = [(0.9 if i % 2 == 0 else 6.1, 4.2 + (i // 2) * 0.9) for i in range(count)]
@@ -223,7 +261,8 @@ class Painter:
     """Eine Ebene, fertig vorbereitet für viele Bilder"""
 
     def __init__(self, config: dict, spots: list[Spot], batteries: dict[str, int],
-                 boards: frozenset[str] = frozenset(), taps: Callable[[float], list] = strokes.typing):
+                 boards: frozenset[str] = frozenset(), taps: Callable[[float], list] = strokes.typing,
+                 sound: Callable[[float], listen.Sound] = listen.dancing):
         config = {**LAYER, **config}
         self.effect = config["effect"] if config["effect"] in EFFECTS else "static"
         colors = [c for c in config.get("colors") or [] if isinstance(c, str)] or EFFECTS[self.effect][3]
@@ -244,7 +283,7 @@ class Painter:
             i for i, s in enumerate(spots)
             if chosen is None or (s.device in chosen and (chosen[s.device] is None or s.led in chosen[s.device]))]
         self.inside = inside = [spots[i] for i in self.spots]
-        self.boards, self.taps = boards, taps  # Geräte mit Buchstabentasten und die letzten Tastendrücke
+        self.boards, self.taps, self.sound = boards, taps, sound  # Geräte mit Buchstabentasten, die letzten Tastendrücke und die Musik
         self.text, self.picture = config["text"], config["picture"]
         self.cx = sum(s.x for s in inside) / len(inside) if inside else 0
         self.cy = sum(s.y for s in inside) / len(inside) if inside else 0
@@ -261,8 +300,8 @@ class Painter:
 
     @property
     def moving(self) -> bool:
-        if self.effect == "touch":  # steht still, bis jemand tippt
-            return any(age < self.at.life for _, age, _ in self.taps(time.monotonic()))
+        if self.effect in TYPED:  # steht still, bis jemand tippt
+            return self.taps is strokes.typing or any(age < self.at.life for _, age, _ in self.taps(time.monotonic()))
         if self.effect == "picture":
             return bool(self.picture) and len(self.picture["frames"]) > 1
         if self.effect == "shield":
@@ -334,7 +373,8 @@ class Scene:
     """Eine Szene auf einer bestimmten Anordnung von Geräten"""
 
     def __init__(self, layers: list[dict], devices: dict[str, list[Led]], places: dict[str, list[float]], batteries: dict[str, int],
-                 sizes: dict[str, list[float]] | None = None, taps: Callable[[float], list] = strokes.typing):
+                 sizes: dict[str, list[float]] | None = None, taps: Callable[[float], list] = strokes.typing,
+                 sound: Callable[[float], listen.Sound] = listen.dancing):
         self.places = arrange(devices, places, sizes)
         raw = [(device, led, x + self.places[device][0], y + self.places[device][1])
                for device, leds in devices.items() for led, x, y in leds]
@@ -343,7 +383,7 @@ class Scene:
         self.spots = [Spot(d, led, x, y, (x - left) / width, (y - top) / height) for d, led, x, y in raw]
         self.order = {device: [led[0] for led in leds] for device, leds in devices.items()}
         boards = frozenset(device for device, leds in self.order.items() if LETTERS <= set(leds))
-        self.painters = [Painter(config, self.spots, batteries, boards, taps) for config in layers if config.get("on", True)]
+        self.painters = [Painter(config, self.spots, batteries, boards, taps, sound) for config in layers if config.get("on", True)]
 
     @property
     def moving(self) -> bool:
@@ -352,7 +392,12 @@ class Scene:
     @property
     def typed(self) -> bool:
         """Braucht die Szene Tastendrücke?"""
-        return any(p.effect == "touch" for p in self.painters)
+        return any(p.effect in TYPED for p in self.painters)
+
+    @property
+    def heard(self) -> bool:
+        """Braucht die Szene Musik?"""
+        return any(p.effect in HEARD for p in self.painters)
 
     def frame(self, t: float) -> dict[str, dict[int, tuple[int, int, int]]]:
         spots = self.spots
@@ -435,6 +480,7 @@ class Studio(threading.Thread):
         self._version = 0
         self._shown: dict[str, tuple[float, dict]] = {}
         self.strokes = strokes.Strokes(manager.readable_nodes, self.wake) if manager.use_system else None
+        self.listener = listen.Listener() if manager.use_system else None
 
     # Oberfläche
 
@@ -463,20 +509,29 @@ class Studio(threading.Thread):
             if signature != self._signature:
                 devices = {s["id"]: [tuple(led) for led in s["caps"]["leds"]["list"]] for s in lit}
                 self._scene = Scene(self.config["scenes"][self.config["current"]]["layers"], devices, self.config["places"], batteries,
-                                    {s["id"]: s["caps"]["leds"]["size"] for s in lit}, self._taps)
+                                    {s["id"]: s["caps"]["leds"]["size"] for s in lit}, self._taps, self._sound)
                 self._signature = signature
             return self._scene
 
     def _taps(self, t: float) -> list[tuple[int, float, int]]:
         return self.strokes.recent() if self.strokes else strokes.typing(t)
 
+    def _sound(self, t: float) -> listen.Sound:
+        return self.listener.now if self.listener else listen.dancing(t)
+
+    def _attend(self, scene: Scene) -> None:
+        """Tasten, Klicks und Musik nur so lange verfolgen, wie die Szene sie braucht"""
+        if scene.typed and self.strokes:
+            self.strokes.use()
+        if scene.heard and self.listener:
+            self.listener.use()
+
     def wake(self) -> None:
         self._wake.set()
 
     def preview(self) -> dict[str, dict[int, tuple[int, int, int]]]:
         scene = self.scene()
-        if scene.typed and self.strokes:
-            self.strokes.use()
+        self._attend(scene)
         frames = scene.frame(time.monotonic() - self.started_at)
         if play := self.manager.games.current():
             frames |= self.manager.games.frames(play[1], [s for s in self._lit() if self.manager.games.covers(s)])
@@ -489,6 +544,8 @@ class Studio(threading.Thread):
         self._wake.set()
         if self.strokes:
             self.strokes.stop()
+        if self.listener:
+            self.listener.stop()
         if self.is_alive():
             self.join(timeout=2)
 
@@ -520,8 +577,7 @@ class Studio(threading.Thread):
         frames, moving, usual = {}, False, set(on) - played
         if usual:
             scene = self.scene()
-            if scene.typed and self.strokes:
-                self.strokes.use()
+            self._attend(scene)
             frames, moving = scene.frame(begin - self.started_at), scene.moving
         if played:
             frames |= self.manager.games.frames(play[1], [on[d] for d in played & set(on)])

@@ -179,6 +179,9 @@ Ein HID++-2.0-Gerät nennt seine Funktionen selbst. Die App baut daraus die Regl
 Feature-Reports mit 90 Byte: Kennung, Länge, Klasse, Befehl, Daten und eine XOR-Prüfsumme über Byte 2 bis 87. `razer_models.json` nennt je Modell Interface, Kennung, Funktionen und Effekte. Die Liste entstand aus dem OpenRazer-Treiber.
 
 - Ein Modell außerhalb der Liste bekommt keinen Befehl.
+- Atmen und Sterne kennen drei Arten, Byte für Byte wie in `razerchromacommon.c`: eine Farbe, zwei Farben, zufällig. Jede Zone bekommt ihren eigenen Befehl, deshalb kann sie einen eigenen Effekt zeigen.
+- `razer_places.json` nennt je Maus, welche LED zu Rad, Logo und Streifen gehört, in der Reihenfolge aus OpenRGB (`RazerDevices.cpp`). Wo der Streifen beginnt und in welche Richtung er läuft, steht dort nicht. In der Zeichnung läuft er von vorn links hinten herum nach vorn rechts.
+- Bilder des Lichtstudios warten nicht die volle Pause des Modells ab, sondern sehen alle 4 ms nach der Antwort, so ähnlich wie OpenRGB (alle 2 ms).
 - Läuft der OpenRazer-Dienst, greifen beide auf dasselbe Gerät zu. Dann bitte nur ein Programm benutzen.
 - Die Helligkeit einiger Modelle lässt sich nicht abfragen. Dann steht dort, was zuletzt in der App gewählt wurde.
 - Matten, Sockel und anderes Zubehör nehmen Farben laut OpenRazer erst im Treibermodus an. Er wird beim ersten Ändern eingeschaltet.

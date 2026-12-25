@@ -17,7 +17,7 @@ from .controls import Control
 from .hid import VID_RAZER, HidNode
 from .hidpp import Battery
 from .lighting import rgb
-from .razer import MAX_STAGES, Asleep, Model, RazerError, release
+from .razer import MAX_STAGES, Asleep, Model, RazerError, release, zone_caps, zone_light
 from .workers import RazerWorker
 
 VID_BLUETOOTH = 0x068E  # unter dieser Kennung melden sich Razer-Mäuse über Bluetooth
@@ -127,6 +127,7 @@ class BlueDevice:
 
     leds = None  # einzelne LEDs lassen sich so nicht färben
     effects = ("static", "off")
+    blends = False
 
     def __init__(self, port: BluePort, model: Model, sleep=time.sleep):
         self.port, self.model, self.sleep = port, model, sleep
@@ -206,9 +207,22 @@ class BlueDevice:
         for entry in self.model.bright:
             self.port.ask(BRIGHT_WRITE + bytes([entry["led"]]), bytes([value]))
 
+    def zone_brightness(self) -> dict[str, int]:
+        return {entry["zone"]: self._number(BRIGHT_READ + bytes([entry["led"]]), 1) for entry in self.model.bright}
+
+    def set_zone_brightness(self, zone: str, value: int) -> None:
+        for entry in self.model.bright:
+            if entry["zone"] == zone:
+                self.port.ask(BRIGHT_WRITE + bytes([entry["led"]]), bytes([value]))
+
+    @property
+    def zones(self) -> list[dict]:
+        return zone_caps(self.model.zones, self.effects)
+
     def show(self, light: dict, *, keep: bool = True) -> None:
         for zone in self.model.zones:
-            color = b"\0\0\0" if light["effect"] == "off" else rgb(light["logo"] if zone["zone"] == "logo" else light["color"])
+            wanted = zone_light(light, zone["zone"])
+            color = b"\0\0\0" if wanted["effect"] == "off" else rgb(wanted["color"])
             self.port.ask(COLOR_WRITE + bytes([zone["led"]]), b"\1\0\0\1" + color + b"\0\0\0")
 
     # ---- Regler ----

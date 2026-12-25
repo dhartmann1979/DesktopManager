@@ -5,12 +5,14 @@ from __future__ import annotations
 import base64
 import copy
 import json
+import random
 import time
 
 from .core import studio as core
 from .core import templates
 from .qt import Property, QtCore, QtGui, QtWidgets, Signal, Slot
 
+MOUSE_GAP, MOUSE_W, MOUSE_H, DOT = 1.0, 4.5, 6.5, 2  # Maus neben der Tastatur, in Tastenbreiten, und ihre Kästchen in Bildpunkten
 CELL = 6  # Bildpunkte je Tastenbreite in der Vorschau einer Vorlage
 STILL, MOVING, FRAMES = (46, 24), (30, 16), 24  # größtes Raster für Bilder und für GIFs, höchste Zahl der Einzelbilder
 
@@ -94,8 +96,11 @@ class StudioBridge(QtCore.QObject):
         self._choose = choose or self._dialog
         self.templates = {t["name"]: t for t in templates.catalog()}
         self._samples: dict[str, core.Scene] = {}
+        self._palette = ""
         plan = core.boards()["full"]
         self._keys = [(k["zone"], k["x"], plan["head"] + k["y"], k["w"], k["h"]) for k in plan["keys"]]
+        self._mouse = core.around("mouse", list(range(13)), plan=["wheel", "logo", "strip:11"])
+        self._glow = self._mouse_glow()
         self.studio = backend.manager.studio
         self._before: list[dict] = []
         self._resting = copy.deepcopy(self._scenes())
@@ -125,7 +130,8 @@ class StudioBridge(QtCore.QObject):
                         for group, keys in core.GROUPS.items() for key in keys for name, icon, controls, colors in [core.EFFECTS[key]]],
             "blends": [{"value": key, "label": label} for key, label in core.BLENDS.items()],
             "layer": core.LAYER, "templates": [{"name": t["name"], "group": t["group"]} for t in self.templates.values()],
-            "mask": self._mask(),
+            "palettes": [{"name": name, "colors": colors} for name, colors in templates.PALETTES.items()],
+            "mask": self._mask(), "share": self._extent()[1] / self._extent()[0],
         })
 
     # ---- Vorlagen ----
@@ -142,15 +148,38 @@ class StudioBridge(QtCore.QObject):
         painter.setCompositionMode(QtGui.QPainter.CompositionMode.CompositionMode_DestinationOut)
         for _, x, y, w, h in self._keys:
             painter.drawRoundedRect(QtCore.QRectF((x + 0.08) * scale, (y + 0.08) * scale, (w - 0.16) * scale, (h - 0.16) * scale), 0.2 * scale, 0.2 * scale)
+        # Maus: heller Ring außen, dunkles Gehäuse, darin Rad und Logo
+        cut, fill = QtGui.QPainter.CompositionMode.CompositionMode_DestinationOut, QtGui.QPainter.CompositionMode.CompositionMode_SourceOver
+        for mode, color, (x, y, w, h), round_ in (
+                (cut, "black", (0, 0, MOUSE_W, MOUSE_H), 0.48), (fill, "#131a2c", (0.38, 0.38, MOUSE_W - 0.76, MOUSE_H - 0.76), 0.48),
+                (cut, "black", (MOUSE_W / 2 - 0.22, 0.9, 0.44, 1.1), 0.5), (cut, "black", (MOUSE_W / 2 - 0.45, 4.1, 0.9, 0.9), 0.5)):
+            painter.setCompositionMode(mode)
+            painter.setBrush(QtGui.QColor(color))
+            painter.drawRoundedRect(QtCore.QRectF((self._board + MOUSE_GAP + x) * scale, y * scale, w * scale, h * scale),
+                                    w * round_ * scale, min(w, h) * round_ * scale)
         painter.end()
         return _url(image)
 
     def _extent(self) -> tuple[float, float]:
-        return max(x + w for _, x, _, w, _ in self._keys), max(y + h for _, _, y, _, h in self._keys)
+        return self._board + MOUSE_GAP + MOUSE_W, max(MOUSE_H, *(y + h for _, _, y, _, h in self._keys))
+
+    def _mouse_glow(self) -> list[tuple[int, int, int]]:
+        """Die Maus der Vorschau in kleinen Kästchen: Bildpunkt und die LED, die ihm am nächsten ist"""
+        self._board = max(x + w for _, x, _, w, _ in self._keys)
+        width, height = self._mouse["size"]
+        found = []
+        for row in range(round(MOUSE_H * CELL / DOT)):
+            for column in range(round(MOUSE_W * CELL / DOT)):
+                x, y = (column + 0.5) * DOT / CELL / MOUSE_W, (row + 0.5) * DOT / CELL / MOUSE_H
+                edge = ((x - 0.5) * 2) ** 2 + ((y - 0.5) * 2) ** 2 > 0.45
+                leds = [led for led in self._mouse["list"] if (led[0] > 1) == edge]
+                led = min(leds, key=lambda led: (led[1] - x * width) ** 2 + (led[2] - y * height) ** 2)[0]
+                found.append((round((self._board + MOUSE_GAP) * CELL) + column * DOT, row * DOT, led))
+        return found
 
     @Slot(str, result=str)
     def samples(self, names: str) -> str:
-        """Das jetzige Bild der genannten Vorlagen auf einer kleinen Tastatur, alle untereinander in einem Bild:
+        """Das jetzige Bild der genannten Vorlagen auf einer kleinen Tastatur mit Maus, alle untereinander in einem Bild:
         Viele einzelne lädt Qt nur nacheinander, auf langsamen Rechnern bliebe die Galerie sonst dunkel."""
         wanted, now = json.loads(names), time.monotonic() - self.studio.started_at + 40
         width, height = (round(side * CELL) for side in self._extent())
@@ -159,11 +188,15 @@ class StudioBridge(QtCore.QObject):
         painter = QtGui.QPainter(image)
         for row, name in enumerate(wanted):
             if name not in self._samples:
-                layers = templates.fit(self.templates[name]["layers"], ["k"])
-                self._samples[name] = core.Scene(layers, {"k": core.key_leds("full")}, {}, {"k": 68})
-            colors = self._samples[name].frame(now)["k"]
+                layers = templates.recolor(templates.fit(self.templates[name]["layers"], ["k"]), self._palette)
+                self._samples[name] = core.Scene(layers, {"k": core.key_leds("full"), "m": [tuple(led) for led in self._mouse["list"]]},
+                                                 {"k": [0, 1], "m": [self._board + 1.5, 0]}, {"k": 68, "m": 84}, {"m": self._mouse["size"]})
+            found = self._samples[name].frame(now)
+            colors, mouse = found["k"], found["m"]
             for zone, x, y, w, h in self._keys:
                 painter.fillRect(round(x * CELL), row * height + round(y * CELL), round(w * CELL), round(h * CELL), QtGui.QColor(*colors[zone]))
+            for x, y, led in self._glow:
+                painter.fillRect(x, row * height + y, DOT, DOT, QtGui.QColor(*mouse[led]))
         painter.end()
         return json.dumps({"names": wanted, "source": _url(image)})
 
@@ -178,12 +211,37 @@ class StudioBridge(QtCore.QObject):
     def applyTemplate(self, name: str) -> None:
         """Legt eine Vorlage als neue Szene an und wählt sie. Liegt sie unverändert schon da, wird nur gewählt."""
         keyboards = [d["id"] for d in self.manager.snapshot if (d["caps"].get("leds") or {}).get("kind") == "keys"]
-        layers = templates.fit(self.templates[name]["layers"], keyboards)
+        layers = templates.recolor(templates.fit(self.templates[name]["layers"], keyboards), self._palette)
+        if self._palette:
+            name = f"{name} {self._palette}"[:24].strip()
         for place, scene in enumerate(self.studio.config["scenes"]):
             if scene["name"] == name and scene["layers"] == layers:
                 self.set(json.dumps({"current": place}))
                 return
         self._add(name, layers)
+
+    @Slot(str)
+    def usePalette(self, name: str) -> None:
+        """Farbwelt für die Galerie, leer für die Farben ab Werk"""
+        if name != self._palette:
+            self._palette = name if name in templates.PALETTES else ""
+            self._samples.clear()
+
+    @Slot(result=str)
+    def surprise(self) -> str:
+        """Legt irgendeine Vorlage in irgendeiner Farbwelt an."""
+        self.usePalette(random.choice(["", *templates.PALETTES]))
+        name = random.choice(list(self.templates))
+        self.applyTemplate(name)
+        return self._palette
+
+    @Slot(str)
+    def recolor(self, palette: str) -> None:
+        """Färbt die gewählte Szene um. „Rückgängig“ nimmt es zurück."""
+        scenes = copy.deepcopy(self.studio.config["scenes"])
+        scene = scenes[self.studio.config["current"]]
+        scene["layers"] = templates.recolor(scene["layers"], palette)
+        self.set(json.dumps({"scenes": scenes}))
 
     def _open(self) -> tuple[str, tuple[dict, str] | None]:
         path = self._choose()

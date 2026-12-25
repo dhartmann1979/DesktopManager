@@ -800,10 +800,12 @@ class RazerWorker(Worker):
             except razer.RazerError as error:
                 log.info("%s %s: %s", self.id, control.key, error)
         caps = {"controls": [c.public() for c in self.controls.values()], "effects": list(device.effects), "tkl": False,
-                "logo": any(zone["zone"] == "logo" for zone in model.zones) and len(model.zones) > 1, "dims": False}
+                "logo": any(zone["zone"] == "logo" for zone in model.zones) and len(model.zones) > 1, "dims": False,
+                "zones": device.zones, "blends": device.blends}
         if model.bright:
             try:
                 settings["brightness"] = device.brightness()
+                settings["zone_brightness"] = device.zone_brightness()
                 caps["brightness"] = [0, 255]
             except razer.Asleep:
                 raise
@@ -826,7 +828,7 @@ class RazerWorker(Worker):
         )
 
     def _light(self) -> dict:
-        return {**LIGHT_DEFAULTS, **self.manager.config.device(self.id).get("lighting", {})}
+        return {**LIGHT_DEFAULTS, **razer.LIGHT, **self.manager.config.device(self.id).get("lighting", {})}
 
     def _stages(self) -> dict:
         values, active = self.device.stages()
@@ -837,7 +839,7 @@ class RazerWorker(Worker):
             raise razer.Asleep()
         device, settings = self.device, self.devices[self.id]["settings"]
         if key == "lighting":
-            light = {**LIGHT_DEFAULTS, **value}
+            light = {**LIGHT_DEFAULTS, **razer.LIGHT, **value}
             if self.painting:
                 self.changed = True
             elif light["source"] == "app":
@@ -848,7 +850,14 @@ class RazerWorker(Worker):
         elif key == "brightness" and self.model.bright:
             device.set_brightness(max(0, min(255, int(value))))
             settings["brightness"] = device.brightness()
+            settings["zone_brightness"] = {zone: settings["brightness"] for zone in settings.get("zone_brightness") or {}}
             self.manager.save()
+        elif key == "zone_brightness" and settings.get("zone_brightness"):
+            for zone, level in value.items():
+                if zone in settings["zone_brightness"]:
+                    device.set_zone_brightness(zone, max(0, min(255, int(level))))
+            settings["zone_brightness"] = device.zone_brightness()
+            settings["brightness"] = device.brightness()
         elif key in ("stage", "stages") and self.model.stages:
             values = value if key == "stages" else settings["stages"]
             active = int(value) if key == "stage" else settings["stage"]

@@ -1,4 +1,4 @@
-"""Tastendrücke für das Licht: liest an den Tastaturen mit, welche Taste gerade gedrückt wurde.
+"""Tastendrücke und Mausklicks für das Licht: liest an Tastaturen und Mäusen mit, welche Taste gerade gedrückt wurde.
 
 Mitgelesen wird nur, solange das Lichtstudio eine Ebene zeigt, die darauf reagiert. Gemerkt wird je Druck nur die Lage
 der Taste, für wenige Sekunden und nur im Arbeitsspeicher. Nichts davon wird gespeichert, protokolliert oder verschickt.
@@ -14,13 +14,14 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .effects import KEEP, noise
+from .effects import CLICKS, KEEP, noise
 from .keys import LAMPS, MEDIA, zone_of
 from .wake import Wake
 
 log = logging.getLogger(__name__)
 
-KEYBOARD, CONSUMER = 0x07, 0x0C
+KEYBOARD, CONSUMER, BUTTONS = 0x07, 0x0C, 0x09
+PACE = 0.025  # So oft wird nach Klicks gesehen. Mäuse melden sich bis zu achttausendmal je Sekunde, das soll niemanden wecken
 LAMP_USAGES = {MEDIA[name][1]: zone for name, zone in LAMPS.items() if name in MEDIA}
 TWICE = 0.03  # Funk-Empfänger melden denselben Druck manchmal auf zwei Wegen
 
@@ -81,7 +82,7 @@ def fields(descriptor: bytes) -> dict[int, list[Field]]:
                 start = ends.get(report, 0)
                 ends[report] = start + size * count
                 single = bool(value & 2)
-                if not value & 1 and state["page"] in (KEYBOARD, CONSUMER) and 0 < size <= 32 and count <= 1024:
+                if not value & 1 and state["page"] in (KEYBOARD, CONSUMER, BUTTONS) and 0 < size <= 32 and count <= 1024:
                     listed = usages or (list(range(least, most + 1)) if single and least is not None and most is not None else [])
                     if not single or listed:
                         found.setdefault(report, []).append(Field(
@@ -120,6 +121,8 @@ def held(report: bytes, plan: dict[int, list[Field]]) -> tuple[int, set[tuple[in
 def zone(page: int, usage: int) -> int | None:
     if page == CONSUMER:
         return LAMP_USAGES.get(usage)
+    if page == BUTTONS:
+        return 2000 + usage if 2000 + usage in CLICKS else None
     return zone_of(usage) if 4 <= usage <= 0xA4 or 0xE0 <= usage <= 0xE7 else None
 
 
@@ -187,7 +190,8 @@ class Strokes:
                 if there != seen or time.monotonic() >= again:  # auch ohne Änderung, die Zugriffsrechte kommen etwas später
                     seen, again = there, time.monotonic() + self.AGAIN
                     self._open(opened)
-                if self._wake.wait(left, *(fd for fd, _, _ in opened.values())):
+                mice = any(self._mouse(plan) for _, plan, _ in opened.values())
+                if self._wake.wait(min(left, PACE) if mice else left, *(fd for fd, plan, _ in opened.values() if not self._mouse(plan))):
                     continue
                 for key, (fd, plan, down) in list(opened.items()):
                     if not self._read(fd, plan, down):
@@ -202,8 +206,12 @@ class Strokes:
                 os.close(fd)
             self._last.clear()
 
+    @staticmethod
+    def _mouse(plan: dict) -> bool:
+        return any(part.page == BUTTONS for parts in plan.values() for part in parts)
+
     def _open(self, opened: dict) -> None:
-        nodes = {n.key: n for n in self.nodes() if any((c.page, c.usage) == (1, 6) for c in n.collections)}
+        nodes = {n.key: n for n in self.nodes() if any((c.page, c.usage) in ((1, 6), (1, 2)) for c in n.collections)}
         for key in [k for k in opened if k not in nodes]:
             os.close(opened.pop(key)[0])
         for key, node in nodes.items():
@@ -242,5 +250,8 @@ def typing(t: float) -> list[tuple[int, float, int]]:
     pace, found = 0.21, []
     for number in range(int(t / pace), int((t - KEEP) / pace), -1):
         if noise(number, 77) < 0.75:
+            if noise(number, 9) > 0.8:
+                found.append((2001 if noise(number, 6) < 0.7 else 2002, t - number * pace, number))
+                continue
             found.append((1 + int(noise(number, 31) * 26) if noise(number, 5) < 0.85 else 41, t - number * pace, number))
     return found[::-1]

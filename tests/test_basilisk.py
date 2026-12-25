@@ -276,3 +276,42 @@ def test_kein_dbus():
     port = razer_ble.BluePort(lambda: bluez.Gatt("", (), address="unix:path=/gibt/es/nicht"))
     with pytest.raises(razer.Asleep):
         port.ask(b"\5\x81\0\1")
+
+
+# ---- Zonen ----
+
+
+def test_jede_zone_mit_eigenem_effekt(start):
+    sim = demo.RazerSim(0x00AA)
+    manager, now = start(demo.razer_node(sim))
+    state = wait(lambda: (s := now()) and s["configurable"] and s)
+    assert [z["key"] for z in state["caps"]["zones"]] == ["strip", "logo", "scroll"]
+    sim.sent.clear()
+    manager.submit(state["id"], "lighting", {"source": "app", "effect": "static", "color": "#0000ff", "logo": "#0000ff",
+                                             "zones": {"strip": {"effect": "wave", "direction": 6}, "logo": {"color": "#ff0000"}}})
+    wait(lambda: sum(r[6:8] == b"\x0f\2" for r in sim.sent) >= 3)
+    shown = {r[9]: bytes(r[10:17]) for r in sim.sent if r[6:8] == b"\x0f\2"}
+    assert shown[10][:2] == b"\4\2" and shown[4] == b"\1\0\0\1\xff\0\0" and shown[1] == b"\1\0\0\1\0\0\xff"
+    manager.submit(state["id"], "zone_brightness", {"logo": 20})
+    wait(lambda: any(r[6:8] == b"\x0f\4" for r in sim.sent))
+    assert {r[9]: r[10] for r in sim.sent if r[6:8] == b"\x0f\4"} == {4: 20}
+
+
+def test_atmen_mit_zwei_und_zufaelligen_farben():
+    """Bytes wie im Treiber von OpenRazer, je Bauform"""
+    light = {"effect": "breathe", "color": "#010203", "logo": "#010203", "color2": "#040506", "speed": 50, "direction": 1}
+    for proto, both, chance in (("ext", b"\1\5\2\2\0\2\1\2\3\4\5\6", b"\1\5\2"), ("mouse", b"\1\5\3\2\1\2\3\4\5\6", b"\1\5\3\3"),
+                                ("std", b"\3\2\1\2\3\4\5\6", b"\3\3")):
+        for mode, wanted in (("dual", both), ("random", chance)):
+            sim = demo.RazerSim(0x00AA)
+            device = razer.RazerDevice(sim, razer.catalog()[0x00AA], sleep=lambda s: None)
+            device._show_zone({"zone": "all", "led": 5, "proto": proto, "effects": {"breath": 31}}, {**light, "mode": mode}, 1)
+            assert sim.sent[0][8:28] == wanted.ljust(20, b"\0")
+
+
+def test_bluetooth_zonen():
+    mouse, sim = blue()
+    mouse.show({"effect": "static", "color": "#0000ff", "logo": "#0000ff", "zones": {"scroll": {"effect": "off"}, "strip": {"color": "#00ff00"}}})
+    assert {key[3]: data[4:7] for key, data in sim.writes} == {10: b"\0\xff\0", 4: b"\0\0\xff", 1: b"\0\0\0"}
+    mouse.set_zone_brightness("logo", 9)
+    assert mouse.zone_brightness() == {"strip": 0x54, "logo": 9, "scroll": 0x54}

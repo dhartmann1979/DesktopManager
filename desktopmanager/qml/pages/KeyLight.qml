@@ -6,8 +6,18 @@ PageArea {
     id: page
     title: "Beleuchtung"
     hint: effects.indexOf("keys") >= 0 ? "Wähle einen Effekt oder male jede Taste einzeln an." : "Wähle Effekt, Farbe und Tempo."
-    readonly property var light: page.dev.settings.lighting
-    readonly property var effects: page.dev.caps.effects || []
+    readonly property var base: page.dev.settings.lighting
+    // Geräte mit mehreren Zonen: "" heißt alle, sonst die gewählte. Was sie nicht selbst festlegt, gilt vom ganzen Gerät
+    readonly property var zones: page.dev.caps.zones || []
+    property string zone: ""
+    readonly property var part: zones.find(z => z.key === zone) || null
+    readonly property var own: base.zones && base.zones[zone] || ({})
+    readonly property var light: part ? Object.assign({}, base, zone === "logo" ? { color: base.logo } : {}, own) : base
+    readonly property var effects: part ? part.effects : page.dev.caps.effects || []
+    readonly property bool blends: !!page.dev.caps.blends && ["breathe", "starlight"].indexOf(light.effect) >= 0
+    readonly property string mode: blends && light.mode || "single"
+    readonly property var levels: page.dev.settings.zone_brightness || ({})
+    onDevChanged: if (zone !== "" && !part) zone = ""
     readonly property bool keyboard: page.dev.kind === "keyboard"
     readonly property bool logitech: page.dev.vendor === "logitech"
     readonly property bool mine: light.source === "app"
@@ -24,7 +34,14 @@ PageArea {
     }
 
     function change(values) {
-        app.send("lighting", Object.assign({}, light, { source: "app" }, values))
+        if (part) {
+            const next = Object.assign({}, base.zones)
+            next[zone] = Object.assign({ effect: light.effect, color: light.color, color2: light.color2, mode: light.mode, speed: light.speed, direction: light.direction }, values)
+            app.send("lighting", Object.assign({}, base, { source: "app", zones: next }))
+        } else {
+            const all = zones.length ? { zones: ({}), logo: values.color || base.color } : {}
+            app.send("lighting", Object.assign({}, base, { source: "app" }, all, values))
+        }
     }
 
     // Tastatur über die ganze Breite, alles andere steht neben der Effektwahl auf der Bühne
@@ -94,6 +111,29 @@ PageArea {
                             : page.logitech ? "Zurzeit läuft das Profil aus dem Speicher des Geräts. Mit einem Effekt übernimmt DesktopManager." : "Welcher Effekt gerade läuft, verrät das Gerät nicht. Deine Wahl speichert es selbst."
             extra: Pill { visible: page.mine && page.logitech; text: "Geräteprofil nutzen"; onClicked: app.send("lighting", Object.assign({}, page.light, { source: "keyboard" })) }
             Flow {
+                visible: page.zones.length > 0
+                Layout.fillWidth: true
+                spacing: 6
+                Pill { text: "Alle Zonen"; selected: page.zone === ""; onClicked: page.zone = "" }
+                Repeater {
+                    model: page.zones
+                    Pill {
+                        required property var modelData
+                        text: modelData.label
+                        selected: page.zone === modelData.key
+                        onClicked: page.zone = modelData.key
+                    }
+                }
+            }
+            Txt {
+                visible: page.zones.length > 0
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
+                color: Theme.dim
+                text: page.part ? "Effekt, Farbe und Helligkeit gelten nur für diese Zone." : "Gilt für das ganze Gerät und ersetzt, was du für einzelne Zonen gewählt hast."
+            }
+            Flow {
                 id: tiles
                 Layout.fillWidth: true
                 spacing: 10
@@ -115,10 +155,10 @@ PageArea {
                 visible: !!page.dev.caps.brightness
                 from: page.dev.caps.brightness ? page.dev.caps.brightness[0] : 0
                 to: page.dev.caps.brightness ? page.dev.caps.brightness[1] : 100
-                label: "Helligkeit"
-                value: page.dev.settings.brightness || 0
+                label: page.part && page.zone in page.levels ? "Helligkeit dieser Zone" : "Helligkeit"
+                value: page.part && page.zone in page.levels ? page.levels[page.zone] : page.dev.settings.brightness || 0
                 format: v => Math.round(v / to * 100) + " %"
-                onCommit: value => app.send("brightness", value)
+                onCommit: value => page.part && page.zone in page.levels ? app.send("zone_brightness", { [page.zone]: value }) : app.send("brightness", value)
             }
             Item { visible: !page.keyboard; Layout.fillHeight: true }
         }
@@ -146,10 +186,25 @@ PageArea {
             visible: ["keys", "static", "breathe", "ripple", "reactive", "starlight"].indexOf(page.light.effect) >= 0
             icon: "drop"
             title: page.light.effect === "keys" ? "Pinselfarbe" : "Farbe"
+            Segments {
+                visible: page.blends
+                options: [{ label: "Eine", value: "single" }, { label: "Zwei", value: "dual" }, { label: "Zufällig", value: "random" }]
+                value: page.mode
+                onPicked: value => page.change({ mode: value })
+            }
+            Txt { visible: page.mode === "random"; text: "Das Gerät wählt die Farben selbst."; color: Theme.dim; font.pixelSize: 13 }
             ColorPick {
+                visible: page.mode !== "random"
                 Layout.fillWidth: true
                 value: page.light.effect === "keys" ? page.brush : page.light.color
                 onPicked: color => page.light.effect === "keys" ? page.brush = color : page.change({ color: color })
+            }
+            Txt { visible: page.mode === "dual"; text: "Zweite Farbe"; font.weight: 600 }
+            ColorPick {
+                visible: page.mode === "dual"
+                Layout.fillWidth: true
+                value: page.light.color2 || "#bf5af2"
+                onPicked: color => page.change({ color2: color })
             }
             Flow {
                 visible: page.light.effect === "keys"
@@ -188,7 +243,7 @@ PageArea {
         Card {
             Layout.preferredWidth: 1
             Layout.alignment: Qt.AlignTop
-            visible: page.dev.caps.dims || (!!page.dev.caps.logo && (page.logitech || ["cycle", "wave"].indexOf(page.light.effect) < 0))
+            visible: page.dev.caps.dims || (!!page.dev.caps.logo && page.zones.length === 0 && (page.logitech || ["cycle", "wave"].indexOf(page.light.effect) < 0))
             icon: Theme.kindIcon(page.dev.kind)
             title: page.dev.caps.logo ? page.dev.caps.dims ? "Logo und Pause" : "Logo" : "Pause"
             ColorPick {

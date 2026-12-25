@@ -14,6 +14,7 @@ Color = tuple[float, float, float]
 Shade = Callable[[object], tuple[Color, float]]
 WHITE = (255.0, 255.0, 255.0)
 LETTERS = frozenset(range(1, 27))  # Zonen von A bis Z
+CLICKS = {2001: -0.9, 2002: 0.9, 2003: 0.0, 2004: -1.5, 2005: -1.5}  # Maustasten als Zonen und wie weit neben der Mitte sie liegen
 KEEP = 2.5  # so lange leuchtet ein Tastendruck höchstens nach, in Sekunden
 
 
@@ -525,31 +526,378 @@ def _in_star(x: float, y: float) -> bool:
     return ex * (away * math.sin(angle)) - ey * (away * math.cos(angle) - 1) >= 0
 
 
+# ---- Reagieren ----
+
+
 def touch(p) -> Callable[[float], Shade]:
-    """Gedrückte Tasten blitzen auf und klingen ab. Ab mittlerer Größe leuchten die Nachbarn schwächer mit."""
+    """Gedrückte Tasten blitzen auf und klingen ab. Ab mittlerer Größe leuchten die Nachbarn schwächer mit.
+    Bei Mausklicks leuchten Geräte ohne Tasten auf, zuerst dort, wo die Maustaste liegt."""
     life = min(KEEP, 0.25 / p.speed ** 0.6)
     reach = max(0.0, (p.size - 0.35) * 2.6)
-    places: dict[int, list] = {}
-    for s in p.inside:
-        if s.device in p.boards:
-            places.setdefault(s.led, []).append(s)
+    places, others = _pressed(p)
 
     def at(t: float) -> Shade:
         lit: dict[tuple[str, int], tuple[Color, float]] = {}
+
+        def light(s, color: Color, level: float) -> None:
+            if level > lit.get((s.device, s.led), (color, 0.0))[1]:
+                lit[s.device, s.led] = color, level
+
         for zone, age, number in p.taps(t):
-            if age >= life or zone not in places:
+            if age >= life:
                 continue
             power, color = min(1.0, 1.4 * (1 - max(0.0, age) / life)) ** 1.2, p.stops[number % len(p.stops)]
-            for middle in places[zone]:
+            for middle in places.get(zone, ()):
                 for s in p.inside if reach else (middle,):
                     if s.device != middle.device:
                         continue
                     away = math.hypot(s.x - middle.x, s.y - middle.y)
-                    level = power if s is middle else power * 0.6 * (1 - away / (reach + 1)) if away < reach + 1 else 0.0
-                    if level > lit.get((s.device, s.led), (color, 0.0))[1]:
-                        lit[s.device, s.led] = color, level
+                    light(s, color, power if s is middle else power * 0.6 * (1 - away / (reach + 1)) if away < reach + 1 else 0.0)
+            if zone in CLICKS:
+                for (x, y), own in others.values():
+                    for s in own:
+                        light(s, color, power * max(0.25, 1 - math.hypot(s.x - x - CLICKS[zone], s.y - y) / 14))
         return lambda spot: lit.get((spot.device, spot.led), (p.stops[0], 0.0))
     at.life = life
+    return at
+
+
+def _pressed(p) -> tuple[dict[int, list], dict[str, tuple[tuple[float, float], list]]]:
+    """Tasten nach Zone, dazu je Gerät ohne Tasten der Ort der Maustasten und seine LEDs"""
+    places: dict[int, list] = {}
+    others: dict[str, list] = {}
+    for s in p.inside:
+        if s.device in p.boards:
+            places.setdefault(s.led, []).append(s)
+        else:
+            others.setdefault(s.device, []).append(s)
+    return places, {device: (((min(s.x for s in own) + max(s.x for s in own)) / 2, min(s.y for s in own)), own) for device, own in others.items()}
+
+
+def splash(p) -> Callable[[float], Shade]:
+    """Von jeder gedrückten Taste und jedem Mausklick läuft ein Ring über alle Geräte."""
+    life = min(KEEP, 0.5 / p.speed ** 0.45)
+    reach, wide = 5 + p.size * 14, 0.8 + p.size
+    places, others = _pressed(p)
+
+    def at(t: float) -> Shade:
+        rings = []
+        for zone, age, number in p.taps(t)[-12:]:
+            if age >= life:
+                continue
+            part = max(0.0, age) / life
+            starts = [(s.x, s.y) for s in places.get(zone, ())]
+            if zone in CLICKS:
+                starts = [(x + CLICKS[zone], y) for (x, y), _ in others.values()]
+            rings += [(x, y, part * reach, (1 - part) ** 1.2, p.stops[number % len(p.stops)]) for x, y in starts]
+
+        def shade(spot):
+            best, found = 0.0, p.stops[0]
+            for x, y, radius, fade, color in rings:
+                off = abs(math.hypot(spot.x - x, spot.y - y) - radius)
+                if off < wide and (power := (1 - off / wide) * fade) > best:
+                    best, found = power, color
+            return found, min(1.0, best * 1.3)
+        return shade
+    at.life = life
+    return at
+
+
+# ---- Musik ----
+
+
+def spectrum(p):
+    """Zwölf Tonbereiche von links nach rechts, auf jedem Gerät für sich. Einzelne Streifen zeigen die Pegel als Helligkeit."""
+    boxes: dict[str, tuple[float, float, float, float]] = {}
+    for device in {s.device for s in p.inside}:
+        own = [s for s in p.inside if s.device == device]
+        boxes[device] = min(s.x for s in own), max(s.x for s in own), min(s.y for s in own), max(s.y for s in own)
+    gain = 0.5 + p.size * 0.55
+
+    def at(t):
+        levels, _ = p.sound(t)
+        last = len(levels) - 1
+
+        def shade(spot):
+            left, right, low, high = boxes[spot.device]
+            place = (spot.x - left) / (right - left) * last if right > left else 0.0
+            index = min(last - 1, int(place))
+            level = min(1.0, (levels[index] + (levels[index + 1] - levels[index]) * (place - index)) * gain)
+            if spot.device not in p.boards:
+                return mix(p.stops, place / last), level ** 1.4
+            tall = (high - spot.y) / (high - low) if high > low else 0.0
+            return mix(p.stops, tall), max(0.0, min(1.0, (level * 1.15 - tall) * 5 + 0.2))
+        return shade
+    return at
+
+
+def pulse(p):
+    """Der Bass schiebt eine Welle aus der Mitte nach außen, die Farbe folgt den Tönen."""
+    def at(t):
+        levels, bass = p.sound(t)
+        total = sum(levels) or 1.0
+        tone = sum(i * v for i, v in enumerate(levels)) / total / (len(levels) - 1)
+        color, reach = mix(p.stops, tone * 1.6), (0.25 + bass * p.size * 1.2) * (p.span + 2)
+        rest = 0.1 + 0.25 * total / len(levels)
+
+        def shade(spot):
+            away = math.hypot(spot.x - p.cx, (spot.y - p.cy) * 1.4)
+            return color, min(1.0, rest + (0.3 + 0.7 * bass) * max(0.0, 1 - away / reach) if total > 0.05 else 0.04)
+        return shade
+    return at
+
+
+# ---- Weitere ----
+
+
+def aurora(p):
+    """Vorhänge aus Licht, die langsam wandern und oben ausfransen"""
+    _, top, _, height = p.box
+    wide = 2.5 + p.size * 6
+
+    def at(t):
+        drift = t * (0.15 + p.speed * 0.9)
+
+        def shade(spot):
+            sway = spot.x / wide + 0.5 * math.sin(spot.x * 0.21 + drift * 0.7) + 0.25 * math.sin(spot.y * 0.5 - drift)
+            fold = 0.5 + 0.5 * math.sin(sway * math.tau * 0.5 + drift)
+            shine = smooth(noise(int(spot.x * 2), int(drift * 3)), noise(int(spot.x * 2), int(drift * 3) + 1), drift * 3 % 1)
+            deep = (spot.y - top) / height if height else 0.5
+            return mix(p.stops, deep * 0.6 + 0.4 * (0.5 + 0.5 * math.sin(sway + drift * 0.4))), min(1.0, 0.12 + fold ** 1.8 * (0.7 + 0.3 * shine))
+        return shade
+    return at
+
+
+def _middles(p) -> dict[str, tuple[float, float, float]]:
+    """Mitte je Gerät und wie stark es in die Breite geht"""
+    found = {}
+    for device in {s.device for s in p.inside}:
+        own = [s for s in p.inside if s.device == device]
+        left, right, top, low = min(s.x for s in own), max(s.x for s in own), min(s.y for s in own), max(s.y for s in own)
+        found[device] = (left + right) / 2, (top + low) / 2, max(0.3, min(4.0, (right - left + 1) / (low - top + 1)))
+    return found
+
+
+def orbit(p):
+    """Lichtpunkte kreisen um jedes Gerät, jede Farbe ist einer. Am schönsten auf Mäusen mit Licht rundum."""
+    middles, count = _middles(p), len(p.stops)
+    tail = min(0.95, 0.15 + p.size * 0.5) / count
+
+    def at(t):
+        turn = t * (0.12 + p.speed * 0.8)
+
+        def shade(spot):
+            x, y, flat = middles[spot.device]
+            behind = (turn - math.atan2((spot.y - y) * flat, spot.x - x) / math.tau) % 1 * count
+            index = int(behind)
+            power = max(0.0, 1 - (behind - index) / count / tail)
+            return p.stops[index % count], power ** 1.4
+        return shade
+    return at
+
+
+def kaleido(p):
+    """Gespiegelte Muster, die sich drehen und öffnen"""
+    middles = _middles(p)
+
+    def at(t):
+        turn, open_ = t * (0.1 + p.speed * 0.6), t * (0.15 + p.speed * 0.8)
+
+        def shade(spot):
+            x, y, _ = middles[spot.device]
+            dx, dy = abs(spot.x - x), abs(spot.y - y) * 1.6
+            away = math.hypot(dx, dy) / (2.5 + p.size * 4)
+            leaf = abs((math.atan2(dy, dx) / math.tau * 6 + turn) % 1 - 0.5) * 2
+            return mix(p.stops, away * 0.6 + leaf * 0.35 - open_ * 0.4, closed=True), 0.35 + 0.65 * (0.5 + 0.5 * math.sin(away * 5 + leaf * 3 - open_ * 4))
+        return shade
+    return at
+
+
+def blobs(p):
+    """Zähe Tropfen wie in einer Lavalampe"""
+    left, top, width, height = p.box
+    count, reach = 2 + round(p.density * 6 * _wide(p)), 1.4 + p.size * 2.4
+
+    def at(t):
+        pace = t * (0.12 + p.speed * 0.6)
+        drops = [(left + width * (0.5 + 0.5 * math.sin(pace * (0.5 + 0.5 * noise(i, 1)) + noise(i, 2) * 9)),
+                  top + height * (0.5 + 0.62 * math.sin(pace * (0.7 + noise(i, 3)) + noise(i, 4) * 9)), reach * (0.7 + 0.6 * noise(i, 5))) for i in range(count)]
+
+        def shade(spot):
+            heat = sum(r * r / ((spot.x - x) ** 2 + (spot.y - y) ** 2 + 0.6) for x, y, r in drops)
+            return mix(p.stops, (heat - 0.5) / 2.2), max(0.0, min(1.0, (heat - 0.35) * 2.2))
+        return shade
+    return at
+
+
+def glitch(p):
+    """Störungen wie bei einem schlechten Funkbild: kurze Balken springen in anderen Farben auf"""
+    wide = 1.5 + p.size * 4
+
+    def at(t):
+        beat = t * (1 + min(1.0, p.speed) * 2)  # höchstens drei Wechsel je Sekunde und Taste
+        turn, part = int(beat), beat % 1
+
+        def shade(spot):
+            row = int(spot.y)
+            block = int((spot.x + noise(row, turn, 1) * 9) / wide)
+            if noise(block, row, turn, len(spot.device)) > 0.12 + p.density * 0.6:
+                return p.stops[0], 0.0
+            return _pick(p.stops, block, row, turn), min(1.0, 1.5 * math.sin(math.pi * part))
+        return shade
+    return at
+
+
+def candle(p):
+    """Warmes Licht, das je Gerät ruhig flackert"""
+    middles = _middles(p)
+
+    def at(t):
+        flames = {}
+        for number, device in enumerate(sorted(middles)):
+            pace = t * (1.2 + p.speed * 5)
+            level = 0.0
+            for octave, share in ((1, 0.6), (2.3, 0.4)):
+                step = pace * octave
+                level += share * smooth(noise(number, int(step), int(octave * 10)), noise(number, int(step) + 1, int(octave * 10)), step % 1)
+            flames[device] = level
+
+        def shade(spot):
+            x, y, _ = middles[spot.device]
+            level = flames[spot.device]
+            away = math.hypot(spot.x - x, spot.y - y) / (4 + p.size * 9)
+            glow = max(0.0, 1 - away * (1.25 - level * 0.6))
+            return mix(p.stops, glow * (0.55 + 0.6 * level)), min(1.0, 0.18 + glow * (0.45 + 0.55 * level))
+        return shade
+    return at
+
+
+def surf(p):
+    """Wellen laufen auf den Strand, oben mit Schaum"""
+    ahead = [(s.x * p.dx + s.y * p.dy) for s in p.inside] or [0.0]
+    low, span = min(ahead), max(ahead) - min(ahead) or 1
+
+    def at(t):
+        beat = t * (0.12 + p.speed * 0.5)
+
+        def shade(spot):
+            place = (spot.x * p.dx + spot.y * p.dy - low) / span
+            swell = 0.0
+            for number in range(3):
+                life = beat + number / 3
+                part = life % 1
+                edge = 1.15 * math.sin(math.pi * min(1.0, part * 1.15)) ** 0.8 * (0.75 + 0.25 * noise(int(life), number))
+                edge += 0.05 * math.sin(spot.y * 1.3 + spot.x * 0.6 + number * 2 + t)
+                if place < edge:
+                    foam = max(0.0, 1 - (edge - place) / (0.05 + p.size * 0.08))
+                    swell = max(swell, 0.35 + 0.65 * foam)
+            return mix(p.stops, swell), 1.0
+        return shade
+    return at
+
+
+def dancefloor(p):
+    """Bunte Kacheln, die weich die Farbe wechseln"""
+    side = 1 + p.size * 1.8
+
+    def at(t):
+        def shade(spot):
+            tile = int(spot.x / side), int(spot.y / side)
+            step = t * (0.3 + min(1.0, p.speed) * 1.2) + noise(*tile, 1)
+            turn, part = int(step), step % 1
+            before, after = _pick(p.stops, *tile, turn), _pick(p.stops, *tile, turn + 1)
+            return mix([before, after], smooth(0, 1, min(1.0, part * 2.5))), 1.0 if noise(*tile, turn, 4) < 0.45 + p.density * 0.6 else 0.35
+        return shade
+    return at
+
+
+def circuit(p):
+    """Funken laufen über Leiterbahnen, mal waagerecht, mal senkrecht"""
+    left, top, width, height = p.box
+    count, tail = 3 + round(p.density * 10 * _wide(p)), 2 + p.size * 4
+
+    def at(t):
+        sparks = []
+        for number, turn, part in _slots(count, t, 0.8 + 1.4 / (0.25 + p.speed)):
+            flat = noise(number, turn, 1) < 0.7
+            forth = 1 if noise(number, turn, 2) < 0.5 else -1
+            lane = (top + round(height * noise(number, turn, 3))) if flat else (left + round(width * noise(number, turn, 3)))
+            begin, long = (left, width) if flat else (top, height)
+            run = part * (long + 2 * tail) - tail
+            sparks.append((flat, forth, lane, begin + run if forth > 0 else begin + long - run, _pick(p.stops, number, turn, 4)))
+
+        def shade(spot):
+            best, found = 0.0, p.stops[0]
+            for flat, forth, lane, head, color in sparks:
+                along, across = (spot.x, spot.y) if flat else (spot.y, spot.x)
+                behind = (head - along) * forth
+                if abs(across - lane) < 0.6 and -0.6 < behind < tail and (power := 1 - max(0.0, behind) / tail) > best:
+                    best, found = power, _to_white(color, max(0.0, power - 0.75) * 2.4)
+            return found, best
+        return shade
+    return at
+
+
+def wipe(p):
+    """Eine Farbe schiebt die andere weg"""
+    ahead = [(s.x * p.dx + s.y * p.dy) for s in p.inside] or [0.0]
+    low, span = min(ahead), max(ahead) - min(ahead) or 1
+    soft = 0.3 + p.size * 3
+
+    def at(t):
+        step = t * (0.15 + p.speed * 0.7)
+        turn, part = int(step), min(1.0, step % 1 * 1.35)
+        old, new = p.stops[turn % len(p.stops)], p.stops[(turn + 1) % len(p.stops)]
+        head = low - soft + (span + 2 * soft) * part
+
+        def shade(spot):
+            return mix([old, new], (head - spot.x * p.dx - spot.y * p.dy) / soft / 2 + 0.5), 1.0
+        return shade
+    return at
+
+
+def chase(p):
+    """Perlen laufen hintereinander her. Auf Geräten ohne Tasten folgen sie den LEDs, also rund um die Maus."""
+    order: dict[tuple[str, int], float] = {}
+    middles = _middles(p)
+    for s in p.inside:
+        if s.device in p.boards:
+            order[s.device, s.led] = s.x + int(s.y) * 0.5
+        else:
+            x, y, flat = middles[s.device]
+            order[s.device, s.led] = (math.atan2((s.y - y) * flat, s.x - x) / math.tau + 0.5) * 12
+    gap = 2 + round((1 - p.density) * 4)
+
+    def at(t):
+        run = t * (0.6 + p.speed * 9)
+
+        def shade(spot):
+            place = (order[spot.device, spot.led] - run) / gap
+            index, part = math.floor(place), place % 1
+            return p.stops[index % len(p.stops)], max(0.0, 1 - abs(part - 0.5) * (4.5 - p.size * 1.6))
+        return shade
+    return at
+
+
+def clouds(p):
+    """Weiche Schwaden, die ineinander ziehen"""
+    grid = 0.32 / p.size
+
+    def at(t):
+        drift = t * (0.2 + p.speed * 1.6)
+
+        def layer(x, y, seed):
+            column, side = divmod(x, 1)
+            row, part = divmod(y, 1)
+            column, row = int(column), int(row)
+            return smooth(smooth(noise(column, row, seed), noise(column + 1, row, seed), side),
+                          smooth(noise(column, row + 1, seed), noise(column + 1, row + 1, seed), side), part)
+
+        def shade(spot):
+            x, y = spot.x * grid, spot.y * grid * 1.4
+            value = layer(x + drift, y, 1) * 0.65 + layer(x * 2 - drift * 0.6 + 50, y * 2 + drift * 0.3, 2) * 0.35
+            return mix(p.stops, (value - 0.2) * 1.6), 1.0
+        return shade
     return at
 
 
@@ -557,5 +905,7 @@ MAKERS: dict[str, Callable] = {
     "fireworks": fireworks, "meteor": meteor, "snow": snow, "bubbles": bubbles, "lightning": lightning, "warp": warp, "plasma": plasma,
     "spiral": spiral, "radar": radar, "scanner": scanner, "snake": snake, "levels": levels, "heartbeat": heartbeat, "police": police,
     "stripes": stripes, "text": ticker, "picture": picture,
-    "shield": shield, "touch": touch,
+    "shield": shield, "touch": touch, "splash": splash, "spectrum": spectrum, "pulse": pulse, "aurora": aurora, "orbit": orbit,
+    "kaleido": kaleido, "blobs": blobs, "glitch": glitch, "candle": candle, "surf": surf, "dancefloor": dancefloor, "circuit": circuit,
+    "wipe": wipe, "chase": chase, "clouds": clouds,
 }

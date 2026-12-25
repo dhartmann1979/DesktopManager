@@ -1,11 +1,13 @@
 """Lichtstudio und Displays: Rechnen, Anordnen und die Bilder, die bei den nachgebauten Geräten ankommen."""
 
 import itertools
+import math
+import sys
 import time
 
 import pytest
 
-from desktopmanager.core import apex, asus, demo, effects, hidpp, razer, studio, templates
+from desktopmanager.core import apex, asus, demo, effects, hidpp, listen, razer, studio, templates
 from desktopmanager.core.config import Config, History
 from desktopmanager.core.keys import zone_of
 from desktopmanager.core.lighting import EXTRA, Lighting
@@ -422,3 +424,66 @@ def test_orte_anderer_klassen_passen_zur_zeichnung():
     assert mouse["kind"] == "mouse" and mouse["size"] == [6.2, 9.2] and [led[1] for led in mouse["list"]] == [3.1, 3.1]
     keys = studio.settle({"kind": "keys", "fps": 5, "list": [[zone_of(4), 0, 0]]}, "keyboard", "full")
     assert keys["list"][0][1:] == next([x, y] for zone, x, y in studio.key_leds("full") if zone == zone_of(4))
+
+
+# ---- Farbwelten, Maus und Musik ----
+
+
+@pytest.mark.parametrize("name", templates.PALETTES)
+def test_farbwelten(name):
+    """Umgefärbte Vorlagen bleiben gültig, hell bleibt hell und dunkel bleibt dunkel."""
+    for entry in templates.catalog():
+        layers = templates.recolor(templates.fit(entry["layers"], ["k"]), name)
+        assert studio.clean({"scenes": [{"name": "x", "layers": layers}]})["scenes"][0]["layers"] == layers
+        for old, new in zip(templates.fit(entry["layers"], ["k"]), layers, strict=True):
+            for before, after in zip(old["colors"], new["colors"], strict=True):
+                assert (max(studio.rgb(before)) < 115) >= (max(studio.rgb(after)) < 80)
+
+
+def test_leds_der_basilisk_liegen_an_ihrem_platz():
+    leds = razer.RazerDevice(demo.RazerSim(0x00AA), razer.catalog()[0x00AA]).leds
+    (_, wheel_x, wheel_y), (_, logo_x, logo_y), *strip = leds["list"]
+    assert (wheel_x, logo_x) == (3.1, 3.1) and wheel_y < logo_y and len(strip) == 11
+    assert strip[0][1] < 3.1 < strip[-1][1] and max(led[2] for led in strip) > logo_y
+
+
+def test_orte_passen_zur_zahl_der_leds():
+    for pid, plan in razer.places().items():
+        matrix = razer.matrices()[int(pid, 16)]
+        assert sum(int(part.partition(":")[2] or 1) for part in plan) == matrix.columns and matrix.rows == 1
+
+
+def test_klick_leuchtet_auf_der_maus_und_nicht_auf_der_tastatur():
+    devices = {"k": studio.key_leds("full"), "m": [tuple(led) for led in studio.around("mouse", list(range(13)))["list"]]}
+    scene = studio.Scene([studio.layer("touch")], devices, {}, {}, taps=lambda t: [(2001, 0.02, 1)])
+    frame = scene.frame(0)
+    assert any(map(any, frame["m"].values())) and not any(map(any, frame["k"].values()))
+    scene = studio.Scene([studio.layer("splash", size=100)], devices, {}, {}, taps=lambda t: [(1, 0.05, 1)])
+    assert scene.typed and any(map(any, scene.frame(0)["k"].values()))
+
+
+def test_musikpegel_folgt_dem_ton():
+    low = [math.sin(math.tau * 100 * i / listen.RATE) for i in range(listen.SIZE)]
+    high = [math.sin(math.tau * 4000 * i / listen.RATE) for i in range(listen.SIZE)]
+    levels, bass = listen.Meter().feed(low)
+    assert levels.index(max(levels)) <= 2 and bass > 0.4
+    levels, bass = listen.Meter().feed(high)
+    assert levels.index(max(levels)) >= 9 and bass < 0.1
+    assert listen.Meter().feed([0.0] * listen.SIZE) == listen.SILENCE
+    scene = studio.Scene([studio.layer("spectrum")], {"k": studio.key_leds("full")}, {}, {}, sound=lambda t: listen.SILENCE)
+    assert scene.heard and sum(map(sum, scene.frame(0)["k"].values())) < 1500
+
+
+def test_mithoeren_nur_solange_noetig():
+    """Ein Programm, das endlos denselben Ton schickt, statt des Soundservers"""
+    code = ("import array, math, sys, time\nwhile True:\n sys.stdout.buffer.write(array.array('h', [int(20000 * math.sin(math.tau * 100 * i / 12000)) "
+            "for i in range(1200)]).tobytes()); sys.stdout.flush(); time.sleep(0.05)")
+    ear = listen.Listener((sys.executable, "-c", code))
+    ear.IDLE = 1.0
+    ear.use()
+    until(lambda: ear.now[1] > 0.5)
+    until(lambda: not ear.active, 4)
+    assert ear.now == listen.SILENCE
+    missing = listen.Listener(("gibt-es-nicht",))
+    missing.use()
+    assert not missing.active

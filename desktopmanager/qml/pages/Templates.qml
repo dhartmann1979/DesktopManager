@@ -12,7 +12,11 @@ PageArea {
     readonly property var screens: app.devices.filter(d => !!d.caps.screen)
     property string group: ""
     property bool alsoScreens: false
-    readonly property var shown: catalog.templates.filter(t => group === "" || t.group === group)
+    property string dyed: ""
+    property string wanted: ""
+    readonly property var shown: catalog.templates.filter(t => (group === "" || t.group === group) && (t.name + " " + t.group).toLowerCase().indexOf(wanted.trim().toLowerCase()) >= 0)
+    Component.onCompleted: studio.usePalette("")
+    function dye(name) { dyed = name; studio.usePalette(name) }
     property var frames: ({ names: [], source: "" })  // das gezeigte Bild und welche Vorlagen darin untereinander stehen
     property var coming: ({ names: [], source: "" })
     readonly property int columns: Math.max(2, Math.floor((width - 32 + 14) / 254))
@@ -42,6 +46,18 @@ PageArea {
         onTriggered: page.refresh()
     }
 
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 12
+        Field {
+            Layout.maximumWidth: 320
+            placeholderText: "Vorlage suchen"
+            text: page.wanted
+            onTextEdited: { page.wanted = text; page.contentY = 0 }
+        }
+        Pill { text: "Überrasch mich"; icon: "refresh"; primary: true; onClicked: { page.dyed = studio.surprise(); app.open("Studio", "") } }
+        Item { Layout.fillWidth: true }
+    }
     Flow {
         Layout.fillWidth: true
         spacing: 8
@@ -58,6 +74,26 @@ PageArea {
     }
 
     Card {
+        icon: "drop"
+        title: "Farbwelt"
+        hint: "Färbt alle Vorlagen auf einmal um. Ohne Farbwelt behalten sie ihre eigenen Farben."
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+            Pill { text: "Eigene Farben"; selected: page.dyed === ""; onClicked: page.dye("") }
+            Repeater {
+                model: page.catalog.palettes
+                PaletteChip {
+                    required property var modelData
+                    name: modelData.name
+                    colors: modelData.colors
+                    selected: page.dyed === modelData.name
+                    onClicked: page.dye(selected ? "" : modelData.name)
+                }
+            }
+        }
+    }
+    Card {
         icon: "display"
         title: "Eigenes Bild oder Logo"
         hint: "Lade ein Bild oder GIF von deinem Rechner. Es bleibt auf deinem Rechner und wird auf die Tasten gerastert, eine Taste ist ein Bildpunkt."
@@ -71,10 +107,16 @@ PageArea {
         }
     }
 
+    Txt {
+        visible: page.shown.length === 0
+        text: "Keine Vorlage passt zu deiner Suche."
+        color: Theme.dim
+    }
     Item {
         id: grid
         readonly property real cellWidth: (width + 14) / page.columns
-        readonly property real cellHeight: (cellWidth - 14 - 20) * 0.3 + 62 + 14
+        readonly property real cellHeight: (cellWidth - 14 - 20) * share + 62 + 14
+        readonly property real share: page.catalog.share
         Layout.fillWidth: true
         implicitHeight: Math.ceil(page.shown.length / page.columns) * cellHeight
         Repeater {
@@ -100,7 +142,7 @@ PageArea {
                 Rectangle {
                     id: screen
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
-                    height: width * 0.3 + 6
+                    height: width * page.catalog.share + 6
                     radius: Theme.round(10)
                     color: "#0a0f1c"
                     border.color: Qt.rgba(1, 1, 1, 0.14)

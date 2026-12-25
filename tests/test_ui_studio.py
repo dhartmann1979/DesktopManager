@@ -731,3 +731,43 @@ def test_tastatur_verschwindet_bei_offener_displayseite(display):
         display.spin(lambda: any(d["id"] == APEX and d["configurable"] for d in display.backend.devices))
     display.open("Screen", APEX, title="Display")
     assert kinds(display) == ["clock", "text", "draw"]
+
+
+def test_suche_farbwelt_und_zufall(gallery):
+    gallery.type(gallery.find("Field", gallery.page, placeholderText="Vorlage suchen"), "nordlicht")
+    assert [t["name"] for t in plain(gallery.page.property("shown"))] == ["Nordlicht", "Nordlicht in Rot"]
+    gallery.spin(lambda: plain(gallery.page.property("frames"))["names"] == ["Nordlicht", "Nordlicht in Rot"])
+    gallery.page.setProperty("wanted", "")
+    gallery.click(gallery.find("PaletteChip", gallery.page, name="Eis"))
+    assert gallery.page.property("dyed") == "Eis"
+    gallery.backend.studio.applyTemplate("Glut" if "Glut" in gallery.backend.studio.templates else "Lava")
+    assert gallery.scene["name"] == "Lava Eis" and all(int(c[1:3], 16) <= int(c[5:7], 16) for c in gallery.layers[1]["colors"])
+    count = len(gallery.config["scenes"])
+    gallery.pill("Überrasch mich")
+    assert len(gallery.config["scenes"]) == count + 1 and gallery.window.property("page") == "Studio"
+    gallery.backend.studio.usePalette("")
+
+
+def test_szene_umfaerben(studio):
+    before = json.dumps(studio.layers)
+    studio.pick("Umfärben", "Gold")
+    assert json.dumps(studio.layers) != before
+    studio.pill("Rückgängig")
+    assert json.dumps(studio.layers) == before
+
+
+def test_razer_zonen(studio):
+    studio.backend.studio.set(json.dumps({"on": False}))
+    studio.open("KeyLight", MOUSE, title="Beleuchtung")
+
+    def light():
+        return next(d for d in studio.backend.manager.snapshot if d["id"] == MOUSE)["settings"]["lighting"]
+
+    before = light()["effect"]
+    studio.pill("Unterlicht")
+    studio.click(studio.find("EffectTile", studio.page, effect="wave"))
+    studio.spin(lambda: light()["zones"].get("strip", {}).get("effect") == "wave")
+    assert light()["effect"] == before
+    studio.pill("Alle Zonen")
+    studio.click(studio.find("EffectTile", studio.page, effect="cycle"))
+    studio.spin(lambda: light()["effect"] == "cycle" and light()["zones"] == {})

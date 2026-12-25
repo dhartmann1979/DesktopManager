@@ -186,6 +186,16 @@ PageArea {
                 spacing: 8
                 Pill { visible: !page.naming; text: "Leere Szene"; icon: "plus"; onClicked: page.addScene({ name: "Szene", layers: [] }) }
                 Pill { visible: !page.naming; text: "Duplizieren"; icon: "gallery"; onClicked: page.addScene(page.scene) }
+                Pick {
+                    visible: !page.naming && page.scene.layers.length > 0
+                    Layout.fillWidth: false
+                    Layout.preferredWidth: 170
+                    implicitHeight: 34
+                    fallback: "Umfärben"
+                    value: undefined
+                    options: page.catalog.palettes.map(p => ({ label: p.name, value: p.name }))
+                    onPicked: value => studio.recolor(value)
+                }
                 Pill { text: page.naming ? "Abbrechen" : "Umbenennen"; onClicked: { page.naming = !page.naming; if (page.naming) naming.forceActiveFocus() } }
                 Field {
                     id: naming
