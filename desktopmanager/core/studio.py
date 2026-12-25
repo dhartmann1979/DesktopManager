@@ -108,6 +108,11 @@ def scenes() -> list[dict]:
     ]
 
 
+CM = 1 / 1.905  # Tastenbreiten je Zentimeter, eine Taste misst 19,05 mm
+DESK = {"width": 160, "depth": 80, "snap": 2}  # Schreibtisch und Raster in Zentimetern, 0: ohne Raster
+DESK_ROOM = {"width": (60, 300), "depth": (40, 150), "snap": (0, 10)}
+
+
 def _number(value, low: float, high: float, fallback: float) -> float:
     return max(low, min(high, value)) if isinstance(value, (int, float)) and math.isfinite(value) else fallback
 
@@ -152,11 +157,15 @@ def clean(raw) -> dict:
     places = found["places"] if isinstance(found["places"], dict) else {}
     found["places"] = {d: [float(v) for v in at] for d, at in places.items()
                        if isinstance(at, (list, tuple)) and len(at) == 2 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in at)}
+    turns = found["turns"] if isinstance(found["turns"], dict) else {}
+    found["turns"] = {d: turn for d, raw_turn in turns.items() if (turn := round(_number(raw_turn, -3600, 3600, 0)) % 360)}
+    desk = found["desk"] if isinstance(found["desk"], dict) else {}
+    found["desk"] = {key: _number(desk.get(key), low, high, DESK[key]) for key, (low, high) in DESK_ROOM.items()}
     return found
 
 
 def defaults() -> dict:
-    return {"on": False, "fps": 20, "current": 0, "scenes": scenes(), "places": {}, "skip": []}
+    return {"on": False, "fps": 20, "current": 0, "scenes": scenes(), "places": {}, "turns": {}, "desk": dict(DESK), "skip": []}
 
 
 # ---- Orte der LEDs ----
@@ -374,10 +383,12 @@ class Scene:
 
     def __init__(self, layers: list[dict], devices: dict[str, list[Led]], places: dict[str, list[float]], batteries: dict[str, int],
                  sizes: dict[str, list[float]] | None = None, taps: Callable[[float], list] = strokes.typing,
-                 sound: Callable[[float], listen.Sound] = listen.dancing):
-        self.places = arrange(devices, places, sizes)
+                 sound: Callable[[float], listen.Sound] = listen.dancing, turns: dict[str, float] | None = None,
+                 desk: dict[str, float] | None = None):
+        self.places = arrange(devices, places, sizes, desk)
         raw = [(device, led, x + self.places[device][0], y + self.places[device][1])
-               for device, leds in devices.items() for led, x, y in leds]
+               for device, leds in devices.items()
+               for led, x, y in turned(leds, (sizes or {}).get(device) or extent(leds), (turns or {}).get(device, 0))]
         left, top = min((r[2] for r in raw), default=0), min((r[3] for r in raw), default=0)
         width, height = max((r[2] for r in raw), default=1) - left or 1, max((r[3] for r in raw), default=1) - top or 1
         self.spots = [Spot(d, led, x, y, (x - left) / width, (y - top) / height) for d, led, x, y in raw]
@@ -427,10 +438,18 @@ def extent(leds: list[Led]) -> tuple[float, float]:
     return max((x for _, x, _ in leds), default=0) + 0.5, max((y for _, _, y in leds), default=0) + 0.5
 
 
-def arrange(devices: dict[str, list[Led]], places: dict[str, list[float]],
-            sizes: dict[str, list[float]] | None = None) -> dict[str, tuple[float, float]]:
-    """Linke obere Ecke je Gerät. Ohne eigene Anordnung stehen sie in Reihen, die großen oben. Später Dazugekommene
-    landen rechts neben den schon angeordneten."""
+def turned(leds: list[Led], size: tuple[float, float] | list[float], turn: float) -> list[Led]:
+    """Die LEDs eines Geräts, das um ``turn`` Grad im Uhrzeigersinn um seine Mitte gedreht liegt"""
+    if not turn:
+        return leds
+    sin, cos, across, down = math.sin(math.radians(turn)), math.cos(math.radians(turn)), size[0] / 2, size[1] / 2
+    return [(led, across + (x - across) * cos - (y - down) * sin, down + (x - across) * sin + (y - down) * cos) for led, x, y in leds]
+
+
+def arrange(devices: dict[str, list[Led]], places: dict[str, list[float]], sizes: dict[str, list[float]] | None = None,
+            desk: dict[str, float] | None = None) -> dict[str, tuple[float, float]]:
+    """Linke obere Ecke je Gerät. Ohne eigene Anordnung stehen sie in Reihen, die großen oben, und mitten auf dem Schreibtisch,
+    wenn es einen gibt. Später Dazugekommene landen rechts neben den schon angeordneten."""
     space = {d: (sizes or {}).get(d) or extent(leds) for d, leds in devices.items()}
     found = {d: (float(places[d][0]), float(places[d][1])) for d in devices if d in places}
     new = sorted((d for d in devices if d not in found), key=lambda d: (-space[d][0], d))
@@ -447,9 +466,12 @@ def arrange(devices: dict[str, list[Led]], places: dict[str, list[float]],
             rows.append([])
         rows[-1].append(device)
     lengths = [sum(space[d][0] + GAP for d in row) - GAP for row in rows]
-    top = 0.0
+    top = side = 0.0
+    if desk:
+        tall = sum(max((space[d][1] for d in row), default=0) + LABEL for row in rows) - LABEL
+        side, top = max(0.0, (desk["width"] * CM - max(lengths)) / 2), max(0.0, (desk["depth"] * CM - tall) / 2)
     for row, length in zip(rows, lengths, strict=True):
-        left, tall = (max(lengths) - length) / 2, max((space[d][1] for d in row), default=0)
+        left, tall = side + (max(lengths) - length) / 2, max((space[d][1] for d in row), default=0)
         for device in row:
             found[device] = left, top + (tall - space[device][1]) / 2
             left += space[device][0] + GAP
@@ -509,7 +531,7 @@ class Studio(threading.Thread):
             if signature != self._signature:
                 devices = {s["id"]: [tuple(led) for led in s["caps"]["leds"]["list"]] for s in lit}
                 self._scene = Scene(self.config["scenes"][self.config["current"]]["layers"], devices, self.config["places"], batteries,
-                                    {s["id"]: s["caps"]["leds"]["size"] for s in lit}, self._taps, self._sound)
+                                    {s["id"]: s["caps"]["leds"]["size"] for s in lit}, self._taps, self._sound, self.config["turns"], self.config["desk"])
                 self._signature = signature
             return self._scene
 

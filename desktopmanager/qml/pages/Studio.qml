@@ -250,10 +250,10 @@ PageArea {
                 font.pixelSize: 12
                 color: Theme.dim
                 text: page.tool === "paint" ? "Mit der Pinselfarbe über Tasten und LEDs ziehen. Die rechte Maustaste radiert."
-                    : page.tool === "move" ? "Schiebe die Geräte so hin, wie sie auf deinem Tisch stehen. Wellen laufen dann richtig von einem zum nächsten."
+                    : page.tool === "move" ? "Schiebe die Geräte so hin, wie sie auf deinem Tisch stehen. Wellen laufen dann richtig von einem zum nächsten. Pfeiltasten schieben fein, R dreht."
                     : "Rahmen aufziehen oder eine Taste anklicken: Nur dort wirkt die gewählte Ebene. Mit gedrückter Umschalttaste erweiterst du die Auswahl."
             }
-            Pill { visible: page.tool === "move"; text: "Anordnung zurücksetzen"; onClicked: page.set({ places: ({}) }) }
+            Pill { visible: page.tool === "move"; text: "Anordnung zurücksetzen"; onClicked: page.set({ places: ({}), turns: ({}) }) }
         }
         StudioStage {
             id: stage
@@ -266,6 +266,8 @@ PageArea {
             visible: page.devices.length > 0
             devices: page.devices
             places: page.setup.places
+            turns: page.setup.turns
+            desk: page.setup.desk
             skip: page.setup.skip
             tool: page.tool
             targets: page.active ? page.active.targets : null
@@ -278,6 +280,7 @@ PageArea {
                 places[device] = [x, y]
                 Theme.live ? studio.tryOut(JSON.stringify({ places: places })) : page.set({ places: places })
             }
+            onTurned: (device, turn) => page.set({ places: page.setup.places, turns: { [device]: ((turn % 360) + 360) % 360 } })
         }
         Column {   // sagt in der schmalen Vorschau, woran du gerade arbeitest
             x: 20
@@ -296,6 +299,59 @@ PageArea {
             wrapMode: Text.Wrap
             color: Theme.dim
             text: "Zurzeit ist kein Gerät verbunden, dessen LEDs sich einzeln ansteuern lassen."
+        }
+    }
+
+    // ---- Schreibtisch ----
+    Card {
+        id: deskCard
+        visible: page.tool === "move" && page.devices.length > 0
+        icon: "grid"
+        title: "Schreibtisch"
+        hint: "Miss deinen Tisch einmal aus, dann stimmen die Abstände. Die Geräte sind etwa maßstäblich gezeichnet."
+        readonly property var dev: stage.chosenDevice
+        readonly property var box: dev ? stage.box(dev, stage.drag && stage.drag.device === dev.id ? [stage.drag.x, stage.drag.y] : page.setup.places[dev.id]) : [0, 0, 0, 0]
+        function resize(values) {
+            const next = { desk: Object.assign({}, page.setup.desk, values) }
+            Theme.live ? studio.tryOut(JSON.stringify(next)) : page.set(next)
+        }
+        function place(x, y) { const to = stage.settle(dev, x, y); stage.moved(dev.id, to[0], to[1]) }
+        GridLayout {
+            Layout.fillWidth: true
+            columns: page.width > 760 ? 3 : 1
+            columnSpacing: 24
+            rowSpacing: 14
+            Slide { label: "Breite"; from: 60; to: 300; step: 5; value: page.setup.desk.width; format: v => v + " cm"; onCommit: value => deskCard.resize({ width: value }) }
+            Slide { label: "Tiefe"; from: 40; to: 150; step: 5; value: page.setup.desk.depth; format: v => v + " cm"; onCommit: value => deskCard.resize({ depth: value }) }
+            ColumnLayout {
+                spacing: 6
+                Txt { text: "Raster" }
+                Segments {
+                    options: [{ label: "Frei", value: 0 }, { label: "1", value: 1 }, { label: "2", value: 2 }, { label: "5", value: 5 }, { label: "10 cm", value: 10 }]
+                    value: page.setup.desk.snap
+                    onPicked: value => deskCard.resize({ snap: value })
+                }
+            }
+        }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
+        Txt { visible: !deskCard.dev; color: Theme.dim; font.pixelSize: 13; text: "Tippe ein Gerät auf dem Tisch an, um es zu drehen oder genau auszurichten." }
+        Flow {
+            visible: !!deskCard.dev
+            Layout.fillWidth: true
+            spacing: 8
+            Txt { height: 34; verticalAlignment: Text.AlignVCenter; font.weight: 600; text: deskCard.dev ? page.short(deskCard.dev) : "" }
+            Txt {
+                height: 34
+                verticalAlignment: Text.AlignVCenter
+                font.family: Theme.mono
+                font.pixelSize: 13
+                color: Theme.dim
+                text: "links " + Math.round(deskCard.box[0] / stage.cm) + " cm · hinten " + Math.round(deskCard.box[1] / stage.cm) + " cm · " + (deskCard.dev ? stage.turnOf(deskCard.dev.id) : 0) + "°"
+            }
+            Pill { text: "15° links"; icon: "undo"; onClicked: stage.turned(stage.picked, stage.turnOf(stage.picked) - 15) }
+            Pill { text: "15° rechts"; icon: "refresh"; onClicked: stage.turned(stage.picked, stage.turnOf(stage.picked) + 15) }
+            Pill { text: "Gerade"; enabled: !!deskCard.dev && stage.turnOf(deskCard.dev.id) !== 0; onClicked: stage.turned(stage.picked, 0) }
+            Pill { text: "In die Mitte"; onClicked: { const s = deskCard.dev.caps.leds.size; deskCard.place((page.setup.desk.width * stage.cm - s[0]) / 2, page.setup.places[deskCard.dev.id][1]) } }
         }
     }
 

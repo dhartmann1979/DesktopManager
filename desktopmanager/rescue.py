@@ -86,7 +86,7 @@ class Rescue(QtCore.QObject):
                 dongle = pid == rescue.BLANK_DONGLE or bool(model and model.link == "radio")
                 name = f"Razer {model.name}" if model else image.name if image else f"Razer-Modell {pid:04x}"
                 row |= {"name": f"Empfänger von {name}" if dongle and model else "Razer-Empfänger" if dongle else name,
-                        "kind": "dongle" if dongle else "mouse",
+                        "kind": "dongle" if dongle else image.kind if image else model.kind if model else "mouse",
                         "version": "" if caught else versions.get(f"{node.vid:04x}:{node.pid:04x}", ""), "image": image.version if image else ""}
                 if self.package and not image:
                     row["problem"] = "In der gewählten Datei steht keine Firmware für dieses Gerät."

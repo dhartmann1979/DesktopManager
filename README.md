@@ -28,7 +28,8 @@ Tray-App für Linux von **Tafkardarso**. Sie zeigt die Akkustände deiner Mäuse
 - 180 Vorlagen mit bewegter Vorschau in 15 Farbwelten, vom Feuerwerk bis zum Schild, dessen Tasten beim Tippen aufblitzen, dazu eigene Bilder, GIFs und Laufschrift
 - Licht, das auf Musik, Tippen und Mausklicks reagiert
 - 46 Effekte in Ebenen übereinander, über alle Geräte mit RGB hinweg, mit Live-Vorschau
-- Einzelne Tasten und LEDs bemalen, Szenen speichern, Geräte wie auf dem Tisch anordnen
+- Einzelne Tasten und LEDs bemalen, Szenen speichern, Geräte auf einem Schreibtisch mit Raster schieben und drehen
+- Fertige Lichtvorlagen für das Licht im Gerät selbst, bei Razer mit eigenen Farben je Zone
 
 **Spiele steuern das Licht** ([Anleitung](docs/HANDBUCH.md#spiele))
 - Versteht Razer Chroma, Logitech LED, CORSAIR iCUE, SteelSeries GameSense, Alienware LightFX und OpenRGB und übersetzt alles für deine Geräte
@@ -150,7 +151,7 @@ Die App sieht einmal am Tag auf GitHub nach einer neuen Version, prüft die Date
 
 ### Firmware der Geräte und Empfänger
 
-Die Seite „Updates“ zeigt die Version jedes Geräts und Empfängers, je nach Gerät auch Bootloader und Funkteil. Einspielen kann die App Firmware nur, wenn der Hersteller sie für Linux bereitstellt. Das läuft über den Dienst [fwupd](https://fwupd.org), der die Signatur des Herstellers prüft. Ausnahme ist Razer: Hängt eine Maus oder ihr Empfänger im Bootloader, [rettet die App das Gerät](docs/HANDBUCH.md#razer-retten) mit dem Updater, den du bei Razer lädst.
+Die Seite „Updates“ zeigt die Version jedes Geräts und Empfängers, je nach Gerät auch Bootloader und Funkteil. Die [Firmware-Sammlung](docs/HANDBUCH.md#firmware-sammlung) kennt 162 Dateien der Hersteller, lädt sie direkt dort, prüft sie und hebt sie auf. Einspielen geht, wenn der Hersteller die Datei für Linux bereitstellt. Das läuft über den Dienst [fwupd](https://fwupd.org), der die Signatur des Herstellers prüft. Ausnahme ist Razer: 31 der Updater kann die App [selbst schreiben](docs/HANDBUCH.md#razer-firmware-schreiben), auch wenn ein Gerät im Bootloader hängt.
 
 | | Update aus der App | Weg beim Hersteller |
 | --- | --- | --- |

@@ -1542,6 +1542,12 @@ class DemoFwupd:
         time.sleep(4)
         self.version = "MPR05.01_B0010"
 
+    def reinstall(self, device_id: str) -> None:
+        time.sleep(4)
+
+    def install_file(self, device_id: str, path: str) -> None:
+        time.sleep(4)
+
 
 class DemoSource:
     """App-Updates im Demo-Modus: Es gibt nie eine neue Version, und nichts geht ins Netz."""

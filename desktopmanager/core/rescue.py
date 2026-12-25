@@ -15,7 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import razer
+from . import depot, razer
 from .firmware import FirmwareError
 from .hid import VID_RAZER, HidError, HidNode, NoAccess
 
@@ -23,7 +23,7 @@ BOOTLOADER = 0x110E
 LENGTH, ARGS, PACKET = 91, 9, 64  # Nummer des Berichts und 90 Bytes, darin ab Stelle 9 die Werte
 CLASS, IDENTIFY, ERASE, PROGRAM, READ, LEAVE = 0x10, 0x80, 0x01, 0x02, 0x83, 0x05
 DONE, WAITING = 2, (0, 1)
-KINDS = {"1": "mouse", "4": "dongle"}  # DevType im Updater
+KINDS = {"1": "mouse", "2": "keyboard", "4": "dongle", "8": "mousemat"}  # DevType im Updater
 BLANK_DONGLE = 0x00FD  # so meldet sich ein Empfänger, der sein Modell nicht mehr kennt
 LARGEST = 64 << 20
 # SHA-256 der Dateien, die mit Unterschrift von Razer geprüft und an echten Geräten benutzt wurden
@@ -39,7 +39,7 @@ class Image:
     name: str
     version: str
     pid: int
-    kind: str  # mouse, dongle
+    kind: str  # mouse, keyboard, dongle, mousemat
     start: int
     data: bytes
 
@@ -68,7 +68,7 @@ def load(path: Path) -> Package:
     found = images(path)
     with open(path, "rb") as file:
         digest = hashlib.file_digest(file, "sha256").hexdigest() if hasattr(hashlib, "file_digest") else hashlib.sha256(file.read()).hexdigest()
-    return Package(path.name, tuple(found), digest in CHECKED)
+    return Package(path.name, tuple(found), digest in CHECKED or any(entry.sha256 == digest for entry in depot.catalog()))
 
 
 # Der Updater
@@ -136,29 +136,53 @@ def intel_hex(lines) -> tuple[int, bytes]:
 
 
 def images(path: Path) -> list[Image]:
+    return _read(path, _images)
+
+
+def parts(path: Path) -> dict[str, str]:
+    """Für welche Modelle eine Datei Firmware enthält und welche Version, auch wenn die App sie nicht schreiben kann"""
+    return _read(path, lambda found: {found[f"BCDPID_BL{n}"].lower(): found[f"DevFWVer{n}"] for n in reversed(_numbers(found))})
+
+
+def _read(path: Path, use):
     try:
         with zipfile.ZipFile(path) as archive:
             if archive.getinfo("DeviceUpdater.resources").file_size > LARGEST:
                 raise RescueError("Das ist kein Updater von Razer, den die App kennt")
             found = resources(archive.read("DeviceUpdater.resources"))
-        return _images(found)
+        return use(found)
     except (zipfile.BadZipFile, KeyError, ValueError, IndexError, struct.error, OSError) as error:
         raise RescueError("Das ist kein Updater von Razer, den die App kennt") from error
 
 
+def _numbers(found: dict) -> list[str]:
+    """Updater für mehrere Geräte zählen sie durch, die für ein einzelnes lassen die Nummer weg"""
+    return [str(n) for n in range(1, int(found["DeviceNum"]) + 1)] if "DeviceNum" in found else [""]
+
+
 def _images(found: dict) -> list[Image]:
-    result = []
-    for n in range(1, int(found["DeviceNum"]) + 1):
-        if (int(found[f"BLVID{n}"], 16), int(found[f"BLPID{n}"], 16), float(found[f"BLVER{n}"])) != (VID_RAZER, BOOTLOADER, 2.0):
+    result, problem = [], "Dieser Updater ist für einen anderen Bootloader"
+    models = [int(found[f"BCDPID_BL{n}"], 16) for n in _numbers(found)]
+    for n, pid in zip(_numbers(found), models, strict=True):
+        kind = KINDS.get(found[f"DevType{n}"], "")
+        if (int(found[f"BLVID{n}"], 16), int(found[f"BLPID{n}"], 16), float(found[f"BLVER{n}"])) != (VID_RAZER, BOOTLOADER, 2.0) or not kind:
             continue
-        start, data = intel_hex(found[f"Dev{n}FWLine{i}"] for i in range(found[f"Dev{n}FWLineNum"]))
+        if models.count(pid) > 1:  # zwei Bauarten desselben Modells, der Bootloader verrät nicht, welche es ist
+            problem = "Die Datei enthält mehrere Fassungen für dasselbe Modell, die App kann sie nicht auseinanderhalten"
+            continue
+        lines = f"Dev{n}FWLine"
+        try:
+            start, data = intel_hex(found[f"{lines}{i}"] for i in range(found[f"{lines}Num"]))
+        except RescueError as error:
+            problem = str(error)
+            continue
         stack, reset = struct.unpack_from("<2I", data)
         if not (0x20000000 < stack <= 0x20040000 and reset & 1 and start <= reset < start + len(data)):
-            raise RescueError("Der Anfang der Firmware sieht nicht nach einem Programm aus")
-        result.append(Image(found[f"ProductName{n}"], found[f"DevFWVer{n}"], int(found[f"BCDPID_BL{n}"], 16), KINDS.get(found[f"DevType{n}"], ""), start, data))
-    result = [image for image in result if image.kind]
+            problem = "Der Anfang der Firmware sieht nicht nach einem Programm aus"
+            continue
+        result.append(Image(found[f"ProductName{n}"], found[f"DevFWVer{n}"], pid, kind, start, data))
     if not result:
-        raise RescueError("Dieser Updater ist für einen anderen Bootloader")
+        raise RescueError(problem)
     return result
 
 

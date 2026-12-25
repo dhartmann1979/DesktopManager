@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 from . import __version__
-from .core import audio, brands, equalizer
+from .core import audio, brands, equalizer, looks
 from .core import config as config_module
 from .core.actions import VirtualKeyboard
 from .core.keys import KEYS, MEDIA, MODIFIERS, boards
@@ -60,6 +60,7 @@ class Backend(QtCore.QObject):
     devicesChanged = Signal()
     appChanged = Signal()
     presetsChanged = Signal()
+    looksChanged = Signal()
     toast = Signal(str, bool)  # Text, Fehler
     openRequested = Signal(str)
     quitRequested = Signal()
@@ -238,6 +239,43 @@ class Backend(QtCore.QObject):
     @Slot(str, str)
     def applyPreset(self, device_id: str, name: str) -> None:
         self.submit(device_id, "preset", copy.deepcopy(self.app["presets"][device_id][name]))
+
+    # ---- Lichtvorlagen ----
+
+    def _device(self, device_id: str) -> dict | None:
+        return next((d for d in self.devices if d["id"] == device_id), None)
+
+    @Slot(str, result=str)
+    def looks(self, device_id: str) -> str:
+        """Eigene und fertige Lichter, passend für dieses Gerät"""
+        caps = (self._device(device_id) or {}).get("caps", {})
+        return json.dumps(looks.own(self.app["looks"], caps) + looks.ready(caps) if caps.get("effects") else [])
+
+    @Slot(str, str)
+    def saveLook(self, device_id: str, name: str) -> None:
+        device, name = self._device(device_id), name.strip()[:24]
+        kept = looks.keep(device["settings"].get("lighting") or {}) if device and name else None
+        if kept:
+            self.app["looks"][name] = kept
+            self.manager.save()
+            self.looksChanged.emit()
+            self.toast.emit(f"Lichtvorlage „{name}“ gespeichert", False)
+
+    @Slot(str)
+    def deleteLook(self, name: str) -> None:
+        if self.app["looks"].pop(name, None):
+            self.manager.save()
+            self.looksChanged.emit()
+
+    @Slot(str)
+    def shareLight(self, device_id: str) -> None:
+        """Überträgt das Licht eines Geräts auf alle anderen derselben Marke."""
+        source = self._device(device_id)
+        kept = looks.keep(source["settings"].get("lighting") or {}) if source else None
+        others = [d for d in self.devices if kept and d["id"] != device_id and d["vendor"] == source["vendor"] and d["caps"].get("effects")]
+        for device in others:
+            light = looks.own({"": kept}, device["caps"])[0]["light"]
+            self.submit(device["id"], "lighting", {**(device["settings"].get("lighting") or {}), **light, "source": "app"})
 
     @Slot(str, result=str)
     def history(self, device_id: str) -> str:

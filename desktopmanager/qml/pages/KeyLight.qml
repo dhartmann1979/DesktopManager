@@ -18,6 +18,10 @@ PageArea {
     readonly property string mode: blends && light.mode || "single"
     readonly property var levels: page.dev.settings.zone_brightness || ({})
     onDevChanged: if (zone !== "" && !part) zone = ""
+    function toneOf(key) {
+        const own = base.zones && base.zones[key], shown = Object.assign({}, base, key === "logo" ? { color: base.logo } : {}, own || {})
+        return shown.effect === "off" ? "#000000" : ["wave", "cycle"].indexOf(shown.effect) >= 0 ? "#5ac8fa" : shown.color || "#ffffff"
+    }
     readonly property bool keyboard: page.dev.kind === "keyboard"
     readonly property bool logitech: page.dev.vendor === "logitech"
     readonly property bool mine: light.source === "app"
@@ -122,6 +126,14 @@ PageArea {
                         text: modelData.label
                         selected: page.zone === modelData.key
                         onClicked: page.zone = modelData.key
+                        Accessible.description: "zeigt " + page.toneOf(modelData.key)
+                        Rectangle {   // die Farbe, die diese Zone gerade hat
+                            visible: page.mine
+                            anchors { right: parent.right; top: parent.top; margins: -2 }
+                            width: 12; height: 12; radius: 6
+                            color: page.toneOf(parent.modelData.key)
+                            border { width: 2; color: Theme.popup }
+                        }
                     }
                 }
             }
@@ -162,6 +174,13 @@ PageArea {
             }
             Item { visible: !page.keyboard; Layout.fillHeight: true }
         }
+    }
+
+    LooksCard {
+        visible: page.effects.filter(e => e !== "keys").length > 1
+        dev: page.dev
+        light: page.base
+        onPicked: light => { page.zone = ""; app.send("lighting", Object.assign({}, page.base, light, { source: "app" })) }
     }
 
     Card {
@@ -206,6 +225,7 @@ PageArea {
                 value: page.light.color2 || "#bf5af2"
                 onPicked: color => page.change({ color2: color })
             }
+            Pill { visible: page.mode === "dual"; icon: "refresh"; text: "Farben tauschen"; onClicked: page.change({ color: page.light.color2 || "#bf5af2", color2: page.light.color }) }
             Flow {
                 visible: page.light.effect === "keys"
                 Layout.fillWidth: true

@@ -30,6 +30,7 @@ DEFAULTS = {
     "analog_headset": "",  # Headset am Klinkenanschluss, das sich nicht selbst zu erkennen gibt
     "devices": {},
     "presets": {},
+    "looks": {},  # eigene Lichtvorlagen nach Namen, siehe looks.py
     "equalizer": {"headsets": {}, "curves": {}},  # Kurven auf dem Rechner je Headset, eigene Klangbilder nach Namen
     "notebook": {"idle": 0, "saved": {}},  # Pause bis zum Abschalten des Tastaturlichts (Sekunden), Werte, die ein Neustart vergisst
     "units": {},  # zweites Exemplar eines Modells: Nummer im Gerät -> eigene Kennung

@@ -13,12 +13,14 @@ import re
 import shutil
 import subprocess
 import uuid
+from collections.abc import Callable
+from functools import lru_cache
 
 from . import brands
 
 log = logging.getLogger(__name__)
 
-VENDORS = {f"{vid:04X}": brand.key for vid, brand in brands.BY_VID.items()}
+VENDORS = {**{f"{vid:04X}": brand.key for vid, brand in brands.BY_VID.items()}, "056A": "wacom"}
 QUIET = ("--no-unreported-check", "--no-metadata-check", "--no-remote-check", "--no-reboot-check")
 
 # Was die Module von fwupd auf der Welt der Eingabegeräte kennen, ausgelesen aus deren Gerätelisten am 23.12.2026.
@@ -59,6 +61,10 @@ FROM_FILE = {"00aa", "00ab", "00ac"}  # diese Razer-Geräte bekommen ihre Firmwa
 
 class FirmwareError(Exception):
     """Fehler mit einem Text, der so angezeigt werden kann."""
+
+
+class _TooOld(FirmwareError):
+    """Diese Version von fwupd kennt den Befehl nicht."""
 
 
 class Fwupd:
@@ -115,12 +121,29 @@ class Fwupd:
         return found
 
     def install(self, device_id: str) -> None:
-        if not re.fullmatch(r"[0-9a-f]{40}", device_id):
+        self._write("update", device_id)
+
+    def reinstall(self, device_id: str) -> None:
+        """Spielt die Fassung noch einmal ein, die schon im Gerät ist."""
+        self._write("reinstall", device_id)
+
+    def install_file(self, device_id: str, path: str) -> None:
+        """Spielt eine Datei ein, auch eine gleiche oder ältere. Die Signatur prüft fwupd wie bei jedem Update."""
+        flags = "--allow-reinstall", "--allow-older"
+        try:
+            self._write("local-install", path, device_id, *flags, checked=device_id)
+        except _TooOld:
+            self._write("install", path, device_id, *flags, checked=device_id)  # so hieß der Befehl vor fwupd 1.8
+
+    def _write(self, command: str, *args: str, checked: str = "") -> None:
+        if not re.fullmatch(r"[0-9a-f]{40}", checked or args[0]):
             raise FirmwareError("Unbekanntes Gerät.")
-        run = self._run("update", device_id, "--assume-yes", *QUIET, timeout=1800)
+        run = self._run(command, *args, "--assume-yes", *QUIET, timeout=1800)
         if run.returncode == 0:
             return
-        log.error("fwupdmgr update: %s %s", run.stdout.strip(), run.stderr.strip())
+        log.error("fwupdmgr %s: %s %s", command, run.stdout.strip(), run.stderr.strip())
+        if command == "local-install" and "command not found" in (run.stderr + run.stdout).lower():
+            raise _TooOld
         if run.returncode == 2:
             raise FirmwareError("Es gibt kein neues Update.")
         text = (run.stderr + run.stdout).lower()
@@ -144,6 +167,7 @@ def _pids(device: dict) -> list[str]:
     return sorted(p.lower() for p in pids)
 
 
+@lru_cache(maxsize=512)
 def _guids(vendor: str, pid: str) -> set[str]:
     """GUIDs, die fwupd aus der Produkt-ID bildet. Die Kennungen selbst nennt der Dienst nur root."""
     return {
@@ -153,8 +177,10 @@ def _guids(vendor: str, pid: str) -> set[str]:
     }
 
 
-def rows(devices: list[dict], receivers: list[dict], known: list[dict], *, usable: bool) -> list[dict]:
-    """Eine Zeile je Gerät und Empfänger. ``known`` sind die Geräte aus fwupd, ``usable`` sagt, ob es sie prüfen kann."""
+def rows(devices: list[dict], receivers: list[dict], known: list[dict], *, usable: bool,
+         advise: Callable[[str, str, str], dict | None] = lambda vendor, pid, version: None) -> list[dict]:
+    """Eine Zeile je Gerät und Empfänger. ``known`` sind die Geräte aus fwupd, ``usable`` sagt, ob es sie prüfen kann.
+    ``advise`` nennt, was die Firmware-Sammlung zu einem Gerät weiß."""
     result, used = [], set()
     ours = [{**d, "receiver": False} for d in devices if d["usb"]]
     ours += [{**r, "id": f"receiver-{r['usb']}", "kind": "chip", "receiver": True} for r in receivers]
@@ -168,7 +194,10 @@ def rows(devices: list[dict], receivers: list[dict], known: list[dict], *, usabl
                "usb": item["usb"], "version": item["firmware"], "details": _details(item), "fwupd": "", "update": "", "minutes": 0, "link": ""}
         if match:
             used.add(match["id"])
-        result.append(row | _judge(item["vendor"], match, usable, pid, flashable=item.get("flashable", False)))
+        row |= _judge(item["vendor"], match, usable, pid, flashable=item.get("flashable", False))
+        if row["state"] == "elsewhere" and (found := advise(item["vendor"], pid, item["firmware"])):
+            row |= found
+        result.append(row)
     for extra in known:
         if extra["id"] not in used:
             row = {"id": extra["id"], "name": extra["name"], "kind": "chip", "receiver": False, "usb": "",
@@ -192,7 +221,7 @@ def _judge(vendor: str, match: dict | None, usable: bool, pid: str = "", *, flas
         if pid in FWUPD_KNOWS.get(vendor, ()):
             return {"state": "unknown", "text": "fwupd kennt dieses Modell, meldet es hier aber nicht. Meist hilft eine neuere Version von fwupd."}
         if vendor == "razer" and pid in FROM_FILE:
-            return {"state": "elsewhere", "text": "Razer bietet den Updater nur für Windows an. DesktopManager kann ihn trotzdem benutzen, unter „Razer retten“ auf dieser Seite.",
+            return {"state": "elsewhere", "text": "Razer bietet den Updater nur für Windows an. DesktopManager kann ihn trotzdem benutzen, unter „Razer-Firmware schreiben“ auf dieser Seite.",
                     "link": ELSEWHERE["razer"][1]}
         text, link = ELSEWHERE.get(vendor, ("Für dieses Gerät ist kein Update-Weg bekannt.", ""))
         if flashable and vendor == "logitech":

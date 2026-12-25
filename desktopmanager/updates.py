@@ -9,13 +9,13 @@ import threading
 from collections.abc import Callable
 
 from . import APP_NAME, __version__
-from .core import brands, firmware, update
+from .core import brands, depot, firmware, update
 from .qt import Property, QtCore, Signal, Slot
 
 log = logging.getLogger(__name__)
 
 FIRST_CHECK, RETRY, DAILY = 20_000, 3600 * 1000, 24 * 3600 * 1000  # Millisekunden
-VIDS = {brand.key: brand.vids[0] for brand in brands.BRANDS.values() if brand.vids}
+VIDS = {brand.key: brand.vids[0] for brand in brands.BRANDS.values() if brand.vids} | {"wacom": 0x056A}
 
 
 def readable(notes: str) -> str:
@@ -155,9 +155,26 @@ class Updates(QtCore.QObject):
 
     @Slot(str)
     def installFirmware(self, fwupd_id: str) -> None:
-        device = next((k for k in self.known if k["id"] == fwupd_id and k["update"]), None)
-        if not device or self.flashing or self.searching:
+        if (device := self._known(fwupd_id)) and device["update"]:
+            self._flash(device, lambda: self.fwupd.install(fwupd_id), device["update"])
+
+    @Slot(str)
+    def reinstallFirmware(self, fwupd_id: str) -> None:
+        if device := self._known(fwupd_id):
+            self._flash(device, lambda: self.fwupd.reinstall(fwupd_id), device["version"])
+
+    def installFile(self, fwupd_id: str, path: str, version: str) -> None:
+        """Eine Datei aus der Firmware-Sammlung"""
+        if device := self._known(fwupd_id):
+            self._flash(device, lambda: self.fwupd.install_file(fwupd_id, path), version)
+
+    def _known(self, fwupd_id: str) -> dict | None:
+        return next((k for k in self.known if k["id"] == fwupd_id and k["updatable"]), None)
+
+    def _flash(self, device: dict, write: Callable, version: str) -> None:
+        if self.flashing or self.searching:
             return
+        fwupd_id = device["id"]
         self.flashing = fwupd_id
         self.result = {"text": "", "failed": False}
         self.changed.emit()
@@ -165,13 +182,13 @@ class Updates(QtCore.QObject):
         def job() -> None:
             self.manager.hold(VIDS[device["vendor"]])
             try:
-                self.fwupd.install(fwupd_id)
+                write()
             finally:
                 self.manager.hold(0)
 
         def done(_result, problem: str) -> None:
             self.flashing = ""
-            text = problem or f"{device['name']} hat jetzt Version {device['update']}"
+            text = problem or f"{device['name']} hat jetzt Version {version}"
             self.result = {"text": text, "failed": bool(problem)}
             self.toast.emit(text, bool(problem))
             self.checkFirmware(False)
@@ -186,6 +203,6 @@ class Updates(QtCore.QObject):
                     "notes": readable(self.release.notes) if self.release else ""},
             "firmware": {
                 "available": self.fwupd.available(), "searching": self.searching, "flashing": self.flashing, "result": self.result,
-                "rows": firmware.rows([d for d in self.backend.devices if d["id"] != "razer-110e"], self.manager.receivers(), self.known, usable=self.usable),
+                "rows": firmware.rows([d for d in self.backend.devices if d["id"] != "razer-110e"], self.manager.receivers(), self.known, usable=self.usable, advise=depot.advice),
             },
         })

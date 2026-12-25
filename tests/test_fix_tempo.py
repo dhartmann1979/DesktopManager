@@ -419,6 +419,7 @@ def window(monkeypatch):
     qt = pytest.importorskip("desktopmanager.qt")
     from desktopmanager.app import _manager
     from desktopmanager.backend import Backend
+    from desktopmanager.depot import Depot
     from desktopmanager.displays import Displays
     from desktopmanager.games import GamesBridge
     from desktopmanager.rescue import Rescue
@@ -431,7 +432,8 @@ def window(monkeypatch):
     qt.QtCore.qInstallMessageHandler(lambda kind, context, text: messages.append(text))
     backend = Backend(_manager(True), demo=True)
     updates = Updates(backend, fwupd=demo.DemoFwupd(), app=demo.DemoSource)
-    window = Window(backend=backend, updates=updates, rescue=Rescue(updates),
+    rescue = Rescue(updates)
+    window = Window(backend=backend, updates=updates, rescue=rescue, depot=Depot(updates, rescue),
                     studio=StudioBridge(backend), displays=Displays(backend), games=GamesBridge(backend))
     backend.manager.start()
 

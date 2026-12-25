@@ -30,7 +30,7 @@ SAIGGI, STEELSERIES = "saiggi-tm-025", "steelseries-aerox-3-wireless"
 PAGES = {
     "uebersicht": ("Overview", ""), "leistung": ("MousePower", MOUSE), "tasten": ("MouseButtons", MOUSE), "seitenrad": ("MouseButtons", MOUSE),
     "sensor": ("MouseSensor", MOUSE), "vorlagen": ("MousePresets", MOUSE), "licht": ("KeyLight", KEYBOARD),
-    "lichtstudio": ("Studio", ""), "studiobereich": ("Studio", ""), "studiomalen": ("Studio", ""), "studioebenen": ("Studio", ""),
+    "lichtstudio": ("Studio", ""), "studiobereich": ("Studio", ""), "studiotisch": ("Studio", ""), "studiomalen": ("Studio", ""), "studioebenen": ("Studio", ""),
     "studiovorlagen": ("Templates", ""), "studiofarbwelt": ("Templates", ""), "studiomusik": ("Studio", ""), "studiofeuerwerk": ("Studio", ""), "studiotext": ("Studio", ""), "studioschild": ("Studio", ""), "studiovorschau": ("Studio", ""),
     "display": ("Screen", APEX), "displaytext": ("Screen", APEX),
     "gtasten": ("KeyMacros", KEYBOARD), "spielmodus": ("KeyGame", KEYBOARD), "profile": ("Profiles", KEYBOARD), "verbindung": ("KeyLink", KEYBOARD),
@@ -38,7 +38,7 @@ PAGES = {
     "asus": ("Controls", "asus-rog-keris-wireless-aimpoint"), "mmx": ("Controls", "audio-beyerdynamic-mmx-150-wireless"),
     "equalizer": ("Tone", "audio-beyerdynamic-mmx-150-wireless"),
     "saiggi": ("Controls", SAIGGI), "steelseries": ("Controls", STEELSERIES), "razerlicht": ("KeyLight", RAZER), "updates": ("Updates", ""), "einstellungen": ("Settings", ""), "info": ("About", ""), "spiele": ("Games", ""),
-    "rettung": ("Updates", ""),
+    "sammlung": ("Updates", ""), "lichtvorlagen": ("KeyLight", RAZER), "rettung": ("Updates", ""),
     "notebook": ("Controls", "notebook-keyboard"), "touchpad": ("Controls", "notebook-touchpad"),
     "trackpoint": ("Controls", "notebook-trackpoint"), "wacom": ("Controls", "notebook-tablet-056a-0374"),
     "designn8": ("Overview", ""),  # zuletzt, denn danach bleibt das andere Design eingestellt
@@ -57,6 +57,7 @@ STEPS = {
                  ("send", "profile", {"do": "clear", "slot": 2})], {}),
     "vorlagen": ([("fill", "Shooter"), ("send", "rate", 1000), ("fill", "Büro")], {}),
     "lichtstudio": ([("set", {"on": True, "current": 1})], {}),
+    "studiotisch": ([("set", {"places": {RAZER: [55, 21], KEYBOARD: [20, 24], APEX: [28, 7]}, "turns": {RAZER: 15, APEX: 345}})], {"tool": "move"}),
     "studiobereich": ([("set", {"current": 2}), ("addLayer", "static"), ("choose", {KEYBOARD: WASD + ARROWS}, False)], {}),
     "studiomalen": ([("set", {"current": 3}), ("usePaint",), ("change", {"keys": {KEYBOARD: PAINTED}})], {}),
     "studioebenen": ([("set", {"current": 0})], {"tool": "area", "chosen": 1, "contentY": 285}),
@@ -68,13 +69,15 @@ STEPS = {
     "razerlicht": ([("studio.set", '{"on": false}'), ("send", "lighting", {"source": "app", "effect": "wave", "direction": 1, "color": "#5ac8fa", "logo": "#5ac8fa", "speed": 50, "idle_minutes": 5,
                     "zones": {"logo": {"effect": "static", "color": "#ff2d9b"}}})], {"zone": "logo"}),
     "spiele": ([("games.demo",)], {}),
+    "lichtvorlagen": ([("studio.set", '{"on": false}')], {}),
+    "sammlung": ([], {"contentY": 1810}),
     "rettung": ([("rescue.demo", True)], {"contentY": 300}),
     "studiovorschau": ([("set", {"current": 0})], {"chosen": 1, "contentY": 560}),
     "designn8": ([("rescue.demo", False), ("backend.setApp", "theme", '"n8"')], {}),
     "display": ([("set", {"on": True}), ("choose", 1)], {}),
     "displaytext": ([("set", {"pages": [{"type": "clock"}, {"type": "text", "text": "Bin gleich zurück"}]}), ("choose", 1)], {}),
 }
-LOW = ("uebersicht", "updates", "rettung", "studiovorschau", "designn8")  # bleiben so hoch wie das Fenster beim Öffnen, alle anderen Seiten sind ganz zu sehen
+LOW = ("uebersicht", "updates", "sammlung", "rettung", "studiovorschau", "designn8")  # bleiben so hoch wie das Fenster beim Öffnen, alle anderen Seiten sind ganz zu sehen
 HIGHEST = 2050
 PLAIN = ("uebersicht", "licht", "tasten")  # für das README auch ohne Nummern
 # Nummern im Bild: Text auf der Seite (mit * am Ende für einen Anfang), wo die Nummer steht und der wievielte Treffer von oben
@@ -97,9 +100,12 @@ MARKS: dict[str, list[tuple]] = {
     "studioebenen": [("Ebenen",), ("Effekt dieser Ebene",), ("Farbe",), ("Tempo",), ("Deckkraft",), ("Mischmodus",)],
     "studiovorlagen": [("Überrasch mich",), ("Vereins- und Landesfarben",), ("Farbwelt",), ("Eigenes Bild oder Logo",)],
     "razerlicht": [("Effekt",), ("Mausrad",), ("Helligkeit dieser Zone",), ("Farbe",), ("Lichtstudio öffnen", "below")],
+    "studiotisch": [("Anordnen", "below"), ("Breite",), ("Raster",)],
     "display": [("DesktopManager zeigt das Bild auf dem Gerät",), ("Seiten",), ("Seite wechseln nach",), ("Farben umkehren",), ("Seite 2: *",)],
     "updates": [("[0-9]*.[0-9]*.[0-9]*",), ("Neue Versionen",), ("Firmware",), ("Aktualisieren", "below"), ("Beim Hersteller", "left")],
-    "rettung": [("Razer retten",), ("Razer-Seite öffnen", "below"), ("Andere Datei", "below"), ("BasiliskV3Pro_*",), ("Empfänger von Razer*",), ("Retten", "below")],
+    "sammlung": [("Meine Geräte", "below"), ("Laden", "below"), ("2.01.01", "left")],
+    "lichtvorlagen": [("Zweifarbig", "below"), ("Jetziges Licht speichern", "left")],
+    "rettung": [("Razer-Firmware schreiben",), ("Razer-Seite öffnen", "below"), ("Andere Datei", "below"), ("BasiliskV3Pro_*",), ("Empfänger von Razer*",), ("Retten", "below")],
     "spiele": [("* steuert das Licht",), ("Vorführung", "below"), ("Spiele dürfen das Licht steuern",), ("Welche Geräte machen mit?",), ("Sternenkurier",),
                ("Razer Chroma",), ("Für OpenRGB-Programme",)],
     "info": [("Eine Software von Tafkardarso",), ("* Geräte gefunden",), ("Neu suchen", "below")],

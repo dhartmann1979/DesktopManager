@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.10.0
+
+- Firmware-Sammlung unter „Einstellungen“, „Updates“: 162 Dateien von Razer, Logitech, SteelSeries, CORSAIR und Wacom. Die App lädt sie auf Wunsch direkt beim Hersteller, prüft die SHA-256-Summe und hebt sie auf dem Rechner auf
+- „Meine Geräte“ zeigt nur Dateien, die zu deinen Geräten passen, und ob sie neuer, gleich oder älter sind als die Firmware im Gerät
+- Neu installieren: über fwupd die gleiche Fassung oder eine ältere, bei Razer mit „Razer-Firmware schreiben“ (hieß „Razer retten“)
+- Razer: Die App versteht jetzt 31 Updater, auch die für ein einzelnes Gerät, zum Beispiel für BlackWidow, Huntsman und Naga. Maus und Empfänger werden mit ihrer eigenen Version verglichen. Dateien, die sie nicht sicher versteht, schreibt sie nicht, sondern nennt den Grund
+- Lichtvorlagen für jedes Gerät mit eigenen Effekten: fertige Lichter in sechs Gruppen, bei Razer mit eigenen Farben für Rad, Logo und Streifen. Eigene Lichter speichern und auf andere Geräte der Marke übertragen
+- Razer-Farben: Jede Zone zeigt ihre Farbe als Punkt, „Farben tauschen“ dreht zwei Farben um
+- Lichtstudio: „Anordnen“ zeigt einen Schreibtisch mit Raster. Geräte rasten beim Schieben ein und lassen sich drehen, auch mit Pfeiltasten und R. Tischgröße und Raster sind einstellbar
+- Geprüft an nachgebauten Geräten. An echter Hardware ist bisher nur die Basilisk V3 Pro mit der App beschrieben worden
+
 ## 1.9.0
 
 - Eingebaute Notebook-Geräte erscheinen als eigene Geräte: Tastatur, Trackpoint und Touchpad

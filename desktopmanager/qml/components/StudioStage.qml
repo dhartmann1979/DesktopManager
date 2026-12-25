@@ -14,6 +14,47 @@ Item {
     signal painted(var strokes, bool erase)  // {Gerät: [LEDs]}
     signal chosen(var targets, bool more)
     signal moved(string device, real x, real y)
+    signal turned(string device, real turn)
+
+    // Schreibtisch: Maße und Raster in Zentimetern, gedreht wird um die Mitte des Geräts
+    property var turns: ({})
+    property var desk: ({ width: 160, depth: 80, snap: 2 })
+    property string picked: ""      // angetipptes Gerät beim Anordnen
+    readonly property bool table: tool === "move"
+    readonly property real cm: 1 / 1.905
+    readonly property var chosenDevice: shown.find(d => d.id === picked) || null
+    function turnOf(id) { return turns[id] || 0 }
+    // Platz, den ein gedrehtes Gerät braucht: [links, oben, Breite, Höhe]
+    function box(dev, at) {
+        const s = dev.caps.leds.size, a = turnOf(dev.id) * Math.PI / 180, c = Math.abs(Math.cos(a)), n = Math.abs(Math.sin(a))
+        const w = s[0] * c + s[1] * n, h = s[0] * n + s[1] * c
+        return [at[0] + (s[0] - w) / 2, at[1] + (s[1] - h) / 2, w, h]
+    }
+    // Der nächste Platz auf dem Raster, der noch auf dem Tisch liegt
+    function settle(dev, x, y) {
+        const b = box(dev, [x, y]), step = desk.snap * cm
+        const fit = (v, size, room) => {
+            const on = step ? Math.round(v / step) * step : v
+            return Math.max(0, Math.min(Math.max(0, room - size), on))
+        }
+        return [x + fit(b[0], b[2], desk.width * cm) - b[0], y + fit(b[1], b[3], desk.depth * cm) - b[1]]
+    }
+    function nudge(dx, dy) {
+        if (!chosenDevice) return
+        const p = places[picked], step = Math.max(1, desk.snap) * cm, to = settle(chosenDevice, p[0] + dx * step, p[1] + dy * step)
+        moved(picked, to[0], to[1])
+    }
+    activeFocusOnTab: table
+    Keys.enabled: table
+    Keys.onLeftPressed: nudge(-1, 0)
+    Keys.onRightPressed: nudge(1, 0)
+    Keys.onUpPressed: nudge(0, -1)
+    Keys.onDownPressed: nudge(0, 1)
+    Keys.onPressed: event => {
+        if (event.key !== Qt.Key_R || !chosenDevice) return
+        turned(picked, turnOf(picked) + (event.modifiers & Qt.ShiftModifier ? -15 : 15))
+        event.accepted = true
+    }
 
     property var frame: ({})
     property var stroke: ({})
@@ -25,28 +66,35 @@ Item {
     readonly property var bounds: {
         let left = 1e9, top = 1e9, right = -1e9, bottom = -1e9
         shown.forEach(d => {
-            const p = places[d.id], s = d.caps.leds.size
-            left = Math.min(left, p[0]); top = Math.min(top, p[1])
-            right = Math.max(right, p[0] + s[0]); bottom = Math.max(bottom, p[1] + s[1])
+            const b = box(d, places[d.id])
+            left = Math.min(left, b[0]); top = Math.min(top, b[1])
+            right = Math.max(right, b[0] + b[2]); bottom = Math.max(bottom, b[1] + b[3])
         })
+        if (table) {
+            left = Math.min(left, 0); top = Math.min(top, 0)
+            right = Math.max(right, desk.width * cm); bottom = Math.max(bottom, desk.depth * cm)
+        }
         return shown.length ? { x: left - slack, y: top - slack, w: right - left + 2 * slack, h: bottom - top + 2 * slack + 1 } : { x: 0, y: 0, w: 20, h: 10 }
     }
     readonly property real unit: Math.min(width / bounds.w, height / bounds.h, 46)
     readonly property real shiftX: (width - bounds.w * unit) / 2 - bounds.x * unit
     readonly property real shiftY: (height - bounds.h * unit) / 2 - bounds.y * unit
 
-    // Rechteck je LED auf der Fläche: Tasten in ihrer echten Größe, alles andere als Kästchen
+    // Rechteck je LED auf der Fläche: Tasten in ihrer echten Größe, alles andere als Kästchen. Gedreht um die eigene Mitte
     readonly property var spots: {
         const found = []
         shown.forEach(d => {
-            const place = places[d.id], rects = {}
+            const place = places[d.id], rects = {}, turn = turnOf(d.id), a = turn * Math.PI / 180
+            const sin = Math.sin(a), cos = Math.cos(a), across = d.caps.leds.size[0] / 2, down = d.caps.leds.size[1] / 2
             if (d.caps.leds.kind === "keys") {
                 const plan = Theme.statics.boards[d.art] || Theme.statics.boards.full
                 plan.keys.concat(plan.lamps).forEach(k => rects[k.zone] = [k.x, plan.head + k.y, k.w, k.h])
             }
             d.caps.leds.list.forEach(led => {
                 const r = rects[led[0]] || [led[1] - 0.5, led[2] - 0.5, 1, 1]
-                found.push({ device: d.id, led: led[0], x: place[0] + r[0], y: place[1] + r[1], w: r[2], h: r[3] })
+                const dx = r[0] + r[2] / 2 - across, dy = r[1] + r[3] / 2 - down
+                found.push({ device: d.id, led: led[0], turn: turn, w: r[2], h: r[3], sin: sin, cos: cos,
+                             x: place[0] + across + dx * cos - dy * sin - r[2] / 2, y: place[1] + down + dx * sin + dy * cos - r[3] / 2 })
             })
         })
         return found
@@ -64,6 +112,56 @@ Item {
         radius: 14
         color: "#080c18"
         border.color: Qt.rgba(1, 1, 1, 0.08)
+    }
+    // Schreibtisch von oben mit Raster, nur beim Anordnen
+    Rectangle {
+        id: tableTop
+        visible: root.table
+        x: root.shiftX
+        y: root.shiftY
+        width: root.desk.width * root.cm * root.unit
+        height: root.desk.depth * root.cm * root.unit
+        radius: 8
+        color: "#111a2e"
+        border.color: Qt.rgba(1, 1, 1, 0.28)
+        Canvas {
+            id: raster
+            anchors.fill: parent
+            readonly property real step: Math.max(root.desk.snap, 2)
+            readonly property string look: [step, root.unit, width, height].join()
+            onLookChanged: requestPaint()
+            onVisibleChanged: requestPaint()
+            onPaint: {
+                const c = getContext("2d"), part = root.cm * root.unit
+                c.reset()
+                c.lineWidth = 1
+                // feine Linien im Raster, sobald sie nicht ineinander laufen, kräftige alle 10 cm
+                let fine = step
+                while (fine * part < 7) fine *= 2
+                const draw = (every, tone) => {
+                    c.strokeStyle = tone
+                    c.beginPath()
+                    for (let x = every; x < root.desk.width; x += every) { const at = Math.round(x * part) + 0.5; c.moveTo(at, 0); c.lineTo(at, height) }
+                    for (let y = every; y < root.desk.depth; y += every) { const at = Math.round(y * part) + 0.5; c.moveTo(0, at); c.lineTo(width, at) }
+                    c.stroke()
+                }
+                if (10 % fine === 0) draw(fine, "rgba(150,180,255,0.10)")
+                draw(10, "rgba(150,180,255,0.24)")
+            }
+        }
+        Txt {
+            anchors { bottom: parent.bottom; bottomMargin: 6; horizontalCenter: parent.horizontalCenter }
+            text: "Hier sitzt du"
+            font.pixelSize: 12
+            color: "#8b98b8"
+        }
+        Txt {
+            anchors { bottom: parent.bottom; left: parent.left; margins: 8 }
+            text: root.desk.width + " × " + root.desk.depth + " cm"
+            font.pixelSize: 12
+            font.family: Theme.mono
+            color: "#8b98b8"
+        }
     }
     Timer {
         interval: 45
@@ -88,7 +186,16 @@ Item {
             y: root.shiftY + place[1] * root.unit
             width: size[0] * root.unit
             height: size[1] * root.unit
+            rotation: root.turnOf(dev.id)
             opacity: resting ? 0.35 : 1
+
+            Rectangle {   // das angetippte Gerät
+                visible: root.table && root.picked === unitItem.dev.id
+                anchors { fill: parent; margins: -root.unit * 0.9 }
+                radius: root.unit
+                color: Theme.tint(Theme.accent, 0.12)
+                border { color: Theme.accent; width: 2 }
+            }
 
             // Farbiger Schein auf dem Tisch
             Repeater {
@@ -167,6 +274,7 @@ Item {
                 }
             }
             Txt {
+                visible: !root.table || unitItem.width > 70 || root.picked === unitItem.dev.id
                 anchors { top: unitItem.kind === "keys" ? board.bottom : parent.bottom; topMargin: root.unit * 0.28; horizontalCenter: parent.horizontalCenter }
                 text: unitItem.dev.name.replace(/^(Logitech|Razer|SteelSeries|Rapoo|ASUS ROG) /, "") + (unitItem.resting ? " · ausgenommen" : unitItem.dev.online ? "" : " · schläft")
                 width: parent.width + 2.4 * root.unit
@@ -189,6 +297,7 @@ Item {
             y: root.shiftY + spot.y * root.unit + 1
             width: spot.w * root.unit - 2
             height: spot.h * root.unit - 2
+            rotation: spot.turn || 0
             radius: root.unit * 0.2
             color: Qt.rgba(1, 1, 1, 0.2)
         }
@@ -203,6 +312,7 @@ Item {
             y: root.shiftY + spot.y * root.unit + 1
             width: spot.w * root.unit - 2
             height: spot.h * root.unit - 2
+            rotation: spot.turn || 0
             radius: root.unit * 0.2
             color: Theme.tint(Qt.color(root.brushColor), 0.55)
             border.color: root.brushColor
@@ -237,11 +347,14 @@ Item {
         property real startX: 0
         property real startY: 0
         function across(mouse) { return [(mouse.x - root.shiftX) / root.unit, (mouse.y - root.shiftY) / root.unit] }
-        function spotAt(at) { return root.spots.find(s => at[0] >= s.x && at[0] < s.x + s.w && at[1] >= s.y && at[1] < s.y + s.h) }
+        function spotAt(at) { return root.spots.find(s => {
+            const dx = at[0] - s.x - s.w / 2, dy = at[1] - s.y - s.h / 2
+            return Math.abs(dx * s.cos + dy * s.sin) <= s.w / 2 && Math.abs(dy * s.cos - dx * s.sin) <= s.h / 2
+        }) }
         function deviceAt(at) {
             return root.shown.find(d => {
-                const p = root.places[d.id], s = d.caps.leds.size
-                return at[0] >= p[0] - 0.4 && at[0] < p[0] + s[0] + 0.4 && at[1] >= p[1] - 0.4 && at[1] < p[1] + s[1] + 1
+                const b = root.box(d, root.places[d.id])
+                return at[0] >= b[0] - 0.4 && at[0] < b[0] + b[2] + 0.4 && at[1] >= b[1] - 0.4 && at[1] < b[1] + b[3] + 1
             })
         }
         function report() {
@@ -280,6 +393,8 @@ Item {
             else if (root.tool === "area") stretch(mouse)
             else {
                 const dev = deviceAt(across(mouse))
+                root.picked = dev ? dev.id : ""
+                root.forceActiveFocus()
                 root.drag = dev ? { device: dev.id, x: root.places[dev.id][0], y: root.places[dev.id][1], fromX: root.places[dev.id][0], fromY: root.places[dev.id][1] } : null
             }
         }
@@ -288,8 +403,12 @@ Item {
             if (root.tool !== "area" && !pace.running) pace.start()
             if (root.tool === "paint") brush(mouse)
             else if (root.tool === "area") stretch(mouse)
-            else if (root.drag)
-                root.drag = Object.assign({}, root.drag, { x: Math.round((root.drag.fromX + (mouse.x - startX) / root.unit) * 2) / 2, y: Math.round((root.drag.fromY + (mouse.y - startY) / root.unit) * 2) / 2 })
+            else if (root.drag) {
+                const dev = root.shown.find(d => d.id === root.drag.device)
+                if (!dev || Math.abs(mouse.x - startX) + Math.abs(mouse.y - startY) < 3 && root.drag.x === root.drag.fromX) return
+                const to = root.settle(dev, root.drag.fromX + (mouse.x - startX) / root.unit, root.drag.fromY + (mouse.y - startY) / root.unit)
+                root.drag = Object.assign({}, root.drag, { x: to[0], y: to[1] })
+            }
         }
         onReleased: mouse => {
             const found = {}

@@ -256,10 +256,21 @@ Oben steht die Firmware der Maus. Am Funk-Empfänger steht daneben auch die des 
 ![Beleuchtung einer Razer-Maus, das Logo ist gewählt](bilder/razerlicht.webp)
 
 1. **Effekt:** läuft in der Maus selbst, auch ohne die App. Angezeigt wird, was dein Modell kann.
-2. **Zonen:** „Alle Zonen“ gilt für die ganze Maus. Oder du wählst eine Zone, dann bekommt sie ihren eigenen Effekt. So läuft unten eine Welle, während das Logo pink bleibt.
+2. **Zonen:** „Alle Zonen“ gilt für die ganze Maus. Oder du wählst eine Zone, dann bekommt sie ihren eigenen Effekt. Der Punkt zeigt ihre Farbe. So läuft unten eine Welle, während das Logo pink bleibt.
 3. **Helligkeit dieser Zone:** Bei „Alle Zonen“ steht hier die Helligkeit für die ganze Maus.
 4. **Farbe:** Bei „Atmen“ und „Sterne“ geht je nach Modell auch eine zweite oder eine zufällige Farbe.
 5. **Lichtstudio öffnen:** für Vorlagen und bewegte Szenen, siehe [Lichtstudio](#lichtstudio).
+
+### Lichtvorlagen
+
+Fertige Lichter für das Licht, das im Gerät selbst läuft, auch ohne die App. Es gibt sie für jedes Gerät mit eigenen Effekten, nicht nur für Razer.
+
+![Lichtvorlagen für eine Razer-Maus](bilder/lichtvorlagen.webp)
+
+1. **Gruppen:** Ruhig, Zweifarbig, Bewegt, Sterne, Spiel und Jahreszeit. Ein Klick auf eine Vorlage stellt das Licht sofort ein. Kennt dein Modell einen Effekt nicht, nimmt die App den ähnlichsten.
+2. **Jetziges Licht speichern:** Gib deinem eigenen Licht einen Namen. Es steht dann bei „Eigene“ und passt auch zu anderen Geräten.
+
+Hast du mehrere Geräte einer Marke, überträgt ein Klick das Licht auf alle.
 
 ### Basilisk V3 Pro über Kabel, Empfänger und Bluetooth
 
@@ -561,7 +572,15 @@ Beim Akkustand kommt „Akku von“ dazu: Jedes Gerät zeigt seinen eigenen Akku
 
 ### Geräte anordnen
 
-Mit „Anordnen“ schiebst du die Geräte so hin, wie sie auf deinem Tisch stehen. Eine Welle läuft dann richtig von der Tastatur zur Maus. Ganz unten nimmst du Geräte aus dem Lichtstudio heraus. Sie behalten ihr eigenes Licht.
+![Geräte auf dem Schreibtisch anordnen](bilder/studiotisch.webp)
+
+1. **Anordnen:** Die Vorschau wird zum Schreibtisch, von oben gesehen. Schieb die Geräte so hin, wie sie bei dir liegen. Eine Welle läuft dann richtig von der Tastatur zur Maus.
+2. **Breite und Tiefe:** die Größe deines Tisches in Zentimetern.
+3. **Raster:** Beim Schieben rasten die Geräte ein. „Frei“ schaltet das aus.
+
+Klickst du ein Gerät an, siehst du seinen Platz in Zentimetern und kannst es in Schritten von 15 Grad drehen. Mit der Tastatur geht es auch: Pfeiltasten schieben, R dreht nach rechts, Umschalt und R nach links. Vom Tisch herunter kommt kein Gerät. Die Geräte sind etwa maßstäblich gezeichnet.
+
+„Anordnung zurücksetzen“ stellt alles wieder in Reihen auf. Ganz unten nimmst du Geräte aus dem Lichtstudio heraus. Sie behalten ihr eigenes Licht.
 
 ### Gut zu wissen
 
@@ -678,18 +697,42 @@ Klicke oben auf „Einstellungen“ und dann rechts auf „Updates“.
 | **SteelSeries** | Aerox 3 Wireless mit Empfänger, Arctis Nova 5, Arctis Nova 3P mit Empfänger |
 | **CORSAIR** | KATAR PRO XT, SABRE PRO, SABRE RGB PRO |
 
-Für Razer gibt es dort auch keine Datei, dafür den eigenen Weg unter [Razer retten](#razer-retten). Für G915, LIGHTSPEED-Empfänger, Rapoo, ROCCAT, Turtle Beach, Redragon, Sharkoon und beyerdynamic gibt es dort keine Datei. Meldet ein Logitech-Gerät, dass es sich aktualisieren lässt, sagt die App das dazu.
+Für Razer gibt es dort auch keine Datei, dafür den eigenen Weg unter [Razer-Firmware schreiben](#razer-firmware-schreiben). Für G915, LIGHTSPEED-Empfänger, Rapoo, ROCCAT, Turtle Beach, Redragon, Sharkoon und beyerdynamic gibt es dort keine Datei. Meldet ein Logitech-Gerät, dass es sich aktualisieren lässt, sagt die App das dazu.
 
-### Razer retten
+### Firmware-Sammlung
+
+Die App kennt 162 Dateien: 81 Updater von Razer, 22 von Logitech und 59 Dateien des Linux Vendor Firmware Service für Logitech, SteelSeries, CORSAIR und Wacom. Mitgeliefert werden sie nicht, sie kommen auf Klick direkt vom Hersteller.
+
+![Firmware-Sammlung mit den Dateien für die eigenen Geräte](bilder/sammlung.webp)
+
+1. **Meine Geräte:** nur Dateien, die zu dem passen, was angeschlossen ist. Daneben wählst du einen Hersteller oder alles, was schon geladen ist.
+2. **Laden:** Die App vergleicht die SHA-256-Summe. Stimmt sie nicht, wirft sie die Datei weg. „Alle laden“ holt, was in der Liste noch fehlt.
+3. **Version:** grün heißt, im Gerät läuft dieselbe Fassung. Darunter steht die Größe.
+
+Nach dem Laden liest die App aus der Datei, für welche Modelle sie ist und welche Version Maus und Empfänger bekommen. Was dann geht, hängt von der Datei ab:
+
+| Datei | Einspielen |
+| --- | --- |
+| **fwupd** (Logitech, SteelSeries, CORSAIR, Wacom) | „Einspielen“ oder „Neu installieren“ in der Liste. fwupd prüft die Signatur, auch ältere Fassungen gehen |
+| **Razer**, 31 Updater | „Einspielen“ öffnet [Razer-Firmware schreiben](#razer-firmware-schreiben) mit dieser Datei |
+| **Razer**, die übrigen 50 | nur mit dem Updater unter Windows. Der Aufbau ist anders, und die App schreibt nichts, was sie nicht sicher versteht |
+| **Logitech**, Updater für G-Geräte | nur unter Windows |
+
+- **Selbst schreiben kann die App bei Razer:** Basilisk Ultimate, Basilisk V3 Pro und 35K, Cobra HyperSpeed, Cobra Pro, DeathAdder V2 Pro und V3 Pro, Mamba Wireless, Naga Pro, Naga V2 Pro, Pro Click, Viper Mini Signature Edition, Viper V2 Pro und V3 Pro, BlackWidow (2019), BlackWidow V3 und V3 Pro, BlackWidow V4 Low-profile HyperSpeed (auch Tenkeyless), DeathStalker V2 Pro (auch Tenkeyless), Huntsman, Huntsman Elite, Huntsman Mini Analog, Huntsman V2 Analog, Joro, Kitsune und Turret für Xbox One. An echter Hardware ist das nur mit der Basilisk V3 Pro geprüft.
+- **Basilisk V3 Pro und V3 Pro 35K:** Es gibt eine neuere Fassung, 3.00.01. Razer bietet sie nur auf der Supportseite an. Lade sie dort und wähle sie unter „Razer-Firmware schreiben“ mit „Updater wählen“.
+- **Ohne öffentliche Datei:** G915 und LIGHTSPEED-Empfänger, Rapoo, ASUS, ROCCAT, Turtle Beach, Redragon, Sharkoon, HXSJ, Saiggi und beyerdynamic.
+- **Ordner:** `~/.local/share/desktopmanager/firmware`. Alle Dateien zusammen brauchen etwa 1,2 GB.
+
+### Razer-Firmware schreiben
 
 Bricht ein Firmware-Update bei Razer ab, bleibt die Maus oder ihr Empfänger im Bootloader hängen und reagiert nicht mehr. DesktopManager erkennt das und schreibt die Firmware neu, ohne Windows. Dasselbe geht auch, wenn das Gerät läuft, aber noch alte Firmware hat.
 
 ![Razer-Empfänger im Bootloader](bilder/rettung.webp)
 
-1. **Razer retten:** erscheint, sobald ein Razer-Gerät da ist. Hängt eins im Bootloader, steht der Bereich ganz oben und am Reiter ist ein Punkt.
-2. **Razer-Seite öffnen:** Dort lädst du den Updater für dein Modell. Die App bringt keine Firmware mit.
+1. **Razer-Firmware schreiben:** erscheint, sobald ein Razer-Gerät da ist. Hängt eins im Bootloader, steht der Bereich ganz oben und am Reiter ist ein Punkt.
+2. **Razer-Seite öffnen:** Dort gibt es den Updater für dein Modell. Einfacher ist die [Firmware-Sammlung](#firmware-sammlung) weiter unten.
 3. **Datei wählen:** Die App startet den Updater nicht, sie liest nur die Firmware heraus.
-4. **Inhalt:** welche Versionen in der Datei stehen. Ein Schloss heißt, dass genau diese Datei schon geprüft ist. Bei anderen warnt die App: Nimm sie nur, wenn sie direkt von Razer kommt.
+4. **Inhalt:** welche Versionen in der Datei stehen. Ein Schloss heißt, dass genau diese Datei aus der Sammlung stammt oder schon geprüft ist. Bei anderen warnt die App: Nimm sie nur, wenn sie direkt von Razer kommt.
 5. **Gerät:** Den Namen nennt das Gerät selbst. Passt die Firmware nicht dazu, lässt sich nichts schreiben.
 6. **Retten:** einmal klicken, dann mit „Jetzt schreiben“ bestätigen. Die App sichert den alten Inhalt, löscht, schreibt, vergleicht alles und startet das Gerät neu. Das dauert etwa eine Minute. Zieh so lange nichts ab.
 
@@ -739,7 +782,7 @@ So sieht dieselbe App im Design „N8 Night“ aus. Wechseln geht jederzeit, es 
 | Gerät einer neuen Marke fehlt nach einem App-Update | „Einstellungen“, „Gerätezugriff“ erneuern |
 | Einstellungen springen zurück | Solaar, OpenRGB oder OpenRazer beenden. Je Gerät darf nur ein Programm steuern |
 | Über Bluetooth nur der Akkustand | Bei Rapoo und den meisten Razer-Geräten geht Einstellen nur mit Empfänger oder Kabel. Ausnahme ist die Basilisk V3 Pro |
-| Razer-Maus oder Empfänger reagiert nach einem Update nicht mehr | [Razer retten](#razer-retten) |
+| Razer-Maus oder Empfänger reagiert nach einem Update nicht mehr | [Razer-Firmware schreiben](#razer-firmware-schreiben) |
 | „Die Funkverbindung zur Maus ist gerade zu schlecht“ | Empfänger näher an die Maus, am besten mit dem Verlängerungskabel. Danach noch einmal versuchen |
 | „Diese Maus wurde noch nicht geprüft“ | Das Modell ist der App nicht sicher bekannt. Sie schreibt dann absichtlich nichts hinein |
 | „Der Speicher dieser Maus ist anders aufgebaut als erwartet“ | Die Maus wird nicht verändert. Melde bitte Modell und Firmware aus „Über“ |

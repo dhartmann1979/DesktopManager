@@ -134,6 +134,7 @@ def main() -> int:
         return 1
     from .backend import Backend
     from .core import update
+    from .depot import Depot
     from .displays import Displays
     from .games import GamesBridge
     from .rescue import Rescue
@@ -194,7 +195,8 @@ def main() -> int:
         updates.start()
     displays = Displays(backend)
     rescue = Rescue(updates)
-    window = Window(backend=backend, updates=updates, rescue=rescue, studio=StudioBridge(backend, displays), displays=displays, games=GamesBridge(backend))
+    depot = Depot(updates, rescue)
+    window = Window(backend=backend, updates=updates, rescue=rescue, depot=depot, studio=StudioBridge(backend, displays), displays=displays, games=GamesBridge(backend))
     if not options.tray and not window.load():
         return 1
     tray: Tray | None = None
@@ -271,6 +273,7 @@ def main() -> int:
     if not options.demo:
         QtCore.QTimer.singleShot(update.PROVEN_SECONDS * 1000, update.proven)
     code = app.exec()
+    depot.stop()
     rescue.finish()
     if not options.demo:
         update.proven()  # ordentlich beendet

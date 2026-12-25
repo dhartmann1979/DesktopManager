@@ -26,6 +26,7 @@ def oberflaeche():
     from desktopmanager import app
     from desktopmanager.backend import Backend
     from desktopmanager.core.demo import DemoFwupd, DemoSource
+    from desktopmanager.depot import Depot
     from desktopmanager.displays import Displays
     from desktopmanager.games import GamesBridge
     from desktopmanager.qt import QtCore, QtQml, QtWidgets
@@ -45,8 +46,9 @@ def oberflaeche():
     backend.games = GamesBridge(backend)
     backend.updates = Updates(backend, fwupd=DemoFwupd(), app=DemoSource)
     backend.rescue = Rescue(backend.updates)
+    backend.depot = Depot(backend.updates, backend.rescue)
     for name, value in (("backend", backend), ("updates", backend.updates), ("studio", backend.studio), ("displays", backend.displays),
-                        ("games", backend.games), ("rescue", backend.rescue)):
+                        ("games", backend.games), ("rescue", backend.rescue), ("depot", backend.depot)):
         engine.rootContext().setContextProperty(name, value)
     engine.load(QtCore.QUrl.fromLocalFile(str(app.PACKAGE / "qml/Main.qml")))
     assert engine.rootObjects(), messages

@@ -24,6 +24,7 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [libratbag/libratbag](https://github.com/libratbag/libratbag) | MIT | Profilspeicher der Logitech-Geräte |
 | [openrazer/openrazer](https://github.com/openrazer/openrazer) | GPL-2.0 oder neuer | Befehle und Modellliste der Razer-Geräte |
 | [gh123man/OpenSnek](https://github.com/gh123man/OpenSnek) | Apache-2.0, nur Beschreibung benutzt | Basilisk V3 Pro über Bluetooth, LED-Nummern der Basilisk-V3-Familie (gelesen am 25.12.2026) |
+| razer-updater-extract, Copyright (c) 2026 razer-updater-extract contributors | MIT | Adressen und Prüfsummen der Updater von Razer |
 | [silverrrsurferrr/TM-025-Control-Center](https://github.com/silverrrsurferrr/TM-025-Control-Center) | MIT, Copyright (c) 2026 Trevor D | Befehle der Saiggi TM-025 |
 | [seerge/g-helper](https://github.com/seerge/g-helper) | GPL-3.0 | Befehle und Modellliste der ASUS-Mäuse |
 | [eruption-project/eruption](https://github.com/eruption-project/eruption) | GPL-3.0 | Mäuse und Tastaturen von ROCCAT |
@@ -412,6 +413,12 @@ Aus dem laufenden Betrieb führt Klasse `00`, Befehl `04`, Wert `01` in den Boot
 - **Linux Vendor Firmware Service**, 4565 Einträge: für Eingabegeräte nur die Unifying-Empfänger (`RQR12`, `RQR24`), der Bolt-Empfänger, SteelSeries Aerox 3 Wireless, Arctis Nova 5 und Nova 3P, CORSAIR KATAR PRO XT, SABRE PRO und SABRE RGB PRO. Nichts für `C33E`, `407C`, `C547`, `24AE:1225` und `2E50:003C`.
 - **Logitech G HUB**, Installationsprogramm mit 71 MB: enthält keine Firmware. Es lädt je Gerät einzelne Pakete nach. Eine eigene Datei für die G915 oder ihren Empfänger veröffentlicht Logitech nicht, das frühere Firmware Update Tool wird nicht mehr gepflegt.
 - **Rapoo**: Die Download-Seite führt nur Treiberprogramme, keine Firmware. Der Server für die Dateien verweigerte den Abruf (Fehler 403), die Programme selbst sind deshalb nicht untersucht.
+
+**Firmware-Sammlung** (25.12.2026): `desktopmanager/data/firmware.json` enthält nur Adressen, Größen und SHA-256-Summen, gebaut von `tools/firmware_liste.py`.
+
+- **Razer:** 81 Updater von `dl.razerzone.com`, alle geladen, alle Summen richtig. Modell und Version stehen in `DeviceUpdater.resources`: Dateien für mehrere Geräte zählen sie durch (`DeviceNum`, `BCDPID_BL1`, `DevFWVer1`, `Dev1FWLine0`), Dateien für eines lassen die Nummer weg (`BCDPID_BL`, `DevFWVer`, `DevFWLine0`). 31 passen zum Bootloader 2.0 oben und beginnen mit einer glaubhaften Sprungtabelle, nur die schreibt die App. Nicht geschrieben werden: Bootloader `110D`, Firmware mit Lücken oder anderem Anfang und Dateien mit zwei Fassungen für dieselbe Produkt-ID (Huntsman Mini, Viper V3 HyperSpeed, Wolverine V3 Pro), weil der Bootloader die Bauart nicht nennt. Für Basilisk V3 Pro und 35K gibt es 3.00.01, aber ohne feste öffentliche Adresse.
+- **Logitech:** 22 Updater von `download01.logi.com`. Die Firmware steckt darin in Blöcken wie `U127_D1` oder `MPM14_D0`, die Marke entspricht dem Namen, den das Gerät über Funktion `0003` nennt. Daran erkennt die App, welche Datei passt. Das Schreiben (HID++ DFU) ist nicht gebaut.
+- **LVFS:** 59 Dateien, je Gerät die beiden neuesten. Eingespielt mit `fwupdmgr local-install`, vor fwupd 1.8 `install`. Der Server lehnt Abrufe ab, die sich als Browser ausgeben, und leitet auf `r2.fwupd.org` weiter. Aus der Cloud ließ sich nur die Weiterleitung prüfen, nicht die Übertragung.
 
 Ein Weg, G915, LIGHTSPEED-Empfänger, VT0 Pro 4K oder MMX 100 unter Linux sicher zu aktualisieren, ist damit nicht bekannt.
 

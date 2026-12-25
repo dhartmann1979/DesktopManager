@@ -8,8 +8,8 @@ Card {
     readonly property bool found: info.targets.length > 0
     visible: !!info.show
     icon: "chip"
-    title: "Razer retten"
-    hint: "Für Mäuse und Empfänger, die nach einem abgebrochenen Update im Bootloader hängen oder noch alte Firmware haben. An echten Geräten geprüft ist bisher die Basilisk V3 Pro am Kabel."
+    title: "Razer-Firmware schreiben"
+    hint: "Rettet Mäuse und Empfänger, die nach einem abgebrochenen Update im Bootloader hängen, aktualisiert sie und spielt ihre Firmware neu ein. An echten Geräten geprüft ist bisher die Basilisk V3 Pro am Kabel."
     border.color: info.waiting ? Theme.tint(Theme.orange, 0.6) : Theme.line
     extra: [
         Pill { text: "Razer-Seite öffnen"; onClicked: Qt.openUrlExternally("https://mysupport.razer.com/app/answers/detail/a_id/6405") },
@@ -22,7 +22,7 @@ Card {
         wrapMode: Text.Wrap
         color: Theme.dim
         font.pixelSize: 13
-        text: "Lade bei Razer den Updater für dein Modell und wähle ihn hier aus. DesktopManager startet ihn nicht, sondern liest nur die Firmware heraus. Windows brauchst du dafür nicht."
+        text: "Lade unten in der Firmware-Sammlung die Datei für dein Modell oder wähle einen eigenen Updater von Razer. DesktopManager startet ihn nicht, sondern liest nur die Firmware heraus. Windows brauchst du dafür nicht."
     }
     RowLayout {
         visible: !!root.info.file
@@ -38,7 +38,7 @@ Card {
                 wrapMode: Text.Wrap
                 font.pixelSize: 12
                 color: root.info.file && !root.info.file.checked ? Theme.orange : Theme.dim
-                text: !root.info.file ? "" : root.info.file.parts.map(p => (p.kind === "dongle" ? "Empfänger " : "Maus ") + p.version).join(" · ")
+                text: !root.info.file ? "" : root.info.file.parts.map(p => (p.kind === "dongle" ? "Empfänger " : p.kind === "mouse" ? "Maus " : "Gerät ") + p.version).join(" · ")
                       + (root.info.file.checked ? " · geprüfte Datei von Razer" : " · Diese Datei kennt DesktopManager noch nicht. Nimm sie nur, wenn sie direkt von Razer kommt.")
             }
         }
