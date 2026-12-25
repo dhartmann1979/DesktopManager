@@ -1,0 +1,183 @@
+"""Razer-Geräte im Bootloader retten, wie die Oberfläche es sieht."""
+
+from __future__ import annotations
+
+import json
+import logging
+import threading
+from pathlib import Path
+
+from .core import razer, rescue
+from .core.config import _dir
+from .core.hid import VID_RAZER, HidError, NoAccess
+from .qt import Property, QtCore, QtWidgets, Signal, Slot
+
+log = logging.getLogger(__name__)
+
+
+class Rescue(QtCore.QObject):
+    """Benutzt die Sperre von ``Updates``: Solange geschrieben wird, startet kein anderes Update und die App endet nicht."""
+
+    changed = Signal()
+    _said = Signal(str, int)
+
+    def __init__(self, updates, folder: Path | None = None):
+        super().__init__()
+        self.updates, self.manager = updates, updates.manager
+        self.folder = folder or _dir("XDG_STATE_HOME", ".local/state") / "rettung"
+        self.package: rescue.Package | None = None
+        self.models: dict[str, int | str] = {}  # Bootloader und das Modell, das er nennt, oder ein Fehlertext
+        self.asking: set[str] = set()
+        self.step, self.percent = "", 0
+        self.others = None  # Suche ohne das Gerät aus ``demo``
+        self.frozen: list[dict] = []  # beim Schreiben sind die Geräte für die App unsichtbar
+        self.result = {"text": "", "failed": False}
+        self.idle = threading.Event()
+        self.idle.set()
+        self._said.connect(self._progress)
+        updates.backend.devicesChanged.connect(self._look)
+        updates.changed.connect(self.changed)
+
+    # ---- Geräte ----
+
+    def _look(self) -> None:
+        """Fragt jeden neuen Bootloader einmal nach seinem Modell. Das ändert nichts am Gerät."""
+        if self.updates.flashing:
+            return
+        waiting = {node.key: node for node in self.manager.nodes if rescue.stuck(node)}
+        self.models = {key: model for key, model in self.models.items() if key in waiting}
+        for key, node in waiting.items():
+            if key not in self.models and key not in self.asking:
+                self.asking.add(key)
+                self.updates._work(lambda node=node: self._identify(node), lambda found, problem, key=key: self._identified(key, found, problem))
+        self.changed.emit()
+
+    @staticmethod
+    def _identify(node) -> int:
+        try:
+            return rescue.identify(node)
+        except NoAccess:
+            raise rescue.RescueError("Kein Zugriff. DesktopManager richtet ihn unter „Einstellungen“ bei „Gerätezugriff“ ein") from None
+        except HidError as error:
+            raise rescue.RescueError(f"Das Gerät antwortet nicht: {error.strerror}") from error
+
+    def _identified(self, key: str, found: int | None, problem: str) -> None:
+        self.asking.discard(key)
+        self.models[key] = problem or found
+        self.changed.emit()
+
+    def _targets(self) -> list[dict]:
+        if self.updates.flashing == "rescue":
+            return self.frozen
+        found = []
+        versions = {r["usb"]: r["firmware"] for r in self.manager.receivers()}
+        versions |= {d["usb"]: d["firmware"] for d in self.updates.backend.devices if d["link"] == "cable"}
+        for node in self.manager.nodes:
+            caught = rescue.stuck(node)
+            if not caught and not rescue.running(node, self.package):
+                continue
+            pid = self.models.get(node.key) if caught else node.pid
+            row = {"key": node.key, "stuck": caught, "problem": "", "name": "Razer-Gerät", "kind": "other", "version": "", "image": ""}
+            if isinstance(pid, str):
+                row["problem"] = pid
+            elif pid is not None:
+                model = razer.catalog().get(pid)
+                image = self.package.image(pid) if self.package else None
+                dongle = pid == rescue.BLANK_DONGLE or bool(model and model.link == "radio")
+                name = f"Razer {model.name}" if model else image.name if image else f"Razer-Modell {pid:04x}"
+                row |= {"name": f"Empfänger von {name}" if dongle and model else "Razer-Empfänger" if dongle else name,
+                        "kind": "dongle" if dongle else "mouse",
+                        "version": "" if caught else versions.get(f"{node.vid:04x}:{node.pid:04x}", ""), "image": image.version if image else ""}
+                if self.package and not image:
+                    row["problem"] = "In der gewählten Datei steht keine Firmware für dieses Gerät."
+            found.append(row)
+        return sorted(found, key=lambda row: not row["stuck"])
+
+    # ---- Aufträge ----
+
+    @Slot(bool)
+    def demo(self, on: bool) -> None:
+        """Für Bilder und Tests: ein nachgebauter Empfänger im Bootloader und eine erfundene Datei dazu"""
+        from .core.demo import RazerUsb, rescue_package
+
+        others = self.others = self.others or self.manager.scan_nodes
+        stick = RazerUsb()
+        self.package = rescue_package() if on else None
+        self.manager.scan_nodes = (lambda: [*others(), *stick.nodes()]) if on else others
+        self.manager.rescan()
+
+    @Slot()
+    def choose(self) -> None:
+        if not self.updates.flashing and (path := self._dialog()):
+            self.load(path)
+
+    @staticmethod
+    def _dialog() -> str:
+        return QtWidgets.QFileDialog.getOpenFileName(None, "Updater von Razer", "", "Updater von Razer (*.exe)")[0]
+
+    def load(self, path: str) -> None:
+        def done(package, problem: str) -> None:
+            self.package = package
+            self.result = {"text": problem, "failed": bool(problem)}
+            self.changed.emit()
+
+        self.updates._work(lambda: rescue.load(Path(path)), done)
+
+    @Slot(str)
+    def write(self, key: str) -> None:
+        target = next((t for t in self._targets() if t["key"] == key and t["image"]), None)
+        if not target or self.updates.flashing or self.updates.searching:
+            return
+        self.frozen = [target]
+        self.updates.flashing = "rescue"
+        self.result, self.step, self.percent = {"text": "", "failed": False}, "Vorbereiten", 0
+        self.idle.clear()
+        self.updates.changed.emit()
+        package = self.package
+
+        def job():
+            try:
+                self.manager.hold(VID_RAZER)
+                return rescue.rescue(key, package, self.manager.scan_nodes, self.folder, self._said.emit)
+            except HidError as error:
+                raise rescue.RescueError(f"Die Verbindung ist abgerissen: {error.strerror}. Steck das Gerät neu an und versuche es noch einmal") from error
+            finally:
+                self.manager.hold(0)
+                self.idle.set()
+
+        def done(result, problem: str) -> None:
+            self.updates.flashing, self.step = "", ""
+            self.models = {}
+            text = problem
+            if result:
+                image, back = result
+                text = f"{target['name']}: Firmware {image.version} ist geschrieben und verglichen."
+                text += " Das Gerät hat sich wieder gemeldet." if back else " Zieh das Gerät einmal ab und steck es wieder an."
+            self.result = {"text": text, "failed": bool(problem)}
+            self.updates.toast.emit(text, bool(problem))
+            self.updates.changed.emit()
+            self._look()
+
+        self.updates._work(job, done)
+
+    def _progress(self, step: str, percent: int) -> None:
+        if (step, percent) != (self.step, self.percent):
+            self.step, self.percent = step, percent
+            self.changed.emit()
+
+    def finish(self) -> None:
+        """Wartet beim Beenden der App, bis nichts mehr geschrieben wird."""
+        self.idle.wait(180)
+
+    @Property(str, notify=changed)
+    def json(self) -> str:
+        targets = self._targets()
+        package = self.package
+        owned = any(d["vendor"] == "razer" for d in self.updates.backend.devices)
+        return json.dumps({
+            "show": bool(targets or package or owned), "waiting": any(t["stuck"] for t in targets),
+            "file": package and {"name": package.name, "checked": package.checked,
+                                 "parts": [{"kind": i.kind, "version": i.version} for i in package.images]},
+            "targets": targets, "busy": self.updates.flashing == "rescue", "blocked": bool(self.updates.flashing or self.updates.searching),
+            "step": self.step, "percent": self.percent, "result": self.result,
+        })

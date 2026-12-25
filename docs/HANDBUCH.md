@@ -248,7 +248,25 @@ Logitech-Geräte sagen selbst, was sie können. Deshalb sieht die Seite „Funkt
 
 Einstellbar sind DPI, DPI-Stufen, Abtastrate, Mausrad, Schlafzeit, Akkuwarnung und Licht, je nach Modell. Tastenbelegung und Makros gehen nicht.
 
+Oben steht die Firmware der Maus. Am Funk-Empfänger steht daneben auch die des Empfängers, bisher nur bei der Basilisk V3 Pro.
+
 ![Beleuchtung einer Razer-Maus](bilder/razerlicht.webp)
+
+### Basilisk V3 Pro über Kabel, Empfänger und Bluetooth
+
+Die Maus bleibt in der App ein einziges Gerät, egal wie sie verbunden ist. Zum Einstellen über Bluetooth koppelst du sie einmal in den Einstellungen deines Systems.
+
+| | Kabel | Empfänger | Bluetooth |
+| --- | --- | --- | --- |
+| Akku und Laden | ja | ja | ja |
+| Firmware | Maus | Maus und Empfänger | Maus, wenn sie ihren Stand nennt |
+| DPI-Stufen und aktive Stufe | ja | ja | ja |
+| Schlafzeit | ja | ja | ja |
+| Helligkeit | ja | ja | ja |
+| Licht | alle Effekte, Lichtstudio | alle Effekte, Lichtstudio | feste Farbe oder aus |
+| Abtastrate, Mausrad, Akkuwarnung | ja | ja | nein, dafür ist kein Befehl bekannt |
+
+Andere Razer-Mäuse zeigen über Bluetooth nur ihren Akkustand.
 
 ## Saiggi TM-025
 
@@ -575,7 +593,25 @@ Klicke oben auf „Einstellungen“ und dann rechts auf „Updates“.
 | **SteelSeries** | Aerox 3 Wireless mit Empfänger, Arctis Nova 5, Arctis Nova 3P mit Empfänger |
 | **CORSAIR** | KATAR PRO XT, SABRE PRO, SABRE RGB PRO |
 
-Für G915, LIGHTSPEED-Empfänger, Rapoo, Razer, ROCCAT, Turtle Beach, Redragon, Sharkoon und beyerdynamic gibt es dort keine Datei. Meldet ein Logitech-Gerät, dass es sich aktualisieren lässt, sagt die App das dazu.
+Für Razer gibt es dort auch keine Datei, dafür den eigenen Weg unter [Razer retten](#razer-retten). Für G915, LIGHTSPEED-Empfänger, Rapoo, ROCCAT, Turtle Beach, Redragon, Sharkoon und beyerdynamic gibt es dort keine Datei. Meldet ein Logitech-Gerät, dass es sich aktualisieren lässt, sagt die App das dazu.
+
+### Razer retten
+
+Bricht ein Firmware-Update bei Razer ab, bleibt die Maus oder ihr Empfänger im Bootloader hängen und reagiert nicht mehr. DesktopManager erkennt das und schreibt die Firmware neu, ohne Windows. Dasselbe geht auch, wenn das Gerät läuft, aber noch alte Firmware hat.
+
+![Razer-Empfänger im Bootloader](bilder/rettung.webp)
+
+1. **Razer retten:** erscheint, sobald ein Razer-Gerät da ist. Hängt eins im Bootloader, steht der Bereich ganz oben und am Reiter ist ein Punkt.
+2. **Razer-Seite öffnen:** Dort lädst du den Updater für dein Modell. Die App bringt keine Firmware mit.
+3. **Datei wählen:** Die App startet den Updater nicht, sie liest nur die Firmware heraus.
+4. **Inhalt:** welche Versionen in der Datei stehen. Ein Schloss heißt, dass genau diese Datei schon geprüft ist. Bei anderen warnt die App: Nimm sie nur, wenn sie direkt von Razer kommt.
+5. **Gerät:** Den Namen nennt das Gerät selbst. Passt die Firmware nicht dazu, lässt sich nichts schreiben.
+6. **Retten:** einmal klicken, dann mit „Jetzt schreiben“ bestätigen. Die App sichert den alten Inhalt, löscht, schreibt, vergleicht alles und startet das Gerät neu. Das dauert etwa eine Minute. Zieh so lange nichts ab.
+
+- **Maus in den Bootloader bringen:** ausschalten, linke und rechte Taste und das Mausrad etwa 7 Sekunden gedrückt halten und dabei das Kabel anstecken.
+- **Empfänger:** direkt an den Rechner stecken. Läuft er noch, schaltet die App ihn selbst um. Meldet er sich am USB gar nicht mehr, kommt auch diese Rettung nicht an ihn heran.
+- **Wenn etwas schiefgeht:** Das Gerät bleibt im Bootloader, und du kannst es noch einmal versuchen. Der alte Inhalt liegt in `~/.local/state/desktopmanager/rettung`.
+- **Geprüft:** an einer echten Basilisk V3 Pro am Kabel mit Razers Updater 3.00.01. Empfänger und andere Modelle mit demselben Bootloader sind bisher nur nachgebaut getestet.
 
 **Wenn eine neue Version der App nicht läuft:** Die App probiert jede neue Version vor dem Einspielen aus. Startet sie danach zweimal nicht richtig, holt der dritte Start die vorige zurück. Deine Einstellungen bleiben erhalten. Die fehlerhafte Version lässt die App aus und wartet auf die nächste.
 
@@ -617,7 +653,8 @@ So sieht dieselbe App im Design „N8 Night“ aus. Wechseln geht jederzeit, es 
 | Gerät fehlt | Empfänger prüfen, dann unter „Über“ auf „Neu suchen“ |
 | Gerät einer neuen Marke fehlt nach einem App-Update | „Einstellungen“, „Gerätezugriff“ erneuern |
 | Einstellungen springen zurück | Solaar, OpenRGB oder OpenRazer beenden. Je Gerät darf nur ein Programm steuern |
-| Über Bluetooth nur der Akkustand | Bei Rapoo und Razer geht Einstellen nur mit Empfänger oder Kabel |
+| Über Bluetooth nur der Akkustand | Bei Rapoo und den meisten Razer-Geräten geht Einstellen nur mit Empfänger oder Kabel. Ausnahme ist die Basilisk V3 Pro |
+| Razer-Maus oder Empfänger reagiert nach einem Update nicht mehr | [Razer retten](#razer-retten) |
 | „Die Funkverbindung zur Maus ist gerade zu schlecht“ | Empfänger näher an die Maus, am besten mit dem Verlängerungskabel. Danach noch einmal versuchen |
 | „Diese Maus wurde noch nicht geprüft“ | Das Modell ist der App nicht sicher bekannt. Sie schreibt dann absichtlich nichts hinein |
 | „Der Speicher dieser Maus ist anders aufgebaut als erwartet“ | Die Maus wird nicht verändert. Melde bitte Modell und Firmware aus „Über“ |

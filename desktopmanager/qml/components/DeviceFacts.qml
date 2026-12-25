@@ -15,5 +15,6 @@ Flow {
     Fact { visible: root.rate !== ""; icon: "bolt"; text: root.rate; mono: true }
     Fact { visible: root.light !== ""; icon: "light"; dot: root.plain ? root.dev.settings.lighting.color : "transparent"; text: root.light }
     Fact { visible: root.details && !!root.dev.firmware; label: "Firmware"; text: root.dev.firmware || ""; mono: true }
+    Fact { visible: root.details && !!root.dev.receiver_firmware; label: "Empfänger"; text: root.dev.receiver_firmware || ""; mono: true }
     Fact { visible: root.details && !!root.dev.battery && !!root.dev.battery.millivolt; label: "Akku"; text: root.dev.battery ? root.dev.battery.millivolt + " mV" : ""; mono: true }
 }

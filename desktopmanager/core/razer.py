@@ -64,6 +64,7 @@ class Model:
     profile: int = 0  # Licht und Helligkeit gelten je Profil, unter dieser Nummer nennt das Gerät das aktive
     wheel: int = 0
     driver_mode: int = 0  # Zubehör, das eigene Farben nur im Treibermodus zeigt
+    release: int = 0  # kennt die dreiteilige Version, nach der auch Razers eigener Updater fragt
 
     @property
     def configurable(self) -> bool:
@@ -120,6 +121,12 @@ def frame(transaction: int, group: int, command: int, size: int, args: bytes = b
     return bytes(data)
 
 
+def release(data: bytes) -> str:
+    """Version in der Schreibweise von Razer, zum Beispiel „3.00.01“"""
+    parts = data[:3] if any(data[:3]) else data[4:7]  # je nach Chip
+    return f"{parts[0]}.{parts[1]:02}.{parts[2]:02}" if any(parts) else ""
+
+
 def checksum(data: bytes) -> int:
     result = 0
     for byte in data[2:88]:
@@ -163,10 +170,24 @@ class RazerDevice:
     # ---- Allgemeines ----
 
     def firmware(self) -> str:
+        if self.model.release:
+            try:
+                return release(self.ask(self.model.release, 0x00, 0x87, 8))
+            except RazerError:
+                pass  # dann wenigstens die kurze Fassung
         transaction = self.model.fw or self.model.battery or self.model.dpi or next(
             (t for zone in self.model.zones for t in zone["effects"].values()), 0xFF)
         data = self.ask(transaction, 0x00, 0x81, 2)
         return f"{data[0]}.{data[1]}"
+
+    def receiver_firmware(self) -> str:
+        """Der Empfänger antwortet auch, wenn das Gerät am Funk schläft."""
+        if self.model.link != "radio" or not self.model.release:
+            return ""
+        try:
+            return release(self.ask(0x00, 0x00, 0x93, 8))
+        except RazerError:
+            return ""
 
     def battery(self) -> Battery | None:
         transaction = self.model.battery
@@ -226,9 +247,35 @@ class RazerDevice:
             return STORE
 
     def brightness(self) -> int:
-        entry = self.model.bright[0] if self.model.bright_read is None else self.model.bright_read
-        if not entry:
+        if self.model.bright_read == {}:
             return self.memory.get("brightness", 255)
+        entries = self.model.bright if self.model.bright_read is None else (self.model.bright_read,)
+        for place, entry in enumerate(entries, 1):
+            try:
+                return self._read_brightness(entry)
+            except Asleep:
+                raise
+            except RazerError:
+                if place == len(entries):
+                    raise
+        return 255
+
+    @staticmethod
+    def _any(step, entries, *args) -> None:
+        """Manche Modelle lehnen einzelne Zonen ab. Erst wenn keine einzige geht, ist es ein Fehler."""
+        done, problem = False, None
+        for entry in entries:
+            try:
+                step(entry, *args)
+                done = True
+            except Asleep:
+                raise
+            except RazerError as error:
+                problem = error
+        if problem and not done:
+            raise problem
+
+    def _read_brightness(self, entry: dict) -> int:
         if entry["proto"] == "blade":
             return self.ask(entry["tx"], 0x0E, 0x84, 2, b"\1")[1]
         group = 0x0F if entry["proto"] == "ext" else 0x03
@@ -237,16 +284,17 @@ class RazerDevice:
 
     def set_brightness(self, value: int) -> None:
         self._take_over()
-        store = self._store()
-        for entry in self.model.bright:
-            if entry["proto"] == "blade":
-                self.ask(entry["tx"], 0x0E, 0x04, 2, bytes([1, value]))
-            elif entry["proto"] == "ext":
-                self.ask(entry["tx"], 0x0F, 0x04, 3, bytes([store, entry["led"], value]))
-            else:
-                self.ask(entry["tx"], 0x03, 0x03, 3, bytes([STORE, entry["led"], value]))
+        self._any(self._write_brightness, self.model.bright, self._store(), value)
         if self.model.bright_read == {}:
             self.memory["brightness"] = value
+
+    def _write_brightness(self, entry: dict, store: int, value: int) -> None:
+        if entry["proto"] == "blade":
+            self.ask(entry["tx"], 0x0E, 0x04, 2, bytes([1, value]))
+        elif entry["proto"] == "ext":
+            self.ask(entry["tx"], 0x0F, 0x04, 3, bytes([store, entry["led"], value]))
+        else:
+            self.ask(entry["tx"], 0x03, 0x03, 3, bytes([STORE, entry["led"], value]))
 
     # ---- Farbe je LED ----
 
@@ -318,15 +366,16 @@ class RazerDevice:
     def show(self, light: dict, *, keep: bool = True) -> None:
         """``keep``: auch im Gerät speichern, damit der Effekt das Ausschalten übersteht"""
         self._take_over()
-        store = self._store() if keep else 0
-        for zone in self.model.zones:
-            effect = EFFECTS[light["effect"]]
-            color = light["logo"] if zone["zone"] == "logo" else light["color"]
-            if effect not in zone["effects"]:
-                # Zonen, die den Effekt nicht kennen, zeigen die Farbe oder leuchten einfach
-                effect = next((e for e in ("static", "on") if e in zone["effects"] and effect != "none"), "")
-            if effect:
-                self._effect(zone, effect, rgb(color), light, store)
+        self._any(self._show_zone, self.model.zones, light, self._store() if keep else 0)
+
+    def _show_zone(self, zone: dict, light: dict, store: int) -> None:
+        effect = EFFECTS[light["effect"]]
+        color = light["logo"] if zone["zone"] == "logo" else light["color"]
+        if effect not in zone["effects"]:
+            # Zonen, die den Effekt nicht kennen, zeigen die Farbe oder leuchten einfach
+            effect = next((e for e in ("static", "on") if e in zone["effects"] and effect != "none"), "")
+        if effect:
+            self._effect(zone, effect, rgb(color), light, store)
 
     def _effect(self, zone: dict, effect: str, color: bytes, light: dict, store: int) -> None:
         transaction, led = zone["effects"][effect], zone["led"]

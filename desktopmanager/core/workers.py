@@ -135,7 +135,7 @@ class Worker(threading.Thread):
 
     def _serve(self) -> None:
         try:
-            self.port = self.node.open()
+            self.port = self.open_port()
         except NoAccess:
             self.no_access()
             return
@@ -204,6 +204,9 @@ class Worker(threading.Thread):
             "parts": [], "flashable": False, "revision": self.node.revision,
             "error": "", "caps": {}, "settings": {}, "gap": self.GAP, "usb": f"{self.node.vid:04x}:{self.node.pid:04x}", **fields,
         }
+
+    def open_port(self):
+        return self.node.open()
 
     # Von den Geräteklassen zu füllen
     def no_access(self) -> None: ...
@@ -713,6 +716,7 @@ class RazerWorker(Worker):
         self.painting = False  # das Lichtstudio malt gerade
         self.changed = False  # inzwischen wurde ein anderer Effekt gewählt
         self.owed = False  # das Lichtstudio hat gemalt und das Gerät noch nicht zurückgegeben
+        self.receiver_firmware = ""
         self.devices[self.id] = self.state(
             self.id, vendor="razer", kind=model.kind, name=f"Razer {model.name}", link=model.link,
         )
@@ -721,8 +725,15 @@ class RazerWorker(Worker):
         self.publish(self.id, access=False)
 
     def start_device(self) -> None:
-        self.device = razer.RazerDevice(self.port, self.model, memory=self.manager.config.device(self.id))
+        self.device = self.make_device()
         self.publish(self.id)
+
+    def make_device(self) -> razer.RazerDevice:
+        return razer.RazerDevice(self.port, self.model, memory=self.manager.config.device(self.id))
+
+    def receiver_info(self) -> dict | None:
+        info = super().receiver_info()
+        return info and {**info, "firmware": self.receiver_firmware}
 
     def tick(self) -> None:
         # Über diesen Knoten laufen auch Mausbewegungen, bis zu achttausend je Sekunde. Sie sollen niemanden wecken.
@@ -759,7 +770,7 @@ class RazerWorker(Worker):
                 fresh[key] = control.read()
             if self.model.stages:
                 fresh |= self._stages()
-            if self.model.bright:
+            if "brightness" in self.devices[self.id]["settings"]:
                 fresh["brightness"] = self.device.brightness()
         except razer.RazerError:
             return
@@ -774,6 +785,9 @@ class RazerWorker(Worker):
 
     def _load(self) -> None:
         device, model = self.device, self.model
+        if not self.receiver_firmware and (version := device.receiver_firmware()):  # geht auch, wenn die Maus schläft
+            self.receiver_firmware = version
+            self.publish(self.id, receiver_firmware=version)
         battery = device.battery()
         settings: dict = {}
         self.controls = {}
@@ -785,11 +799,16 @@ class RazerWorker(Worker):
                 raise
             except razer.RazerError as error:
                 log.info("%s %s: %s", self.id, control.key, error)
-        caps = {"controls": [c.public() for c in self.controls.values()], "effects": device.effects, "tkl": False,
+        caps = {"controls": [c.public() for c in self.controls.values()], "effects": list(device.effects), "tkl": False,
                 "logo": any(zone["zone"] == "logo" for zone in model.zones) and len(model.zones) > 1, "dims": False}
         if model.bright:
-            caps["brightness"] = [0, 255]
-            settings["brightness"] = device.brightness()
+            try:
+                settings["brightness"] = device.brightness()
+                caps["brightness"] = [0, 255]
+            except razer.Asleep:
+                raise
+            except razer.RazerError as error:  # deshalb soll nicht das ganze Gerät gesperrt sein
+                log.info("%s brightness: %s", self.id, error)
         if model.stages:
             caps["stages"], caps["dpi"] = razer.MAX_STAGES, [100, model.dpi_max, 50]
             settings.update(self._stages())
@@ -1617,6 +1636,14 @@ def brand(name: str) -> str:
 
 def logitech_id(config, pid: int) -> str:
     return config.data["aliases"].get(f"{pid:04x}") or f"logitech-{G915_IDS.get(pid, f'{pid:04x}')}"
+
+
+def razer_id(battery) -> str:
+    """Über Bluetooth hat dieselbe Maus eine andere Produkt-ID als am Kabel. Leer bei anderen Marken und Modellen"""
+    from .razer_ble import MODELS  # importiert dieses Modul
+
+    model = MODELS.get(battery.pid) if battery.vendor == "razer" and battery.bluetooth else None
+    return f"razer-{slug(model.name)}" if model else ""
 
 
 def kind_of(node: HidNode) -> str:

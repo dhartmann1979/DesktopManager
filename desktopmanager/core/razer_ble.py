@@ -1,0 +1,243 @@
+"""Razer-Mäuse über Bluetooth: Befehle und Antworten laufen über einen eigenen Dienst neben dem normalen Maus-Dienst.
+
+Jede Anfrage beginnt mit acht Byte: Nummer, Länge der Daten, zwei Nullen und ein Schlüssel aus vier Byte. Das Gerät antwortet
+mit einem Kopf gleicher Bauart, der Stand steht in Byte 7, danach kommen die Daten in Stücken zu höchstens 20 Byte.
+Entschlüsselt und an der Basilisk V3 Pro geprüft hat das Protokoll OpenSnek (https://github.com/gh123man/opensnek, Apache-2.0).
+Über Bluetooth gibt es damit weniger als am Kabel: keine Abtastrate, keine Lichteffekte außer einer festen Farbe.
+"""
+
+from __future__ import annotations
+
+import os
+import select
+import time
+
+from .bluez import BusError, Gatt
+from .controls import Control
+from .hid import VID_RAZER, HidNode
+from .hidpp import Battery
+from .lighting import rgb
+from .razer import MAX_STAGES, Asleep, Model, RazerError
+from .workers import RazerWorker
+
+VID_BLUETOOTH = 0x068E  # unter dieser Kennung melden sich Razer-Mäuse über Bluetooth
+WRITE, NOTIFY = (f"5240152{n}-f97c-7f90-0e7f-6c6f4e36db1c" for n in (4, 5))
+FIRMWARE = "2a26"  # Dienst „Device Information“
+OK, FAILED, UNSUPPORTED = 2, 3, 5
+CHUNK, ANSWER_TIME = 20, 1.5
+STAGES_READ, STAGES_WRITE = b"\x0b\x84\1\0", b"\x0b\x04\1\0"
+IDLE_READ, IDLE_WRITE = b"\x05\x84\0\0", b"\x05\x04\0\0"
+LEVEL, CHARGING = b"\x05\x81\0\1", b"\x05\x85\0\1"
+BRIGHT_READ, BRIGHT_WRITE, COLOR_WRITE = b"\x10\x85\1", b"\x10\x05\1", b"\x10\x03\0"  # dahinter die LED
+MODELS = {0x00AC: Model(
+    pid=0x00AC, name="Basilisk V3 Pro", kind="mouse", link="bluetooth", battery=1, idle=1, stages=1, dpi_max=30000,
+    zones=tuple({"zone": zone, "led": led, "proto": "ble", "effects": {"static": 1, "none": 1}}
+                for zone, led in (("strip", 0x0A), ("logo", 0x04), ("scroll", 0x01))),
+    bright=tuple({"zone": zone, "led": led, "proto": "ble"} for zone, led in (("strip", 0x0A), ("logo", 0x04), ("scroll", 0x01))),
+)}
+
+
+def served(node: HidNode) -> bool:
+    return node.bluetooth and node.vid in (VID_RAZER, VID_BLUETOOTH) and node.pid in MODELS
+
+
+class BluePort:
+    """Verbindung zum Dienst der Maus. Sie entsteht beim ersten Befehl und nach jedem Abreißen neu."""
+
+    def __init__(self, connect):
+        self.connect = connect
+        self.link, self.fd, self.number = None, -1, 0x30
+
+    @property
+    def connected(self) -> bool:
+        return self.fd >= 0
+
+    def fileno(self) -> int:
+        return self.fd
+
+    def close(self) -> None:
+        if self.fd >= 0:
+            os.close(self.fd)
+        if self.link:
+            self.link.close()
+        self.link, self.fd = None, -1
+
+    def _open(self) -> None:
+        if self.connected:
+            return
+        self.close()
+        self.link = self.connect()
+        self.fd = self.link.listen(NOTIFY)
+
+    def read(self, timeout: float) -> bytes | None:
+        """Eine Meldung, oder None, wenn keine kommt oder die Verbindung weg ist"""
+        if not self.connected or not select.select([self.fd], [], [], max(0, timeout))[0]:
+            return None
+        try:
+            data = os.read(self.fd, 512)
+        except OSError:
+            data = b""
+        if not data:
+            self.close()
+        return data or None
+
+    def info(self, uuid: str) -> bytes:
+        """Ein Merkmal, das sich einfach lesen lässt. Leer, wenn das Gerät es nicht hat."""
+        try:
+            self._open()
+            return self.link.read(uuid)
+        except BusError as error:
+            if error.name == "missing" or error.name.startswith("org.bluez.Error.Not"):
+                return b""
+            raise self._lost(error) from error
+
+    def ask(self, key: bytes, payload: bytes = b"") -> bytes:
+        for last in (False, True):
+            try:
+                return self._exchange(key, payload)
+            except BusError as error:
+                problem = self._lost(error)
+                if last or not isinstance(problem, Asleep):
+                    raise problem from error
+        raise Asleep()
+
+    def _lost(self, error: BusError) -> RazerError:
+        self.close()
+        if error.name == "missing":
+            return RazerError("Die Maus bietet ihren Einstell-Dienst über Bluetooth nicht an. Trenne sie und verbinde sie neu.")
+        return Asleep()
+
+    def _exchange(self, key: bytes, payload: bytes) -> bytes:
+        self._open()
+        while self.read(0):  # Reste einer früheren Anfrage
+            pass
+        self._open()
+        self.number = (self.number + 1) & 0xFF
+        self.link.write(WRITE, bytes([self.number, len(payload), 0, 0]) + key)
+        for at in range(0, len(payload), CHUNK):
+            self.link.write(WRITE, payload[at : at + CHUNK])
+        end, size, data = time.monotonic() + ANSWER_TIME, None, b""
+        while size is None or len(data) < size:
+            part = self.read(end - time.monotonic())
+            if part is None:
+                raise BusError("Keine Antwort", "timeout")
+            if size is not None:
+                data += part
+            elif len(part) >= 8 and part[0] == self.number and part[7] in (OK, FAILED, UNSUPPORTED):
+                if part[7] == UNSUPPORTED:
+                    raise RazerError("Das Gerät kennt diese Einstellung nicht.")
+                if part[7] == FAILED:
+                    raise RazerError("Das Gerät hat die Einstellung abgelehnt.")
+                size = part[1]
+        return data[:size]
+
+
+class BlueDevice:
+    """Dieselben Aufrufe wie ``razer.RazerDevice``, nur über Bluetooth"""
+
+    leds = None  # einzelne LEDs lassen sich so nicht färben
+    effects = ("static", "off")
+
+    def __init__(self, port: BluePort, model: Model, sleep=time.sleep):
+        self.port, self.model, self.sleep = port, model, sleep
+
+    def _number(self, key: bytes, size: int) -> int:
+        data = self.port.ask(key)
+        if len(data) < size:
+            raise RazerError("Das Gerät hat unvollständig geantwortet.")
+        return int.from_bytes(data[:size], "little")
+
+    def firmware(self) -> str:
+        return self.port.info(FIRMWARE).split(b"\0")[0].decode(errors="replace").strip()
+
+    def receiver_firmware(self) -> str:
+        return ""
+
+    def battery(self) -> Battery:
+        level = self._number(LEVEL, 1)
+        charging = self._number(CHARGING, 1) == 1
+        return Battery(round(level * 100 / 255), charging, charging and level >= 254)
+
+    # ---- DPI ----
+
+    def _table(self) -> tuple[int, int, list[list[int]], int]:
+        """(Kennung der aktiven Stufe, Zahl der Stufen, je Stufe Kennung und DPI waagerecht und senkrecht, letztes Byte)"""
+        data = self.port.ask(STAGES_READ)
+        count = data[1] if len(data) > 1 else 0
+        if not 1 <= count <= MAX_STAGES or len(data) < 2 + 7 * count - 2:
+            raise RazerError("Das Gerät hat unvollständig geantwortet.")
+        rows = []
+        for at in range(2, min(len(data), 2 + 7 * MAX_STAGES), 7):
+            if len(row := data[at : at + 5]) == 5:
+                rows.append([row[0], int.from_bytes(row[1:3], "little"), int.from_bytes(row[3:5], "little")])
+        return data[0], count, rows, data[36] if len(data) > 36 else 3
+
+    def stages(self) -> tuple[list[int], int]:
+        active, count, rows, _ = self._table()
+        rows = rows[:count]
+        ids = [row[0] for row in rows]
+        place = ids.index(active) if active in ids else active - 1 if 1 <= active <= count else 0
+        return [row[1] for row in rows], place
+
+    def set_stages(self, values: list[int], active: int) -> None:
+        if not 1 <= len(values) <= MAX_STAGES:
+            raise ValueError("Möglich sind eine bis fünf Stufen.")
+        values = [max(100, min(self.model.dpi_max, int(value))) for value in values]
+        active = max(0, min(active, len(values) - 1))
+        _, _, rows, marker = self._table()
+        while len(rows) < MAX_STAGES:  # das Gerät erwartet immer fünf Plätze
+            rows.append([(rows[-1][0] + 1) & 0xFF, *rows[-1][1:]])
+        for place, row in enumerate(rows):
+            value = values[0] if len(values) == 1 else values[place] if place < len(values) else row[1]
+            if value != row[1]:  # sonst behält eine eigene senkrechte Auflösung ihren Wert
+                row[1:] = value, value
+        data = bytes([rows[active][0], len(values)])
+        for place, (number, across, down) in enumerate(rows):
+            data += bytes([number]) + across.to_bytes(2, "little") + down.to_bytes(2, "little") + bytes([0, marker if place == 4 else 0])
+        self.port.ask(STAGES_WRITE, data + b"\0")
+        for _ in range(5):  # Das Gerät nennt noch einen Moment lang die alten Werte
+            if self.stages() == (values, active):
+                return
+            self.sleep(0.1)
+
+    # ---- Licht ----
+
+    def brightness(self) -> int:
+        return self._number(BRIGHT_READ + bytes([self.model.bright[0]["led"]]), 1)
+
+    def set_brightness(self, value: int) -> None:
+        for entry in self.model.bright:
+            self.port.ask(BRIGHT_WRITE + bytes([entry["led"]]), bytes([value]))
+
+    def show(self, light: dict, *, keep: bool = True) -> None:
+        for zone in self.model.zones:
+            color = b"\0\0\0" if light["effect"] == "off" else rgb(light["logo"] if zone["zone"] == "logo" else light["color"])
+            self.port.ask(COLOR_WRITE + bytes([zone["led"]]), b"\1\0\0\1" + color + b"\0\0\0")
+
+    # ---- Regler ----
+
+    def controls(self) -> list[Control]:
+        return [Control("idle", "range", "Energie", "Ruhezustand bei Pause", lambda: round(self._number(IDLE_READ, 2) / 60),
+                        lambda minutes: self.port.ask(IDLE_WRITE, (minutes * 60).to_bytes(2, "little")), min=1, max=15, unit="Min.")]
+
+
+class BlueWorker(RazerWorker):
+    """Für die Maus gilt dieselbe Kennung wie am Kabel und am Empfänger, deshalb bleibt sie in der App ein einziges Gerät."""
+
+    def __init__(self, manager, node: HidNode):
+        super().__init__(manager, node, MODELS[node.pid])
+
+    def open_port(self) -> BluePort:
+        if type(self.node) is not HidNode:  # nachgebaut
+            return self.node.open()
+        ids = tuple((vid, self.node.pid) for vid in (VID_BLUETOOTH, VID_RAZER))
+        return BluePort(lambda: Gatt(self.node.uniq, ids))
+
+    def make_device(self) -> BlueDevice:
+        return BlueDevice(self.port, self.model)
+
+    def pause(self, unheard: float = 0.1, port=None, *, only_errors: bool = False) -> float:
+        if self.port.connected:
+            return super().pause(unheard, port, only_errors=only_errors)
+        self.wake.wait(self.due() - time.monotonic())
+        return 0

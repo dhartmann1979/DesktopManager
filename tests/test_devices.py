@@ -263,7 +263,7 @@ def test_razer_maus(start):
     assert send(mouse, "idle", 10)["idle"] == 10 and port.memory[7, 3] == (600).to_bytes(2, "big")
     light = {**now["settings"]["lighting"], "source": "app", "effect": "static", "color": "#010203"}
     send(mouse, "lighting", light)
-    assert any(r[6:8] == b"\x0f\x02" and r[8:17] == bytes([1, 0, 1, 0, 0, 1, 1, 2, 3]) for r in port.sent)
+    assert any(r[6:8] == b"\x0f\x02" and r[8:17] == bytes([1, 10, 1, 0, 0, 1, 1, 2, 3]) for r in port.sent)
     port.asleep = True
     assert "nicht erreichbar" in send(mouse, "dpi", 800)
 

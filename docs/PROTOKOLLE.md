@@ -23,6 +23,7 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [pwr-Solaar/Solaar](https://github.com/pwr-Solaar/Solaar) | GPL-2.0 oder neuer | HID++ 1.0 und 2.0 der Logitech-Geräte |
 | [libratbag/libratbag](https://github.com/libratbag/libratbag) | MIT | Profilspeicher der Logitech-Geräte |
 | [openrazer/openrazer](https://github.com/openrazer/openrazer) | GPL-2.0 oder neuer | Befehle und Modellliste der Razer-Geräte |
+| [gh123man/OpenSnek](https://github.com/gh123man/OpenSnek) | Apache-2.0, nur Beschreibung benutzt | Basilisk V3 Pro über Bluetooth, LED-Nummern der Basilisk-V3-Familie (gelesen am 25.12.2026) |
 | [silverrrsurferrr/TM-025-Control-Center](https://github.com/silverrrsurferrr/TM-025-Control-Center) | MIT, Copyright (c) 2026 Trevor D | Befehle der Saiggi TM-025 |
 | [seerge/g-helper](https://github.com/seerge/g-helper) | GPL-3.0 | Befehle und Modellliste der ASUS-Mäuse |
 | [eruption-project/eruption](https://github.com/eruption-project/eruption) | GPL-3.0 | Mäuse und Tastaturen von ROCCAT |
@@ -183,6 +184,20 @@ Feature-Reports mit 90 Byte: Kennung, Länge, Klasse, Befehl, Daten und eine XOR
 - Matten, Sockel und anderes Zubehör nehmen Farben laut OpenRazer erst im Treibermodus an. Er wird beim ersten Ändern eingeschaltet.
 - Headsets nutzen andere Protokolle und werden nur angezeigt.
 - Farbe je Taste, Makros und Tastenbelegung sind nicht eingebaut.
+- Die Basilisk V3 Pro lehnt die Helligkeit für LED `00` ab. Ihre LEDs sind `01` Mausrad, `04` Logo und `0A` Leuchtstreifen. Lehnt ein Modell eine Zone ab, geht es mit den übrigen weiter.
+- Die volle Version nennt Klasse `00`, Befehl `87` mit Länge 8 in den ersten drei Bytes, die des Empfängers Befehl `93`. So fragt auch Razers Updater. Benutzt wird das nur bei der Basilisk V3 Pro.
+
+**Bluetooth:** Die Basilisk V3 Pro meldet sich als `068E:00AC`. Eingestellt wird sie über den Dienst `52401523-F97C-7F90-0E7F-6C6F4E36DB1C`, Anfragen gehen an `…1524…`, Antworten kommen als Meldung von `…1525…`. Eine Anfrage besteht aus Nummer, Länge, zwei Nullen und einem Schlüssel aus vier Byte, danach folgen die Daten in Stücken zu 20 Byte. Im Kopf der Antwort steht der Stand in Byte 7: `02` erledigt, `03` abgelehnt, `05` unbekannt.
+
+| Schlüssel lesen | Schlüssel schreiben | Daten |
+| --- | --- | --- |
+| `0B 84 01 00` | `0B 04 01 00` | aktive Stufe, Anzahl, fünfmal Kennung, DPI waagerecht und senkrecht (Little Endian), zwei Byte Rest |
+| `05 84 00 00` | `05 04 00 00` | Schlafzeit in Sekunden, Little Endian |
+| `05 81 00 01`, `05 85 00 01` | | Akku von 0 bis 255, lädt ja oder nein |
+| `10 85 01 LED` | `10 05 01 LED` | Helligkeit |
+| `10 83 00 LED` | `10 03 00 LED` | `01 00 00 01`, Rot, Grün, Blau, drei Nullen |
+
+Die App spricht dafür selbst mit BlueZ (`core/bluez.py`). Sie koppelt und verbindet nichts.
 
 ## Saiggi TM-025
 
@@ -366,7 +381,7 @@ Geschrieben wird nur über [fwupd](https://github.com/fwupd/fwupd). Dessen Logit
 | `83` | 5 | Länge (1), Adresse (4), Antwort ab Byte 5 | auslesen zum Vergleichen |
 | `05` | 0 | | Bootloader verlassen |
 
-Aus dem laufenden Betrieb führt Klasse `00`, Befehl `04`, Wert `01` in den Bootloader. Die Firmware liegt als Intel-HEX in `DeviceUpdater.resources` im Updater: Maus `0x27000` bis `0x4D66C`, Empfänger `0x10000` bis `0x1F3A4`. Der Bootloader selbst wird nicht überschrieben. `tools/razer_bootloader.py` geht genau diesen Weg unter Linux, nur für Mäuse und nur mit dem Updater von Razer. Am 25.12.2026 an einer echten Basilisk V3 Pro bestätigt, die im Bootloader hing: gesichert, geschrieben, verglichen, danach meldete sie sich wieder als `1532:00AA`. Der Bericht des Bootloaders hat 90 Bytes ohne Nummer. Der Empfänger ist nicht geprüft.
+Aus dem laufenden Betrieb führt Klasse `00`, Befehl `04`, Wert `01` in den Bootloader. Die Firmware liegt als Intel-HEX in `DeviceUpdater.resources` im Updater: Maus `0x27000` bis `0x4D66C`, Empfänger `0x10000` bis `0x1F3A4`. Der Bootloader selbst wird nicht überschrieben. `desktopmanager/core/rescue.py` geht genau diesen Weg unter Linux, nur mit dem Updater von Razer. Ein Empfänger, der sein Modell nicht mehr kennt, nennt `00FD`; dann gilt wie im Updater die Firmware des Empfängers. Am 25.12.2026 an einer echten Basilisk V3 Pro bestätigt, die im Bootloader hing: gesichert, geschrieben, verglichen, danach meldete sie sich wieder als `1532:00AA`. Der Bericht des Bootloaders hat 90 Bytes ohne Nummer. Der Empfänger ist nicht geprüft.
 
 **Dateien der Hersteller, nachgesehen am 23.12.2026:**
 
@@ -388,5 +403,11 @@ Ein Weg, G915, LIGHTSPEED-Empfänger, VT0 Pro 4K oder MMX 100 unter Linux sicher
 **Logitech G915, `046d:c33e`, Firmware MPK 09.04, am USB-Kabel (23.12.2026):**
 
 - Akkustand, Abtastrate, Helligkeit, Profil und die Liste der Effekte lassen sich lesen. Geschrieben wurde dabei nichts.
+
+**Razer Basilisk V3 Pro, `1532:00aa`, am USB-Kabel (25.12.2026):**
+
+- Firmware 3.00.01 aus dem Bootloader heraus geschrieben und verglichen.
+- Firmware, Akkustand, Laden, DPI-Stufen, Abtastrate, Schlafzeit, Mausrad und Helligkeit je LED lassen sich lesen. Einstellungen wurden dabei nicht geschrieben.
+- Der Funk-Empfänger und Bluetooth sind an echten Geräten noch nicht geprüft.
 
 **Alles andere** ist noch nicht an echter Hardware bestätigt. Alle Funktionen laufen in Tests gegen Simulatoren, die auf Byte-Ebene nach den Quellen oben gebaut sind. Bei Razer durchlaufen alle 269 einstellbaren Modelle jede Einstellung im Simulator. Das belegt die richtige Bauform der Befehle, nicht die Reaktion eines echten Geräts.

@@ -37,7 +37,8 @@ BRANDS = {brand.key: brand for brand in (
 # Chips, die in Geräten vieler kleiner Marken stecken, zum Beispiel Redragon, HXSJ und Sharkoon
 CHIPS = (0x258A, 0x04D9, 0x25A7, 0x3554, 0x248A, 0x320F, 0x3151)
 # Geräte bekannter Marken mit fremder Kennung. Hinter diesen Kennungen stecken auch Webcams und anderes.
-PRODUCTS = {(0x1BCF, 0x08A0): "hxsj", (0x0C45, 0x8513): "sharkoon", (0x04D9, 0xA067): "sharkoon", (0x04D9, 0xA096): "sharkoon"}
+PRODUCTS = {(0x1BCF, 0x08A0): "hxsj", (0x0C45, 0x8513): "sharkoon", (0x04D9, 0xA067): "sharkoon", (0x04D9, 0xA096): "sharkoon",
+            (0x068E, 0x00AC): "razer"}  # Basilisk V3 Pro über Bluetooth; die Kennung teilt sich Razer mit einem Joystick-Hersteller
 BY_VID = {vid: brand for brand in BRANDS.values() for vid in brand.vids}
 VIDS = (*BY_VID, *CHIPS)
 

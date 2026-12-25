@@ -37,7 +37,7 @@ def kernel_batteries(root: Path = Path("/sys/class/power_supply")) -> list[Syste
                 continue
             ids = re.findall(r"([0-9A-F]{4}):([0-9A-F]{4}):([0-9A-F]{4})\.", str(entry.resolve()), re.IGNORECASE)
             name = value("model_name")
-            vendor = _vendor(ids[-1][1] if ids else "", name)
+            vendor = _vendor(ids[-1][1] if ids else "", name, int(ids[-1][2], 16) if ids else 0)
             if vendor:
                 found.append(SystemBattery(
                     key=entry.name, name=name, vendor=vendor, kind=_kind(name), percent=int(value("capacity")),
@@ -77,7 +77,7 @@ def parse_bluez(reply: dict) -> list[SystemBattery]:
             continue
         name = device.get("Alias") or device.get("Name") or ""
         ids = re.search(r"v([0-9A-F]{4})p([0-9A-F]{4})", device.get("Modalias", ""), re.IGNORECASE)
-        vendor = _vendor(ids[1] if ids else "", name)
+        vendor = _vendor(ids[1] if ids else "", name, int(ids[2], 16) if ids else 0)
         if vendor:
             icon = device.get("Icon", "")
             kind = next((k for k in ("mouse", "keyboard", "headset") if k in icon), _kind(name))
@@ -88,7 +88,9 @@ def parse_bluez(reply: dict) -> list[SystemBattery]:
     return found
 
 
-def _vendor(vid: str, name: str) -> str:
+def _vendor(vid: str, name: str, pid: int = 0) -> str:
+    if product := brands.PRODUCTS.get((int(vid or "0", 16), pid)):
+        return product
     brand = brands.BY_VID.get(int(vid or "0", 16))
     return brand.key if brand and not brand.pids else brands.named(name)
 

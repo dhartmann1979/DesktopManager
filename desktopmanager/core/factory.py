@@ -16,8 +16,10 @@ from . import (
     rapoo,
     ratbag,
     razer,
+    razer_ble,
     redragon,
     redragon_radio,
+    rescue,
     roccat,
     saiggi,
     sharkoon,
@@ -26,6 +28,7 @@ from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, HidNode
 from .panel import PanelWorker
 from .workers import READ_ONLY, LogitechWorker, RapooWorker, RazerWorker, Worker, kind_of, slug
 
+STUCK = "Dieses Gerät wartet auf eine Firmware und lässt sich so nicht benutzen. Unter „Einstellungen“ bei „Updates“ kannst du es retten."
 VID_STEELSERIES, = brands.BRANDS["steelseries"].vids  # der Katalog dahinter wird nur geladen, wenn so ein Gerät da ist
 
 
@@ -35,6 +38,8 @@ def create_worker(manager, node: HidNode, nodes: list[HidNode]) -> Worker | None
         return headsets.worker_for(manager, node, nodes)
     if node.vid == VID_RAPOO:
         return _rapoo_worker(manager, node, nodes)
+    if razer_ble.served(node):
+        return razer_ble.BlueWorker(manager, node)
     if nari.served(node):
         return nari.worker_for(manager, node)
     if node.vid == VID_RAZER:
@@ -180,6 +185,13 @@ def passive_states(nodes: list[HidNode], served: set[tuple[int, int]]) -> list[d
     found = []
     for (vid, pid), members in groups.items():
         node = members[0]
+        if rescue.stuck(node):
+            found.append({
+                "id": f"razer-{pid:04x}", "vendor": "razer", "kind": "other", "name": "Razer-Gerät im Bootloader", "access": True, "online": True,
+                "configurable": False, "battery": None, "firmware": "", "error": STUCK, "caps": {}, "settings": {},
+                "usb": f"{vid:04x}:{pid:04x}", "link": "cable",
+            })
+            continue
         if vid == VID_LOGITECH and "receiver" in node.name.lower():
             continue
         known = rapoo.find_model(pid) if vid == VID_RAPOO else razer.catalog().get(pid) if vid == VID_RAZER else None

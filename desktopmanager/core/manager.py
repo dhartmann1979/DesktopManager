@@ -19,7 +19,7 @@ from .factory import create_worker, passive_states
 from .hid import HidNode, enumerate_nodes
 from .keys import MEDIA
 from .wake import Uevents, Wake
-from .workers import Worker, logitech_id
+from .workers import Worker, logitech_id, razer_id
 
 log = logging.getLogger(__name__)
 
@@ -51,6 +51,7 @@ class Manager:
         self.changed, self.message = changed, message
         self.workers: dict[tuple, Worker] = {}
         self.states: dict[Worker, dict[str, dict]] = {}
+        self.nodes: list[HidNode] = []  # Ergebnis der letzten Suche
         self.passive: list[dict] = []
         self.system: list[power.SystemBattery] = []
         self._bluetooth: list[power.SystemBattery] = []
@@ -191,6 +192,7 @@ class Manager:
 
     def scan(self) -> None:
         nodes = self.readable_nodes()
+        self.nodes = nodes
         self._places = {n.path: (n.vid, n.pid) for n in nodes}
         current = {}
         for node in nodes:
@@ -357,7 +359,7 @@ class Manager:
             for state in self.passive:
                 merged.setdefault(state["id"], dict(state))
             for battery in self.system:
-                _merge_system(merged, battery, logitech_id(self.config, battery.pid))
+                _merge_system(merged, battery, logitech_id(self.config, battery.pid) if battery.vendor == "logitech" else razer_id(battery))
             if self.openrgb:
                 served: dict[tuple[int, int], set[str]] = {}
                 for worker, states in self.states.items():
@@ -515,10 +517,10 @@ def _model(state: dict) -> str:
     return brands.strip(state["vendor"], state["name"]).lower()
 
 
-def _merge_system(devices: dict[str, dict], battery: power.SystemBattery, logitech: str = "") -> None:
+def _merge_system(devices: dict[str, dict], battery: power.SystemBattery, known_id: str = "") -> None:
     """Der Kernel kennt die Entladekurve besser und GNOME zeigt denselben Wert, deshalb gewinnt er."""
     same = (s["id"] for s in devices.values() if s["vendor"] == battery.vendor and s["usb"].endswith(f":{battery.pid:04x}"))
-    device_id = logitech if battery.vendor == "logitech" else next(same, "")
+    device_id = known_id or next(same, "")
     if not battery.pid or not device_id:
         # Dasselbe Headset kann am Funk-Adapter und an Bluetooth zugleich hängen, dann mit zwei Kennungen
         twin = (s["id"] for s in devices.values() if s["vendor"] == battery.vendor == "beyerdynamic"

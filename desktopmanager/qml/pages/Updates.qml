@@ -69,6 +69,7 @@ PageArea {
             }
         }
     }
+    RescueCard { visible: !!info.show && !!info.waiting }   // ein hängendes Gerät zuerst
     Card {
         icon: "chip"
         title: "Firmware"
@@ -120,4 +121,5 @@ PageArea {
             }
         }
     }
+    RescueCard { visible: !!info.show && !info.waiting }
 }

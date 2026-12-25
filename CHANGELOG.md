@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.7.0
+
+- Razer retten: Hängt eine Razer-Maus oder ihr Funk-Empfänger nach einem Update im Bootloader, erkennt die App das und schreibt die Firmware neu, ohne Windows. Die Datei kommt aus dem Updater, den du bei Razer lädst. Zu finden unter „Einstellungen“ bei „Updates“
+- Basilisk V3 Pro über Bluetooth einstellen: DPI-Stufen, Schlafzeit, Helligkeit und Farbe, dazu Akku und Laden. Am Kabel, am Empfänger und über Bluetooth bleibt sie ein einziges Gerät
+- Basilisk V3 Pro: Die Firmware steht vollständig da (zum Beispiel 3.00.01), am Funk für Maus und Empfänger getrennt
+- Behoben: Die Basilisk V3 Pro galt als getrennt und ließ sich nicht einstellen, weil sie eine einzelne Abfrage zur Helligkeit ablehnt. Das betraf wahrscheinlich auch verwandte Modelle
+- Geprüft an einer echten Basilisk V3 Pro am Kabel. Empfänger und Bluetooth sind bisher nur mit nachgebauten Geräten getestet
+
 ## 1.6.0
 
 - Neues Design „Tafkardarso“ als Vorgabe: dunkel, kantig und mit Neonlicht. Das N8 Design bleibt mit allen sieben Farbwelten unter „Einstellungen“ wählbar. Wer bisher „N8 Night“ hatte, sieht nach dem Update einmal das neue Design

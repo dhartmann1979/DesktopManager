@@ -33,6 +33,7 @@ PageArea {
                     spacing: 8
                     Fact { dot: page.dev.online ? Theme.green : Theme.faint; text: app.status(page.dev) }
                     Fact { label: "Firmware"; text: page.dev.firmware || "unbekannt"; mono: !!page.dev.firmware }
+                    Fact { visible: !!page.dev.receiver_firmware; label: "Empfänger-Firmware"; text: page.dev.receiver_firmware || ""; mono: true }
                     Fact { label: "Kennung"; text: page.dev.usb; mono: true }
                 }
             }

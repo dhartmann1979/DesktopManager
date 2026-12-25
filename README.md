@@ -99,9 +99,9 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 | **Sharkoon** | Light² 200, Drakonia, Skiller Pro+, Skiller Mech SGK3. Mäuse mit SinoWealth-Chip über ratbagd, Licht mit OpenRGB | andere Modelle, die sich mit Kennung oder Namen zu erkennen geben | Makros |
 | **HXSJ** | X600. Mäuse mit SinoWealth-Chip, die ratbagd kennt, Licht mit OpenRGB | Mäuse und Tastaturen, die sich mit Kennung oder Namen zu erkennen geben | andere Modelle, für sie gibt es keine Beschreibung |
 
-Über Bluetooth lassen sich nur Logitech-Geräte einstellen. Bei Rapoo und Razer zeigt die App dann den Akkustand, wenn das Gerät ihn an das System meldet.
+Über Bluetooth lassen sich Logitech-Geräte und die Razer Basilisk V3 Pro einstellen. Bei Rapoo und den anderen Razer-Geräten zeigt die App dann den Akkustand, wenn das Gerät ihn an das System meldet.
 
-An einer echten Rapoo VT0 Pro 4K am Funk-Empfänger sind Akku und Auslesen bestätigt, dazu das Schreiben von DPI-Stufen, Abtastrate, Tastenbelegung samt Seitenrad, Schlafzeit und Abhebehöhe. An einer echten G915 am USB-Kabel ist das Auslesen samt Akku bestätigt, an einem echten MMX 100 wireless Akkustand und Laden. Alles andere ist bisher nur mit nachgebauten Geräten auf Byte-Ebene getestet. Was an echter Hardware noch offen ist, steht in [docs/PROTOKOLLE.md](docs/PROTOKOLLE.md).
+An einer echten Rapoo VT0 Pro 4K am Funk-Empfänger sind Akku und Auslesen bestätigt, dazu das Schreiben von DPI-Stufen, Abtastrate, Tastenbelegung samt Seitenrad, Schlafzeit und Abhebehöhe. An einer echten G915 am USB-Kabel ist das Auslesen samt Akku bestätigt, an einem echten MMX 100 wireless Akkustand und Laden. An einer echten Razer Basilisk V3 Pro am Kabel sind Auslesen, Akku und das Schreiben der Firmware bestätigt. Alles andere ist bisher nur mit nachgebauten Geräten auf Byte-Ebene getestet. Was an echter Hardware noch offen ist, steht in [docs/PROTOKOLLE.md](docs/PROTOKOLLE.md).
 
 ![Beleuchtung](docs/bilder/start-licht.webp)
 ![Tasten](docs/bilder/start-tasten.webp)
@@ -142,13 +142,13 @@ Die App sieht einmal am Tag auf GitHub nach einer neuen Version, prüft die Date
 
 ### Firmware der Geräte und Empfänger
 
-Die Seite „Updates“ zeigt die Version jedes Geräts und Empfängers, je nach Gerät auch Bootloader und Funkteil. Einspielen kann die App Firmware nur, wenn der Hersteller sie für Linux bereitstellt. Das läuft über den Dienst [fwupd](https://fwupd.org), der die Signatur des Herstellers prüft.
+Die Seite „Updates“ zeigt die Version jedes Geräts und Empfängers, je nach Gerät auch Bootloader und Funkteil. Einspielen kann die App Firmware nur, wenn der Hersteller sie für Linux bereitstellt. Das läuft über den Dienst [fwupd](https://fwupd.org), der die Signatur des Herstellers prüft. Ausnahme ist Razer: Hängt eine Maus oder ihr Empfänger im Bootloader, [rettet die App das Gerät](docs/HANDBUCH.md#razer-retten) mit dem Updater, den du bei Razer lädst.
 
 | | Update aus der App | Weg beim Hersteller |
 | --- | --- | --- |
 | **Logitech** | Bolt- und Unifying-Empfänger und die Geräte daran, die fwupd kennt, zum Beispiel M550, M650, M750 und K650 | G915, LIGHTSPEED-Empfänger und andere G-Geräte |
 | **Rapoo** | keine | alle Mäuse und Empfänger |
-| **Razer** | keine | alle Geräte und Empfänger |
+| **Razer** | Basilisk V3 Pro und ihr Empfänger, mit der Datei von Razer | alle anderen Geräte und Empfänger |
 | **SteelSeries** | wenige, Aerox 3 Wireless, Arctis Nova 5 und Arctis Nova 3P | alle anderen |
 | **CORSAIR** | KATAR PRO XT, SABRE PRO und SABRE RGB PRO | neuere Geräte im Browser auf der Seite von CORSAIR |
 | **beyerdynamic** | keine | App auf dem Handy |

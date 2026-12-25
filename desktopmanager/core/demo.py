@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import colorsys
 import json
+import socket
+import struct
 import time
 from collections import deque
 from contextlib import nullcontext
@@ -13,6 +15,7 @@ from . import (
     apex,
     asus,
     audio,
+    bluez,
     corsair,
     headsets,
     hidpp,
@@ -20,13 +23,15 @@ from . import (
     nari,
     onboard,
     razer,
+    razer_ble,
     redragon,
     redragon_radio,
+    rescue,
     roccat,
     saiggi,
     steelseries,
 )
-from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, Collection, HidError, HidNode
+from .hid import BUS_BLUETOOTH, VID_LOGITECH, VID_RAPOO, VID_RAZER, Collection, HidError, HidNode
 from .keys import LAMPS, LOGO_ZONE, key_zones
 
 
@@ -590,6 +595,7 @@ class RazerSim(SimPort):
         self.model = razer.catalog()[pid]
         self.asleep = False
         self.busy = 0
+        self.switch = lambda: None  # Wechsel in den Bootloader
         self.sent: list[bytes] = []
         self.answer = bytes(90)
         stages = b"".join(bytes([i + 1]) + dpi.to_bytes(2, "big") * 2 + b"\0\0" for i, dpi in enumerate((800, 1600, 3200)))
@@ -598,8 +604,9 @@ class RazerSim(SimPort):
             (0x07, 0x01): b"\x26", (0x00, 0x05): b"\1", (0x00, 0x40): b"\0\x08", (0x04, 0x05): b"\1\x06\x40\x06\x40",
             (0x04, 0x01): b"\x3c\x3c", (0x04, 0x06): b"\1\2\3" + stages, (0x02, 0x14): b"\1\0", (0x02, 0x16): b"\1\0",
             (0x02, 0x17): b"\1\1", (0x0F, 0x04): b"\1\0\xc8", (0x03, 0x03): b"\1\0\xc8", (0x0E, 0x04): b"\1\x80",
-            (0x05, 0x04): b"\1",
+            (0x05, 0x04): b"\1", (0x00, 0x07): b"\3\0\1", (0x00, 0x13): b"\2\0\0",
         }
+        self.missing = {0} if pid in (0x00AA, 0x00AB) else set()  # diese LEDs lehnt die echte Maus ab
 
     def set_feature(self, data: bytes) -> None:
         if self.gone:
@@ -608,6 +615,9 @@ class RazerSim(SimPort):
         assert len(request) == 90 and request[88] == razer.checksum(request)
         self.sent.append(request)
         group, command, args = request[6], request[7], request[8:88]
+        if (group, command, args[:2]) == (0x00, 0x04, b"\1\0"):
+            self.switch()
+            raise HidError(19, "Gerät getrennt")
         place = (group, command & 0x7F)
         status = razer.TIMEOUT if self.asleep else razer.OK
         payload = args
@@ -615,6 +625,10 @@ class RazerSim(SimPort):
             if place not in self.memory:
                 status = razer.UNSUPPORTED
             payload = self.memory.get(place, b"").ljust(80, b"\0")
+            if place == (0x0F, 0x04) and args[1] in self.missing:
+                status = razer.FAILED
+        elif place == (0x0F, 0x04) and args[1] in self.missing:
+            status = razer.FAILED
         elif status == razer.OK:
             self.memory[place] = args[: request[5]]
             if place == (0x0F, 0x04):
@@ -626,6 +640,146 @@ class RazerSim(SimPort):
             self.busy -= 1
             return b"\0" + bytes([razer.BUSY]) + self.answer[1:]
         return b"\0" + self.answer
+
+
+class RazerLoaderSim(SimPort):
+    """Der Bootloader 2.0 von Razer mit eigenem Speicher. Schreiben kann wie bei echtem Flash nur Bits löschen."""
+
+    def __init__(self, pid: int = 0x00AA, leave=lambda: None):
+        super().__init__()
+        self.pid, self.leave = pid, leave
+        self.flash, self.log, self.left = bytearray(b"\x5a" * 0x80000), [], False
+        self.busy, self.answer = 0, bytes(91)
+        self.flip = self.refuse = None  # Stelle, die falsch ankommt; Befehl, der abgelehnt wird
+
+    def set_feature(self, report: bytes) -> None:
+        assert len(report) == 91 and report[0] == 0 and report[7] == rescue.CLASS and report[89] == rescue.checksum(report)
+        command, args = report[8], bytes(report[9:89])
+        self.log.append(command)
+        answer = bytearray(report)
+        answer[1] = 3 if command == self.refuse else rescue.DONE
+        if command == self.refuse:
+            pass
+        elif command == rescue.IDENTIFY:
+            answer[16:18] = self.pid.to_bytes(2, "big")
+        elif command == rescue.ERASE:
+            start, end = struct.unpack(">2I", args[:8])
+            end = (end + 4095) // 4096 * 4096
+            self.flash[start:end] = b"\xff" * (end - start)
+            self.busy = 40
+        elif command == rescue.PROGRAM:
+            size, at = struct.unpack(">BI", args[:5])
+            for i, byte in enumerate(args[5 : 5 + size]):
+                self.flash[at + i] &= byte
+            if self.flip is not None:
+                self.flash[self.flip] ^= 1
+                self.flip = None
+        elif command == rescue.READ:
+            size, at = struct.unpack(">BI", args[:5])
+            answer[14 : 14 + size] = self.flash[at : at + size]
+        elif command == rescue.LEAVE:
+            self.left = True
+            self.leave()
+            raise HidError(19, "Gerät getrennt")
+        self.answer = bytes(answer)
+
+    def get_feature(self, report_id: int, length: int) -> bytes:
+        if self.busy:
+            self.busy -= 1
+            return bytes([0, 1, *self.answer[2:]])
+        return self.answer
+
+
+class RazerUsb:
+    """Ein Razer-Gerät, das zwischen Betrieb und Bootloader wechselt und sich dabei am USB neu anmeldet"""
+
+    def __init__(self, pid: int = 0x00AB, *, model: int = 0, caught: bool = True, returns: bool = True, path: str = "/dev/demo9"):
+        """``model``: was der Bootloader nennt, falls das nicht ``pid`` ist; ``returns``: meldet sich danach zurück"""
+        self.pid, self.path, self.caught, self.returns, self.entered = pid, path, caught, returns, False
+        self.loader = RazerLoaderSim(model or pid, self._left)
+        self.device = RazerSim(pid)
+        self.device.switch = self._enter
+        self.gone = False
+
+    def _enter(self) -> None:
+        self.caught = self.entered = True
+
+    def _left(self) -> None:
+        self.caught, self.gone = False, not self.returns
+
+    def nodes(self) -> list[SimNode]:
+        if self.gone:
+            return []
+        if self.caught:
+            return [SimNode(self.path, 3, VID_RAZER, rescue.BOOTLOADER, "Razer Bootloader", f"{self.path}/input0", port=self.loader)]
+        return [razer_node(self.device, self.path)]
+
+
+def rescue_package() -> rescue.Package:
+    """Ein Updater ohne echte Firmware"""
+    return rescue.Package("BasiliskV3Pro_FirmwareUpdater_v3.00.01.exe", tuple(
+        rescue.Image("Basilisk V3 Pro", "3.00.01", pid, kind, start, bytes(range(256)) * 8)
+        for pid, kind, start in ((0x00AB, "dongle", 0x10000), (0x00AA, "mouse", 0x27000))), True)
+
+
+class RazerBlueSim:
+    """Der Bluetooth-Dienst einer Basilisk V3 Pro, so wie ``bluez.Gatt`` ihn zeigt"""
+
+    def __init__(self):
+        self.asleep = False
+        self.writes: list[tuple[bytes, bytes]] = []
+        self.listener: socket.socket | None = None
+        self.head = b""
+        self.data = b""
+        rows = b"".join(bytes([i + 1]) + dpi.to_bytes(2, "little") * 2 + b"\0\0" for i, dpi in enumerate((800, 1600, 3200)))
+        self.memory = {b"\x0b\4\1\0": b"\2\3" + rows, b"\5\4\0\0": b"\x2c\1", b"\5\1\0\1": b"\xb8", b"\5\5\0\1": b"\0",
+                       **{b"\x10\5\1" + bytes([led]): b"\x54" for led in (1, 4, 10)}}
+
+    def open(self) -> razer_ble.BluePort:
+        return razer_ble.BluePort(lambda: self)
+
+    def close(self) -> None:
+        if self.listener:
+            self.listener.close()
+        self.listener = None
+
+    def listen(self, uuid: str) -> int:
+        assert uuid == razer_ble.NOTIFY
+        if self.asleep:
+            raise bluez.BusError("Not connected", "org.bluez.Error.NotConnected")
+        self.listener, other = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        return other.detach()
+
+    def read(self, uuid: str) -> bytes:
+        return b"3.0.1"
+
+    def write(self, uuid: str, data: bytes) -> None:
+        assert uuid == razer_ble.WRITE and len(data) <= 20
+        if self.asleep:
+            raise bluez.BusError("Not connected", "org.bluez.Error.NotConnected")
+        if not self.head:
+            assert len(data) == 8 and data[2:4] == b"\0\0"
+            self.head, self.data = data, b""
+        else:
+            self.data += data
+        if len(self.data) < self.head[1]:
+            return
+        number, key, self.head = self.head[0], self.head[4:], b""
+        place, answer = key[:1] + bytes([key[1] & 0x7F]) + key[2:], b""
+        if key[1] & 0x80 and place not in self.memory:
+            self._tell(bytes([number, 0, 0, 0, 0, 0, 0, 5]))
+            return
+        if key[1] & 0x80:
+            answer = self.memory[place]
+        else:
+            self.writes.append((key, self.data))
+            self.memory[place] = self.data
+        self._tell(bytes([number, len(answer), 0, 0, 0, 0, 0, 2]))
+        for at in range(0, len(answer), 20):
+            self._tell(answer[at : at + 20])
+
+    def _tell(self, data: bytes) -> None:
+        self.listener.send(data)
 
 
 class Tm025Sim(SimPort):
@@ -975,6 +1129,11 @@ def g915_nodes(port: G915Sim, path: str = "/dev/demo1") -> list[SimNode]:
 def hidpp_node(port: HidppSim, pid: int, path: str, name: str = "") -> SimNode:
     channel = Collection(0xFF00, 2, frozenset({0x10, 0x11}), frozenset({0x10, 0x11}))
     return SimNode(path, 3, VID_LOGITECH, pid, name or port.label.decode(), f"{path}/input2", collections=(channel,), port=port)
+
+
+def razer_blue_node(port: RazerBlueSim, path: str = "/dev/demo5b") -> SimNode:
+    return SimNode(path, BUS_BLUETOOTH, razer_ble.VID_BLUETOOTH, 0x00AC, "BSK V3 PRO", uniq="00:00:00:00:00:01",
+                   collections=(Collection(1, 2, frozenset({1})),), port=port.open())
 
 
 def razer_node(port: RazerSim, path: str = "/dev/demo5") -> SimNode:

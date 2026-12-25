@@ -38,6 +38,7 @@ PAGES = {
     "asus": ("Controls", "asus-rog-keris-wireless-aimpoint"), "mmx": ("Controls", "audio-beyerdynamic-mmx-150-wireless"),
     "equalizer": ("Tone", "audio-beyerdynamic-mmx-150-wireless"),
     "saiggi": ("Controls", SAIGGI), "steelseries": ("Controls", STEELSERIES), "razerlicht": ("KeyLight", RAZER), "updates": ("Updates", ""), "einstellungen": ("Settings", ""), "info": ("About", ""), "spiele": ("Games", ""),
+    "rettung": ("Updates", ""),
     "designn8": ("Overview", ""),  # zuletzt, denn danach bleibt das andere Design eingestellt
 }
 
@@ -61,12 +62,13 @@ STEPS = {
     "studiofeuerwerk": ([("studio.applyTemplate", "Feuerwerk")], {}),
     "studiotext": ([("studio.applyTemplate", "Comic-Held")], {"chosen": 1, "contentY": 285}),
     "spiele": ([("games.demo",)], {}),
+    "rettung": ([("rescue.demo", True)], {"contentY": 330}),
     "studiovorschau": ([("set", {"current": 0})], {"chosen": 1, "contentY": 560}),
-    "designn8": ([("backend.setApp", "theme", '"n8"')], {}),
+    "designn8": ([("rescue.demo", False), ("backend.setApp", "theme", '"n8"')], {}),
     "display": ([("set", {"on": True}), ("choose", 1)], {}),
     "displaytext": ([("set", {"pages": [{"type": "clock"}, {"type": "text", "text": "Bin gleich zurück"}]}), ("choose", 1)], {}),
 }
-LOW = ("uebersicht", "updates", "studiovorschau", "designn8")  # bleiben so hoch wie das Fenster beim Öffnen, alle anderen Seiten sind ganz zu sehen
+LOW = ("uebersicht", "updates", "rettung", "studiovorschau", "designn8")  # bleiben so hoch wie das Fenster beim Öffnen, alle anderen Seiten sind ganz zu sehen
 HIGHEST = 2050
 PLAIN = ("uebersicht", "licht", "tasten")  # für das README auch ohne Nummern
 # Nummern im Bild: Text auf der Seite (mit * am Ende für einen Anfang), wo die Nummer steht und der wievielte Treffer von oben
@@ -85,6 +87,7 @@ MARKS: dict[str, list[tuple]] = {
     "studioebenen": [("Ebenen",), ("Effekt dieser Ebene",), ("Farbe",), ("Tempo",), ("Deckkraft",), ("Mischmodus",)],
     "display": [("DesktopManager zeigt das Bild auf dem Gerät",), ("Seiten",), ("Seite wechseln nach",), ("Farben umkehren",), ("Seite 2: *",)],
     "updates": [("[0-9]*.[0-9]*.[0-9]*",), ("Neue Versionen",), ("Firmware",), ("Aktualisieren", "below"), ("Beim Hersteller", "left")],
+    "rettung": [("Razer retten",), ("Razer-Seite öffnen", "below"), ("Andere Datei", "below"), ("BasiliskV3Pro_*",), ("Empfänger von Razer*",), ("Retten", "below")],
     "spiele": [("* steuert das Licht",), ("Vorführung", "below"), ("Spiele dürfen das Licht steuern",), ("Welche Geräte machen mit?",), ("Sternenkurier",),
                ("Razer Chroma",), ("Für OpenRGB-Programme",)],
     "info": [("Eine Software von Tafkardarso",), ("* Geräte gefunden",), ("Neu suchen", "below")],

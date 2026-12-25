@@ -54,6 +54,8 @@ ELSEWHERE = {
     "saiggi": ("Für die TM-025 gibt es keine Firmware-Datei, deren Herkunft sich prüfen lässt. Deshalb bietet die App keine an.", ""),
 }
 
+FROM_FILE = {"00aa", "00ab", "00ac"}  # diese Razer-Geräte bekommen ihre Firmware aus dem Updater von Razer, siehe rescue.py
+
 
 class FirmwareError(Exception):
     """Fehler mit einem Text, der so angezeigt werden kann."""
@@ -189,6 +191,9 @@ def _judge(vendor: str, match: dict | None, usable: bool, pid: str = "", *, flas
             return {"state": "blocked", "text": f"fwupd meldet: {match['problem']}", "version": match["version"]}
         if pid in FWUPD_KNOWS.get(vendor, ()):
             return {"state": "unknown", "text": "fwupd kennt dieses Modell, meldet es hier aber nicht. Meist hilft eine neuere Version von fwupd."}
+        if vendor == "razer" and pid in FROM_FILE:
+            return {"state": "elsewhere", "text": "Razer bietet den Updater nur für Windows an. DesktopManager kann ihn trotzdem benutzen, unter „Razer retten“ auf dieser Seite.",
+                    "link": ELSEWHERE["razer"][1]}
         text, link = ELSEWHERE.get(vendor, ("Für dieses Gerät ist kein Update-Weg bekannt.", ""))
         if flashable and vendor == "logitech":
             text = "Das Gerät lässt sich aktualisieren, Logitech gibt die Datei dafür aber nicht für Linux heraus. " + text.partition(". ")[2]

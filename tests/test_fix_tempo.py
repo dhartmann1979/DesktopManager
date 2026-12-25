@@ -421,6 +421,7 @@ def window(monkeypatch):
     from desktopmanager.backend import Backend
     from desktopmanager.displays import Displays
     from desktopmanager.games import GamesBridge
+    from desktopmanager.rescue import Rescue
     from desktopmanager.studio import StudioBridge
     from desktopmanager.updates import Updates
     from desktopmanager.window import Window
@@ -429,7 +430,8 @@ def window(monkeypatch):
     messages = []
     qt.QtCore.qInstallMessageHandler(lambda kind, context, text: messages.append(text))
     backend = Backend(_manager(True), demo=True)
-    window = Window(backend=backend, updates=Updates(backend, fwupd=demo.DemoFwupd(), app=demo.DemoSource),
+    updates = Updates(backend, fwupd=demo.DemoFwupd(), app=demo.DemoSource)
+    window = Window(backend=backend, updates=updates, rescue=Rescue(updates),
                     studio=StudioBridge(backend), displays=Displays(backend), games=GamesBridge(backend))
     backend.manager.start()
 

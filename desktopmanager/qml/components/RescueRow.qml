@@ -1,0 +1,51 @@
+import QtQuick
+import QtQuick.Layouts
+
+// Ein Gerät, in das sich Firmware schreiben lässt
+Rectangle {
+    id: root
+    property var row: ({})
+    property var info: ({})
+    property bool armed: false
+    readonly property string who: row.key || ""
+    readonly property color tone: armed || row.stuck ? Theme.orange : Theme.accent
+    onWhoChanged: armed = false
+    Layout.fillWidth: true
+    implicitHeight: body.implicitHeight + 28
+    radius: Theme.round(16)
+    color: Theme.tint(tone, 0.1)
+    border.color: Theme.tint(tone, 0.5)
+
+    RowLayout {
+        id: body
+        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 16 }
+        spacing: 14
+        Icon { name: root.row.kind === "dongle" ? "dongle" : root.row.kind === "mouse" ? "mouse" : "chip"; size: 24; color: root.tone }
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 2
+            Txt { Layout.fillWidth: true; text: root.row.name || ""; font.weight: 600; elide: Text.ElideRight }
+            Txt {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
+                color: root.armed ? Theme.orange : Theme.dim
+                text: root.armed ? "Die Firmware wird gelöscht und neu geschrieben. Lass das Gerät stecken, bis alles fertig ist."
+                    : (root.row.stuck ? "Hängt im Bootloader. " : root.row.version ? "Läuft mit Firmware " + root.row.version + ". " : "Läuft. ")
+                      + (root.row.problem ? root.row.problem : root.row.image ? "In der Datei steht " + root.row.image + "." : root.row.stuck ? "Wähle oben den Updater von Razer." : "")
+            }
+        }
+        Pill {
+            visible: !!root.row.image
+            enabled: !root.info.blocked
+            primary: !root.armed && !!root.row.stuck
+            danger: root.armed
+            text: root.info.busy ? "Läuft …" : root.armed ? "Jetzt schreiben" : root.row.stuck ? "Retten" : "Neu schreiben"
+            onClicked: {
+                if (root.armed) rescue.write(root.row.key)
+                root.armed = !root.armed
+            }
+            Timer { running: root.armed; interval: 8000; onTriggered: root.armed = false }
+        }
+    }
+}

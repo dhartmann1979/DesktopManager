@@ -31,6 +31,7 @@ ApplicationWindow {
     readonly property bool news: {
         const info = JSON.parse(updates ? updates.json : '{"app":{},"firmware":{"rows":[]}}')
         return !!info.app.new || !!info.app.ready || info.firmware.rows.some(row => row.state === "update")
+            || JSON.parse(rescue ? rescue.json : "{}").waiting === true
     }
     onWatchingChanged: { Theme.awake = watching !== ""; backend.watch(watching) }
     onActiveChanged: if (active) backend.watch(watching)

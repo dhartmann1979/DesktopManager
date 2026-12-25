@@ -132,6 +132,7 @@ def main() -> int:
     from .core import update
     from .displays import Displays
     from .games import GamesBridge
+    from .rescue import Rescue
     from .studio import StudioBridge
     from .tray import Tray, available
     from .updates import Updates
@@ -188,7 +189,8 @@ def main() -> int:
         updates = Updates(backend)
         updates.start()
     displays = Displays(backend)
-    window = Window(backend=backend, updates=updates, studio=StudioBridge(backend, displays), displays=displays, games=GamesBridge(backend))
+    rescue = Rescue(updates)
+    window = Window(backend=backend, updates=updates, rescue=rescue, studio=StudioBridge(backend, displays), displays=displays, games=GamesBridge(backend))
     if not options.tray and not window.load():
         return 1
     tray: Tray | None = None
@@ -265,6 +267,7 @@ def main() -> int:
     if not options.demo:
         QtCore.QTimer.singleShot(update.PROVEN_SECONDS * 1000, update.proven)
     code = app.exec()
+    rescue.finish()
     if not options.demo:
         update.proven()  # ordentlich beendet
     server.close()  # wer jetzt neu startet, soll warten statt sich an eine App zu wenden, die gerade endet
