@@ -356,6 +356,18 @@ Geschrieben wird nur über [fwupd](https://github.com/fwupd/fwupd). Dessen Logit
 
 **Was die Geräte über sich sagen:** Logitech nennt über Funktion `0003` alle Teile mit eigenem Stand (Firmware, Bootloader, Hardware, Funk). Gibt es eine der Funktionen `00C0` bis `00C3`, `00D0` oder `00D1`, nimmt das Gerät Updates an. Die App fragt nur, ob es sie gibt, und ruft sie nie auf. Dazu kommt `bcdDevice` aus der USB-Beschreibung. Bei der G915 am Kabel steht dort `0904`, passend zu Firmware 09.04.
 
+**Razer-Bootloader 2.0** (USB `1532:110E`, „Razer bootloader“), gelesen aus Razers Updater für die Basilisk V3 Pro, Version 3.00.01_r1. Maus und Empfänger melden sich im Bootloader mit derselben Nummer. Es gilt der übliche Razer-Bericht mit 90 Bytes, Klasse `10`, Transaktion `00`. Adressen stehen mit dem höchsten Byte vorn.
+
+| Befehl | Größe | Werte | Wirkung |
+| --- | --- | --- | --- |
+| `80` | 9 | Antwort: Modell in Byte 7 und 8, `00AA` Maus, `00AB` Empfänger | erkennen |
+| `01` | 8 | Anfang (4), Ende (4) | Programmteil löschen |
+| `02` | 8 | Länge (1), Adresse (4), bis zu 64 Bytes | schreiben |
+| `83` | 5 | Länge (1), Adresse (4), Antwort ab Byte 5 | auslesen zum Vergleichen |
+| `05` | 0 | | Bootloader verlassen |
+
+Aus dem laufenden Betrieb führt Klasse `00`, Befehl `04`, Wert `01` in den Bootloader. Die Firmware liegt als Intel-HEX in `DeviceUpdater.resources` im Updater: Maus `0x27000` bis `0x4D66C`, Empfänger `0x10000` bis `0x1F3A4`. Der Bootloader selbst wird nicht überschrieben. `tools/razer_bootloader.py` geht genau diesen Weg unter Linux, nur für Mäuse und nur mit dem Updater von Razer. Geprüft an einem nachgebauten Bootloader, an einer echten Maus noch nicht.
+
 **Dateien der Hersteller, nachgesehen am 23.12.2026:**
 
 - **Linux Vendor Firmware Service**, 4565 Einträge: für Eingabegeräte nur die Unifying-Empfänger (`RQR12`, `RQR24`), der Bolt-Empfänger, SteelSeries Aerox 3 Wireless, Arctis Nova 5 und Nova 3P, CORSAIR KATAR PRO XT, SABRE PRO und SABRE RGB PRO. Nichts für `C33E`, `407C`, `C547`, `24AE:1225` und `2E50:003C`.
