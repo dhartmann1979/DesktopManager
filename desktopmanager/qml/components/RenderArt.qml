@@ -7,7 +7,7 @@ Item {
     property color glow: Theme.accent
     property bool lit: false
     // Beim Gerätewechsel kommt der neue Name kurz vor der neuen Zeichnung an
-    readonly property bool known: ["headset", "headphones", "mmx100", "nari", "mousemat", "touchpad", "keypad", "chip"].indexOf(shape) >= 0
+    readonly property bool known: ["headset", "headphones", "mmx100", "nari", "mousemat", "touchpad", "keypad", "trackpoint", "tablet", "chip"].indexOf(shape) >= 0
     readonly property string file: "../../assets/devices/" + (known ? shape : "chip")
 
     // Schein hinter dem Gerät, nur bei Farb- oder Größenwechsel gemalt
@@ -41,7 +41,7 @@ Item {
     }
     Loader {
         anchors.fill: parent
-        active: root.lit && root.known && ["headphones", "mmx100", "nari"].indexOf(root.shape) < 0
+        active: root.lit && root.known && ["headphones", "mmx100", "nari", "trackpoint"].indexOf(root.shape) < 0
         sourceComponent: Canvas {
             readonly property url mask: root.file + "-licht.png"
             property color tone: root.glow

@@ -193,7 +193,7 @@ def app(oberflaeche):
     messages = oberflaeche.messages
     hook, sys.excepthook = sys.excepthook, lambda kind, error, trace: messages.append(f"qml-Aufruf: {error!r}")
     ui = Bedienung(oberflaeche.application, oberflaeche.window, oberflaeche.backend, oberflaeche.nodes, messages)
-    ui.spin(lambda: sum(d["configurable"] for d in ui.backend.devices) == 10, 10)
+    ui.spin(lambda: sum(d["configurable"] for d in ui.backend.devices) == 14, 10)
     note = next(i for i in items(ui.window.contentItem()) if i.property("failed") is not None)
     ui.spin(lambda: not note.isVisible(), 9)  # eine Meldung der vorigen Prüfdatei läge sonst über den Knöpfen
     yield ui

@@ -31,6 +31,7 @@ DEFAULTS = {
     "devices": {},
     "presets": {},
     "equalizer": {"headsets": {}, "curves": {}},  # Kurven auf dem Rechner je Headset, eigene Klangbilder nach Namen
+    "notebook": {"idle": 0, "saved": {}},  # Pause bis zum Abschalten des Tastaturlichts (Sekunden), Werte, die ein Neustart vergisst
     "units": {},  # zweites Exemplar eines Modells: Nummer im Gerät -> eigene Kennung
     "aliases": {},  # Produkt-ID -> Gerät, damit Kabel, Funk und Bluetooth als ein Gerät erscheinen
 }

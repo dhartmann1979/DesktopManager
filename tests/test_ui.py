@@ -45,7 +45,7 @@ def ui(oberflaeche):
         end = time.monotonic() + 0.15
         spin(lambda: time.monotonic() > end)
 
-    spin(lambda: sum(d["configurable"] for d in backend.devices) == 10 and len(backend.devices) == 11)
+    spin(lambda: sum(d["configurable"] for d in backend.devices) == 14 and len(backend.devices) == 15)
     return backend, open_page, spin, messages
 
 
@@ -156,7 +156,7 @@ def test_vorlagen(ui):
 def test_tray(ui):
     backend, _, _, _ = ui
     tray = tray_module.Tray(backend, QtGui.QIcon())
-    assert set(tray.icons) == {d["id"] for d in backend.devices if d["id"] != APEX} and len(tray.icons) == 10
+    assert set(tray.icons) == {d["id"] for d in backend.devices if d["id"] != APEX and not d["id"].startswith("notebook-")} and len(tray.icons) == 10
     assert "73 %" in tray.icons[MOUSE].toolTip()
     backend.setApp("tray", '{"per_device": false}')
     assert set(tray.icons) == {"app"}

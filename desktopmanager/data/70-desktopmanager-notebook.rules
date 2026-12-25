@@ -1,0 +1,7 @@
+# DesktopManager: Trackpoint, FnLock und Tastaturlicht eingebauter Geräte. Wer das System verwalten darf (Gruppe wheel oder sudo),
+# darf diese wenigen Werte ohne Kennwort ändern. Alles andere bleibt geschützt.
+ACTION=="remove", GOTO="desktopmanager_end"
+SUBSYSTEM=="serio|hid|platform", RUN+="/bin/sh -c 'for f in sensitivity speed inertia press_to_select fn_lock; do p=/sys%p/$$f; [ -f $$p ] && { chgrp wheel $$p 2>/dev/null || chgrp sudo $$p; } && chmod g+w $$p; done; true'"
+SUBSYSTEM=="leds", KERNEL=="*kbd_backlight*", RUN+="/bin/sh -c 'for f in brightness multi_intensity stop_timeout als_enabled; do p=/sys%p/$$f; [ -f $$p ] && { chgrp wheel $$p 2>/dev/null || chgrp sudo $$p; } && chmod g+w $$p; done; true'"
+SUBSYSTEM=="module", KERNEL=="hid_apple", RUN+="/bin/sh -c 'p=/sys%p/parameters/fnmode; [ -f $$p ] && { chgrp wheel $$p 2>/dev/null || chgrp sudo $$p; } && chmod g+w $$p; true'"
+LABEL="desktopmanager_end"

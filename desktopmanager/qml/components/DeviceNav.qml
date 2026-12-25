@@ -11,13 +11,18 @@ Glass {
         id: view
         anchors { fill: parent; margins: 1 }
         contentHeight: column.implicitHeight + 14
-        Connections { target: app; function onDeviceIdChanged() { view.rebuilt() } }
+        Connections { target: app; function onDeviceIdChanged() { view.rebuilt(); Qt.callLater(column.follow) } }
         Column {
             id: column
             x: 7
             y: 7
             width: view.width - 14
             spacing: 2
+            // Das gewählte Gerät mit seinen Seiten bleibt in einer langen Liste zu sehen
+            function follow() {
+                const group = children.find(c => c.chosen)
+                if (group) view.reveal(group)
+            }
             Repeater {
                 model: app.devices.length
                 Rectangle {

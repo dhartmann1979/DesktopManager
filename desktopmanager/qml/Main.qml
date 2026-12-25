@@ -61,7 +61,8 @@ ApplicationWindow {
     readonly property var links: ({
         cable: { icon: "cable", label: "USB-Kabel" },
         radio: { icon: "radio", label: "Funk-Empfänger" },
-        bluetooth: { icon: "bluetooth", label: "Bluetooth" }
+        bluetooth: { icon: "bluetooth", label: "Bluetooth" },
+        builtin: { icon: "chip", label: "Eingebaut" }
     })
 
     function pagesOf(device) {
@@ -71,7 +72,7 @@ ApplicationWindow {
         return devicePages.filter(p =>
             p.page === "KeyLight" ? (caps.effects || []).length > 0 || !!caps.brightness
             : p.page === "Screen" ? !!caps.screen
-            : p.page === "KeyLink" ? device.vendor !== "steelseries" || !caps.leds || device.kind !== "keyboard"
+            : p.page === "KeyLink" ? !device.id.startsWith("notebook-") && (device.vendor !== "steelseries" || !caps.leds || device.kind !== "keyboard")
             : p.page === "KeyMacros" ? caps.g_keys > 0
             : p.page === "KeyGame" ? !!caps.disable_keys
             : p.page === "Profiles" ? device.vendor === "logitech" && !!caps.profiles
@@ -115,6 +116,7 @@ ApplicationWindow {
     }
     function status(device, brief) {
         if (!device.access) return "Zugriff fehlt"
+        if (device.link === "builtin") return "Eingebaut"
         if (!device.online) return "Schläft oder ist aus"
         if (device.battery && cable(device.battery)) return cable(device.battery, brief)
         if (device.error) return "Nur Anzeige"

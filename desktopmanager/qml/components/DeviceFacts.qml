@@ -11,7 +11,7 @@ Flow {
     readonly property bool plain: String((dev.settings.lighting || ({})).color).startsWith("#") && ["static", "breathe", "ripple", "reactive", "starlight"].indexOf(dev.settings.lighting.effect) >= 0
     spacing: 8
     Fact { dot: !root.dev.access ? Theme.red : root.dev.online ? Theme.green : Theme.faint; text: app.status(root.dev) }
-    Fact { icon: app.links[root.dev.link].icon; text: app.links[root.dev.link].label }
+    Fact { visible: root.dev.link !== "builtin"; icon: app.links[root.dev.link].icon; text: app.links[root.dev.link].label }
     Fact { visible: root.rate !== ""; icon: "bolt"; text: root.rate; mono: true }
     Fact { visible: root.light !== ""; icon: "light"; dot: root.plain ? root.dev.settings.lighting.color : "transparent"; text: root.light }
     Fact { visible: root.details && !!root.dev.firmware; label: "Firmware"; text: root.dev.firmware || ""; mono: true }

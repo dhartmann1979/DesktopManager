@@ -13,7 +13,8 @@ PageArea {
     readonly property var stages: page.set.stages || []
     readonly property var icons: ({
         "Zeiger": "target", "Mausrad": "mouse", "Tasten": "grid", "Tastatur": "keyboard", "Beleuchtung": "light",
-        "Display": "display", "Ton": "sound", "Mikrofon": "mic", "Energie": "moon"
+        "Display": "display", "Ton": "sound", "Mikrofon": "mic", "Energie": "moon",
+        "Scrollen": "wheel", "Klicken": "touchpad", "Tablet": "mat", "Stift": "pen"
     })
 
     // Die Gruppen ändern sich nur, wenn sich die Regler ändern. Sonst würde jeder Klick alles neu aufbauen.
@@ -99,6 +100,14 @@ PageArea {
         }
     }
 
+    Card {
+        visible: (page.dev.caps.locked || []).length > 0
+        icon: "lock"
+        title: "Noch gesperrt"
+        hint: "Der Kernel lässt hier nur Verwalter ändern: " + (page.dev.caps.locked || []).join(", ") + ". Mit der Freigabe dürfen das alle in der Gruppe wheel oder sudo. Das System fragt nach deinem Kennwort."
+        extra: Pill { text: "Freigeben"; primary: true; onClicked: backend.unlockNotebook() }
+    }
+
     // Zwei Spalten, damit unter kurzen Karten keine Lücken bleiben
     RowLayout {
         Layout.fillWidth: true
@@ -155,6 +164,20 @@ PageArea {
                         }
                     }
                 }
+            }
+        }
+    }
+    Card {
+        visible: (page.dev.caps.keys || []).length > 0
+        icon: "key"
+        title: "Sondertasten"
+        hint: "Diese Tasten kennt der Treiber deines Notebooks. Nicht jede davon muss auf deiner Tastatur stehen."
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+            Repeater {
+                model: page.dev.caps.keys || []
+                Fact { required property string modelData; text: modelData }
             }
         }
     }

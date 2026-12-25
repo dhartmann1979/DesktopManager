@@ -39,6 +39,7 @@ def _arguments() -> argparse.Namespace:
 def _manager(demo: bool) -> Manager:
     if not demo:
         return Manager(Config(), History())
+    from .core import demo_notebook, notebook
     from .core.demo import DemoAudio, demo_nodes, fill_demo
 
     folder = Path(tempfile.mkdtemp(prefix=f"{APP_ID}-demo-"))
@@ -47,6 +48,8 @@ def _manager(demo: bool) -> Manager:
     nodes = demo_nodes()
     manager = Manager(config, history, scan=lambda: nodes, system=False)
     manager.audio = DemoAudio(config, manager._announce, manager.report)
+    manager.notebook = notebook.Notebook(config, manager._announce, manager.report, lambda: bool(manager.watched),
+                                         root=demo_notebook.fill(folder / "notebook"), surface=demo_notebook.DemoGnome())
     return manager
 
 
@@ -56,6 +59,7 @@ def _status(manager: Manager, as_json: bool) -> int:
 
     manager.config.data["devices"] = {}
     manager.config.data["equalizer"]["headsets"] = {}  # den Filter betreibt die laufende App
+    manager.config.data["notebook"] = {"idle": 0, "saved": {}}
     manager.studio.config["on"] = manager.games.config["on"] = False
     manager.config.save = lambda: None
     manager.start()

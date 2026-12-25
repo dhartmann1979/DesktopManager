@@ -28,11 +28,11 @@ _MICE = {
     "redragon": ((r"M901|M908|M913|PERDITION|IMPACT", "mmo"), (r"M711|M602|M607", "ergo")),
 }
 _BOARDS = (
-    (r"BLADE|BOOK 13", "laptop"), (r"65%", "65"), (r"MINI|60%", "60"), (r"75%", "75"),
+    (r"BLADE|BOOK 13|NOTEBOOK", "laptop"), (r"65%", "65"), (r"MINI|60%", "60"), (r"75%", "75"),
     (r"TKL|TENKEYLESS|TOURNAMENT|\bPRO X\b|G713|G733|G413 ?TKL|G915 X? ?TKL", "tkl"), (r"KEYS MINI|K380|MX KEYS S? ?MINI|JORO", "75"),
 )
 # Geräte ohne Maus und Tastatur haben je ein Bild in assets/devices, alles Unbekannte zeigt den Empfänger
-_OTHERS = {"headset", "headphones", "mousemat", "touchpad", "keypad"}
+_OTHERS = {"headset", "headphones", "mousemat", "touchpad", "keypad", "trackpoint", "tablet"}
 _STUDIO = r"BEYERDYNAMIC|\bMMX ?\d{3}|\bDT ?\d{3}|KOPFHÖRER|HEADPHONE"
 
 

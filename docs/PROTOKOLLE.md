@@ -369,6 +369,26 @@ Der Funk-Adapter des MMX 100 wireless (`2E50:003C`) bietet nur Ton und Medientas
 - Equalizer: Die App von beyerdynamic stellt ihn über Bluetooth ein, gespeichert wird er laut Testbericht im Headset. Am Adapter gibt es dafür nichts: Die USB-Audio-Beschreibung nennt nur Lautstärke und Stummschalten, der HID-Teil nur Tasten und Leuchten. Wie die Handy-App ihn über Bluetooth überträgt, ist offen. Öffentliche Beschreibungen gibt es nur für ältere Modelle von beyerdynamic mit anderer Technik.
 - Die App hört alle 30 Sekunden etwa eine Sekunde lang mit `bluetoothctl scan le` zu, bei offenem Fenster alle 5 Sekunden. Läuft Ton eines anderen Geräts über Bluetooth, sind es fünf Minuten und eine Minute, damit das Suchen ihn nicht stört. Am echten Headset kamen Abziehen und Einstecken des Kabels jeweils bei der nächsten Suche an, 75 von 76 Suchen fanden es nach einer Sekunde, die eine ohne Fund lag beim Ausschalten. Rein passives Mithören (`AdvertisementMonitor`) geht nur, wenn BlueZ mit `Experimental` läuft. Sie koppelt und verbindet nichts.
 
+## Notebook, Trackpoint, Touchpad und Stift-Tablets
+
+Erkannt wird alles aus `/proc/bus/input/devices`: Trackpoint an `INPUT_PROP_POINTING_STICK` oder dem Namen, Touchpad an `BTN_TOOL_FINGER` mit `INPUT_PROP_POINTER`, Stift an `BTN_TOOL_PEN`. Eine Notebook-Tastatur gibt es nur, wenn das SMBIOS eine tragbare Bauform nennt (`chassis_type` 8, 9, 10, 14, 30, 31 oder 32). Sondertasten sind die Tasten, die Treiber am Bus `0019` anmelden, etwa `ThinkPad Extra Buttons`.
+
+| Was | Weg | Quelle |
+| --- | --- | --- |
+| Stufe des Tastaturlichts | `/sys/class/leds/*kbd_backlight*/brightness`, ohne Schreibrecht `SetBrightness` an `org.freedesktop.UPower.KbdBacklight` | Kernel, UPower |
+| Farbe | `multi_intensity` in der Reihenfolge aus `multi_index`, bis `max_brightness` | Kernel, LED-Klasse multicolor |
+| Leuchtdauer, Umgebungslicht | `stop_timeout`, `als_enabled` | Kernel, `sysfs-platform-dell-laptop` |
+| FnLock | `fn_lock` am Plattformgerät oder am HID-Gerät einer Lenovo-Tastatur | Kernel, `sysfs-platform-ideapad-laptop`, `hid-lenovo.c` |
+| Trackpoint | `sensitivity`, `speed`, `inertia`, `press_to_select` am Gerät `serio` | Kernel, `trackpoint.c` |
+| Touchpad, Tempo, Tastenwiederholung | `gsettings`, Schema `org.gnome.desktop.peripherals` oder `org.cinnamon.desktop.peripherals` | gsettings-desktop-schemas, cinnamon-desktop |
+| Stift und Tablet unter GNOME | dieselben Schemas, Pfad je Tablet `…/tablets/vvvv:pppp/` und je Stift `…/stylus/<Nummer>/`, ohne Nummer `…/stylus/default-vvvv:pppp/` | mutter, `meta-input-settings.c` |
+| Dasselbe unter KDE Plasma | Eigenschaften von `org.kde.KWin.InputDevice` unter `/org/kde/KWin/InputDevice/eventN` | KWin, `libinput/device.h` |
+| Pause ohne Eingabe | `GetIdletime` an `org.gnome.Mutter.IdleMonitor` oder `org.cinnamon.Muffin.IdleMonitor` | mutter |
+
+- Angeboten wird nur, was es am Rechner gibt: Schlüssel, die das Schema nicht hat, und Eigenschaften, die KWin nicht als unterstützt meldet, fehlen.
+- Die Nummern der Stifte liest die App aus dem Zwischenspeicher der GNOME-Einstellungen (`~/.cache/gnome-control-center/wacom/devices`). Sie öffnet keine Eingabegeräte.
+- Nicht dabei: `kbd_rgb_mode` von ASUS, weil sich der Stand nicht auslesen lässt, und die Tasten am Tablet selbst.
+
 ## Firmware-Updates
 
 Geschrieben wird nur über [fwupd](https://github.com/fwupd/fwupd). Dessen Logitech-Modul kennt die Unifying- und Bolt-Empfänger und einzelne Bürogeräte. Die G915 (`407C`) und ihr LIGHTSPEED-Empfänger (`C547`) fehlen dort (Stand 22.12.2026), ebenso alle Geräte von Rapoo und Razer. Während eines Updates lässt die App alle Geräte dieses Herstellers los. An echter Hardware ist noch kein Update gelaufen.
@@ -414,5 +434,10 @@ Ein Weg, G915, LIGHTSPEED-Empfänger, VT0 Pro 4K oder MMX 100 unter Linux sicher
 - Firmware, Akkustand, Laden, DPI-Stufen, Abtastrate, Schlafzeit, Mausrad und Helligkeit je LED lassen sich lesen. Einstellungen wurden dabei nicht geschrieben.
 - Über Bluetooth (`068e:00ac`) lassen sich Firmware, Akku, Laden, DPI-Stufen, Schlafzeit und Helligkeit lesen. Geschrieben wurde dabei nichts.
 - Der Funk-Empfänger ist noch nicht geprüft.
+
+**ThinkPad P14s Gen 2i mit GNOME 51 (25.12.2026), nur gelesen:**
+
+- Tastaturlicht mit drei Stufen in `/sys` und in UPower, Trackpoint von Elan mit `sensitivity` und `press_to_select`, Touchpad von Synaptics, alle Schlüssel von GNOME.
+- `UPower` nennt das Objekt `tpacpiookbd_backlight`. Die App findet es über `NativePath`.
 
 **Alles andere** ist noch nicht an echter Hardware bestätigt. Alle Funktionen laufen in Tests gegen Simulatoren, die auf Byte-Ebene nach den Quellen oben gebaut sind. Bei Razer durchlaufen alle 269 einstellbaren Modelle jede Einstellung im Simulator. Das belegt die richtige Bauform der Befehle, nicht die Reaktion eines echten Geräts.

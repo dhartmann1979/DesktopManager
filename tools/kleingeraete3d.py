@@ -1,4 +1,4 @@
-"""Mauspad, Touchpad, Tastenfeld und Empfänger, siehe studio3d.py. Aufruf: python tools/kleingeraete3d.py [Name ...] [--entwurf]"""
+"""Mauspad, Touchpad, Tastenfeld, Trackpoint, Stift-Tablet und Empfänger, siehe studio3d.py. Aufruf: python tools/kleingeraete3d.py [Name ...] [--entwurf]"""
 
 from __future__ import annotations
 
@@ -95,6 +95,58 @@ def keypad() -> None:
     scene(17.5, 0.95, 1, 112, (0.6, -2.2, 0.6))
 
 
+def trackpoint() -> None:
+    """Der rote Knopf zwischen G, H und B"""
+    from PIL import ImageFont
+    deck = s.skin("Deck", (0.012, 0.012, 0.013), 0.5, grain=(60, 0.0006))
+    red = s.skin("Kappe rot", (0.42, 0.008, 0.012), 0.62, grain=(60, 0.004))
+    font = str(s.FONTS / "IBMPlexSans-600.ttf")
+    plate("Rahmen", s.slab(4.3, 3.2, 0.5, 14), [(0.25, 0), (0, 0.2), (0, 0.55), (0.08, 0.62)], deck)
+
+    def key(x, y, text):
+        put = {"axes": (0, 1), "centre": (x - 0.38, y + 0.36), "size": (1.1, 1.1), "colour": (0.62, 0.64, 0.68), "rough": 0.5,
+               "image": s.stencil(f"tp{text}", lambda draw, k: draw.text((128 * k, 128 * k), text, 255, ImageFont.truetype(font, 100 * k), anchor="mm"), (256, 256))}
+        top = s.skin(f"Taste {text}", (0.013, 0.0135, 0.015), 0.42, grain=(60, 0.0006), picture=put)
+        plate(f"T{text}", s.slab(0.86, 0.86, 0.17, 8), [(0, 0.5), (0, 0.80), (0.05, 0.86), (0.12, 0.84)], top, (x, y))
+    for y, start, row in ((1.95, -2.40, "TZUI"), (0.0, -2.88, "FGHJ"), (-1.95, -1.92, "VBN")):
+        for column, text in enumerate(row):
+            key(start + column * 1.92, y, text)
+    s.lathe("Knopf", s.rounded([(0, 0.7), (0.42, 0.7), (0.52, 1.25), (0.46, 1.42), (0.2, 1.36), (0, 1.35)], 0.07), red,
+            place=lambda a, b, h: (a, -0.98 + b, h), turns=90)
+    scene(9.6, 1.0, 1.1, 112, (0, -0.1, 0.4))
+
+
+def tablet() -> None:
+    """Tablet mit Stift"""
+    body = s.skin("Gehäuse", (0.012, 0.012, 0.013), 0.5, grain=(60, 0.0008))
+    field = s.skin("Fläche", (0.018, 0.019, 0.021), 0.72, grain=(90, 0.0012))
+    mark = s.skin("light", (0.45, 0.47, 0.5), 0.4)
+    grey = s.skin("Schaft", (0.030, 0.031, 0.034), 0.42)
+    nib = s.skin("Spitze", (0.10, 0.105, 0.11), 0.4)
+    plate("Tablet", s.slab(9.6, 6.6, 0.9, 16), [(0.4, 0.05), (0, 0.3), (0, 0.55), (0.18, 0.75)], body)
+    plate("Aktiv", s.slab(9.0, 5.2, 0.3, 8), [(0, 0.70), (0.03, 0.775)], field, (0, -0.85))
+    for x in (-8.1, 8.1):  # Ecken der aktiven Fläche
+        for y in (-5.2, 3.5):
+            sx, sy = (1 if x < 0 else -1), (1 if y < 0 else -1)
+            plate("Ecke", s.slab(0.45, 0.045, 0.03), [(0, 0.76), (0.01, 0.79)], mark, (x + sx * 0.4, y))
+            plate("Ecke", s.slab(0.045, 0.45, 0.03), [(0, 0.76), (0.01, 0.79)], mark, (x, y + sy * 0.4))
+    for x in (-3.6, -1.2, 1.2, 3.6):
+        plate("Taste", s.slab(0.95, 0.28, 0.24, 10), [(0, 0.7), (0.02, 0.86), (0.08, 0.89)], grey, (x, 5.45))
+    # Stift, schräg auf die Fläche gesetzt
+    tip, lean = np.array([-2.6, -2.0, 0.8]), np.array([0.62, 0.42, 0.66])
+    lean = lean / np.linalg.norm(lean)
+    side = np.cross(lean, (0, 0, 1))
+    side /= np.linalg.norm(side)
+    over = np.cross(side, lean)
+
+    def place(a, b, h):
+        return tuple(tip + lean * h + side * a + over * b)
+    s.lathe("Mine", s.rounded([(0, 0), (0.07, 0.05), (0.1, 0.5), (0, 0.5)], 0.02), nib, place=place, turns=40)
+    s.lathe("Schaft", s.rounded([(0, 0.35), (0.14, 0.35), (0.52, 2.0), (0.62, 4.5), (0.5, 12.6), (0.34, 13.6), (0, 13.6)], 0.18), grey, place=place, turns=90)
+    s.lathe("Ring", s.rounded([(0.3, 11.1), (0.555, 11.1), (0.55, 11.25), (0.3, 11.25)], 0.02), mark, place=place, turns=90)
+    scene(24, 0.85, 1.2, 108, (0.3, 0.6, 2.2))
+
+
 def chip() -> None:
     """USB-Empfänger"""
     shell = s.skin("Kunststoff", (0.012, 0.012, 0.013), 0.32, grain=(90, 0.0004))
@@ -121,7 +173,7 @@ def chip() -> None:
     s.floor(0.3)
 
 
-DEVICES = {f.__name__: f for f in (mousemat, touchpad, keypad, chip)}
+DEVICES = {f.__name__: f for f in (mousemat, touchpad, keypad, trackpoint, tablet, chip)}
 
 
 def main() -> None:
@@ -133,6 +185,8 @@ def main() -> None:
         size = (500, 500) if draft else (1000, 1000)
         s.shoot(folder / f"{name}.png", size, samples=40 if draft else 110)
         s.fade(folder / f"{name}.png")
+        if name == "trackpoint":  # an ihm leuchtet nichts
+            continue
         s.glow(folder / f"{name}-licht.png", (500, 500), samples=32 if draft else 48)
 
 

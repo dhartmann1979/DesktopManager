@@ -1,5 +1,17 @@
 # Änderungen
 
+## 1.9.0
+
+- Eingebaute Notebook-Geräte erscheinen als eigene Geräte: Tastatur, Trackpoint und Touchpad
+- Tastaturlicht: Stufen, je nach Notebook auch Farbe, Umgebungslicht und Leuchtdauer. Auf Wunsch geht es in Pausen aus und beim nächsten Tastendruck wieder an
+- Die App nennt die Sondertasten, die der Treiber kennt, und stellt FnLock und Tastenwiederholung ein
+- Trackpoint: Empfindlichkeit, Tempo, Scrollen mit der mittleren Taste und Antippen. Die Empfindlichkeit bleibt über einen Neustart erhalten
+- Touchpad: Tempo, Scrollen, Antippen, Ziehen, Rechtsklick und die Sperre beim Tippen
+- Wacom und andere Stift-Tablets: Druck von Spitze und Radierer, Tasten am Stift, Bildschirm, Seitenverhältnis und Drehung
+- Das geht unter GNOME, Cinnamon und KDE Plasma. Licht und Empfindlichkeit gehen überall
+- Die Geräteliste rollt zum gewählten Gerät
+- Geprüft ist das mit nachgebauten Geräten. An einem ThinkPad P14s ist nachgesehen, was Linux dort anbietet, ein echtes Wacom-Tablet war nicht dabei
+
 ## 1.8.0
 
 - Lichtstudio: 180 Vorlagen statt 51, neu mit den Gruppen „Maus und Unterlicht“, „Reagiert auf dich“, „Musik“, „Neon“, „Edelsteine und Metall“ und „Vereins- und Landesfarben“. Die Vorschau zeigt jetzt Tastatur und Maus, dazu gibt es eine Suche

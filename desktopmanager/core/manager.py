@@ -12,7 +12,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from . import art, audio, brands, games, openrgb, power, razer_ble, studio
+from . import art, audio, brands, games, notebook, openrgb, power, razer_ble, studio
 from .actions import VirtualKeyboard, key_codes, run_command
 from .config import FIRST_PRESET, Config, History
 from .factory import create_worker, passive_states
@@ -58,6 +58,8 @@ class Manager:
         self.keyboard = VirtualKeyboard()
         self._lock = threading.RLock()
         self.audio = audio.Audio(config, self._announce, self.report) if system else None
+        self.notebook = notebook.Notebook(config, self._announce, self.report, lambda: bool(self.watched)) if system else None
+        self._built: set[str] = set()  # Kennungen der eingebauten Geräte
         self._audio_keys: dict[str, str] = {}  # Gerät und sein Headset im Soundserver
         self.openrgb = openrgb.OpenRGB(self._announce, self.report, lambda: bool(self.watched)) if system else None
         self._light_keys: dict[str, str] = {}  # Gerät und sein Licht in OpenRGB
@@ -94,6 +96,8 @@ class Manager:
     def watched(self, device_id: str) -> None:
         self._watched, self.watched_at = device_id, time.monotonic()
         self._wake.set()
+        if self.notebook and device_id:
+            self.notebook.look()
         with self._lock:
             for worker in self.workers.values():
                 worker.wake.set()
@@ -105,6 +109,8 @@ class Manager:
         self.studio.start()
         if self.audio:
             self.audio.start()
+        if self.notebook:
+            self.notebook.start()
         if self.openrgb:
             self.openrgb.start()
 
@@ -115,6 +121,8 @@ class Manager:
         self._wake.set()
         if self.audio:
             self.audio.stop()
+        if self.notebook:
+            self.notebook.stop()
         if self.openrgb:
             self.openrgb.stop()
             if self.openrgb.is_alive():
@@ -367,6 +375,7 @@ class Manager:
                 self._light_keys = openrgb.merge(merged, self.openrgb.lights, self._places, served, _model)
             if self.audio:
                 self._audio_keys = audio.merge(merged, self.audio.headsets, _model)
+            self._built = notebook.merge(merged, self.notebook.devices) if self.notebook else set()
             for state in merged.values():
                 state["name"] = brands.spell(state["vendor"], state["name"])
                 if state["battery"] and state["online"]:
@@ -376,7 +385,7 @@ class Manager:
                 state["hours_left"] = self.history.hours_left(state["id"])
                 if state["caps"].get("leds"):
                     state["caps"] = {**state["caps"], "leds": studio.settle(state["caps"]["leds"], state["kind"], state["art"])}
-        return sorted(merged.values(), key=lambda s: (not s["configurable"] and s["access"], s["vendor"] != "rapoo", s["name"]))
+        return sorted(merged.values(), key=lambda s: (s["id"] in self._built, not s["configurable"] and s["access"], s["vendor"] != "rapoo", s["name"]))
 
     def _announce(self) -> None:
         if not self._stopping:
@@ -387,6 +396,9 @@ class Manager:
 
     def submit(self, device_id: str, key: str, value, *, live: bool = False) -> None:
         self.watched_at = time.monotonic()
+        if device_id in self._built:
+            self.notebook.submit(device_id, key, value, live)
+            return
         if key.startswith("audio_") and device_id in self._audio_keys:
             self.audio.submit(self._audio_keys[device_id], device_id, key, value, live)
             return

@@ -9,7 +9,7 @@ from .qt import QtCore, QtDBus, QtGui, QtWidgets
 from .theme import battery_color
 
 Qt = QtCore.Qt
-LINKS = {"cable": "USB-Kabel", "radio": "Funk", "bluetooth": "Bluetooth"}
+LINKS = {"cable": "USB-Kabel", "radio": "Funk", "bluetooth": "Bluetooth", "builtin": "Eingebaut"}
 STYLES = {"number": "Zahl", "fill": "Füllstand", "ring": "Ring"}
 
 
@@ -208,7 +208,7 @@ class Tray(QtCore.QObject):
         devices = [d for d in self.backend.devices if d["battery"] or d["configurable"] or not d["access"]]
         settings = self.backend.app["tray"]
         # Was am Kabel hängt und keinen Akku hat, steht nur im Menü
-        own = [d for d in devices if d["battery"] or not d["access"] or d["link"] != "cable"]
+        own = [d for d in devices if d["battery"] or not d["access"] or d["link"] != "cable" and not d["id"].startswith("notebook-")]
         if settings["per_device"]:
             shown = {d["id"]: d for d in own}
         else:
@@ -274,7 +274,7 @@ class Tray(QtCore.QObject):
     def _rows(self, devices: list[dict]) -> list[tuple]:
         """Zeilen des Menüs als (Art, Kennung, Text, gewählt, Aktion)"""
         rows, backend = [], self.backend
-        for device in devices:
+        for device in [d for d in devices if not d["id"].startswith("notebook-")]:  # die haben keinen Akku, das Menü bleibt kurz
             name, settings = device["id"], device["settings"]
             rows.append(("line", name, f"{device['name']}:  {battery_text(device)}  ({LINKS[device['link']]})", False,
                          lambda i=name: backend.openRequested.emit(i)))

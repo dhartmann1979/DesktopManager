@@ -21,11 +21,14 @@ from .tray import STYLES
 
 PACKAGE = Path(__file__).resolve().parent
 RULE_DEVICES = PACKAGE / "data/70-desktopmanager.rules"
+RULE_NOTEBOOK = PACKAGE / "data/70-desktopmanager-notebook.rules"
 RULE_UINPUT = PACKAGE / "data/70-desktopmanager-uinput.rules"
 INSTALL_RULE = (
     'install -m644 "$1" "/etc/udev/rules.d/$(basename "$1")" && '
     'rm -f "/etc/udev/rules.d/$(basename "$1" | sed s/desktopmanager/rapoodesktop/)" && udevadm control --reload && '
     "{ modprobe uinput 2>/dev/null || true; } && udevadm trigger --subsystem-match=hidraw --subsystem-match=misc && "
+    "{ case \"$1\" in *-notebook.rules) udevadm trigger --subsystem-match=serio --subsystem-match=hid --subsystem-match=platform "
+    "--subsystem-match=leds --subsystem-match=module;; esac; } && "
     "udevadm settle --timeout=5"
 )
 
@@ -261,12 +264,20 @@ class Backend(QtCore.QObject):
     @Slot(bool)
     def installRule(self, uinput: bool) -> None:
         """Richtet den Gerätezugriff ein. Das Kennwort fragt das System ab, nicht die App."""
+        self._install(RULE_UINPUT if uinput else RULE_DEVICES)
+
+    @Slot()
+    def unlockNotebook(self) -> None:
+        """Gibt Trackpoint, FnLock und Tastaturlicht eingebauter Geräte frei."""
+        self._install(RULE_NOTEBOOK)
+
+    def _install(self, rule: Path) -> None:
         if self._process is not None:
             return
         self._process = QtCore.QProcess(self)
         self._process.finished.connect(lambda code, *_: self._rule_done(code))
         self._process.errorOccurred.connect(lambda _: self._rule_done(127))
-        self._process.start("pkexec", ["sh", "-c", INSTALL_RULE, "sh", str(RULE_UINPUT if uinput else RULE_DEVICES)])
+        self._process.start("pkexec", ["sh", "-c", INSTALL_RULE, "sh", str(rule)])
 
     def _rule_done(self, code: int) -> None:
         if self._process is None:
@@ -276,6 +287,8 @@ class Backend(QtCore.QObject):
         if code == 0:
             self.toast.emit("Zugriff eingerichtet", False)
             self.manager.rescan()
+            if self.manager.notebook:
+                self.manager.notebook.look()
             self.appChanged.emit()
         elif code != 126:  # 126: Kennwortabfrage abgebrochen
             self.toast.emit("Einrichten hat nicht geklappt. Die Schritte von Hand stehen in der README.", True)

@@ -161,7 +161,7 @@ class Bus:
         while True:
             message = self.receive(end - time.monotonic())
             if message is None:
-                raise BusError("Bluetooth antwortet nicht.", "timeout")
+                raise BusError("Der Dienst am D-Bus antwortet nicht.", "timeout")
             kind, head, body, fds = message
             if head.get(REPLY_TO) == serial and kind in (REPLY, ERROR):
                 if kind == ERROR:

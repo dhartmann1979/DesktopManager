@@ -83,6 +83,11 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 **SteelSeries** (76 Einträge aus dem rivalcfg-Katalog)
 - DPI-Stufen, Abtastrate, Farben je Zone, Effekte, Tasten und Schlafzeit, je nach Modell
 
+**Notebook und Wacom**
+- Tastaturlicht mit Stufen, Farbe und Abschalten in Pausen, dazu Tastenwiederholung und erkannte Sondertasten
+- Trackpoint mit Empfindlichkeit, Tempo und Scrollen, Touchpad mit Gesten, Antippen und Sperre beim Tippen
+- Stift-Tablets von Wacom und anderen mit Druckkurve, Tasten am Stift und Zuordnung zum Bildschirm
+
 ## Welche Modelle gehen
 
 | | Einstellen | Nur Anzeige | Geht nicht |
@@ -136,6 +141,8 @@ sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw
 ```
 
 Kürzel und Medientasten auf den G-Tasten brauchen zusätzlich `70-desktopmanager-uinput.rules`. Damit dürfen alle Programme deines Benutzers Tastendrücke erzeugen, deshalb ist das getrennt.
+
+Empfindlichkeit des Trackpoints und FnLock eines Notebooks brauchen `70-desktopmanager-notebook.rules`, danach `sudo udevadm trigger --subsystem-match=serio --subsystem-match=platform --subsystem-match=hid --subsystem-match=leds`. Die Gruppe `wheel` oder `sudo` darf diese Werte dann ändern.
 
 ### Updates
 

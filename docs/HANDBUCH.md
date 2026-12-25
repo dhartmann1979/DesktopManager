@@ -15,15 +15,16 @@
 11. [ROCCAT, Turtle Beach und CORSAIR](#roccat-turtle-beach-und-corsair)
 12. [Headsets](#headsets)
 13. [Redragon, Sharkoon und HXSJ](#redragon-sharkoon-und-hxsj)
-14. [Lichtstudio](#lichtstudio)
-15. [Spiele](#spiele)
-16. [Displays](#displays)
-17. [Zusatzprogramme](#zusatzprogramme)
-18. [Updates](#updates)
-19. [Einstellungen](#einstellungen)
-20. [Über](#über)
-21. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
-22. [Entfernen](#entfernen)
+14. [Notebook und Wacom](#notebook-und-wacom)
+15. [Lichtstudio](#lichtstudio)
+16. [Spiele](#spiele)
+17. [Displays](#displays)
+18. [Zusatzprogramme](#zusatzprogramme)
+19. [Updates](#updates)
+20. [Einstellungen](#einstellungen)
+21. [Über](#über)
+22. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
+23. [Entfernen](#entfernen)
 
 Die Bilder zeigen die App mit nachgebauten Geräten. Die gelben Nummern gehören zur Liste darunter. So kannst du dir alles ohne eigene Geräte ansehen: `desktopmanager --demo`
 
@@ -409,6 +410,67 @@ DesktopManager liest alle Werte aus der Maus und prüft nach jeder Änderung, ob
 
 Diese Modelle sind nach der Beschreibung des Protokolls eingebaut und mit nachgebauten Geräten geprüft, noch nicht mit echten.
 
+## Notebook und Wacom
+
+Tastatur, Touchpad und Trackpoint deines Notebooks und Tablets mit Stift stehen am Ende der Geräteliste. Eingebaute Geräte haben keinen eigenen Akku, deshalb erscheinen sie nicht im Tray.
+
+| | GNOME | Cinnamon | KDE Plasma | andere Desktops |
+| --- | --- | --- | --- | --- |
+| **Tastaturlicht**, Empfindlichkeit des Trackpoints, FnLock | ja | ja | ja | ja |
+| **Tastaturlicht in Pausen ausschalten** | ja | ja | nein | nein |
+| **Touchpad**, Tempo, Scrollen, Antippen | ja | ja | ja | nein |
+| **Wiederholung der Tasten** | ja | ja | nein | nein |
+| **Stift und Tablet** | ja | ja | ja, ohne Belegung der Tasten | nein |
+
+Es sind dieselben Werte wie in den Einstellungen deines Desktops. Was du dort änderst, erscheint in der App nach zwei Sekunden.
+
+### Tastatur im Notebook
+
+![Seite der Notebook-Tastatur mit Licht und Sondertasten](bilder/notebook.webp)
+
+1. **Tastaturlicht:** so viele Stufen, wie dein Notebook hat. Bei farbigem Licht kommt die Farbe dazu. Das geht ohne Kennwort.
+2. **In Pausen ausschalten:** Das Licht geht aus, wenn du eine Weile nichts tust, und beim nächsten Tastendruck wieder an.
+3. **Tastenwiederholung:** wie lange du eine Taste halten musst, bis sie sich wiederholt, und wie schnell.
+4. **Sondertasten:** Was der Treiber kennt, zum Beispiel „Mikrofon aus“. Er zählt auch Tasten auf, die es nur bei verwandten Modellen gibt.
+
+Je nach Notebook kommen FnLock, das Licht nach Umgebungshelligkeit und die Leuchtdauer nach dem Tippen dazu. Ein Notebook ohne Tastaturlicht zeigt den Regler nicht.
+
+### Touchpad
+
+![Seite des Touchpads](bilder/touchpad.webp)
+
+1. **Touchpad an oder aus**, auch nur solange eine Maus angeschlossen ist.
+2. **Geschwindigkeit** des Zeigers, darunter die Beschleunigung.
+3. **Beim Tippen sperren:** Der Handballen löst dann nichts mehr aus. Wie lange danach, stellst du darunter ein.
+4. **Scrollen:** Richtung, Tempo und ob zwei Finger oder der rechte Rand scrollen.
+5. **Antippen klickt**, auch mit zwei und drei Fingern oder zum Ziehen.
+6. **Rechtsklick** mit zwei Fingern oder in der Ecke unten rechts.
+
+### Trackpoint
+
+![Seite des Trackpoints](bilder/trackpoint.webp)
+
+1. **Empfindlichkeit:** wie stark der Trackpoint selbst auf Druck reagiert. Manche Modelle haben dazu Höchsttempo und Gegenschub.
+2. **Geschwindigkeit** des Zeigers auf dem Bildschirm.
+3. **Scrollen:** mittlere Taste halten und den Trackpoint kippen.
+4. **Antippen klickt**, ohne die Tasten darunter.
+
+Empfindlichkeit und Antippen darf unter Linux zunächst nur der Verwalter ändern. Die Karte „Noch gesperrt“ bietet dafür „Freigeben“ an. Danach dürfen es alle in der Gruppe `wheel` oder `sudo`. Weil Linux diese Werte beim Neustart vergisst, stellt die App sie beim Start wieder her.
+
+### Wacom und andere Stift-Tablets
+
+![Seite eines Wacom-Tablets](bilder/wacom.webp)
+
+1. **Wie auf Papier** heißt: Jede Stelle auf dem Tablet gehört zu einer Stelle auf dem Bildschirm. „Wie eine Maus“ schiebt den Zeiger.
+2. **Zeichnet auf:** welcher Bildschirm zum Tablet gehört. Das erscheint ab zwei Bildschirmen.
+3. **Seitenverhältnis halten:** Kreise bleiben rund, dafür bleibt ein Rand frei.
+4. **Druck** der Spitze und des Radierers, von sehr weich bis sehr hart.
+5. **Tasten am Stift**.
+
+Bei einem Stift, der direkt auf dem Bildschirm schreibt, fehlen die Punkte 1 bis 3, denn dort gibt es nichts zuzuordnen. GNOME merkt sich die Einstellungen je Stift. Setze einen neuen Stift deshalb einmal in den Systemeinstellungen unter „Grafiktablett“ auf, sonst kennt ihn auch die App nicht.
+
+An einem ThinkPad P14s Gen 2 mit GNOME ist nachgesehen, welche Geräte und Werte Linux dort anbietet. Alles andere, auch Wacom und KDE Plasma, ist bisher nur nachgebaut geprüft.
+
 ## Lichtstudio
 
 ![Lichtstudio mit allen Geräten](bilder/lichtstudio.webp)
@@ -682,6 +744,7 @@ So sieht dieselbe App im Design „N8 Night“ aus. Wechseln geht jederzeit, es 
 | „Diese Maus wurde noch nicht geprüft“ | Das Modell ist der App nicht sicher bekannt. Sie schreibt dann absichtlich nichts hinein |
 | „Der Speicher dieser Maus ist anders aufgebaut als erwartet“ | Die Maus wird nicht verändert. Melde bitte Modell und Firmware aus „Über“ |
 | Abtastrate der G915 lässt sich nicht ändern | Zuerst Licht oder G-Tasten über DesktopManager einschalten |
+| Trackpoint lässt sich nur teilweise einstellen | Auf seiner Seite auf „Freigeben“ klicken. Dein Benutzer muss zur Gruppe `wheel` oder `sudo` gehören |
 | Kürzel auf G-Tasten tun nichts | Auf der Seite „G-Tasten“ auf „Freigeben“ klicken |
 | Licht reagiert nicht auf die Seite „Beleuchtung“ | Das Lichtstudio ist an. Schalte es aus oder nimm das Gerät dort heraus |
 | Ein Spiel ändert das Licht nicht | Beleuchtung im Spiel einschalten, das Spiel unter „Spiele“ einrichten und neu starten. „Vorführung“ zeigt, ob deine Geräte mitmachen |

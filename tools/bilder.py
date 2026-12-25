@@ -39,6 +39,8 @@ PAGES = {
     "equalizer": ("Tone", "audio-beyerdynamic-mmx-150-wireless"),
     "saiggi": ("Controls", SAIGGI), "steelseries": ("Controls", STEELSERIES), "razerlicht": ("KeyLight", RAZER), "updates": ("Updates", ""), "einstellungen": ("Settings", ""), "info": ("About", ""), "spiele": ("Games", ""),
     "rettung": ("Updates", ""),
+    "notebook": ("Controls", "notebook-keyboard"), "touchpad": ("Controls", "notebook-touchpad"),
+    "trackpoint": ("Controls", "notebook-trackpoint"), "wacom": ("Controls", "notebook-tablet-056a-0374"),
     "designn8": ("Overview", ""),  # zuletzt, denn danach bleibt das andere Design eingestellt
 }
 
@@ -77,6 +79,10 @@ HIGHEST = 2050
 PLAIN = ("uebersicht", "licht", "tasten")  # für das README auch ohne Nummern
 # Nummern im Bild: Text auf der Seite (mit * am Ende für einen Anfang), wo die Nummer steht und der wievielte Treffer von oben
 MARKS: dict[str, list[tuple]] = {
+    "notebook": [("Tastaturlicht",), ("In Pausen ausschalten",), ("Pause bis zur Wiederholung",), ("Sondertasten",)],
+    "touchpad": [("Touchpad", "right", 2), ("Geschwindigkeit",), ("Beim Tippen sperren",), ("Inhalt folgt den Fingern",), ("Antippen klickt",), ("Rechtsklick durch",)],
+    "trackpoint": [("Empfindlichkeit",), ("Geschwindigkeit",), ("Scrollen mit der mittleren Taste",), ("Antippen des Trackpoints klickt",)],
+    "wacom": [("Der Stift bewegt den Zeiger",), ("Zeichnet auf",), ("Seitenverhältnis des Bildschirms halten",), ("Druck der Spitze",), ("Untere Taste",)],
     "uebersicht": [("Rapoo VT0 Pro 4K",), ("noch ca. *",), ("Stufe 2 von 5",), ("Einstellen", "below"), ("800 DPI · 1000 Hz",), ("Spiele", "below"), ("Einstellungen", "below")],
     "leistung": [("DPI-Stufen",), ("5 Stufen", 64), ("Stufe 2 von 5",), ("1920 Pixel weit*", "left"), ("Abtastrate",), ("In 8 ms*",)],
     "tasten": [("Alle Tasten",), ("Aktuell: *",), ("Seitenrad",), ("auf der Unterseite",)],

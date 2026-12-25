@@ -17,8 +17,8 @@ from desktopmanager.core import art
 from desktopmanager.qt import QtCore, QtGui, QtQuick, QtWidgets
 
 ROOT = Path(desktopmanager.__file__).parent
-IMAGES = ("headset", "headphones", "mmx100", "nari", "mousemat", "touchpad", "keypad", "chip")
-UNLIT = {"headphones", "mmx100", "nari"}
+IMAGES = ("headset", "headphones", "mmx100", "nari", "mousemat", "touchpad", "keypad", "trackpoint", "tablet", "chip")
+UNLIT = {"headphones", "mmx100", "nari", "trackpoint"}
 
 
 @pytest.mark.parametrize(("vendor", "kind", "name", "form"), [
@@ -26,6 +26,7 @@ UNLIT = {"headphones", "mmx100", "nari"}
     ("beyerdynamic", "headset", "beyerdynamic MMX 150 wireless", "mmx100"), ("other", "headset", "MMX 300 PRO", "headphones"),
     ("razer", "headset", "Razer Nari Essential", "nari"), ("other", "headset", "Anderes Headset", "headset"), ("razer", "mousemat", "Razer Goliathus", "mousemat"),
     ("logitech", "touchpad", "Wireless Touchpad", "touchpad"), ("razer", "keypad", "Razer Tartarus V2", "keypad"),
+    ("other", "trackpoint", "TrackPoint", "trackpoint"), ("other", "tablet", "Wacom Intuos S", "tablet"),
     ("logitech", "other", "Logitech-Empfänger", "chip"), ("razer", "accessory", "Razer Base Station", "chip"), ("other", "", "", "chip"),
 ])
 def test_picture_for_device(vendor, kind, name, form):
