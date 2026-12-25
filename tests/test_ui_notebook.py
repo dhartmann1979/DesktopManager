@@ -50,3 +50,29 @@ def test_change_arrives(app, device, key, value):
     assert state(app, device)["settings"][key] != value
     app.backend.set(device, key, json.dumps(value))
     app.spin(lambda: state(app, device)["settings"][key] == value)
+
+
+def test_locked_values_offer_the_rule(app, monkeypatch):
+    from desktopmanager.backend import Backend
+    from desktopmanager.core import notebook
+    from desktopmanager.qt import QtCore
+
+    device, asked = "notebook-trackpoint", []
+    QtCore.QMetaObject.invokeMethod(app.window, "open", QtCore.Q_ARG("QVariant", "Controls"), QtCore.Q_ARG("QVariant", device))
+    monkeypatch.setattr(notebook, "_changeable", lambda path: False)
+    monkeypatch.setattr(Backend, "_install", lambda self, rule: asked.append(rule.name))
+    app.backend.manager.notebook.look()
+
+    def texts():
+        def walk(item):
+            for child in item.childItems():
+                yield child
+                yield from walk(child)
+        return [i.property("text") for i in walk(app.window.contentItem()) if i.isVisible()]
+
+    app.spin(lambda: "Noch gesperrt" in texts() and "Freigeben" in texts())
+    app.backend.unlockNotebook()
+    assert asked == ["70-desktopmanager-notebook.rules"]
+    monkeypatch.undo()
+    app.backend.manager.notebook.look()
+    app.spin(lambda: not state(app, device)["caps"]["locked"])

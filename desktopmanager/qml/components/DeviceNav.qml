@@ -36,6 +36,7 @@ Glass {
                     readonly property bool usable: !open && pages.length > 0
                     readonly property var battery: dev.battery
                     width: column.width
+                    onHeightChanged: if (chosen) Qt.callLater(column.follow)
                     height: head.height + (open && pages.length ? pages.length * 36 + 6 : 0)
                     radius: Theme.round(13)
                     color: chosen ? Theme.tint(Theme.accent, Theme.light ? 0.08 : 0.07) : "transparent"

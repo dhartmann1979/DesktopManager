@@ -57,4 +57,10 @@ def oberflaeche():
     manager.changed = lambda devices: None
     manager.message = lambda *_: None
     manager.stop()
+    # Erst die Oberfläche, dann die Brücken: Andersherum fragt QML beim Aufräumen halb zerstörte Objekte, und PyQt bricht ab
+    window.close()
+    engine.clearComponentCache()
+    engine.deleteLater()
+    application.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
+    application.processEvents()
     QtCore.qInstallMessageHandler(None)
