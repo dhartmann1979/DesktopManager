@@ -192,6 +192,7 @@ Feature-Reports mit 90 Byte: Kennung, Länge, Klasse, Befehl, Daten und eine XOR
 | Schlüssel lesen | Schlüssel schreiben | Daten |
 | --- | --- | --- |
 | `0B 84 01 00` | `0B 04 01 00` | aktive Stufe, Anzahl, fünfmal Kennung, DPI waagerecht und senkrecht (Little Endian), zwei Byte Rest |
+| `00 81 00 00` | | Firmware, drei Byte |
 | `05 84 00 00` | `05 04 00 00` | Schlafzeit in Sekunden, Little Endian |
 | `05 81 00 01`, `05 85 00 01` | | Akku von 0 bis 255, lädt ja oder nein |
 | `10 85 01 LED` | `10 05 01 LED` | Helligkeit |
@@ -404,10 +405,11 @@ Ein Weg, G915, LIGHTSPEED-Empfänger, VT0 Pro 4K oder MMX 100 unter Linux sicher
 
 - Akkustand, Abtastrate, Helligkeit, Profil und die Liste der Effekte lassen sich lesen. Geschrieben wurde dabei nichts.
 
-**Razer Basilisk V3 Pro, `1532:00aa`, am USB-Kabel (25.12.2026):**
+**Razer Basilisk V3 Pro, `1532:00aa`, am USB-Kabel und über Bluetooth (25.12.2026):**
 
 - Firmware 3.00.01 aus dem Bootloader heraus geschrieben und verglichen.
 - Firmware, Akkustand, Laden, DPI-Stufen, Abtastrate, Schlafzeit, Mausrad und Helligkeit je LED lassen sich lesen. Einstellungen wurden dabei nicht geschrieben.
-- Der Funk-Empfänger und Bluetooth sind an echten Geräten noch nicht geprüft.
+- Über Bluetooth (`068e:00ac`) lassen sich Firmware, Akku, Laden, DPI-Stufen, Schlafzeit und Helligkeit lesen. Geschrieben wurde dabei nichts.
+- Der Funk-Empfänger ist noch nicht geprüft.
 
 **Alles andere** ist noch nicht an echter Hardware bestätigt. Alle Funktionen laufen in Tests gegen Simulatoren, die auf Byte-Ebene nach den Quellen oben gebaut sind. Bei Razer durchlaufen alle 269 einstellbaren Modelle jede Einstellung im Simulator. Das belegt die richtige Bauform der Befehle, nicht die Reaktion eines echten Geräts.

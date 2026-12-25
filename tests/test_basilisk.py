@@ -97,7 +97,7 @@ def test_bluetooth_liest_und_schreibt():
     mouse.set_stages([400, 1600, 3200, 6400], 3)
     key, data = sim.writes[-1]
     assert key == b"\x0b\x04\1\0" and len(data) == 38
-    assert data[:9] == bytes([4, 4, 1]) + struct.pack("<2H", 400, 400) + b"\0\0" and data[30:38] == bytes([5]) + struct.pack("<2H", 3200, 3200) + b"\0\3\0"
+    assert data[:9] == bytes([4, 4, 1]) + struct.pack("<2H", 400, 400) + b"\0\0" and data[30:38] == bytes([5]) + struct.pack("<2H", 3200, 3200) + b"\0\0\0"
     assert mouse.stages() == ([400, 1600, 3200, 6400], 3)
     mouse.set_stages([900], 0)
     assert mouse.stages() == ([900], 0)
@@ -108,6 +108,16 @@ def test_bluetooth_liest_und_schreibt():
     assert idle.read() == 5
     idle.write(10)
     assert sim.writes[-1] == (b"\5\4\0\0", b"\x58\2")
+
+
+def test_tabelle_der_echten_maus_bleibt_beim_schreiben_gleich():
+    """So antwortet eine echte Basilisk V3 Pro. Beim Umschalten der Stufe ändert sich nur das erste Byte."""
+    mouse, sim = blue()
+    real = bytes.fromhex("0505012c012c0100000258025802000003b004b0040000046009600900000 5c012c01200".replace(" ", ""))
+    sim.memory[b"\x0b\4\1\0"] = real
+    assert mouse.stages() == ([300, 600, 1200, 2400, 4800], 4)
+    mouse.set_stages([300, 600, 1200, 2400, 4800], 3)
+    assert sim.writes[-1][1] == b"\4" + real[1:] + b"\0\0"
 
 
 def test_bluetooth_licht():
@@ -148,28 +158,12 @@ def test_eine_maus_auf_drei_wegen(start):
     nodes = [demo.razer_node(port), demo.razer_blue_node(sim)]
     manager, state = start(*nodes)
     found = wait(lambda: (s := state()) and s["configurable"] and s)
-    assert found["link"] == "bluetooth" and found["usb"] == "068e:00ac" and found["firmware"] == "3.0.1"
+    assert found["link"] == "bluetooth" and found["usb"] == "068e:00ac" and found["firmware"] == "3.00.01"
     assert [s["id"] for s in manager.devices()] == [MOUSE]
     manager.submit(MOUSE, "stage", 2)
     wait(lambda: state()["settings"]["stage"] == 2)
     manager.submit(MOUSE, "lighting", {"source": "app", "effect": "static", "color": "#00ff00"})
     wait(lambda: any(key == b"\x10\3\0\1" for key, _ in sim.writes))
-
-
-def test_ohne_eigene_angabe_gilt_die_firmware_vom_kabel(start):
-    sim = demo.RazerBlueSim()
-    sim.release = b""
-    nodes = [demo.razer_node(demo.RazerSim(0x00AA))]
-    manager, state = start(*nodes)
-    wait(lambda: (s := state()) and s["firmware"] == "3.00.01")
-    manager.stop()
-    config = manager.config
-    other = Manager(config, History(), scan=lambda: [demo.razer_blue_node(sim)], system=False)
-    other.start()
-    try:
-        wait(lambda: any(s["firmware"] == "3.00.01 (zuletzt gelesen)" for s in other.devices()))
-    finally:
-        other.stop()
 
 
 def test_akku_von_linux_landet_bei_derselben_maus():
@@ -215,8 +209,7 @@ class FakeBluez(threading.Thread):
 
         return {root: {"org.bluez.Device1": {"Address": ("s", "AA:BB:CC:DD:EE:FF"), "Connected": ("b", True),
                                              "ServicesResolved": ("b", self.resolved > 1), "Modalias": ("s", "usb:v068Ep00ACd0100")}},
-                root + "/service1/char1": mark(razer_ble.WRITE), root + "/service1/char2": mark(razer_ble.NOTIFY),
-                root + "/service2/char3": mark(bluez.full("2a26"))}
+                root + "/service1/char1": mark(razer_ble.WRITE), root + "/service1/char2": mark(razer_ble.NOTIFY)}
 
     def run(self):
         while not self.stop:
@@ -247,7 +240,7 @@ class FakeBluez(threading.Thread):
                 assert body[1] == {"type": "request"}
                 self.sim.write(razer_ble.WRITE, body[0])
                 return ("", []), []
-        return ("ay", [b"3.0.1"]), []
+        return ("ay", [b""]), []
 
 
 @pytest.mark.skipif(not shutil.which("dbus-daemon"), reason="dbus-daemon fehlt")
@@ -262,7 +255,7 @@ def test_ueber_einen_echten_dbus(uniq):
         service.start()
         port = razer_ble.BluePort(lambda: bluez.Gatt(uniq, ((0x068E, 0x00AC),), address=address))
         mouse = BlueDevice(port, razer_ble.MODELS[0x00AC])
-        assert mouse.battery().percent == 72 and mouse.firmware() == "3.0.1"
+        assert mouse.battery().percent == 72 and mouse.firmware() == "3.00.01"
         mouse.set_stages([500, 1000], 1)
         assert mouse.stages() == ([500, 1000], 1)
         with pytest.raises(razer.RazerError, match="kennt diese"):

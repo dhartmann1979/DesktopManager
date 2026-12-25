@@ -101,7 +101,7 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 
 Über Bluetooth lassen sich Logitech-Geräte und die Razer Basilisk V3 Pro einstellen. Bei Rapoo und den anderen Razer-Geräten zeigt die App dann den Akkustand, wenn das Gerät ihn an das System meldet.
 
-An einer echten Rapoo VT0 Pro 4K am Funk-Empfänger sind Akku und Auslesen bestätigt, dazu das Schreiben von DPI-Stufen, Abtastrate, Tastenbelegung samt Seitenrad, Schlafzeit und Abhebehöhe. An einer echten G915 am USB-Kabel ist das Auslesen samt Akku bestätigt, an einem echten MMX 100 wireless Akkustand und Laden. An einer echten Razer Basilisk V3 Pro am Kabel sind Auslesen, Akku und das Schreiben der Firmware bestätigt. Alles andere ist bisher nur mit nachgebauten Geräten auf Byte-Ebene getestet. Was an echter Hardware noch offen ist, steht in [docs/PROTOKOLLE.md](docs/PROTOKOLLE.md).
+An einer echten Rapoo VT0 Pro 4K am Funk-Empfänger sind Akku und Auslesen bestätigt, dazu das Schreiben von DPI-Stufen, Abtastrate, Tastenbelegung samt Seitenrad, Schlafzeit und Abhebehöhe. An einer echten G915 am USB-Kabel ist das Auslesen samt Akku bestätigt, an einem echten MMX 100 wireless Akkustand und Laden. An einer echten Razer Basilisk V3 Pro sind Auslesen und Akku am Kabel und über Bluetooth bestätigt, dazu das Schreiben der Firmware am Kabel. Alles andere ist bisher nur mit nachgebauten Geräten auf Byte-Ebene getestet. Was an echter Hardware noch offen ist, steht in [docs/PROTOKOLLE.md](docs/PROTOKOLLE.md).
 
 ![Beleuchtung](docs/bilder/start-licht.webp)
 ![Tasten](docs/bilder/start-tasten.webp)

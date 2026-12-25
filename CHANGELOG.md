@@ -6,7 +6,7 @@
 - Basilisk V3 Pro über Bluetooth einstellen: DPI-Stufen, Schlafzeit, Helligkeit und Farbe, dazu Akku und Laden. Am Kabel, am Empfänger und über Bluetooth bleibt sie ein einziges Gerät
 - Basilisk V3 Pro: Die Firmware steht vollständig da (zum Beispiel 3.00.01), am Funk für Maus und Empfänger getrennt
 - Behoben: Die Basilisk V3 Pro galt als getrennt und ließ sich nicht einstellen, weil sie eine einzelne Abfrage zur Helligkeit ablehnt. Das betraf wahrscheinlich auch verwandte Modelle
-- Geprüft an einer echten Basilisk V3 Pro am Kabel. Empfänger und Bluetooth sind bisher nur mit nachgebauten Geräten getestet
+- Geprüft an einer echten Basilisk V3 Pro: Firmware schreiben am Kabel, Auslesen am Kabel und über Bluetooth. Das Einstellen über Bluetooth und alles am Empfänger ist bisher nur mit nachgebauten Geräten getestet
 
 ## 1.6.0
 

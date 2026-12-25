@@ -213,11 +213,6 @@ class Bus:
         return data[1], head, body, fds
 
 
-def full(uuid: str) -> str:
-    """Die lange Form einer vierstelligen Kennung"""
-    return f"0000{uuid}-0000-1000-8000-00805f9b34fb" if len(uuid) == 4 else uuid
-
-
 class Gatt:
     """Die Merkmale eines schon verbundenen Geräts"""
 
@@ -249,9 +244,6 @@ class Gatt:
                 return bool(self.places)
         return False
 
-    def read(self, uuid: str) -> bytes:
-        return self.bus.call(BLUEZ, self._place(uuid), CHARACTERISTIC, "ReadValue", "a{sv}", {})[0]
-
     def write(self, uuid: str, data: bytes) -> None:
         self.bus.call(BLUEZ, self._place(uuid), CHARACTERISTIC, "WriteValue", "aya{sv}", data, {"type": ("s", "request")})
 
@@ -260,9 +252,9 @@ class Gatt:
         return self.bus.call(BLUEZ, self._place(uuid), CHARACTERISTIC, "AcquireNotify", "a{sv}", {})[0]
 
     def _place(self, uuid: str) -> str:
-        if full(uuid) not in self.places:
+        if uuid not in self.places:
             raise BusError("Das Gerät hat diesen Bluetooth-Dienst nicht.", "missing")
-        return self.places[full(uuid)]
+        return self.places[uuid]
 
     def close(self) -> None:
         self.bus.close()

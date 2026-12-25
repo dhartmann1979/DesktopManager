@@ -17,16 +17,16 @@ from .controls import Control
 from .hid import VID_RAZER, HidNode
 from .hidpp import Battery
 from .lighting import rgb
-from .razer import MAX_STAGES, Asleep, Model, RazerError
+from .razer import MAX_STAGES, Asleep, Model, RazerError, release
 from .workers import RazerWorker
 
 VID_BLUETOOTH = 0x068E  # unter dieser Kennung melden sich Razer-Mäuse über Bluetooth
 WRITE, NOTIFY = (f"5240152{n}-f97c-7f90-0e7f-6c6f4e36db1c" for n in (4, 5))
-FIRMWARE = "2a26"  # Dienst „Device Information“
 OK, FAILED, UNSUPPORTED = 2, 3, 5
 CHUNK, ANSWER_TIME = 20, 1.5
 STAGES_READ, STAGES_WRITE = b"\x0b\x84\1\0", b"\x0b\x04\1\0"
 IDLE_READ, IDLE_WRITE = b"\x05\x84\0\0", b"\x05\x04\0\0"
+FIRMWARE = b"\0\x81\0\0"
 LEVEL, CHARGING = b"\x05\x81\0\1", b"\x05\x85\0\1"
 BRIGHT_READ, BRIGHT_WRITE, COLOR_WRITE = b"\x10\x85\1", b"\x10\x05\1", b"\x10\x03\0"  # dahinter die LED
 MODELS = {0x00AC: Model(
@@ -80,16 +80,6 @@ class BluePort:
         if not data:
             self.close()
         return data or None
-
-    def info(self, uuid: str) -> bytes:
-        """Ein Merkmal, das sich einfach lesen lässt. Leer, wenn das Gerät es nicht hat."""
-        try:
-            self._open()
-            return self.link.read(uuid)
-        except BusError as error:
-            if error.name == "missing" or error.name.startswith("org.bluez.Error.Not"):
-                return b""
-            raise self._lost(error) from error
 
     def ask(self, key: bytes, payload: bytes = b"") -> bytes:
         for last in (False, True):
@@ -148,7 +138,12 @@ class BlueDevice:
         return int.from_bytes(data[:size], "little")
 
     def firmware(self) -> str:
-        return self.port.info(FIRMWARE).split(b"\0")[0].decode(errors="replace").strip()
+        try:
+            return release(self.port.ask(FIRMWARE).ljust(7, b"\0"))
+        except Asleep:
+            raise
+        except RazerError:
+            return ""
 
     def receiver_firmware(self) -> str:
         return ""
@@ -166,11 +161,13 @@ class BlueDevice:
         count = data[1] if len(data) > 1 else 0
         if not 1 <= count <= MAX_STAGES or len(data) < 2 + 7 * count - 2:
             raise RazerError("Das Gerät hat unvollständig geantwortet.")
-        rows = []
+        rows, marker = [], 3
         for at in range(2, min(len(data), 2 + 7 * MAX_STAGES), 7):
             if len(row := data[at : at + 5]) == 5:
                 rows.append([row[0], int.from_bytes(row[1:3], "little"), int.from_bytes(row[3:5], "little")])
-        return data[0], count, rows, data[36] if len(data) > 36 else 3
+            if at + 6 < len(data):  # bei fünf Stufen fehlt das letzte Byte der Antwort, dann gilt das der Stufe davor
+                marker = data[at + 6]
+        return data[0], count, rows, marker
 
     def stages(self) -> tuple[list[int], int]:
         active, count, rows, _ = self._table()

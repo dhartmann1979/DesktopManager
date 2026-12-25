@@ -726,13 +726,13 @@ class RazerBlueSim:
     """Der Bluetooth-Dienst einer Basilisk V3 Pro, so wie ``bluez.Gatt`` ihn zeigt"""
 
     def __init__(self):
-        self.asleep, self.release = False, b"3.0.1"
+        self.asleep = False
         self.writes: list[tuple[bytes, bytes]] = []
         self.listener: socket.socket | None = None
         self.head = b""
         self.data = b""
         rows = b"".join(bytes([i + 1]) + dpi.to_bytes(2, "little") * 2 + b"\0\0" for i, dpi in enumerate((800, 1600, 3200)))
-        self.memory = {b"\x0b\4\1\0": b"\2\3" + rows, b"\5\4\0\0": b"\x2c\1", b"\5\1\0\1": b"\xb8", b"\5\5\0\1": b"\0",
+        self.memory = {b"\x0b\4\1\0": b"\2\3" + rows, b"\5\4\0\0": b"\x2c\1", b"\5\1\0\1": b"\xb8", b"\5\5\0\1": b"\0", b"\0\1\0\0": b"\3\0\1\0",
                        **{b"\x10\5\1" + bytes([led]): b"\x54" for led in (1, 4, 10)}}
 
     def open(self) -> razer_ble.BluePort:
@@ -749,11 +749,6 @@ class RazerBlueSim:
             raise bluez.BusError("Not connected", "org.bluez.Error.NotConnected")
         self.listener, other = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         return other.detach()
-
-    def read(self, uuid: str) -> bytes:
-        if not self.release:  # wie die echte Maus
-            raise bluez.BusError("", "missing")
-        return self.release
 
     def write(self, uuid: str, data: bytes) -> None:
         assert uuid == razer_ble.WRITE and len(data) <= 20
