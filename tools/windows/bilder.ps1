@@ -28,6 +28,7 @@ function Tell($name) {
     $text = [Convert]::ToBase64String($memory.ToArray())
     for ($i = 0; $i -lt $text.Length; $i += 4000) { "BILD $name " + $text.Substring($i, [Math]::Min(4000, $text.Length - $i)) }
 }
+try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Auflösung bleibt: $_" }
 $app = "$env:LOCALAPPDATA\Programs\DesktopManager"
 Run $Setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=autostart /LOG=bilder\setup.log'
 if (!(Test-Path "$app\DesktopManager.exe")) { throw 'Setup hat nichts installiert' }
@@ -51,6 +52,12 @@ Start-Sleep 15
 Shot 'design'
 $theme = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes').CurrentTheme
 Write-Output "Gewähltes Design: $theme"
+if ($theme -notlike '*Tafkardarso.theme') { throw 'Windows hat das Design nicht übernommen' }
+(New-Object -ComObject Shell.Application).MinimizeAll()
+$run = Start-Process "$app\DesktopManager.exe" '--demo' -PassThru
+Start-Sleep 12
+Shot 'windows'
+Stop-Process $run
 # Aktualisieren über sich selbst startet die App wieder
 Run $Setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1 /TRAY=1'
 Start-Sleep 6

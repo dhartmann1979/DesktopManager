@@ -10,7 +10,7 @@ from pathlib import Path
 if sys.platform == "win32":
     import winreg
 
-ACCENT = 0x1B4FD8
+ACCENT = 0x10297A  # tief genug für die Taskleiste, Schalter hellt Windows selbst auf
 THEME = f"""; Tafkardarso, gehört zu DesktopManager
 [Theme]
 DisplayName=Tafkardarso
