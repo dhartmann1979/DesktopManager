@@ -1,0 +1,20 @@
+/* Device rows and the window frame. Colours come from the shell, so this also fits the plain GNOME look. */
+.dm-indicator { spacing: 4px; }
+.dm-indicator .system-status-icon { padding: 0; }
+.dm-panel-percent { font-weight: bold; padding-right: 2px; }
+.dm-percent { min-width: 3.2em; text-align: right; font-feature-settings: "tnum"; }
+.dm-bar { height: 6px; border-radius: 3px; background-color: rgba(255, 255, 255, 0.16); }
+.dm-bar-fill { height: 6px; border-radius: 3px; background-color: -st-accent-color; }
+.dm-bar-fill.dm-low { background-color: #ff9f0a; }
+.dm-bar-fill.dm-critical { background-color: #ff453a; }
+.dm-bar-fill.dm-charging { background-color: #30d158; }
+.dm-percent.dm-low, .dm-panel-percent.dm-low { color: #ffb340; }
+.dm-percent.dm-critical, .dm-panel-percent.dm-critical { color: #ff6a60; }
+.dm-percent.dm-charging, .dm-panel-percent.dm-charging { color: #5fe07f; }
+.dm-state, .dm-state:insensitive { font-size: 0.9em; color: rgba(255, 255, 255, 0.72); padding-top: 6px; padding-bottom: 6px; }
+.dm-stages { spacing: 4px; }
+.dm-stage { border-radius: 8px; padding: 5px 2px; font-size: 0.9em; background-color: rgba(255, 255, 255, 0.1); color: #ffffff; transition-duration: 120ms; }
+.dm-stage:hover, .dm-stage:focus { background-color: rgba(255, 255, 255, 0.2); }
+.dm-stage:checked { background-color: -st-accent-color; color: -st-accent-fg-color; }
+.dm-frame { border-image: url("look/frame.svg") 44; }
+.dm-frame:focus { border-image: url("look/frame-focus.svg") 44; }

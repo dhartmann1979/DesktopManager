@@ -1,0 +1,51 @@
+/* Tafkardarso look for GNOME apps (GTK 4 and libadwaita). Applies in the dark style only.
+   Written by DesktopManager; turn it off in the settings of its GNOME extension. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent-color: #6ad5ff;
+    --accent-bg-color: #38c6ff;
+    --accent-fg-color: #04051a;
+    --window-bg-color: #070a24;
+    --window-fg-color: #f4f8ff;
+    --view-bg-color: #0a0f30;
+    --view-fg-color: #f4f8ff;
+    --headerbar-bg-color: #0a1034;
+    --headerbar-fg-color: #f4f8ff;
+    --headerbar-backdrop-color: #070a24;
+    --headerbar-shade-color: rgb(56 198 255 / 35%);
+    --sidebar-bg-color: #0a1034;
+    --sidebar-fg-color: #f4f8ff;
+    --sidebar-backdrop-color: #080c2a;
+    --secondary-sidebar-bg-color: #090e2e;
+    --card-bg-color: rgb(56 120 255 / 13%);
+    --card-fg-color: #f4f8ff;
+    --card-shade-color: rgb(4 5 26 / 60%);
+    --dialog-bg-color: #0c1238;
+    --dialog-fg-color: #f4f8ff;
+    --popover-bg-color: #101a45;
+    --popover-fg-color: #f4f8ff;
+    --overview-bg-color: #070a24;
+    --thumbnail-bg-color: #101a45;
+  }
+
+  /* Title bar */
+  headerbar {
+    background-image: linear-gradient(to right, rgb(56 198 255 / 16%), rgb(30 107 255 / 6%) 45%, rgb(199 75 255 / 18%));
+    border-image: linear-gradient(to right, #38c6ff, #1e6bff 50%, #c74bff) 0 0 1 0;
+    border-width: 0 0 1px 0;
+    border-style: solid;
+  }
+  headerbar:backdrop { background-image: none; border-image: linear-gradient(#24346e, #24346e) 0 0 1 0; }
+  headerbar .title { font-family: "Exo 2", "Adwaita Sans", sans-serif; font-style: italic; font-weight: 800; }
+
+  windowcontrols > button > image {
+    border-radius: 4px 9px;
+    background-color: rgb(56 198 255 / 14%);
+    box-shadow: inset 0 0 0 1px rgb(56 198 255 / 55%);
+    color: #bfeaff;
+  }
+  windowcontrols > button:hover > image { background-color: #38c6ff; color: #04051a; }
+  windowcontrols > button.close > image { background-color: rgb(199 75 255 / 18%); box-shadow: inset 0 0 0 1px rgb(214 110 255 / 65%); color: #f0c8ff; }
+  windowcontrols > button.close:hover > image { background-color: #d24bff; color: #ffffff; }
+  windowcontrols > button:backdrop > image { opacity: 0.6; }
+}

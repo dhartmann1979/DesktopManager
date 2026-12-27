@@ -1,0 +1,9 @@
+{
+  "uuid": "desktopmanager@tafkardarso",
+  "name": "DesktopManager",
+  "description": "Battery levels, DPI, lighting and brightness of your mice, keyboards and headsets in the quick settings, plus the Tafkardarso look for GNOME Shell, windows and apps. Needs the DesktopManager app.",
+  "url": "https://github.com/dhartmann1979/DesktopManager",
+  "shell-version": ["51"],
+  "settings-schema": "org.gnome.shell.extensions.desktopmanager",
+  "gettext-domain": "desktopmanager-gnome"
+}

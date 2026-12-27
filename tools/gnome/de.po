@@ -1,0 +1,168 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: DesktopManager\n"
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "No access"
+msgstr "Kein Zugriff"
+
+msgid "On cable"
+msgstr "Am Kabel"
+
+msgid "Disconnected"
+msgstr "Getrennt"
+
+msgid "Battery level unknown"
+msgstr "Akkustand unbekannt"
+
+msgid "Asleep or off"
+msgstr "Schläft oder ist aus"
+
+msgid "Fully charged"
+msgstr "Voll geladen"
+
+msgid "Charging"
+msgstr "Lädt"
+
+msgid "Asleep"
+msgstr "Schläft"
+
+msgid "USB cable"
+msgstr "USB-Kabel"
+
+msgid "Wireless"
+msgstr "Funk"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Lighting"
+msgstr "Beleuchtung"
+
+msgid "Brightness"
+msgstr "Helligkeit"
+
+msgid "Open in DesktopManager"
+msgstr "In DesktopManager öffnen"
+
+msgid "Devices"
+msgstr "Geräte"
+
+msgid "Open device menu"
+msgstr "Gerätemenü öffnen"
+
+msgid "Extension Settings"
+msgstr "Einstellungen"
+
+msgid "No device found"
+msgstr "Kein Gerät gefunden"
+
+msgid "DesktopManager is not running"
+msgstr "DesktopManager läuft nicht"
+
+msgid "Open DesktopManager"
+msgstr "DesktopManager öffnen"
+
+msgid "Start DesktopManager"
+msgstr "DesktopManager starten"
+
+msgid "Battery"
+msgstr "Akku"
+
+msgid "Quick Controls"
+msgstr "Schnelle Regler"
+
+msgid "DPI Step"
+msgstr "DPI-Stufe"
+
+msgid "Switches back to the previous effect"
+msgstr "Beim Einschalten kommt der vorige Effekt zurück"
+
+msgid "Connection"
+msgstr "Verbindung"
+
+msgid "Firmware"
+msgstr "Firmware"
+
+msgid "All Settings in DesktopManager"
+msgstr "Alle Einstellungen in DesktopManager"
+
+msgid "Unknown"
+msgstr "Unbekannt"
+
+msgid "Appearance"
+msgstr "Aussehen"
+
+msgid "Top Bar"
+msgstr "Obere Leiste"
+
+msgid "Start the app to see and change your devices here."
+msgstr "Starte die App, dann siehst und änderst du hier deine Geräte."
+
+msgid "Tafkardarso Look"
+msgstr "Tafkardarso-Design"
+
+msgid "Deep blue surfaces, cut corners and neon edges. Each part can be switched off again at any time."
+msgstr "Tiefblaue Flächen, abgeschrägte Ecken und Neonkanten. Jeder Teil lässt sich jederzeit wieder ausschalten."
+
+msgid "GNOME Shell"
+msgstr "GNOME-Shell"
+
+msgid "Top bar, quick settings, calendar, notifications and overview"
+msgstr "Obere Leiste, Schnelleinstellungen, Kalender, Benachrichtigungen und Übersicht"
+
+msgid "Window Frames"
+msgstr "Fensterrahmen"
+
+msgid "Neon edge around every window, brightest on the active one"
+msgstr "Neonkante um jedes Fenster, am hellsten beim aktiven"
+
+msgid "Title Bars and Apps"
+msgstr "Titelleisten und Apps"
+
+msgid "For GNOME apps, from the next time they are opened"
+msgstr "Für GNOME-Apps, ab dem nächsten Öffnen"
+
+msgid "The style file for apps could not be changed"
+msgstr "Die Stildatei für Apps ließ sich nicht ändern"
+
+msgid "Dark Style"
+msgstr "Dunkler Stil"
+
+msgid "Title bars and apps only take on the look in the dark style"
+msgstr "Titelleisten und Apps übernehmen das Design nur im dunklen Stil"
+
+msgid "Battery Levels"
+msgstr "Akkustände"
+
+msgid "Lowest Battery"
+msgstr "Niedrigster Akku"
+
+msgid "The device that needs charging first"
+msgstr "Das Gerät, das als Nächstes ans Kabel muss"
+
+msgid "All Devices"
+msgstr "Alle Geräte"
+
+msgid "One icon and level for each device"
+msgstr "Je Gerät ein Symbol mit Akkustand"
+
+msgid "Icon Only"
+msgstr "Nur Symbol"
+
+msgid "Levels are in the quick settings"
+msgstr "Die Akkustände stehen in den Schnelleinstellungen"
+
+msgid "About %d day left"
+msgid_plural "About %d days left"
+msgstr[0] "Noch etwa %d Tag"
+msgstr[1] "Noch etwa %d Tage"
+
+msgid "About %d hour left"
+msgid_plural "About %d hours left"
+msgstr[0] "Noch etwa %d Stunde"
+msgstr[1] "Noch etwa %d Stunden"
+

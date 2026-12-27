@@ -9,6 +9,7 @@ import logging
 import os
 import signal
 import socket as sockets
+import subprocess
 import sys
 import tempfile
 import time
@@ -26,8 +27,9 @@ PACKAGE = Path(__file__).resolve().parent
 
 def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog=APP_ID, description="Mäuse, Tastaturen und Headsets einstellen, Akkustände im Tray.")
-    parser.add_argument("command", nargs="?", choices=["status", "pruefen"],
-                        help="status: Akkustände ausgeben; pruefen: Rapoo-Maus testen (Lesen und kurzes Schreiben)")
+    parser.add_argument("command", nargs="?", choices=["status", "pruefen", "gnome", "gnome-entfernen"],
+                        help="status: Akkustände ausgeben; pruefen: Rapoo-Maus testen (Lesen und kurzes Schreiben); "
+                             "gnome: Erweiterung für die GNOME-Shell einrichten; gnome-entfernen: sie wieder entfernen")
     parser.add_argument("--json", action="store_true", help="status als JSON ausgeben")
     parser.add_argument("--tray", action="store_true", help="nur im Tray starten")
     parser.add_argument("--demo", action="store_true", help="mit nachgebauten Geräten starten")
@@ -86,6 +88,19 @@ def _status(manager: Manager, as_json: bool) -> int:
     return 0 if devices else 1
 
 
+def _gnome(remove: bool) -> int:
+    from . import gnome
+
+    try:
+        gnome.remove() if remove else gnome.install()
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"Das hat nicht geklappt: {error}", file=sys.stderr)
+        return 1
+    print("Die GNOME-Erweiterung ist entfernt." if remove else
+          "Die GNOME-Erweiterung ist eingerichtet. Melde dich einmal ab und wieder an, dann ist sie da.")
+    return 0
+
+
 def _again() -> None:
     """Startet die App neu und behält die Aufrufoptionen."""
     os.execv(sys.executable, [sys.executable, "-m", APP_ID, *sys.argv[1:]])
@@ -116,6 +131,9 @@ def main() -> int:
     if options.command == "status":
         return _status(_manager(options.demo), options.json)
 
+    if options.command in ("gnome", "gnome-entfernen"):
+        return _gnome(options.command == "gnome-entfernen")
+
     if options.command == "pruefen":
         from .core.demo import RapooSim, rapoo_node
         from .core.hid import enumerate_nodes
@@ -132,7 +150,9 @@ def main() -> int:
     except ImportError:
         print("Es fehlt PyQt6 oder PySide6 mit Qt Quick. Die Paketnamen stehen in der README.", file=sys.stderr)
         return 1
+    from . import gnome
     from .backend import Backend
+    from .bus import Service
     from .core import update
     from .depot import Depot
     from .displays import Displays
@@ -237,6 +257,10 @@ def main() -> int:
     backend.openRequested.connect(show)
     backend.quitRequested.connect(leave)
     updates.toast.connect(inform)
+    service = Service(backend)
+    service.start()
+    if not options.demo:
+        gnome.refresh()
     updates.restartRequested.connect(lambda: app.exit(RESTART))
     # Ohne Tray gäbe es nach dem Schließen keinen Weg zurück ins Fenster, dann endet die App damit.
     app.setQuitOnLastWindowClosed(False)
@@ -273,6 +297,7 @@ def main() -> int:
     if not options.demo:
         QtCore.QTimer.singleShot(update.PROVEN_SECONDS * 1000, update.proven)
     code = app.exec()
+    service.stop()
     depot.stop()
     rescue.finish()
     if not options.demo:

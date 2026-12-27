@@ -1,0 +1,94 @@
+/* Tafkardarso look for GNOME Shell: deep blue surfaces, cut corners, neon edges. Loaded on top of the shell's own theme. */
+/* Top bar */
+#panel { background-color: transparent; border-image: url("bar.svg") 0 0 4 0; }
+#panel:overview, #panel.unlock-screen, #panel.login-screen { border-image: none; background-color: transparent; }
+#panel .panel-button { border-radius: 6px; color: #f4f8ff; }
+#panel .panel-button:hover, #panel .panel-button:focus { box-shadow: inset 0 0 0 100px rgba(56, 198, 255, 0.2); }
+#panel .panel-button:active, #panel .panel-button:checked { box-shadow: inset 0 0 0 100px rgba(56, 198, 255, 0.32); }
+#panel .panel-button.clock-display .clock { border-radius: 6px; font-family: "Exo 2"; font-style: italic; font-weight: 800; }
+#panel .panel-button.clock-display:hover .clock { box-shadow: inset 0 0 0 100px rgba(56, 198, 255, 0.2); }
+#panel .panel-button.clock-display:active .clock, #panel .panel-button.clock-display:checked .clock { box-shadow: inset 0 0 0 100px rgba(56, 198, 255, 0.32); }
+#panel .panel-button#panelActivities .workspace-dot { background-color: #38c6ff; border-radius: 2px; }
+
+/* Menus, quick settings, calendar */
+.popup-menu-content, .candidate-popup-content { background-color: transparent; border: none; border-radius: 0; border-image: url("menu.svg") 30; box-shadow: 0 0 22px 0 rgba(30, 107, 255, 0.45); color: #f4f8ff; }
+.popup-menu-item { border-radius: 6px; }
+.popup-menu-item:hover, .popup-menu-item:selected, .popup-menu-item:checked { background-color: rgba(56, 198, 255, 0.18); }
+.popup-menu-item:active { background-color: rgba(56, 198, 255, 0.3); }
+.popup-menu-item:checked { border-radius: 6px 6px 0 0 !important; }
+.popup-sub-menu { background-color: rgba(56, 198, 255, 0.08); border-radius: 0 0 6px 6px; }
+.popup-sub-menu .popup-menu-item:last-child { border-radius: 0 0 6px 6px; }
+.popup-separator-menu-item .popup-separator-menu-item-separator { background-color: rgba(115, 173, 255, 0.28); }
+
+.quick-toggle, .quick-toggle-has-menu, .quick-toggle-has-menu .quick-toggle:ltr:last-child { border-radius: 8px; }
+.quick-toggle { background-color: #14204f; color: #f4f8ff; }
+.quick-toggle:hover { background-color: #1c2c68; }
+.quick-toggle:checked { color: #04051a; background-gradient-direction: horizontal; background-gradient-start: #38c6ff; background-gradient-end: #6f8cff; }
+.quick-toggle:checked:hover { background-gradient-start: #6ad5ff; background-gradient-end: #8ea4ff; }
+.quick-toggle-has-menu .quick-toggle:ltr { border-radius: 8px 0 0 8px; }
+.quick-toggle-has-menu .quick-toggle:rtl { border-radius: 0 8px 8px 0; }
+.quick-toggle-has-menu .quick-toggle-menu-button { background-color: #14204f; }
+.quick-toggle-has-menu .quick-toggle-menu-button:hover { background-color: #1c2c68; }
+.quick-toggle-has-menu .quick-toggle-menu-button:checked { color: #04051a; background-color: #8b7dff; }
+.quick-toggle-has-menu .quick-toggle-menu-button:checked:hover { background-color: #a397ff; }
+.quick-toggle-has-menu .quick-toggle-menu-button:ltr { border-radius: 0 8px 8px 0; }
+.quick-toggle-has-menu .quick-toggle-menu-button:rtl { border-radius: 8px 0 0 8px; }
+.quick-toggle-menu { background-color: transparent; border-radius: 0; border-image: url("card.svg") 20; }
+.quick-toggle-menu .header .title { font-family: "Exo 2"; font-style: italic; font-weight: 800; }
+.quick-toggle-menu .header .icon { border-radius: 8px; }
+.quick-toggle-menu .header .icon.active { background-color: #38c6ff; color: #04051a; }
+.quick-settings .icon-button, .quick-settings .button { border-radius: 8px; background-color: #14204f; color: #f4f8ff; }
+.quick-settings .icon-button:hover, .quick-settings .button:hover { background-color: #1c2c68; }
+.quick-settings .slider-bin { border-radius: 8px; }
+
+.slider { -barlevel-active-background-color: #38c6ff; -barlevel-background-color: rgba(115, 173, 255, 0.25); color: #ffffff; }
+.toggle-switch { border-radius: 6px; background-color: rgba(115, 173, 255, 0.28); }
+.toggle-switch:checked { background-color: #1e9fe0; }
+.toggle-switch .handle { border-radius: 4px; }
+
+.calendar, .datemenu-today-button, .message-list .message, .message, .events-button, .world-clocks-button, .weather-button { border-radius: 8px; }
+.message, .events-button, .world-clocks-button, .weather-button { background-color: #101a45; }
+.message:hover, .events-button:hover, .world-clocks-button:hover, .weather-button:hover { background-color: #182659; }
+.calendar { background-color: transparent; }
+.calendar .calendar-day { border-radius: 6px; }
+.calendar .calendar-day.calendar-today { background-color: #38c6ff; color: #04051a; }
+.datemenu-today-button .date-label, .datemenu-today-button .day-label { font-family: "Exo 2"; font-style: italic; }
+
+/* Notifications, dialogs, on-screen display */
+.notification-banner { background-color: transparent; border-radius: 0; border-image: url("menu.svg") 30; box-shadow: 0 0 20px 0 rgba(30, 107, 255, 0.45); }
+.modal-dialog { background-color: transparent; border: none; border-radius: 0; border-image: url("menu.svg") 30; box-shadow: 0 0 30px 0 rgba(30, 107, 255, 0.45); }
+.modal-dialog-button { border-radius: 8px !important; }
+.osd-window { background-color: transparent; border: none; border-radius: 0; border-image: url("menu.svg") 30; box-shadow: 0 0 20px 0 rgba(30, 107, 255, 0.45); }
+.switcher-list { background-color: transparent; border: none; border-radius: 0; border-image: url("menu.svg") 30; box-shadow: 0 0 26px 0 rgba(30, 107, 255, 0.45); }
+.switcher-list .item-box { border-radius: 8px; }
+.switcher-list .item-box:selected { background-color: rgba(56, 198, 255, 0.24); }
+.workspace-switcher { background-color: rgba(7, 10, 36, 0.92); border: 1px solid #3a5ba8; border-radius: 8px; }
+
+/* Overview */
+#overviewGroup { background-color: #04051a; }
+#dash .dash-background { background-color: transparent; border-radius: 0; border-image: url("dash.svg") 32; }
+#dash .dash-item-container .show-apps .overview-icon, #dash .dash-item-container .overview-tile .overview-icon { background-color: transparent; border-radius: 8px; }
+#dash .dash-item-container .show-apps:hover .overview-icon, #dash .dash-item-container .overview-tile:hover .overview-icon { background-color: rgba(56, 198, 255, 0.2); }
+.app-grid-running-dot { background-color: #38c6ff; border-radius: 1px; width: 14px; height: 3px; }
+.overview-tile { border-radius: 8px; }
+.overview-tile:hover, .overview-tile:focus { background-color: rgba(56, 198, 255, 0.18); }
+.app-folder { background-color: rgba(20, 32, 79, 0.8); }
+.app-folder-dialog { background-color: #0a1034; border-radius: 12px; }
+.search-entry { border-radius: 8px; background-color: #101a45; border: 1px solid #3a5ba8; color: #f4f8ff; }
+.search-entry:hover, .search-entry:focus { background-color: #14204f; border-color: #38c6ff; }
+.search-section-content { background-color: #0a1034; border-radius: 12px; }
+.workspace-background { border-radius: 14px; box-shadow: 0 4px 24px 4px rgba(30, 107, 255, 0.35); }
+.window-caption, .dash-label { background-color: #0a1034; border: 1px solid #3a5ba8; border-radius: 6px; color: #f4f8ff; }
+.workspace-thumbnail-indicator { border: 3px solid #38c6ff; border-radius: 6px; }
+
+/* Screenshot tool */
+.screenshot-ui-panel, .screenshot-ui-close-button { background-color: rgba(7, 10, 36, 0.96); border-radius: 12px; }
+
+/* DesktopManager's own rows, more specific than in stylesheet.css */
+.popup-menu-content .dm-stage { border-radius: 4px; background-color: rgba(115, 173, 255, 0.16); }
+.popup-menu-content .dm-stage:hover, .popup-menu-content .dm-stage:focus { background-color: rgba(56, 198, 255, 0.3); }
+.popup-menu-content .dm-stage:checked { background-color: #38c6ff; color: #04051a; }
+.popup-menu-content .dm-bar, .popup-menu-content .dm-bar-fill { border-radius: 1px; }
+.popup-menu-content .dm-bar { background-color: rgba(115, 173, 255, 0.25); }
+.popup-menu-content .dm-bar-fill { background-gradient-direction: horizontal; background-gradient-start: #38c6ff; background-gradient-end: #8b7dff; }
+.popup-menu-content .dm-bar-fill.dm-low, .popup-menu-content .dm-bar-fill.dm-critical, .popup-menu-content .dm-bar-fill.dm-charging { background-gradient-direction: none; }
