@@ -137,6 +137,7 @@ def main() -> int:
     from .depot import Depot
     from .displays import Displays
     from .games import GamesBridge
+    from .keycheck import KeyCheck
     from .rescue import Rescue
     from .studio import StudioBridge
     from .tray import Tray, available
@@ -196,7 +197,7 @@ def main() -> int:
     displays = Displays(backend)
     rescue = Rescue(updates)
     depot = Depot(updates, rescue)
-    window = Window(backend=backend, updates=updates, rescue=rescue, depot=depot, studio=StudioBridge(backend, displays), displays=displays, games=GamesBridge(backend))
+    window = Window(backend=backend, updates=updates, rescue=rescue, depot=depot, keycheck=KeyCheck(backend), studio=StudioBridge(backend, displays), displays=displays, games=GamesBridge(backend))
     if not options.tray and not window.load():
         return 1
     tray: Tray | None = None

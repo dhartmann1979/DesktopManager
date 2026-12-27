@@ -428,9 +428,23 @@ Das gilt für die Fassung mit ISO-Tasten und der USB-Kennung `258A:01AC`, am USB
 - **Farbe je Taste:** im [Lichtstudio](#lichtstudio). Die Tastatur vergisst ein Bild nach etwa einer Sekunde, deshalb schickt die App es ständig nach. Danach zeigt die Tastatur wieder ihren eigenen Effekt.
 - **Effekte:** Farbe, Helligkeit und Tempo merkt sich die Tastatur für jeden Effekt einzeln.
 - **Gespeichertes Bild:** Male im Lichtstudio ein Bild und wähle dann diesen Effekt. Es bleibt in der Tastatur und leuchtet auch ohne App.
-- **Untere Buchstabenreihe:** Leuchtet in der Reihe Y bis Minus immer die Nachbartaste, nimm „Versetzt“. Royal Kludge nennt für diese Reihe zwei Zählungen.
-- **Display:** Auf Wunsch zeigt es die Lautstärke des Rechners, die App schickt sie alle zwei Sekunden. Uhrzeit, Auslastung, eigene Bilder und Texte zeigt es nicht.
-- **Akku:** erscheint am Funk-Empfänger als eigenes Gerät. Am USB-Kabel verrät die Tastatur ihn nicht. Schläft sie, kann es bis zu fünf Minuten dauern, bis der Stand wieder kommt. Über Bluetooth zeigt die App ihn, wenn die Tastatur ihn dem System meldet.
+- **Licht aus und an:** Der Knopf mit der Lampe in der Übersicht und der Eintrag im Tray schalten das Licht aus und beim nächsten Mal wieder so ein, wie es war. Malte gerade das Lichtstudio, macht es danach weiter.
+- **Untere Buchstabenreihe:** Leuchtet in der Reihe Y bis Minus immer die Nachbartaste, nimm „Versetzt“. Genauer ist die Tastenprüfung unten.
+- **Display:** Auf Wunsch zeigt es die Lautstärke des Rechners, die App schickt sie alle zwei Sekunden. Uhrzeit, Auslastung, eigene Bilder und Texte zeigt es nicht. CPU und Arbeitsspeicher bringst du stattdessen als Balken auf die Tasten, mit der Vorlage „Rechner im Blick“ im [Lichtstudio](#lichtstudio).
+- **Akku:** erscheint am Funk-Empfänger als eigenes Gerät. Am USB-Kabel verrät die Tastatur ihn nicht, dort steht er nur auf ihrem eigenen Display. Schläft sie, kann es bis zu fünf Minuten dauern, bis der Stand wieder kommt. Über Bluetooth zeigt die App ihn, wenn die Tastatur ihn dem System meldet.
+
+#### Tasten prüfen
+
+Leuchtet im Lichtstudio eine andere Taste als gewählt, geh die Tastatur einmal durch. Das dauert etwa zwei Minuten.
+
+![Geführte Tastenprüfung, erkannte Tasten sind grün umrandet](bilder/tastenpruefung.webp)
+
+1. **Fortschritt:** Unter „Funktionen“ auf „Prüfung starten“ klicken. Eine Taste leuchtet weiß. Drück sie, dann kommt die nächste. Deine Tastendrücke lösen dabei im Fenster der App nichts aus.
+2. **Nichts leuchtet:** wenn du nirgends ein weißes Licht siehst. Bei einem Platz ohne Leuchte ist das richtig.
+3. **Zurück:** wiederholt die letzte Taste.
+4. **Bis hier speichern:** Für den Rest gilt weiter der Plan von Royal Kludge.
+
+Fn meldet sich nicht am Rechner. Klick sie im Bild an, wenn sie leuchtet. Die App liest während der Prüfung mit, welche Taste du drückst, und speichert nur, welche Leuchte zu welcher Taste gehört. „Prüfung vergessen“ bringt den alten Plan zurück.
 
 Der Akkustand am Funk-Empfänger ist noch nicht an einem echten geprüft. An einer echten RK-M75 leuchten die Tasten und das Display zeigt die Lautstärke. Die übrigen Einstellungen sind bisher nur mit einem nachgebauten Gerät geprüft.
 
@@ -503,7 +517,7 @@ Hier leuchten alle Geräte zusammen. Eine Szene besteht aus Ebenen, die überein
 
 1. **Schalter:** Erst wenn er an ist, geht das Bild an die Geräte.
 2. **Rückgängig:** nimmt bis zu 30 Schritte zurück.
-3. **Szenen:** Polarlicht, Regenbogen, Glut, Tiefsee oder Datenregen. „Vorlagen“ rechts neben der Überschrift öffnet die Galerie mit 180 Vorlagen, „Leere Szene“ fängt bei null an. „Umfärben“ taucht die gewählte Szene in eine von 15 Farbwelten.
+3. **Szenen:** Polarlicht, Regenbogen, Glut, Tiefsee oder Datenregen. „Vorlagen“ rechts neben der Überschrift öffnet die Galerie mit 183 Vorlagen, „Leere Szene“ fängt bei null an. „Umfärben“ taucht die gewählte Szene in eine von 15 Farbwelten.
 4. **Bereich wählen:** bestimmt, wo eine Ebene wirkt.
 5. **Malen:** färbt einzelne Tasten und LEDs.
 6. **Anordnen:** schiebt die Geräte so hin, wie sie auf deinem Tisch stehen.
@@ -521,7 +535,7 @@ Scrollst du zu den Ebenen, schrumpft die Vorschau und bleibt oben stehen. Links 
 3. **Farbwelt:** färbt alle Vorlagen auf einmal um. „Eigene Farben“ bringt die ursprünglichen zurück.
 4. **Eigenes Bild oder Logo:** macht aus einem Bild eine Szene, siehe unten.
 
-Jede der 180 Vorlagen läuft schon in der Vorschau, auf einer kleinen Tastatur und einer Maus mit Licht rundum. Ein Klick legt die Vorlage als neue Szene an. Danach gehört sie dir: Farben, Tempo, Texte und Ebenen lassen sich ändern, und „Rückgängig“ nimmt sie wieder zurück.
+Jede der 183 Vorlagen läuft schon in der Vorschau, auf einer kleinen Tastatur und einer Maus mit Licht rundum. Ein Klick legt die Vorlage als neue Szene an. Danach gehört sie dir: Farben, Tempo, Texte und Ebenen lassen sich ändern, und „Rückgängig“ nimmt sie wieder zurück.
 
 ![Vorlagen für Mäuse in der Farbwelt „Neon“](bilder/studiofarbwelt.webp)
 
@@ -548,6 +562,8 @@ Jede der 180 Vorlagen läuft schon in der Vorschau, auf einer kleinen Tastatur u
 
 **Licht zur Musik:** Die Gruppe „Musik“ tanzt zu dem, was dein Rechner gerade abspielt. „Musikpegel“ zeigt links die tiefen und rechts die hohen Töne, „Musikpuls“ schlägt mit dem Bass. Die Lautstärke spielt keine Rolle. Die App nimmt dafür nur die Tonausgabe auf, nicht das Mikrofon, und nur, solange eine solche Szene läuft oder zu sehen ist. Gespeichert oder verschickt wird nichts. Es braucht das Programm `parec`, bei den meisten Systemen gehört es zu PipeWire oder PulseAudio (Paket `pulseaudio-utils` oder `libpulse`). In der Galerie bewegt sich das Licht zu einem gedachten Takt.
 
+**Licht zum Rechner:** Die Gruppe „Rechner“ macht aus der Tastatur eine Anzeige. „Rechner im Blick“ zeigt für jeden CPU-Kern einen Balken, von grün bis rot, und in der rechten Spalte den Arbeitsspeicher. Hat der Prozessor mehr Kerne als die Tastatur Spalten, teilen sich mehrere eine Spalte, dann zählt der höchste Wert. Änderst du die Lautstärke, liegt für gut zwei Sekunden ein Balken darüber. Beides gibt es auch einzeln als Effekt, zum Beispiel „Lautstärke“ über einer eigenen Szene. Die App misst nur, solange eine solche Szene läuft oder zu sehen ist. Für die Lautstärke braucht sie `pactl`, bei den meisten Systemen gehört es zu `pulseaudio-utils` oder `libpulse`.
+
 **Eigenes Bild oder Logo:** „Bild wählen“ oben in der Galerie macht aus einem Bild von deinem Rechner eine Szene. Eine Taste ist dabei ein Bildpunkt, deshalb wirken einfache Logos mit kräftigen Farben am besten. Ein einfarbiger Rand fällt weg, und seine Farbe füllt den Rest der Tastatur. GIFs bewegen sich, mit höchstens 24 Einzelbildern. Hast du ein Gerät mit Display, bringt „Auch auf dem Display zeigen“ das Bild als neue Seite dorthin. Das Bild wird nirgendwo hochgeladen.
 
 ### Bereich wählen
@@ -567,7 +583,7 @@ Mit „Malen“ ziehst du die Pinselfarbe über Tasten und LEDs. Die rechte Maus
 ![Effekt einstellen, die Vorschau bleibt oben stehen](bilder/studioebenen.webp)
 
 1. **Ebenen:** Obere Ebenen verdecken die unteren. Hier fügst du neue hinzu, schiebst sie nach vorn oder hinten oder schaltest sie ab.
-2. **Effekt:** 46 Stück, siehe die Liste darunter.
+2. **Effekt:** 48 Stück, siehe die Liste darunter.
 3. **Farben:** bis zu acht je Effekt, mit Plus und Minus.
 4. **Tempo, Größe, Dichte, Richtung:** je nach Effekt.
 5. **Deckkraft:** wie stark die Ebene die unteren verdeckt.
@@ -579,6 +595,7 @@ Mit „Malen“ ziehst du die Pinselfarbe über Tasten und LEDs. Die rechte Maus
 | Bewegung | Welle, Farbrad, Farbkreis, Atmen, Ringe, Spirale, Plasma, Streifen, Scanner, Schlange, Umlauf, Perlenkette, Farbwechsel, Kaleidoskop |
 | Natur | Sterne, Nordlicht, Nebel, Regen, Schnee, Brandung, Feuer, Kerzenlicht, Blasen, Lavalampe, Meteore, Blitze |
 | Reagiert | Tastendruck, Tippwelle, Musikpegel, Musikpuls |
+| Rechner | CPU und Speicher, Lautstärke |
 | Besonderes | Feuerwerk, Warpsprung, Radar, Leiterbahnen, Tanzfläche, Störung, Pegel, Herzschlag, Blaulicht |
 
 Beim Akkustand kommt „Akku von“ dazu: Jedes Gerät zeigt seinen eigenen Akku oder alle den eines bestimmten Geräts, zum Beispiel die Tastatur den der Maus. Beim Rollen bleibt die Vorschau oben stehen, damit du jede Änderung sofort siehst.

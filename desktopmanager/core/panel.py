@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import time
+from collections.abc import Callable
 
 from .controls import Control
 from .hid import HidNode
@@ -39,6 +40,7 @@ class Panel:
     def __init__(self, port, memory: dict):
         self.port, self.memory = port, memory
         self.controls: list[Control] = []
+        self.hidden: dict[str, Callable] = {}  # Befehle der App, die kein Regler sind
 
     def start(self) -> None:
         """Prüft das Gerät, bevor etwas geschrieben wird. ``Asleep``: später noch einmal."""
@@ -63,6 +65,14 @@ class Panel:
         return {}
 
     def battery(self):
+        return None
+
+    def dark(self) -> bool | None:
+        """Ob das Licht aus ist. ``None``: Das Gerät hat keinen Schalter dafür. Umgeschaltet wird mit ``hidden["dark"]``."""
+        return None
+
+    def key_check(self) -> dict | None:
+        """Angaben für die geführte Prüfung, welche Leuchte unter welcher Taste sitzt"""
         return None
 
     def firmware(self) -> str:
@@ -157,6 +167,7 @@ class PanelWorker(Worker):
         online = changes.pop("online", True)
         before = (state["online"], dict(state["settings"]), (state["battery"] or {}).get("percent"), (state["battery"] or {}).get("charging"))
         state["settings"].update(changes)
+        self._look_dark()
         if battery:
             state["battery"] = battery_state(battery)
         state["online"] = online
@@ -180,6 +191,10 @@ class PanelWorker(Worker):
             caps["fixed_stages"] = panel.fixed_stages
         if leds := panel.leds():
             caps["leds"] = leds if isinstance(leds, dict) else {"kind": panel.leds_kind, "list": leds, "fps": panel.fps}
+        if check := panel.key_check():
+            caps["key_check"] = check
+        if panel.dark() is not None:
+            caps["switch"] = True
         self.painting = False
         if panel.title:
             self.devices[self.id]["name"] = panel.title
@@ -190,7 +205,16 @@ class PanelWorker(Worker):
                      battery=battery_state(battery) if battery else self.devices[self.id]["battery"])
 
     def _settings(self) -> dict:
-        return {c.key: c.read() for c in self.panel.controls} | (self._stages() if self.panel.max_stages else {})
+        return {c.key: c.read() for c in self.panel.controls} | (self._stages() if self.panel.max_stages else {}) | (
+            {} if self.panel.dark() is None else {"dark": self.panel.dark()})
+
+    def _look_dark(self) -> bool:
+        """Ob sich am Schalter für das Licht etwas geändert hat"""
+        settings, now = self.devices[self.id]["settings"], self.panel.dark()
+        if now is None or settings.get("dark") == now:
+            return False
+        settings["dark"] = now
+        return True
 
     def _stages(self) -> dict:
         values, active = self.panel.stages()
@@ -199,6 +223,12 @@ class PanelWorker(Worker):
     def handle(self, device_id: str, key: str, value) -> None:
         if not self.ready:
             raise Asleep()
+        if key in self.panel.hidden:
+            self.panel.hidden[key](value)
+            if key != "lamp":
+                self.manager.save()
+                self.publish(self.id, caps={**self.devices[self.id]["caps"], "key_check": self.panel.key_check()}, settings=self._settings())
+            return
         try:
             self.panel.check()
         except Asleep:
@@ -233,6 +263,7 @@ class PanelWorker(Worker):
             control = next(c for c in self.panel.controls if c.key == key)
             control.write(control.clean(value))
             settings[key] = control.read()
+        self._look_dark()
 
     def draw(self, device_id: str, colors: dict[int, tuple[int, int, int]] | None) -> None:
         if self.ready and (colors is not None or self.painting):
@@ -240,6 +271,8 @@ class PanelWorker(Worker):
             if self.again:
                 self.panel.forget()
             self.panel.draw(colors)
+            if self._look_dark():
+                self.publish(self.id)
 
     def finish(self) -> None:
         if self.panel:

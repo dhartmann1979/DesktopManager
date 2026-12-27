@@ -25,9 +25,9 @@ Tray-App für Linux von **Tafkardarso**. Sie zeigt die Akkustände deiner Mäuse
 - N8 Design: rund und aus Glas, in sieben Farbwelten
 
 **Lichtstudio** ([Anleitung](docs/HANDBUCH.md#lichtstudio))
-- 180 Vorlagen mit bewegter Vorschau in 15 Farbwelten, vom Feuerwerk bis zum Schild, dessen Tasten beim Tippen aufblitzen, dazu eigene Bilder, GIFs und Laufschrift
-- Licht, das auf Musik, Tippen und Mausklicks reagiert
-- 46 Effekte in Ebenen übereinander, über alle Geräte mit RGB hinweg, mit Live-Vorschau
+- 183 Vorlagen mit bewegter Vorschau in 15 Farbwelten, vom Feuerwerk bis zum Schild, dessen Tasten beim Tippen aufblitzen, dazu eigene Bilder, GIFs und Laufschrift
+- Licht, das auf Musik, Tippen und Mausklicks reagiert, dazu Balken für CPU, Arbeitsspeicher und Lautstärke
+- 48 Effekte in Ebenen übereinander, über alle Geräte mit RGB hinweg, mit Live-Vorschau
 - Einzelne Tasten und LEDs bemalen, Szenen speichern, Geräte auf einem Schreibtisch mit Raster schieben und drehen
 - Fertige Lichtvorlagen für das Licht im Gerät selbst, bei Razer mit eigenen Farben je Zone
 
@@ -109,7 +109,7 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 
 Über Bluetooth lassen sich Logitech-Geräte und die Razer Basilisk V3 Pro einstellen. Bei Rapoo und den anderen Razer-Geräten zeigt die App dann den Akkustand, wenn das Gerät ihn an das System meldet.
 
-An einer echten Rapoo VT0 Pro 4K am Funk-Empfänger sind Akku und Auslesen bestätigt, dazu das Schreiben von DPI-Stufen, Abtastrate, Tastenbelegung samt Seitenrad, Schlafzeit und Abhebehöhe. An einer echten G915 am USB-Kabel ist das Auslesen samt Akku bestätigt, an einem echten MMX 100 wireless Akkustand und Laden. An einer echten Razer Basilisk V3 Pro sind Auslesen und Akku am Kabel und über Bluetooth bestätigt, dazu das Schreiben der Firmware am Kabel. Alles andere ist bisher nur mit nachgebauten Geräten auf Byte-Ebene getestet. Was an echter Hardware noch offen ist, steht in [docs/PROTOKOLLE.md](docs/PROTOKOLLE.md).
+An einer echten Rapoo VT0 Pro 4K am Funk-Empfänger sind Akku und Auslesen bestätigt, dazu das Schreiben von DPI-Stufen, Abtastrate, Tastenbelegung samt Seitenrad, Schlafzeit und Abhebehöhe. An einer echten G915 am USB-Kabel ist das Auslesen samt Akku bestätigt, an einem echten MMX 100 wireless Akkustand und Laden. An einer echten Razer Basilisk V3 Pro sind Auslesen und Akku am Kabel und über Bluetooth bestätigt, dazu das Schreiben der Firmware am Kabel. An einer echten Royal Kludge RK-M75 sind Tastenlicht, Lautstärke auf dem Display und das Auslesen bestätigt. Alles andere ist bisher nur mit nachgebauten Geräten auf Byte-Ebene getestet. Was an echter Hardware noch offen ist, steht in [docs/PROTOKOLLE.md](docs/PROTOKOLLE.md).
 
 ![Beleuchtung](docs/bilder/start-licht.webp)
 ![Tasten](docs/bilder/start-tasten.webp)

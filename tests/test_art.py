@@ -24,6 +24,7 @@ def test_every_rule_leads_to_a_drawing():
     ("razer", "mouse", "Razer Naga V2 Pro", "mmo"), ("logitech", "mouse", "MX Vertical", "vertical"),
     ("logitech", "mouse", "MX Master 3S", "master"),
     ("rapoo", "mouse", "Rapoo VT0 Pro 4K", "vt0pro"), ("rapoo", "mouse", "Rapoo VT0", "slim"),
+    ("razer", "mouse", "Razer Basilisk V3 Pro", "basilisk"), ("razer", "mouse", "Razer Cobra", "cobra"), ("razer", "mouse", "Razer Viper Mini", "slim"),
     ("rapoo", "mouse", "Rapoo VT0 Mini 4K", "slim"), ("rapoo", "mouse", "Rapoo VT0 MAX", "slim"),
 ])
 def test_known_models(vendor, kind, name, form):

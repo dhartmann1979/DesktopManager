@@ -901,6 +901,69 @@ def clouds(p):
     return at
 
 
+# ---- Rechner ----
+
+
+def _boxes(p) -> dict[str, tuple[float, float, float, float]]:
+    found = {}
+    for device in {s.device for s in p.inside}:
+        own = [s for s in p.inside if s.device == device]
+        found[device] = min(s.x for s in own), max(s.x for s in own), min(s.y for s in own), max(s.y for s in own)
+    return found
+
+
+def cores(p):
+    """Ein Balken je Prozessorkern, ganz rechts der Arbeitsspeicher in der letzten Farbe. Mehr Kerne als Tastenspalten teilen sich
+    einen Balken, dann zählt der am stärksten belastete. Geräte ohne Tasten zeigen die gesamte Auslastung."""
+    boxes = _boxes(p)
+    heat, own = p.stops[:-1] or p.stops, p.stops[-1]
+
+    def at(t):
+        load = p.load(t)
+        total = sum(load.cores) / len(load.cores)
+
+        def shade(spot):
+            left, right, low, high = boxes[spot.device]
+            if spot.device not in p.boards or right <= left or high <= low:
+                return mix(heat, total), 0.25 + 0.75 * total
+            tall = (high - spot.y) / (high - low)
+            place, wide = spot.x - left, right - left
+            if place > wide - 1.3:  # Spalte ganz rechts
+                level, color = load.memory, own
+            elif place > wide - 1.8:
+                return own, 0.0
+            else:
+                columns = min(len(load.cores), int(wide - 1.8))
+                index = min(columns - 1, int(place / (wide - 1.8) * columns))
+                level = max(load.cores[index * len(load.cores) // columns : (index + 1) * len(load.cores) // columns])
+                color = mix(heat, tall)
+            return color, max(0.05, min(1.0, (level * 1.1 - tall) * 5 + 0.6)) if tall > 0.05 else 1.0
+        return shade
+    return at
+
+
+def volume(p):
+    """Balken über das ganze Gerät, solange jemand an der Lautstärke dreht. Sonst ist die Ebene unsichtbar."""
+    boxes = _boxes(p)
+
+    def at(t):
+        load = p.load(t)
+        seen = max(0.0, min(1.0, (VOLUME_SHOWN - load.turned) / 0.5))
+
+        def shade(spot):
+            if not seen:
+                return p.stops[0], 0.0
+            left, right, _, _ = boxes[spot.device]
+            place = (spot.x - left) / (right - left) if right > left else 0.0
+            lit = max(0.0, min(1.0, (load.volume - place) * 12 + 0.5)) if load.volume else 0.0
+            return tuple(c * lit for c in mix(p.stops, place)), seen
+        return shade
+    return at
+
+
+VOLUME_SHOWN = 2.5  # Sekunden nach dem letzten Drehen
+
+
 MAKERS: dict[str, Callable] = {
     "fireworks": fireworks, "meteor": meteor, "snow": snow, "bubbles": bubbles, "lightning": lightning, "warp": warp, "plasma": plasma,
     "spiral": spiral, "radar": radar, "scanner": scanner, "snake": snake, "levels": levels, "heartbeat": heartbeat, "police": police,
@@ -908,4 +971,5 @@ MAKERS: dict[str, Callable] = {
     "shield": shield, "touch": touch, "splash": splash, "spectrum": spectrum, "pulse": pulse, "aurora": aurora, "orbit": orbit,
     "kaleido": kaleido, "blobs": blobs, "glitch": glitch, "candle": candle, "surf": surf, "dancefloor": dancefloor, "circuit": circuit,
     "wipe": wipe, "chase": chase, "clouds": clouds,
+    "cores": cores, "volume": volume,
 }

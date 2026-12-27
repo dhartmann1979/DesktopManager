@@ -9,7 +9,7 @@ Glass {
     readonly property int dpi: Facts.dpi(dev)
     readonly property string rate: Facts.rate(dev)
     readonly property bool awake: dev.access && dev.online
-    readonly property bool lightOff: !!dev.settings.lighting && dev.settings.lighting.source === "app" && dev.settings.lighting.effect === "off"
+    readonly property bool lightOff: dev.caps.switch ? !!dev.settings.dark : !!dev.settings.lighting && dev.settings.lighting.source === "app" && dev.settings.lighting.effect === "off"
     signal chosen
     signal open
     Layout.fillWidth: true
@@ -84,7 +84,7 @@ Glass {
             }
             Txt { visible: !root.dev.battery; Layout.fillWidth: true; text: "Kein Akkustand"; font.pixelSize: 12; color: Theme.dim; elide: Text.ElideRight }
             Pill {
-                visible: (root.dev.caps.effects || []).indexOf("off") >= 0
+                visible: !!root.dev.caps.switch || (root.dev.caps.effects || []).indexOf("off") >= 0
                 icon: "light"
                 selected: !root.lightOff
                 Accessible.name: root.lightOff ? "Licht einschalten" : "Licht ausschalten"

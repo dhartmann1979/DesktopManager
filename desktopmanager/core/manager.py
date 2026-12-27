@@ -461,9 +461,19 @@ class Manager:
         """Schaltet das Licht aus und beim nächsten Mal den vorigen Effekt wieder ein."""
         state = next((s for s in self.devices() if s["id"] == device_id), None)
         light = dict((state or {}).get("settings", {}).get("lighting") or {})
+        skip = self.studio.config["skip"]
+        if state and state["caps"].get("switch"):
+            painted = self.studio.covers(device_id)
+            if off := painted or not state["settings"]["dark"]:
+                back = False
+            else:
+                back = (self.config.device(device_id).get("memory", {}).get("before_off") or {}).get("studio", False)
+            self.submit(device_id, "dark", {"off": off, "studio": painted})
+            if painted or back:
+                self.studio.change({"skip": [d for d in skip if d != device_id] + [device_id] * painted})
+            return
         if not light:
             return
-        skip = self.studio.config["skip"]
         painted = bool(state["caps"].get("leds")) and self.studio.covers(device_id)
         if not state["caps"].get("effects"):  # leuchtet nur über das Lichtstudio anders
             self.studio.change({"skip": [*skip, device_id] if painted else [d for d in skip if d != device_id]})
@@ -491,6 +501,9 @@ class Manager:
         state = next((s for s in self.devices() if s["id"] == device_id), None)
         light = dict((state or {}).get("settings", {}).get("lighting") or {})
         previous = dict(light.pop("before_off", None) or {})
+        if state and state["caps"].get("switch") and state["settings"]["dark"]:
+            self.submit(device_id, "dark", {"off": False})
+            return
         if light.get("effect") == "off" and previous.pop("studio", False):
             self.submit(device_id, "lighting", {**light, **previous})
 

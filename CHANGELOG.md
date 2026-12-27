@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.14.0
+
+- Royal Kludge RK-M75: geführte Tastenprüfung unter „Funktionen“. Eine Taste leuchtet, du drückst sie, dann kommt die nächste. Danach trifft das Lichtstudio jede Taste
+- RK-M75: Knopf „Licht ausschalten“ in der Übersicht und im Tray, wie bei der G915. Beim Einschalten kommt das vorige Licht zurück, auch das Lichtstudio
+- Lichtstudio: neue Gruppe „Rechner“. Balken für jeden CPU-Kern und den Arbeitsspeicher, und beim Drehen am Lautstärkeregler ein Balken für die Lautstärke. Läuft auf allen Geräten, die das Lichtstudio beleuchtet
+- RK-M75: Die Firmware steht jetzt so da, wie Royal Kludge sie schreibt, zum Beispiel V5000 statt 50.00
+- Neue Bilder, näher am Original: RK-M75 in Schwarz, Grau und Beige, Razer Basilisk und Razer Cobra
+- RK-M75, Akku am USB-Kabel: An einer echten Tastatur 19 Lesebefehle ausprobiert, keiner nennt den Akkustand
+
 ## 1.13.0
 
 - Royal Kludge RK-M75: eigene Zeichnung mit der Anordnung der echten Tastatur, also F-Tasten in Gruppen, Fn-Taste, Drehknopf, Display und tiefer gesetzte Pfeiltasten. Vorher stand dort die allgemeine 75-%-Tastatur

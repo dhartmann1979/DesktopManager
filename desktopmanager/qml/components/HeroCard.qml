@@ -11,7 +11,7 @@ Glass {
     readonly property int dpi: Facts.dpi(dev)
     readonly property bool plate: dev.kind === "keyboard"
     readonly property bool awake: dev.access && dev.online
-    readonly property bool lightOff: !!set.lighting && set.lighting.source === "app" && set.lighting.effect === "off"
+    readonly property bool lightOff: dev.caps.switch ? !!set.dark : !!set.lighting && set.lighting.source === "app" && set.lighting.effect === "off"
     readonly property real stageWidth: width * (plate ? 0.44 : 0.34)
     signal open
     Layout.fillWidth: true
@@ -120,7 +120,7 @@ Glass {
             spacing: 8
             Pill { text: "Einstellen"; icon: "sliders"; primary: true; onClicked: root.open() }
             Pill {
-                visible: (root.dev.caps.effects || []).indexOf("off") >= 0
+                visible: !!root.dev.caps.switch || (root.dev.caps.effects || []).indexOf("off") >= 0
                 icon: "light"
                 text: root.lightOff ? "Licht einschalten" : "Licht ausschalten"
                 onClicked: backend.toggleLight(root.dev.id)

@@ -17,8 +17,8 @@ _MICE = {
     ),
     "razer": (
         (r"VERTICAL", "vertical"), (r"NAGA", "mmo"), (r"PRO CLICK MINI|OROCHI|ATHERIS", "pebble"), (r"PRO CLICK", "master"),
-        (r"BASILISK|MAMBA|OUROBOROS|IMPERATOR", "armor"), (r"DEATHADDER", "ergo"), (r"LANCEHEAD|DIAMONDBACK|TAIPAN", "long"),
-        (r"VIPER|COBRA|ABYSSUS", "slim"),
+        (r"BASILISK", "basilisk"), (r"COBRA", "cobra"), (r"MAMBA|OUROBOROS|IMPERATOR", "armor"), (r"DEATHADDER", "ergo"), (r"LANCEHEAD|DIAMONDBACK|TAIPAN", "long"),
+        (r"VIPER|ABYSSUS", "slim"),
     ),
     "steelseries": ((r"AEROX 9", "mmo"), (r"RIVAL 500", "mmo"), (r"RIVAL|AEROX 5|PRIME", "ergo"), (r"AEROX 3|SENSEI|KINZU|KANA", "slim")),
     "saiggi": ((r"TM-025", "master"),),

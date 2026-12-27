@@ -133,8 +133,15 @@ def _m75() -> list[tuple[int, str, float, float, float, float]]:
     return keys + [(0x52, "↑", 14.25, 4.5, 1.0, 1.0), (0x50, "←", 13.25, 5.5, 1.0, 1.0), (0x51, "↓", 14.25, 5.5, 1.0, 1.0), (0x4F, "→", 15.25, 5.5, 1.0, 1.0)]
 
 
+# Farben der Kappen an der schwarzen RK-M75, alle anderen sind schwarz
+M75_CAPS = {
+    "beige": (0x29, 0x28, 0x2C, 0x4F, 0x50, 0x51, 0x52),
+    "grey": (0x3E, 0x3F, 0x40, 0x41, 0x4C, 0x2A, 0x2B, 0x39, 0xE1, 0xE5, 0xE0, 0xE3, 0xE2, 0xE6, 0x65, 0xE4, 0x4A, 0x4B, 0x4E),
+}
+
 # Drehknopf und Display der RK-M75
-M75_PARTS = [{"kind": kind, "label": "", "icon": "", "zone": 0, "x": x, "y": y, "w": w, "h": w} for kind, x, y, w in (("knob", 15.2, 0.0, 1.1), ("screen", 15.3, 4.3, 0.9))]
+M75_PARTS = [{"kind": kind, "label": label, "icon": "", "zone": 0, "x": x, "y": y, "w": w, "h": w} for kind, label, x, y, w in (
+    ("knob", "", 15.2, 0.0, 1.1), ("screen", "RK", 15.3, 4.3, 0.9))]
 
 
 def _g915_extras(tkl: bool) -> list[dict]:
@@ -158,10 +165,12 @@ def _g915_extras(tkl: bool) -> list[dict]:
 def boards() -> dict[str, dict]:
     """Zeichnungen der Tastaturgrößen: Tasten, weitere Teile und Platz darüber. iso: die Taste ragt oben links 0,25 Breiten weiter"""
 
-    def board(plan, extras=(), head=0.0) -> dict:
+    def board(plan, extras=(), head=0.0, caps=None) -> dict:
         keys = plan if plan and isinstance(plan[0], dict) else [
             {"zone": zone_of(u), "usage": u, "label": label, "x": x, "y": y, "w": w, "h": h} for u, label, x, y, w, h in plan]
         keys = [{**key, "upper": UPPER.get(key["usage"], ""), "iso": key["usage"] == 0x28} for key in keys]
+        if caps:  # Farbe der Kappe. Solche Kappen sind bedruckt und lassen kein Licht durch
+            keys = [{**key, "cap": next((tone for tone, usages in caps.items() if key["usage"] in usages), "black")} for key in keys]
         # Leuchtende runde Tasten, im selben Maß wie die Tasten darunter
         lamps = [{"zone": p["zone"], "usage": 0, "x": p["x"], "y": round(p["y"] - head, 3), "w": p["w"], "h": p["h"]} for p in extras if p["zone"]]
         return {"keys": keys, "extras": list(extras), "lamps": lamps, "head": head}
@@ -169,7 +178,7 @@ def boards() -> dict[str, dict]:
     return {
         "g915": board(layout(False), _g915_extras(False), 0.95), "g915-tkl": board(layout(True), _g915_extras(True), 0.95),
         "full": board(_plan() + _numpad()), "tkl": board(_plan()),
-        "m75": board(_m75(), M75_PARTS),
+        "m75": board(_m75(), M75_PARTS, caps=M75_CAPS),
         **{form: board(_compact(form)) for form in ("75", "65", "60", "laptop")},
     }
 

@@ -57,7 +57,8 @@ def cap(key: dict, head: float, skins: dict, flat: bool) -> None:
     side, front = (0.075, 0.035) if flat else (0.13, 0.05)
     rings = [ring(0, low, 0.07), ring(0.004, low + 0.05, 0.07), ring(side - 0.012, top - 0.02, 0.075, front), ring(side, top - 0.003, 0.07, front),
              ring(side + 0.03, top, 0.06, front)]
-    s.loft("Kappe", rings, skins["cap"], sharp=50)
+    tone = key.get("cap", "")
+    s.loft("Kappe", rings, skins["cap" + tone], sharp=50)
     # Mulde: eine quer gewölbte Fläche
     w, h = x1 - x0 - 2 * side - 0.05, y1 - y0 - 2 * side - front - 0.05
     if not key.get("iso"):
@@ -72,7 +73,7 @@ def cap(key: dict, head: float, skins: dict, flat: bool) -> None:
                 points.append((cx + u * w / 2, -(cy + v * h / 2), top + 0.0012 - 0.020 * (1 - bend ** 2) * (1 - v ** 4)))
         for j in range(n):
             faces += [(j * (n + 1) + i, (j + 1) * (n + 1) + i, (j + 1) * (n + 1) + i + 1, j * (n + 1) + i + 1) for i in range(n)]
-        s.mesh("Mulde", points, faces, skins["top"])
+        s.mesh("Mulde", points, faces, skins["top" + tone])
 
 
 def build(form: str) -> tuple[float, float]:
@@ -89,6 +90,10 @@ def build(form: str) -> tuple[float, float]:
         "glass": s.skin("Glas", (0.002, 0.002, 0.003), 0.12, gloss=0.8),
         "badge": s.skin("Feld", (0.010, 0.011, 0.013), 0.55),
     }
+    painted = any(k.get("cap") for k in plan["keys"])  # Kappen in mehreren Farben
+    for tone, colour in (("black", (0.011, 0.0115, 0.0125)), ("grey", (0.058, 0.059, 0.063)), ("beige", (0.50, 0.385, 0.315))):
+        for part, lift in (("cap", 1), ("top", 1.06)):
+            skins[part + tone] = s.skin(f"{part} {tone}", tuple(c * lift for c in colour), 0.55, gloss=0.25, grain=(60, 0.0005))
     if metal:  # gebürstetes, dunkel eloxiertes Aluminium
         rng = np.random.default_rng(8)
         lines = rng.standard_normal((900, 260))
@@ -101,7 +106,9 @@ def build(form: str) -> tuple[float, float]:
         plate = s.skin("Platte", (0.030, 0.037, 0.046), 0.40, metal=0.85, picture={"image": path, "axes": (0, 1), "centre": (cols / 2, -rows / 2),
                        "size": (cols + 1, rows + 1), "colour": (0.064, 0.076, 0.092), "rough": 0.30})
     else:
-        plate = s.skin("Platte", (0.012, 0.013, 0.015), 0.55, grain=(90, 0.0006))
+        plate = s.skin("Platte", (0.048, 0.049, 0.052) if painted else (0.012, 0.013, 0.015), 0.55, grain=(90, 0.0006))
+    if painted:
+        skins["roll"] = skins["topbeige"]
     corner = 0.12 if metal else 0.24
     middle = np.array((cols / 2, -rows / 2))
     outline = s.slab(cols / 2 + PAD, rows / 2 + PAD, corner)
