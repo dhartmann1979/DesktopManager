@@ -33,12 +33,12 @@ jobs:
           # Nicht über pip: Dessen Installation wartet auf einen Klick
           curl -sSfo vgamepad.tar.gz https://files.pythonhosted.org/packages/06/a5/990701a89ea8d7528a269c2be1ba71d888de38a762a1b0f8d8eae4c2be62/vgamepad-0.2.0.tar.gz
           echo "6ac247e6441e194a0277b46f6f9abc02d7995de5ed8dc495b67eddd214364a88  vgamepad.tar.gz" | sha256sum -c
-          mkdir "$RUNNER_TEMP/vgamepad" && tar xzf vgamepad.tar.gz -C "$RUNNER_TEMP/vgamepad" --strip-components=1
-          MSYS2_ARG_CONV_EXCL='*' msiexec /i "$(cygpath -w "$RUNNER_TEMP/vgamepad/vgamepad/win/vigem/install/x64/ViGEmBusSetup_x64.msi")" /qn /norestart
+          mkdir vg && tar xzf vgamepad.tar.gz -C vg --strip-components=1
+          MSYS2_ARG_CONV_EXCL='*' msiexec /i "$(cygpath -wa vg/vgamepad/win/vigem/install/x64/ViGEmBusSetup_x64.msi)" /qn /norestart
       - name: Testen
         env:
           VIGEM: "1"
-          PYTHONPATH: ${{ runner.temp }}/vgamepad
+          PYTHONPATH: ${{ github.workspace }}/vg
         run: python -m pytest -q tests/test_windows.py
       - name: Bauen
         shell: bash
