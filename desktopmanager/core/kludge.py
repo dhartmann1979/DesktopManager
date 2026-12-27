@@ -188,6 +188,7 @@ class Board(Panel):
 
 class RkM75(Board):
     note = ""
+    vivid = 60  # neben einer G915 wirkten die Farben blass
     leds_kind, fps = "keys", 25  # über 33 Bildern je Sekunde wird die Übertragung an einer M75 langsamer statt schneller
 
     def __init__(self, port, memory: dict, *, sleep: Callable[[float], None] = time.sleep, loudness: Callable[[], int] = volume):

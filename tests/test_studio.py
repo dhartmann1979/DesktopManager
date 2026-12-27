@@ -189,6 +189,18 @@ def test_helligkeit_je_geraet(run):
     assert studio.clean({"levels": {"a": 140, "b": -3, "c": "hell", "d": 33.4}})["levels"] == {"b": 0, "d": 33}
 
 
+def test_farbkraft_je_geraet(run):
+    assert studio.curve(0) == bytes(range(256))
+    assert all(studio.curve(v)[0] == 0 and studio.curve(v)[255] == 255 and list(studio.curve(v)) == sorted(studio.curve(v)) for v in (1, 60, 100))
+    sim = demo.G915Sim()
+    manager = run(*demo.g915_nodes(sim))
+    manager.studio.change({**plain("#ff8000"), "vivid": {"logitech-g915": 60}})
+    until(lambda: sim.keys.get(23) == bytes((255, studio.curve(60)[128], 0)))
+    assert studio.curve(60)[128] == 56 and manager.studio.preview()["logitech-g915"][23] == (255, 128, 0)
+    assert studio.clean({"vivid": {"a": 0, "b": 101, "c": "x", "d": 40.2}})["vivid"] == {"a": 0, "d": 40}
+    assert studio.settle({"kind": "keys", "fps": 9, "vivid": 60, "list": [[4, 0, 0]]}, "keyboard", "m75")["vivid"] == 60
+
+
 def test_studio_gibt_den_effekt_der_app_zurueck(run):
     sim = demo.G915Sim()
     manager = run(*demo.g915_nodes(sim), logitech_g915={"lighting": {"source": "app", "effect": "static", "color": "#0a0b0c"}})

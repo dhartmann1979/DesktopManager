@@ -384,7 +384,8 @@ def test_helligkeit_je_geraet_schon_beim_ziehen(studio):
     saved = []
     save, studio.backend.manager.save = studio.backend.manager.save, lambda: saved.append(1)
     try:
-        slide = next(i for i in studio.all("Slide", studio.page) if i.property("label") == "Helligkeit" and i.parentItem().property("dev").toVariant()["id"] == APEX)
+        name = next(d["name"] for d in studio.backend.devices if d["id"] == APEX)
+        slide = next(i for i in studio.all("Slide", studio.page) if i.property("label") == "Helligkeit" and i.parentItem().parentItem().property("dev").toVariant()["name"] == name)
         studio.drag([studio.at(slide, x, 0.8) for x in (0.9, 0.7, 0.4)], release=False)
         studio.spin(lambda: 30 <= studio.config["levels"].get(APEX, 100) <= 50)
         studio.backend.devicesChanged.emit()  # neue Messwerte brechen das Ziehen nicht ab

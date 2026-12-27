@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.19.0
+
+- **Lichtstudio: Farbkraft je Gerät.** Manche Tastaturen geben Farben blass wieder, weil sie schwache Farbanteile zu hell zeigen. Der neue Regler neben der Helligkeit gleicht das aus
+- **Licht an/aus bei Razer.** Hatte eine Zone wie Rad oder Logo ihre eigene Farbe, blieb sie beim Ausschalten an. Die Basilisk V3 und einige Tastaturen hatten gar keinen Knopf. Jetzt schalten alle Razer-Geräte mit einstellbarer Helligkeit ganz aus und danach wieder so ein wie zuvor, auch über Bluetooth
+- Die RK-M75 startet mit 60 % Farbkraft und wirkt damit satter. Alle anderen Geräte bleiben, wie sie waren
+
 ## 1.18.0
 
 - **Lichtstudio: Helligkeit je Gerät.** Unten bei „Geräte im Lichtstudio“ hat jedes Gerät seinen eigenen Regler. Er wirkt schon beim Ziehen und gilt für alle Szenen

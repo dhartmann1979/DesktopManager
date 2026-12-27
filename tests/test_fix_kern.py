@@ -92,21 +92,56 @@ def test_g_taste_dpi_nimmt_die_wache_maus(rig):
     wait(lambda: rig.state(RAZER)["settings"]["stage"] == (before + 1) % 3)
 
 
-def test_licht_umschalten_bei_razer_kommt_zurueck():
-    razer = RazerSim()
+@pytest.mark.parametrize("pid", [0x00AA, 0x00AB, 0x0099, 0x00A3, 0x00AF, 0x00B0, 0x00DA, 0x011B, 0x027A])
+def test_licht_umschalten_bei_razer_kommt_zurueck(pid):
+    """Mit und ohne den Effekt „aus“ im Gerät, und auch dann, wenn eine Zone ihre eigene Wahl hat"""
+    razer = RazerSim(pid)
     rig = Rig()
     rig.nodes = [razer_node(razer)]
     rig.manager.start()
+    dark = lambda: next(d["settings"]["dark"] for d in rig.manager.devices())
+    level = lambda: razer.memory[0x0E, 0x04][1] if pid == 0x027A else razer.memory[0x03, 0x03][2]
+    try:
+        wait(lambda: rig.manager.devices() and rig.manager.devices()[0]["online"])
+        state = rig.manager.devices()[0]
+        zones = {zone["key"]: {"effect": "static", "color": "#ff0000"} for zone in state["caps"]["zones"][:1]}
+        rig.manager.submit(state["id"], "lighting", {"source": "app", "effect": "static", "zones": zones})
+        rig.manager.submit(state["id"], "brightness", 120)
+        wait(lambda: level() == 120)
+        assert state["caps"]["switch"] and not dark()
+        for _ in range(2):
+            razer.sent.clear()
+            rig.manager.toggle_light(state["id"])
+            wait(dark)
+            assert level() == 0
+            effects = [r for r in razer.sent if (r[6], r[7]) == (0x0F, 0x02)]
+            assert all(r[10] == 0 for r in effects)  # keine Zone bekommt noch eine Farbe
+            rig.manager.toggle_light(state["id"])
+            wait(lambda: not dark())
+            assert level() == 120
+            assert rig.manager.devices()[0]["settings"]["lighting"]["zones"] == zones
+        rig.manager.toggle_light(state["id"])
+        wait(dark)
+        rig.manager.submit(state["id"], "lighting", {"source": "app", "effect": "static"})  # wer einen Effekt wählt, will ihn sehen
+        wait(lambda: not dark())
+        assert level() == 120
+    finally:
+        rig.manager.stop()
+
+
+def test_licht_einschalten_nach_alter_fassung_und_dunklem_regler():
+    razer = RazerSim()
+    rig = Rig()
+    rig.nodes = [razer_node(razer)]
+    rig.manager.config.device(RAZER)["lighting"] = {"source": "app", "effect": "off", "before_off": {"source": "app", "effect": "wave"}}
+    rig.manager.start()
     try:
         rig.ready(RAZER)
-        for effect in ("off", "static"):
-            rig.messages.clear()
-            razer.sent.clear()
-            rig.manager.toggle_light(RAZER)
-            wait(lambda: rig.messages)
-            light = rig.state(RAZER)["settings"]["lighting"]
-            assert (light["source"], light["effect"]) == ("app", effect)
-            assert any(r[6] == 0x0F and not r[7] & 0x80 for r in razer.sent)  # wirklich an die Maus geschickt
+        assert rig.state(RAZER)["settings"]["dark"]
+        rig.send(RAZER, "brightness", 0)
+        rig.manager.toggle_light(RAZER)
+        wait(lambda: not rig.state(RAZER)["settings"]["dark"])
+        assert rig.state(RAZER)["settings"]["lighting"]["effect"] == "wave" and rig.state(RAZER)["settings"]["brightness"] == 255
     finally:
         rig.manager.stop()
 

@@ -57,6 +57,7 @@
 - **Erst die Kennung, dann schreiben:** Die App schreibt nur, wenn Befehl `82` mit `06 00 00 00 00 1E` antwortet.
 - **Profil schonen:** Vor jeder Änderung frisch lesen, nur die nötigen Bytes ersetzen, danach gegenlesen. Gleiche Werte werden nicht noch einmal gespeichert.
 - **Bilder wiederholen:** Ein Bild hält etwa eine Sekunde. Die App schickt es alle 0,25 Sekunden nach, höchstens 25 Bilder je Sekunde.
+- **Blasse Farben:** Neben einer G915 wirkten sie dem Besitzer blass. Vermutung: Die M75 gibt die Werte linear an die LEDs, im Bild-Befehl `08` ist keine Helligkeit oder Gammastufe bekannt. `RkM75.vivid` gleicht das mit Gamma 2,2 aus (`studio.curve`), der Wert 60 ist geschätzt und nicht gemessen.
 - **Nie ganz schwarz:** Ganz schwarze Bilder flackern an der R98 Pro. Deshalb bekommt Platz 125, an dem keine Leuchte sitzt, den Wert 1. Wirklich aus geht das Licht mit Effekt 0. Ob das an der `01AC` so ist, ist ungeprüft.
 - **Lautstärke ist ab Werk aus** und lässt sich einschalten. Die Uhrzeit geht im selben Paket mit, wird aber nicht angezeigt.
 - **Akkufrage mit Pause:** Nach drei Fragen ohne Antwort wartet die App fünf Minuten, weil jede Frage die Tastatur wecken kann.

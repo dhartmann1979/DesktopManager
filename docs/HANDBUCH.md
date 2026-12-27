@@ -433,7 +433,7 @@ Das gilt für die Fassung mit ISO-Tasten und der USB-Kennung `258A:01AC`, am USB
 - **Farbe je Taste:** im [Lichtstudio](#lichtstudio). Die Tastatur vergisst ein Bild nach etwa einer Sekunde, deshalb schickt die App es ständig nach. Danach zeigt die Tastatur wieder ihren eigenen Effekt.
 - **Effekte:** Farbe, Helligkeit und Tempo merkt sich die Tastatur für jeden Effekt einzeln.
 - **Gespeichertes Bild:** Male im Lichtstudio ein Bild und wähle dann diesen Effekt. Es bleibt in der Tastatur und leuchtet auch ohne App.
-- **Licht aus und an:** Der Knopf mit der Lampe in der Übersicht und der Eintrag im Tray schalten das Licht aus und beim nächsten Mal wieder so ein, wie es war. Malte gerade das Lichtstudio, macht es danach weiter.
+- **Licht aus und an:** Der Knopf mit der Lampe in der Übersicht und der Eintrag im Tray schalten das Licht aus und beim nächsten Mal wieder so ein, wie es war. Malte gerade das Lichtstudio, macht es danach weiter. Bei Razer-Geräten stellt der Knopf die Helligkeit auf 0 und merkt sich den Wert davor.
 - **Untere Buchstabenreihe:** Leuchtet in der Reihe Y bis Minus immer die Nachbartaste, nimm „Versetzt“. Genauer ist die Tastenprüfung unten.
 - **Display:** Auf Wunsch zeigt es die Lautstärke des Rechners, die App schickt sie alle zwei Sekunden. Uhrzeit, Auslastung, eigene Bilder und Texte zeigt es nicht. CPU und Arbeitsspeicher bringst du stattdessen als Balken auf die Tasten, mit der Vorlage „Rechner im Blick“ im [Lichtstudio](#lichtstudio).
 - **Akku:** erscheint am Funk-Empfänger als eigenes Gerät. Am USB-Kabel verrät die Tastatur ihn nicht, dort steht er nur auf ihrem eigenen Display. Schläft sie, kann es bis zu fünf Minuten dauern, bis der Stand wieder kommt. Über Bluetooth zeigt die App ihn, wenn die Tastatur ihn dem System meldet.
@@ -617,14 +617,15 @@ Klickst du ein Gerät an, siehst du seinen Platz in Zentimetern und kannst es in
 
 „Anordnung zurücksetzen“ stellt alles wieder in Reihen auf. Ganz unten nimmst du Geräte aus dem Lichtstudio heraus. Sie behalten ihr eigenes Licht.
 
-### Helligkeit je Gerät
+### Helligkeit und Farbkraft je Gerät
 
 ![Helligkeit je Gerät im Lichtstudio](bilder/studiohelligkeit.webp)
 
 1. **Mitmachen:** nimmt ein Gerät ins Lichtstudio auf oder heraus.
 2. **Helligkeit:** gilt nur für dieses Gerät und für alle Szenen. Du siehst sie schon beim Ziehen, auch in der Vorschau. So gleichst du aus, wenn die Maus heller strahlt als die Tastatur.
+3. **Farbkraft:** macht blasse Farben satter und dunkle Stellen dunkler. Weiß und reine Farben bleiben gleich. Die Vorschau ändert sich dabei nicht, schau auf das Gerät. Die RK-M75 startet mit 60 %, alle anderen mit 0 %. Die Farbkraft gilt auch für Licht aus Spielen.
 
-Der Regler dämpft nur das Bild des Lichtstudios. Ist ein Gerät schon auf seiner eigenen Seite dunkel gestellt, wird es hier nicht heller als dort. Licht aus Spielen bleibt, wie das Spiel es schickt.
+Die Helligkeit dämpft nur das Bild des Lichtstudios. Ist ein Gerät schon auf seiner eigenen Seite dunkel gestellt, wird es hier nicht heller als dort. Licht aus Spielen bleibt, wie das Spiel es schickt.
 
 ### Gut zu wissen
 

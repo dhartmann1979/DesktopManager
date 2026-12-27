@@ -169,6 +169,34 @@ def test_bluetooth_licht_kommt_nach_dem_einschalten_wieder(start):
     wait(lambda: sim.memory[b"\x10\3\0\1"] == green and sim.memory[b"\x10\3\0\x0a"] == green)
 
 
+@pytest.mark.parametrize("wired", [True, False])
+def test_licht_aus_und_an_auch_unter_dem_lichtstudio(start, wired):
+    sim = demo.RazerSim(0x00AA) if wired else demo.RazerBlueSim()
+    manager, state = start(demo.razer_node(sim) if wired else demo.razer_blue_node(sim))
+    levels = (lambda: {sim.memory[0x0F, 0x04][2]}) if wired else (lambda: {sim.memory[b"\x10\5\1" + bytes([led])][0] for led in (1, 4, 10)})
+    wait(lambda: (s := state()) and s["configurable"])
+    before = levels()
+    try:
+        manager.studio.change({"on": True})
+        worker = next(w for w in manager.workers.values() if MOUSE in w.devices)
+        wait(lambda: worker.painting)
+        manager.toggle_light(MOUSE)
+        wait(lambda: state()["settings"]["dark"] and not worker.painting)
+        assert levels() == {0} and not manager.studio.covers(MOUSE)
+        manager.toggle_light(MOUSE)
+        wait(lambda: not state()["settings"]["dark"] and worker.painting)
+        assert levels() == before
+        manager.studio.change({"on": False})
+        wait(lambda: not worker.painting)
+        manager.toggle_light(MOUSE)
+        wait(lambda: state()["settings"]["dark"])
+        manager.studio.change({"on": True})  # das Studio malt nie im Dunkeln
+        wait(lambda: worker.painting and not state()["settings"]["dark"])
+        assert levels() == before
+    finally:
+        manager.studio.change({"on": False})
+
+
 def test_eigene_senkrechte_aufloesung_bleibt():
     mouse, sim = blue()
     raw = bytearray(sim.memory[b"\x0b\4\1\0"])

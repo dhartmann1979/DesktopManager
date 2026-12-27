@@ -315,7 +315,7 @@ class BlueWorker(RazerWorker):
 
     def _load(self) -> None:
         super()._load()
-        light = self._light()
+        light = self._unlit() if self.devices[self.id]["settings"].get("dark") else self._light()
         if light["source"] == "app" and not self.owed:
             try:
                 self.device.renew(light)

@@ -777,6 +777,7 @@ class RazerWorker(Worker):
         settings = self.devices[self.id]["settings"]
         if any(settings.get(key) != value for key, value in fresh.items()):
             settings.update(fresh)
+            self._note_dark()
             self.publish(self.id, online=True)
 
     def _poll(self) -> None:
@@ -806,7 +807,7 @@ class RazerWorker(Worker):
             try:
                 settings["brightness"] = device.brightness()
                 settings["zone_brightness"] = device.zone_brightness()
-                caps["brightness"] = [0, 255]
+                caps["brightness"], caps["switch"] = [0, 255], True
             except razer.Asleep:
                 raise
             except razer.RazerError as error:  # deshalb soll nicht das ganze Gerät gesperrt sein
@@ -817,6 +818,8 @@ class RazerWorker(Worker):
         settings["lighting"] = self._light()
         if device.leds:
             caps["leds"] = device.leds
+        if caps.get("switch"):
+            settings["dark"] = self._is_dark(settings)
         self.painting = False
         self.ready, self.failures = True, 0
         if self.owed and not self.manager.studio.covers(self.id):
@@ -826,6 +829,58 @@ class RazerWorker(Worker):
             firmware=self.devices[self.id]["firmware"] or device.firmware(),
             battery=battery_state(battery) if battery else None,
         )
+
+    # ---- Licht aus und an ----
+    # Über die Helligkeit, denn manche Modelle kennen den Effekt „aus“ nicht. Der Effekt kommt dazu, wo es ihn gibt.
+
+    @staticmethod
+    def _is_dark(settings: dict) -> bool:
+        light = settings["lighting"]
+        off = light["source"] == "app" and light["effect"] == "off" and all(own.get("effect", "off") == "off" for own in light["zones"].values())
+        return off or not settings["brightness"] and not any(settings["zone_brightness"].values())
+
+    def _note_dark(self) -> None:
+        settings = self.devices[self.id]["settings"]
+        if "dark" in settings:
+            settings["dark"] = self._is_dark(settings)
+
+    def _read_levels(self) -> None:
+        self.devices[self.id]["settings"].update(brightness=self.device.brightness(), zone_brightness=self.device.zone_brightness())
+
+    def _brighten(self) -> None:
+        """Helligkeit wie vor dem Ausschalten"""
+        before = self.manager.config.device(self.id).get("memory", {}).pop("before_off", {})
+        if any(before.get("zones", {}).values()):
+            for zone, level in before["zones"].items():
+                self.device.set_zone_brightness(zone, level)
+        else:
+            self.device.set_brightness(before.get("brightness") or 255)
+        self._read_levels()
+
+    def _set_dark(self, value: dict) -> None:
+        config, settings = self.manager.config.device(self.id), self.devices[self.id]["settings"]
+        if value["off"]:
+            if settings["brightness"] or any(settings["zone_brightness"].values()):
+                config.setdefault("memory", {})["before_off"] = {
+                    "brightness": settings["brightness"], "zones": dict(settings["zone_brightness"]), "studio": bool(value.get("studio"))}
+            self.device.set_brightness(0)
+            self._read_levels()
+            if not self.painting and self._light()["source"] == "app":
+                self.device.show(self._unlit())
+            return
+        self._brighten()
+        light = self._light()
+        if light["source"] != "app":
+            return
+        if light["effect"] == "off":  # so gewählt, oder ausgeschaltet mit einer Fassung vor 1.19.0
+            before = light.pop("before_off", None) or {"effect": "static"}
+            light["effect"] = before["effect"] if before["effect"] != "off" else "static"
+            config["lighting"] = settings["lighting"] = light
+        if not self.painting:
+            self.device.show(light)
+
+    def _unlit(self) -> dict:
+        return {**self._light(), "effect": "off", "zones": {}}
 
     def _light(self) -> dict:
         return {**LIGHT_DEFAULTS, **razer.LIGHT, **self.manager.config.device(self.id).get("lighting", {})}
@@ -838,8 +893,13 @@ class RazerWorker(Worker):
         if not self.ready:
             raise razer.Asleep()
         device, settings = self.device, self.devices[self.id]["settings"]
-        if key == "lighting":
+        if key == "dark" and "dark" in settings:
+            self._set_dark(value)
+            self.manager.save()
+        elif key == "lighting":
             light = {**LIGHT_DEFAULTS, **razer.LIGHT, **value}
+            if settings.get("dark") and light["effect"] != "off" and not settings["brightness"]:
+                self._brighten()  # Wer einen Effekt wählt, will ihn sehen
             if self.painting:
                 self.changed = True
             elif light["source"] == "app":
@@ -871,6 +931,7 @@ class RazerWorker(Worker):
             settings[key] = control.read()
         else:
             raise ValueError(f"Unbekannte Einstellung: {key}")
+        self._note_dark()
         self.publish(self.id, online=True)
 
     def draw(self, device_id: str, colors: dict[int, tuple[int, int, int]] | None) -> None:
@@ -880,6 +941,8 @@ class RazerWorker(Worker):
             if self.owed:
                 self._end_studio()
             return
+        if not self.painting and self.devices[self.id]["settings"].get("dark"):  # sonst malte das Studio im Dunkeln
+            self.handle(self.id, "dark", {"off": False})
         if not self.painting or self.again:
             self.painting = self.owed = True
             self.device.forget()
@@ -892,6 +955,8 @@ class RazerWorker(Worker):
     def _after(self) -> dict:
         """Der Effekt nach dem Lichtstudio. Den vorigen verrät das Gerät nicht, deshalb zählt die letzte Wahl in der App."""
         light = self._light()
+        if light["source"] == "app" and self.devices[self.id]["settings"].get("dark"):
+            return self._unlit()
         return light if light["source"] == "app" else {**light, "effect": "cycle" if "cycle" in self.device.effects else "static"}
 
     def finish(self) -> None:

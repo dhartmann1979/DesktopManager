@@ -467,7 +467,8 @@ class Manager:
             if off := painted or not state["settings"]["dark"]:
                 back = False
             else:
-                back = (self.config.device(device_id).get("memory", {}).get("before_off") or {}).get("studio", False)
+                before = self.config.device(device_id).get("memory", {}).get("before_off") or light.get("before_off") or {}
+                back = before.get("studio", False)
             self.submit(device_id, "dark", {"off": off, "studio": painted})
             if painted or back:
                 self.studio.change({"skip": [d for d in skip if d != device_id] + [device_id] * painted})
@@ -475,12 +476,13 @@ class Manager:
         if not light:
             return
         painted = bool(state["caps"].get("leds")) and self.studio.covers(device_id)
+        own = {"zones": light["zones"]} if light.get("zones") else {}  # sonst leuchten Zonen mit eigener Wahl weiter
         if not state["caps"].get("effects"):  # leuchtet nur über das Lichtstudio anders
             self.studio.change({"skip": [*skip, device_id] if painted else [d for d in skip if d != device_id]})
             return
         if painted:
-            light["before_off"] = {"source": light["source"], "effect": light["effect"], "studio": True}
-            light.update(source="app", effect="off")
+            light["before_off"] = {"source": light["source"], "effect": light["effect"], "studio": True} | own
+            light.update(source="app", effect="off", **{key: {} for key in own})
             self.submit(device_id, "lighting", light)
             self.studio.change({"skip": [*skip, device_id]})
             return
@@ -492,8 +494,8 @@ class Manager:
             if state["vendor"] == "razer":  # hat kein eigenes Profil, zu dem es zurückkehren könnte
                 light["source"] = "app"
         else:
-            light["before_off"] = {"source": light["source"], "effect": light["effect"]}
-            light.update(source="app", effect="off")
+            light["before_off"] = {"source": light["source"], "effect": light["effect"]} | own
+            light.update(source="app", effect="off", **{key: {} for key in own})
         self.submit(device_id, "lighting", light)
 
     def wake_light(self, device_id: str) -> None:

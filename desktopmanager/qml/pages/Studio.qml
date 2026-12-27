@@ -676,7 +676,7 @@ PageArea {
         visible: page.devices.length > 0
         icon: "cable"
         title: "Geräte im Lichtstudio"
-        hint: "Die Helligkeit gilt je Gerät und für alle Szenen. Ausgeschaltete Geräte behalten ihr eigenes Licht. Bei Funkgeräten kostet bewegtes Licht spürbar Akku."
+        hint: "Helligkeit und Farbkraft gelten für alle Szenen. Wirken Farben an einem Gerät blass, gib ihm mehr Farbkraft. Ausgeschaltete Geräte behalten ihr eigenes Licht. Bei Funkgeräten kostet bewegtes Licht spürbar Akku."
         GridLayout {
             Layout.fillWidth: true
             columns: page.width > 760 ? 2 : 1
@@ -699,15 +699,24 @@ PageArea {
                         on: member.joined
                         onToggled: value => page.set({ skip: value ? page.setup.skip.filter(id => id !== member.dev.id) : page.setup.skip.concat([member.dev.id]) })
                     }
-                    Slide {
-                        label: "Helligkeit"
-                        Accessible.name: "Helligkeit von " + member.dev.name
-                        enabled: member.joined
-                        value: page.setup.levels[member.dev.id] ?? 100
-                        format: v => v + " %"
-                        onCommit: value => {
-                            const next = JSON.stringify({ levels: { [member.dev.id]: value } })
-                            Theme.live ? studio.tryOut(next) : studio.set(next)
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 20
+                        Repeater {
+                            model: [{ key: "levels", label: "Helligkeit", usual: 100 }, { key: "vivid", label: "Farbkraft", usual: member.dev.caps.leds.vivid || 0 }]
+                            Slide {
+                                required property var modelData
+                                Layout.preferredWidth: 1
+                                label: modelData.label
+                                Accessible.name: modelData.label + " von " + member.dev.name
+                                enabled: member.joined
+                                value: page.setup[modelData.key][member.dev.id] ?? modelData.usual
+                                format: v => v + " %"
+                                onCommit: value => {
+                                    const next = JSON.stringify({ [modelData.key]: { [member.dev.id]: value } })
+                                    Theme.live ? studio.tryOut(next) : studio.set(next)
+                                }
+                            }
                         }
                     }
                 }

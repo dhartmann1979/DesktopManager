@@ -280,7 +280,7 @@ class StudioBridge(QtCore.QObject):
 
     def _read(self, text: str) -> dict:
         values = json.loads(text)
-        for key in ("places", "turns", "levels"):
+        for key in ("places", "turns", "levels", "vivid"):
             if values.get(key):  # die Seite kennt nur die verbundenen Geräte
                 values[key] = {**self.studio.config[key], **values[key]}
         return values
