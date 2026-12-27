@@ -176,6 +176,24 @@ def test_akku_von_bluez_nur_fuer_dieses_geraet_und_nicht_staendig(tmp_path):
     assert rig.pads.pads[0].battery["percent"] == 85 and len(calls) == 1
 
 
+def test_stadia_controller(tmp_path):
+    """Belegung aus SDL (testevdev.c). Direkt nach dem ersten Koppeln fehlt die Kennung, dann zählt der Name."""
+    keys, axes = (114, 115, 164, *PAD_KEYS, *range(0x2C0, 0x2C4)), (0, 1, 2, 5, 9, 10, 0x10, 0x11)
+    address = "d4:3a:2c:00:00:01"
+    known = {"data": [{"/a": {"org.bluez.Device1": {"Address": {"data": address.upper()}}, "org.bluez.Battery1": {"Percentage": {"data": 87}}}}]}
+    for number, (vid, pid) in enumerate(((0x18D1, 0x9400), (0, 0))):
+        rig = Rig(tmp_path / str(number), (block("Stadia12AB-3c4d", 5, vid, pid, "/devices/virtual/misc/uhid/0005:18D1:9400.0001", 5, keys=keys, axes=axes,
+                                                 forces=(0x50, 0x60), uniq=address),), lambda: known)
+        rig.pads.refresh()
+        [pad] = rig.pads.pads
+        assert (pad.name, pad.form, pad.id, pad.battery["percent"]) == ("Google Stadia Controller", "stadia", "pad-18d1-9400-000001", 87)
+        assert [label for _, label in gamepads.buttons(pad)][-6:] == ["L3", "R3", "Assistant", "Aufnahme", "R2", "L2"]
+        assert {axis["code"]: axis["role"] for axis in gamepads.axes(pad)} == {0: "left", 1: "left", 2: "right", 5: "right", 9: "r2", 10: "l2", 0x10: "hat", 0x11: "hat"}
+        assert len(pad.shake()) == 2
+    [pad] = only(tmp_path / "usb", block("Google LLC Stadia Controller rev. A", 3, 0x18D1, 0x9400, f"{USB}/1-9/1-9:1.0/0003:18D1:9400.0002", 6, keys=keys, axes=axes))
+    assert pad.battery is None and dict(pad.facts)["Akku"] == "nur über Bluetooth zu lesen"
+
+
 # ---- Angaben, Achsen, Tasten ----
 
 

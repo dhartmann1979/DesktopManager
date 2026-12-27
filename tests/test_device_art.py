@@ -18,7 +18,7 @@ from desktopmanager.qt import QtCore, QtGui, QtQuick, QtWidgets
 
 ROOT = Path(desktopmanager.__file__).parent
 IMAGES = ("headset", "headphones", "mmx100", "nari", "mousemat", "touchpad", "keypad", "trackpoint", "tablet", "chip")
-PADS = ("xbox", "dualshock", "dualsense", "switchpro", "joycon", "retro", "gamepad", "steam", "arcade", "joystick", "hotas", "throttle", "wheel",
+PADS = ("xbox", "dualshock", "dualsense", "switchpro", "joycon", "retro", "gamepad", "stadia", "steam", "arcade", "joystick", "hotas", "throttle", "wheel",
         "pedals", "yoke", "handbrake", "spacemouse")
 IMAGES += PADS
 UNLIT = {"headphones", "mmx100", "nari", "trackpoint", *PADS} - {"dualshock", "dualsense", "spacemouse"}

@@ -112,11 +112,11 @@ def standing(x: float, y: float, z: float, up) -> Callable:
     return lambda a, b, h: tuple(np.array((x, y, z)) + side * a + over * b + up * h)
 
 
-def thumbstick(shell: Shell, x: float, y: float, r: float, skin, ring=None, height: float = 0.75) -> None:
+def thumbstick(shell: Shell, x: float, y: float, r: float, skin, ring=None, height: float = 0.75, neck=None) -> None:
     place = standing(x, y, shell.top(x, y) - 0.35, (0.4 * x / 20, 0, 1))
     dark = s.skin("Kugel", DARK, 0.5)
-    s.lathe("Kugel", [(r * 1.05 * math.sin(t), -0.55 + r * 0.95 * math.cos(t)) for t in np.linspace(0.01, 1.35, 16)], dark, place=place, turns=80, caps=False)
-    s.lathe("Hals", [(r * 0.42, 0), (r * 0.42, height)], dark, place=place, turns=60)
+    s.lathe("Kugel", [(r * 1.05 * math.sin(t), -0.55 + r * 0.95 * math.cos(t)) for t in np.linspace(0.01, 1.35, 16)], neck or dark, place=place, turns=80, caps=False)
+    s.lathe("Hals", [(r * 0.42, 0), (r * 0.42, height)], neck or dark, place=place, turns=60)
     s.lathe("Hut", s.rounded([(0, height - 0.12), (r * 0.8, height - 0.12), (r, height + 0.06), (r, height + 0.2), (r * 0.84, height + 0.27), (r * 0.72, height + 0.16),
                               (0, height + 0.08)], 0.05), skin, place=place, turns=110)
     if ring:
@@ -320,6 +320,27 @@ def gamepad() -> None:
         patch(shell, "Pille", s.slab(0.34, 0.15, 0.14), (x, 1.5), keys, 0.1)
     button(shell, 0, 1.55, 0.42, keys, lift=0.1)
     pad_scene()
+
+
+def stadia() -> None:
+    """Weiß mit schwarzen Tasten, unter den Sticks leuchtet es orange hervor"""
+    shell = Shell([(0, 3.45), (2.4, 3.45), (4.5, 3.3), (6.1, 2.5), (7.1, 0.9), (7.65, -1.3), (7.85, -3.5), (7.5, -5.3), (6.6, -6.0), (5.6, -5.4), (4.7, -4.0), (3.8, -2.95), (2.6, -2.6), (0, -2.55)],
+                  drop=1.4)
+    white = s.skin("Gehäuse", (0.72, 0.725, 0.735), 0.42, grain=(80, 0.0007))
+    shell.build("Gehäuse", white, holes=[(-2.55, -0.75, 1.3, 0.24), (2.55, -0.75, 1.3, 0.24)])
+    black, keys = s.skin("Stick", BLACK, 0.6, grain=(80, 0.002)), s.skin("Tasten", (0.011, 0.011, 0.012), 0.35, coat=0.2)
+    orange = s.skin("Orange", (0.85, 0.105, 0.012), 0.45)
+    shoulders([(2.0, 3.3), (3.5, 3.3), (4.9, 3.0), (6.0, 2.35)], keys, r=0.52)
+    for x in (-2.55, 2.55):
+        thumbstick(shell, x, -0.75, 0.93, black, neck=orange)
+    cross(shell, -4.75, 1.25, 1.05, 0.68, keys, 0.3)
+    for text, dx, dy in (("A", 0, -0.95), ("B", 0.95, 0), ("X", -0.95, 0), ("Y", 0, 0.95)):
+        button(shell, 4.75 + dx, 1.25 + dy, 0.49, None, text=text, colour=(0.62, 0.63, 0.65), ground=(0.011, 0.011, 0.012), size=1.1)
+    for side in (-1, 1):
+        patch(shell, "Pille", s.slab(0.36, 0.17, 0.16), (side * 1.75, 2.3), keys, 0.1)
+        button(shell, side * 1.25, 1.35, 0.27, keys, lift=0.1)
+    button(shell, 0, -0.75, 0.46, keys, lift=0.12)
+    pad_scene((0, -1.3, 2.2))
 
 
 def steam() -> None:
@@ -635,7 +656,7 @@ def spacemouse() -> None:
     scene(9.7, 0.72, 1.35, 112, (0, 0, 2.45))
 
 
-ALL = {f.__name__: f for f in (xbox, dualsense, dualshock, switchpro, gamepad, steam, retro, joycon, joystick, throttle, hotas, wheel, pedals, yoke, handbrake, arcade, spacemouse)}
+ALL = {f.__name__: f for f in (xbox, dualsense, dualshock, switchpro, gamepad, stadia, steam, retro, joycon, joystick, throttle, hotas, wheel, pedals, yoke, handbrake, arcade, spacemouse)}
 LIT = ("dualsense", "dualshock", "spacemouse")
 
 if __name__ == "__main__":

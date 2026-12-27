@@ -95,7 +95,7 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 - Stift-Tablets von Wacom und anderen mit Druckkurve, Tasten am Stift und Zuordnung zum Bildschirm
 
 **Gamepads, Joysticks, Lenkräder und 3D-Mäuse** ([Anleitung](docs/HANDBUCH.md#gamepads-joysticks-und-lenkräder), nur Linux)
-- 870 Modelle mit Namen, alle anderen erkennt die App an ihren Achsen und Tasten. 17 Gerätebilder von Xbox bis Schubregler
+- 870 Modelle mit Namen, alle anderen erkennt die App an ihren Achsen und Tasten. 18 Gerätebilder von Xbox bis Schubregler
 - Akkustand über USB, Funk-Empfänger und Bluetooth, soweit das Gerät ihn meldet
 - Sticks, Trigger, Pedale und Tasten live, gemessene Abtastrate, Vibrationstest
 - Lichtleiste und Spielerleuchten, bei Lenkrädern Lenkwinkel und Kräfte

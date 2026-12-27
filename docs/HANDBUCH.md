@@ -547,11 +547,14 @@ Den Akkustand meldet das Gerät über seinen Linux-Treiber oder über Bluetooth.
 | Xbox am Funkadapter mit dem Treiber xone | Stufen |
 | Xbox über Bluetooth | Prozent, mit dem Treiber xpadneo Stufen |
 | Steam Controller am Empfänger | Prozent |
+| Stadia Controller | Prozent, nur über Bluetooth |
 | 8BitDo Ultimate 2, Ultimate 2 Wireless, Ultimate 3-mode, Ultimate 3C+ | Prozent |
 | 3Dconnexion SpaceMouse mit Akku | Prozent, wenn Linux es meldet |
 | Xbox 360, Controller über den Treiber xpad, Flydigi, NVIDIA SHIELD | nichts, was sich ohne eigene Befehle lesen ließe |
 
 Bei Stufen steht das Wort in der App und im Menü. Das Icon im Tray zeigt dann vier Balken statt einer Zahl.
+
+**Stadia Controller:** Bluetooth geht nur, wenn er noch vor Ende 2024 bei Google auf Bluetooth umgestellt wurde. Sonst läuft er nur am USB-Kabel. Zum Koppeln hältst du die Stadia-Taste und Y zwei Sekunden, bis das Licht orange blinkt. Vibration braucht Linux 6.6 oder neuer.
 
 ### Licht und Lenkrad
 

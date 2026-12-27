@@ -16,7 +16,7 @@ import select
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache, partial
 from pathlib import Path
 
@@ -56,6 +56,8 @@ _XBOX = {0x130: "A", 0x131: "B", 0x133: "X", 0x134: "Y", 0x136: "LB", 0x137: "RB
          0x2C4: "P1", 0x2C5: "P2", 0x2C6: "P3", 0x2C7: "P4"}
 _NINTENDO = {0x130: "B", 0x131: "A", 0x133: "X", 0x134: "Y", 0x135: "Aufnahme", 0x136: "L", 0x137: "R", 0x138: "ZL", 0x139: "ZR", 0x13A: "Minus",
              0x13B: "Plus", 0x13C: "Home", 0x13D: "LS", 0x13E: "RS"}
+_STADIA = {0x130: "A", 0x131: "B", 0x133: "X", 0x134: "Y", 0x136: "L1", 0x137: "R1", 0x13A: "Optionen", 0x13B: "Menü", 0x13C: "Stadia",
+           0x13D: "L3", 0x13E: "R3", 0x2C0: "Assistant", 0x2C1: "Aufnahme", 0x2C2: "R2", 0x2C3: "L2"}
 _CROSS = {0x220: "Hoch", 0x221: "Runter", 0x222: "Links", 0x223: "Rechts"}
 _PLAYERS = {5: ("00100", "01010", "10101", "11011", "11111"), 4: ("1000", "1100", "1110", "1111", "1001", "1010", "1011", "0110")}
 
@@ -246,6 +248,8 @@ def buttons(pad: Pad) -> list[list]:
         names = _NINTENDO
     elif pad.driver in ("xpad", "xpadneo") or pad.driver.startswith("xone") or pad.driver == "microsoft" and device.pid in (0x0B12, 0x0B13, 0x0B20, 0x0B22):
         names = _XBOX
+    elif pad.form == "stadia":  # vergibt die Nummern selbst, mit jedem Treiber gleich
+        names = _STADIA
     names = names | _CROSS if names else names
     found = []
     for number, code in enumerate(codes, 1):
@@ -341,6 +345,8 @@ class Gamepads(threading.Thread):
         places: set[tuple] = set()
         counts: dict[str, int] = {}
         for device in inputs.read(self.root):
+            if device.bus == BLUETOOTH and not device.vid and device.name.startswith("Stadia"):
+                device = replace(device, vid=0x18D1, pid=0x9400)  # gleich nach dem ersten Koppeln kennt BlueZ die Kennung noch nicht
             if not controller(device):
                 continue
             folder = self.root / "sys" / device.device.lstrip("/")
@@ -404,6 +410,8 @@ class Gamepads(threading.Thread):
             source = "meldet das Gerät nur in Stufen, nicht in Prozent"
         elif pad.battery and pad.driver in ("playstation", "sony"):
             source = "misst der Controller in Schritten von 10 %"
+        elif not pad.battery and pad.form == "stadia" and pad.link == "cable":
+            source = "nur über Bluetooth zu lesen"
         forces = [text for code, text in FORCES.items() if device.forces >> code & 1]
         modes = [line for line in _text(folder / "alternate_modes").splitlines() if line.rstrip().endswith("*")]
         rows = [

@@ -71,7 +71,7 @@ OWN = """
 28de:1305 gamepad steam Valve Steam Controller (2026) am Funk-Empfänger
 0955:7210 gamepad gamepad NVIDIA SHIELD Controller (2015)
 0955:7214 gamepad gamepad NVIDIA SHIELD Controller
-18d1:9400 gamepad gamepad Google Stadia Controller
+18d1:9400 gamepad stadia Google Stadia Controller
 1949:0419 gamepad gamepad Amazon Luna Controller
 046d:c211 gamepad gamepad Logitech Cordless RumblePad
 046d:c216 gamepad gamepad Logitech Dual Action

@@ -598,7 +598,7 @@
   "16d0:1212": ["Azeron Cyro Lefty", "gamepad", "gamepad"],
   "16d0:12f7": ["Azeron Cyborg II", "gamepad", "gamepad"],
   "17ef:6182": ["Lenovo Legion Controller for Windows", "gamepad", "xbox"],
-  "18d1:9400": ["Google Stadia Controller", "gamepad", "gamepad"],
+  "18d1:9400": ["Google Stadia Controller", "gamepad", "stadia"],
   "1949:0419": ["Amazon Luna Controller", "gamepad", "gamepad"],
   "1949:041a": ["Amazon Game Controller", "gamepad", "xbox"],
   "1a34:0836": ["", "gamepad", "dualshock"],

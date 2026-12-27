@@ -52,6 +52,7 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [systemd, udev-builtin-input_id.c](https://github.com/systemd/systemd/blob/main/src/udev/udev-builtin-input_id.c) | GPL-2.0 oder neuer, nur Fakten | Woran ein Joystick zu erkennen ist |
 | [xone](https://github.com/dlundqvist/xone), [xpadneo](https://github.com/atar-axis/xpadneo) | GPL-2.0, GPL-3.0, nur Fakten | Akkustufen und Leuchte der Xbox-Controller |
 | [new-lg4ff](https://github.com/berarma/new-lg4ff), [hid-tmff2](https://github.com/Kimplul/hid-tmff2) | GPL-2.0, GPL-3.0, nur Fakten | Dateien und Wertebereiche der Lenkräder |
+| [stadiaController](https://github.com/imcmurray/stadiaController) | MIT, nur Fakten | Tasten und Eigenheiten des Stadia Controllers über Bluetooth |
 | [spacenavd](https://github.com/FreeSpacenav/spacenavd) | GPL-3.0, nur Fakten | Kennungen der 3D-Mäuse, Protokoll 0 am Socket |
 
 Bis auf rivalcfg und die Gerätelisten von Kernel und SDL wurden Fakten über die Protokolle übernommen, kein Quelltext. Von rivalcfg stammen die Modelldaten und die Umrechnung der Werte (Stand `189ff05`, unverändert), das Senden übernimmt DesktopManager.
@@ -460,6 +461,7 @@ Gelesen wird aus `/proc/bus/input/devices`, dem Ordner des Geräts in `/sys` und
 | Akku | `power_supply/*/capacity`, sonst `capacity_level` am Gerät | Kernel, xone, xpadneo |
 | Akku über Bluetooth | `org.bluez.Battery1`, nur wenn der Kernel nichts nennt | BlueZ |
 | Akku von 8BitDo `2dc8:6011`, `6012`, `202f`, `2067` | Meldung `01`, `03` oder `04`, Byte 14: Bit 7 lädt, darunter Prozent. Die App hört höchstens 0,4 s mit, alle 30 s bei offenem Fenster, sonst alle 5 min | SDL, `SDL_hidapi_8bitdo.c` |
+| Stadia Controller `18d1:9400` | Achsen X, Y, Z, RZ, Gas (R2) und Bremse (L2). `BTN_TRIGGER_HAPPY1` bis `4` sind Assistant, Aufnahme, R2 und L2. Akku nur über BlueZ. Gleich nach dem ersten Koppeln kann die Kennung `0000:0000` lauten, dann zählt der Name „Stadia…“ | SDL, `testevdev.c`; stadiaController |
 | Lichtleiste | `leds/*:rgb:indicator`, beim DUALSHOCK 4 auch `*:red`, `*:green`, `*:blue` | hid-playstation |
 | Spielerleuchten | `leds/*:player-1` bis `-5`, Muster je Spieler wie beim Hersteller | hid-playstation, hid-nintendo |
 | Leuchtring der Xbox 360 | `leds/xpadN/brightness`, 0 bis 15 | xpad |
