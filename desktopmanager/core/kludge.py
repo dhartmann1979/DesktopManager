@@ -2,12 +2,14 @@
 
 Alles läuft über Feature-Report 9 mit 520 Byte: Befehl, Teil, Profil, Pakete, Paketnummer, Länge, Daten. Befehle ab
 ``80`` lesen. Das Protokoll stammt von Schwestermodellen, der Tastenplan aus der Gerätedatei von RK für genau diese PID.
-Quellen und offene Punkte stehen in docs/PROTOKOLLE.md. Firmware schreibt dieses Modul nicht. Am Funk-Empfänger liest es nur den Akku.
+Quellen und offene Punkte stehen in docs/PROTOKOLLE.md. Firmware schreibt dieses Modul nicht. Am Funk-Empfänger gehen
+Akku und Einstellungen, aber keine Bilder.
 """
 
 from __future__ import annotations
 
 import errno
+import logging
 import math
 import subprocess
 import time
@@ -20,6 +22,8 @@ from .hidpp import Battery
 from .keys import zone_of
 from .panel import Asleep, Panel, PanelWorker
 from .workers import PanelError
+
+log = logging.getLogger(__name__)
 
 VID, PID = 0x258A, 0x01AC
 NAME = "Royal Kludge RK-M75"
@@ -83,44 +87,22 @@ def volume() -> int:
         return 0
 
 
-class RkM75(Panel):
-    note = ""
-    leds_kind, fps = "keys", 25  # über 33 Bildern je Sekunde wird die Übertragung an einer M75 langsamer statt schneller
+class Board(Panel):
+    """Was am Kabel und über Funk gleich ist: 128 Byte Einstellungen, die immer als Ganzes gelesen und geschrieben werden"""
 
-    def __init__(self, port, memory: dict, *, sleep: Callable[[float], None] = time.sleep, loudness: Callable[[], int] = volume):
+    def __init__(self, port, memory: dict):
         super().__init__(port, memory)
-        self._sleep, self._loudness = sleep, loudness
         self.profile = b""
-        self.version = ""
-        self.colors: dict[int, bytes] = {}  # je Zone
         self.frame: bytes | None = None  # läuft gerade
-        self.lamp: bytes | None = None  # die eine Leuchte der Tastenprüfung, geht vor
-        self.hidden = {"lamp": self._set_lamp, "keymap": self._set_keymap, "dark": self._set_dark}
-        self.frame_at = self.status_at = self.look_at = -math.inf
 
-    # ---- Lesen und schreiben ----
+    def _read_profile(self) -> bytes:
+        raise NotImplementedError
 
-    def _call(self, action, *args):
-        try:
-            return action(*args)
-        except HidError as error:
-            if error.errno == errno.ENODEV:
-                raise
-            raise PanelError("Die Tastatur hat nicht geantwortet.") from error
-
-    def _read(self, command: int, length: int, part: int = 0) -> bytes:
-        """Nur eine Antwort mit demselben Kopf zählt. Alles andere darf nie zurückgeschrieben werden."""
-        question = packet(command, part=part, length=length)
-        for _ in range(3):
-            self._call(self.port.set_feature, question)
-            self._sleep(0.065)
-            answer = self._call(self.port.get_feature, REPORT, SIZE)
-            if len(answer) >= 8 + length and answer[:8] == question[:8]:
-                return answer[8 : 8 + length]
-        raise PanelError("Die Tastatur hat nicht wie erwartet geantwortet.")
+    def _write_profile(self, data: bytes) -> None:
+        raise NotImplementedError
 
     def _load(self) -> None:
-        data = self._read(PROFILE, PROFILE_SIZE)
+        data = self._read_profile()
         if data[-2:] != PROFILE_END or data[SHARED] > 1:
             raise PanelError("Die Einstellungen der Tastatur haben einen unbekannten Aufbau.")
         self.profile = data
@@ -134,24 +116,10 @@ class RkM75(Panel):
         data = bytearray(self.profile)
         for place, value in places.items():
             data[place] = value
-        self._call(self.port.set_feature, packet(SET_PROFILE, bytes(data)))
-        self._sleep(0.14)
+        self._write_profile(bytes(data))
         self._load()
         if any(self.profile[place] != value for place, value in places.items()):
             raise PanelError("Die Tastatur hat den Wert nicht übernommen.")
-
-    def start(self) -> None:
-        info = self._read(INFO, 10, part=1)
-        if info[:6] != IDENTITY:
-            raise PanelError("Diese Tastatur meldet sich nicht als RK-M75 mit ISO-Tasten. DesktopManager stellt hier nichts ein.")
-        self.version = f"V{info[8]:02x}{info[9]:02x}"  # so schreibt RK sie auch an seine Updates
-        self._load()
-        self.controls = self._controls()
-
-    def firmware(self) -> str:
-        return self.version
-
-    # ---- Regler ----
 
     def _effect(self) -> int:
         return PICTURE if self.profile[OWN] == 1 else self.profile[EFFECT]
@@ -192,27 +160,12 @@ class RkM75(Panel):
         self._change(changes)
 
     def _set_effect(self, value: int) -> None:
-        if value != PICTURE:
-            self._change(lambda: {OWN: 0, EFFECT: value})
-            return
-        if self.colors:
-            picture = self._picture()
-            planes = b"".join(picture[part::3] for part in range(3))  # erst alle Rotwerte, dann Grün, dann Blau
-            if self._read(COLORS, len(planes)) != planes:  # der Speicher hält nicht unbegrenzt viele Schreibvorgänge aus
-                self._call(self.port.set_feature, packet(SET_COLORS, planes))
-                self._sleep(0.16)
-                stored = self._read(COLORS, len(planes))
-                if any(stored) and stored != planes:  # V5008 kennt nur das Schreiben, dann kommen Nullen zurück
-                    raise PanelError("Die Tastatur hat das Bild nicht übernommen.")
-        self._change(lambda: {OWN: 1, EFFECT: PICTURE, OWN_GROUP: 0x20})
+        self._change(lambda: {OWN: 1, EFFECT: PICTURE, OWN_GROUP: 0x20} if value == PICTURE else {OWN: 0, EFFECT: value})
 
     def _byte(self, place: int) -> dict:
         return {"read": lambda: bool(self.profile[place]), "write": lambda v: self._change(lambda: {place: int(v)})}
 
-    def _remember(self, key: str, default) -> dict:
-        return {"read": lambda: self.memory.get(key, default), "write": lambda v: self.memory.update({key: v})}
-
-    def _controls(self) -> list[Control]:
+    def _light_controls(self) -> list[Control]:
         light = "Beleuchtung"
         effects = EFFECTS if self._effect() in dict(EFFECTS) else [*EFFECTS, [self._effect(), f"Effekt {self._effect()}"]]
         return [
@@ -222,14 +175,94 @@ class RkM75(Panel):
                     hint="Regenbogen, Windmühle, Wasserfall und Aufblühen haben feste Farben."),
             Control("brightness", "range", light, "Helligkeit", lambda: min(20, self._light()[0]), lambda v: self._set_light(0, v), max=20, step=5),
             Control("speed", "range", light, "Tempo", lambda: min(4, self._light()[1]) + 1, lambda v: self._set_light(1, v - 1), min=1, max=5),
-            Control("row", "choice", light, "Untere Buchstabenreihe", **self._remember("row", 0), options=[[0, "Normal"], [1, "Versetzt"]],
-                    hint="Leuchtet im Lichtstudio in der Reihe Y bis Minus die Nachbartaste, nimm „Versetzt“."),
-            Control("status", "switch", "Display", "Lautstärke anzeigen", **self._remember("status", False),
-                    hint="Zeigt die Lautstärke des Rechners auf dem Display der Tastatur."),
+        ]
+
+    def _board_controls(self) -> list[Control]:
+        return [
             Control("win_lock", "switch", "Tastatur", "Super-Taste sperren", **self._byte(WIN_LOCK)),
             Control("arrows", "switch", "Tastatur", "WASD und Pfeiltasten tauschen", **self._byte(ARROWS)),
             Control("sleep", "range", "Tastatur", "Schlafen nach", lambda: self.profile[SLEEP] // 2, lambda v: self._change(lambda: {SLEEP: 2 * v}),
                     max=max(60, self.profile[SLEEP] // 2), unit="min", names={"0": "nie"}),
+        ]
+
+
+class RkM75(Board):
+    note = ""
+    leds_kind, fps = "keys", 25  # über 33 Bildern je Sekunde wird die Übertragung an einer M75 langsamer statt schneller
+
+    def __init__(self, port, memory: dict, *, sleep: Callable[[float], None] = time.sleep, loudness: Callable[[], int] = volume):
+        super().__init__(port, memory)
+        self._sleep, self._loudness = sleep, loudness
+        self.version = ""
+        self.colors: dict[int, bytes] = {}  # je Zone
+        self.lamp: bytes | None = None  # die eine Leuchte der Tastenprüfung, geht vor
+        self.hidden = {"lamp": self._set_lamp, "keymap": self._set_keymap, "dark": self._set_dark}
+        self.frame_at = self.status_at = self.look_at = -math.inf
+
+    # ---- Lesen und schreiben ----
+
+    def _call(self, action, *args):
+        try:
+            return action(*args)
+        except HidError as error:
+            if error.errno == errno.ENODEV:
+                raise
+            raise PanelError("Die Tastatur hat nicht geantwortet.") from error
+
+    def _read(self, command: int, length: int, part: int = 0) -> bytes:
+        """Nur eine Antwort mit demselben Kopf zählt. Alles andere darf nie zurückgeschrieben werden."""
+        question = packet(command, part=part, length=length)
+        for _ in range(3):
+            self._call(self.port.set_feature, question)
+            self._sleep(0.065)
+            answer = self._call(self.port.get_feature, REPORT, SIZE)
+            if len(answer) >= 8 + length and answer[:8] == question[:8]:
+                return answer[8 : 8 + length]
+        raise PanelError("Die Tastatur hat nicht wie erwartet geantwortet.")
+
+    def start(self) -> None:
+        info = self._read(INFO, 10, part=1)
+        if info[:6] != IDENTITY:
+            raise PanelError("Diese Tastatur meldet sich nicht als RK-M75 mit ISO-Tasten. DesktopManager stellt hier nichts ein.")
+        self.version = f"V{info[8]:02x}{info[9]:02x}"  # so schreibt RK sie auch an seine Updates
+        self._load()
+        self.controls = self._controls()
+
+    def firmware(self) -> str:
+        return self.version
+
+    def _read_profile(self) -> bytes:
+        return self._read(PROFILE, PROFILE_SIZE)
+
+    def _write_profile(self, data: bytes) -> None:
+        self._call(self.port.set_feature, packet(SET_PROFILE, data))
+        self._sleep(0.14)
+
+    # ---- Regler ----
+
+    def _set_effect(self, value: int) -> None:
+        if value == PICTURE and self.colors:
+            picture = self._picture()
+            planes = b"".join(picture[part::3] for part in range(3))  # erst alle Rotwerte, dann Grün, dann Blau
+            if self._read(COLORS, len(planes)) != planes:  # der Speicher hält nicht unbegrenzt viele Schreibvorgänge aus
+                self._call(self.port.set_feature, packet(SET_COLORS, planes))
+                self._sleep(0.16)
+                stored = self._read(COLORS, len(planes))
+                if any(stored) and stored != planes:  # V5008 kennt nur das Schreiben, dann kommen Nullen zurück
+                    raise PanelError("Die Tastatur hat das Bild nicht übernommen.")
+        super()._set_effect(value)
+
+    def _remember(self, key: str, default) -> dict:
+        return {"read": lambda: self.memory.get(key, default), "write": lambda v: self.memory.update({key: v})}
+
+    def _controls(self) -> list[Control]:
+        return [
+            *self._light_controls(),
+            Control("row", "choice", "Beleuchtung", "Untere Buchstabenreihe", **self._remember("row", 0), options=[[0, "Normal"], [1, "Versetzt"]],
+                    hint="Leuchtet im Lichtstudio in der Reihe Y bis Minus die Nachbartaste, nimm „Versetzt“."),
+            Control("status", "switch", "Display", "Lautstärke anzeigen", **self._remember("status", False),
+                    hint="Zeigt die Lautstärke des Rechners auf dem Display der Tastatur."),
+            *self._board_controls(),
         ]
 
     # ---- Licht je Taste ----
@@ -332,16 +365,19 @@ def worker_for(manager, node: HidNode) -> PanelWorker | None:
     return PanelWorker(manager, node, RkM75, device_id="royalkludge-rk-m75", vendor="royalkludge", kind="keyboard", name=NAME, link="cable")
 
 
-# ---- Funk-Empfänger: nur Akku ----
+# ---- Funk-Empfänger: Akku und Einstellungen, aber keine Bilder ----
 
 RADIO_PIDS = (0x0148, 0x0150)  # beide Kennungen haben Besitzer einer RK-M75 gemeldet, 0150 steckt auch in anderen Modellen
 RADIO, RADIO_SIZE = 0x13, 20
 RADIO_ID, RADIO_PUSH, RADIO_BATTERY = 0x05, 0x0A, 0x4A
+RADIO_PROFILE, RADIO_SET_PROFILE = 0x44, 0x04
+RADIO_PART = 14  # so viele Byte der Einstellungen passen in eine Nachricht
 RADIO_NOTE = "Am Funk-Empfänger zeigt DesktopManager nur den Akkustand. Einstellen lässt sich die Tastatur am USB-Kabel."
+RADIO_LIGHT = "Über Funk lassen sich Effekt, Farbe, Helligkeit und Tempo einstellen. Lichtstudio und Farbe je Taste gehen nur am USB-Kabel."
 
 
-def radio_frame(command: int, argument: int = 1) -> bytes:
-    data = bytes((RADIO, command, argument)).ljust(RADIO_SIZE - 1, b"\0")
+def radio_frame(command: int, argument: int = 1, rest: bytes = b"") -> bytes:
+    data = (bytes((RADIO, command, argument)) + rest).ljust(RADIO_SIZE - 1, b"\0")
     return data + bytes((sum(data) & 0xFF,))
 
 
@@ -356,16 +392,16 @@ def radio_battery(data: bytes) -> Battery | None:
     return Battery(level, bool(flags & 0xF0), full=level == 100) if 1 <= level <= 100 else None
 
 
-class RkRadio(Panel):
-    """Fragt die Tastatur über ihren Empfänger nach dem Akku. Eingestellt wird hier nichts."""
+class RkRadio(Board):
+    """Spricht über den Empfänger mit der Tastatur. Eingestellt wird nur, was sich als RK-M75 mit ISO-Tasten meldet."""
 
-    note = RADIO_NOTE
     PATIENCE = 1.3
     TRIES, REST = 3, 300  # nach so vielen Fragen ohne Antwort so lange still sein, weil jede Frage die Tastatur wecken kann
 
     def __init__(self, port, memory: dict):
         super().__init__(port, memory)
         self.misses, self.quiet_until = 0, -math.inf
+        self.pushed: list[bytes] = []  # Meldungen, die mitten in eine Frage kamen
 
     @property
     def source(self):
@@ -378,18 +414,66 @@ class RkRadio(Panel):
     def _ask(self, command: int, argument: int = 1) -> bytes | None:
         question = radio_frame(command, argument)
         self.port.write(question)
+        return self._answer(command, lambda data: data[:RADIO_SIZE] != question)
+
+    def _answer(self, command: int, fits: Callable[[bytes], bool]) -> bytes | None:
         end = time.monotonic() + self.PATIENCE
         while (left := end - time.monotonic()) > 0:
             data = self.port.read(left)
-            if self._valid(data) and data[1] & 0x7F == command and data[:RADIO_SIZE] != question:
+            if not self._valid(data):
+                continue
+            if data[1] & 0x7F == command and fits(data):
                 return data
+            if data[1] == RADIO_PUSH:
+                self.pushed.append(data)
         return None
 
     def start(self) -> None:
         self.battery()
+        self.controls, self.hidden = [], {}
         answer = self._ask(RADIO_ID)
-        if answer and answer[5:11] == IDENTITY:
-            self.title = NAME
+        if not answer or answer[5:11] != IDENTITY:
+            return
+        self.title = NAME
+        try:
+            self._load()
+        except PanelError as error:  # dann bleibt es beim Akkustand
+            log.info("RK-M75 am Funk-Empfänger: %s", error)
+            return
+        self.controls = [*self._light_controls(), *self._board_controls()]
+        self.hidden = {"dark": self._set_dark}
+
+    @property
+    def note(self) -> str:
+        return RADIO_LIGHT if self.controls else RADIO_NOTE
+
+    def dark(self) -> bool | None:
+        return super().dark() if self.controls else None
+
+    def _read_profile(self) -> bytes:
+        """Die Tastatur schickt auf eine Frage alle Teile hintereinander. Fehlt einer, zählt keiner."""
+        for _ in range(3):
+            self.port.write(radio_frame(RADIO_PROFILE, 1))
+            parts: dict[int, bytes] = {}
+            while answer := self._answer(RADIO_PROFILE, lambda data: data[2] & 0x7F > 1):
+                parts[answer[3] & 0x7F] = answer[5 : 5 + min(RADIO_PART, answer[4] & 0x0F)]
+                if len(parts) == answer[2] & 0x7F:
+                    data = b"".join(parts[i] for i in sorted(parts))
+                    if sorted(parts) == list(range(len(parts))) and len(data) >= PROFILE_SIZE:
+                        return data[:PROFILE_SIZE]
+                    break
+        raise Asleep()
+
+    def _write_profile(self, data: bytes) -> None:
+        parts = [data[at : at + RADIO_PART] for at in range(0, len(data), RADIO_PART)]
+        for number, part in enumerate(parts):
+            for _ in range(5):
+                self.port.write(radio_frame(RADIO_SET_PROFILE, len(parts), bytes((number, len(part))) + part))
+                answer = self._answer(RADIO_SET_PROFILE, lambda data: True)
+                if answer and not answer[2] & 0x80:
+                    break
+            else:
+                raise PanelError("Die Tastatur hat die Einstellung über Funk nicht angenommen. Versuche es noch einmal.")
 
     def battery(self) -> Battery:
         if time.monotonic() < self.quiet_until:
@@ -407,7 +491,8 @@ class RkRadio(Panel):
     def poll(self, timeout: float = 0.1) -> dict:
         changes = {}
         time.sleep(timeout)
-        while data := self.port.read(0):
+        waiting, self.pushed = self.pushed, []
+        while data := waiting.pop(0) if waiting else self.port.read(0):
             if not self._valid(data) or data[1] != RADIO_PUSH:
                 continue
             self.misses, self.quiet_until = 0, -math.inf  # die Tastatur ist wach oder gerade gegangen

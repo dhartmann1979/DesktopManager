@@ -3,35 +3,43 @@
 Jede Anfrage beginnt mit acht Byte: Nummer, Länge der Daten, zwei Nullen und ein Schlüssel aus vier Byte. Das Gerät antwortet
 mit einem Kopf gleicher Bauart, der Stand steht in Byte 7, danach kommen die Daten in Stücken zu höchstens 20 Byte.
 Entschlüsselt und an der Basilisk V3 Pro geprüft hat das Protokoll OpenSnek (https://github.com/gh123man/opensnek, Apache-2.0).
-Über Bluetooth gibt es damit weniger als am Kabel: keine Abtastrate, keine Lichteffekte außer einer festen Farbe.
+Über Bluetooth gibt es damit weniger als am Kabel: keine Abtastrate und beim Licht drei Zonen statt einzelner LEDs.
 """
 
 from __future__ import annotations
 
+import logging
 import os
 import select
 import time
 
+from . import studio
 from .bluez import BusError, Gatt
 from .controls import Control
 from .hid import VID_RAZER, HidNode
 from .hidpp import Battery
-from .lighting import rgb
-from .razer import MAX_STAGES, Asleep, Model, RazerError, release, zone_caps, zone_light
+from .lighting import EXTRA, rgb
+from .razer import LIGHT, MAX_STAGES, Asleep, Model, RazerError, places, release, zone_caps, zone_light
 from .workers import RazerWorker
+
+log = logging.getLogger(__name__)
 
 VID_BLUETOOTH = 0x068E  # unter dieser Kennung melden sich Razer-Mäuse über Bluetooth
 WRITE, NOTIFY = (f"5240152{n}-f97c-7f90-0e7f-6c6f4e36db1c" for n in (4, 5))
 OK, FAILED, UNSUPPORTED = 2, 3, 5
+WIRED = 0x00AA  # dieselbe Maus am Kabel
+LIGHT_USUAL = {**LIGHT, "effect": "static", "color": "#ffffff", "logo": "#ffffff", "speed": 50, "direction": 1}
 CHUNK, ANSWER_TIME = 20, 1.5
 STAGES_READ, STAGES_WRITE = b"\x0b\x84\1\0", b"\x0b\x04\1\0"
 IDLE_READ, IDLE_WRITE = b"\x05\x84\0\0", b"\x05\x04\0\0"
 FIRMWARE = b"\0\x81\0\0"
 LEVEL, CHARGING = b"\x05\x81\0\1", b"\x05\x85\0\1"
-BRIGHT_READ, BRIGHT_WRITE, COLOR_WRITE = b"\x10\x85\1", b"\x10\x05\1", b"\x10\x03\0"  # dahinter die LED
+BRIGHT_READ, BRIGHT_WRITE, LIGHT_READ, LIGHT_WRITE = b"\x10\x85\1", b"\x10\x05\1", b"\x10\x83\0", b"\x10\x03\0"  # dahinter die LED
+LIGHT_SIZE = 10
+ZONE_LEDS = {"scroll": range(1), "logo": range(1, 2), "strip": range(2, 13)}  # Plätze im Lichtstudio, dieselben wie am Kabel
 MODELS = {0x00AC: Model(
     pid=0x00AC, name="Basilisk V3 Pro", kind="mouse", link="bluetooth", battery=1, idle=1, stages=1, dpi_max=30000,
-    zones=tuple({"zone": zone, "led": led, "proto": "ble", "effects": {"static": 1, "none": 1}}
+    zones=tuple({"zone": zone, "led": led, "proto": "ble", "effects": {"static": 1, "spectrum": 1, "wave": 1, "none": 1}}
                 for zone, led in (("strip", 0x0A), ("logo", 0x04), ("scroll", 0x01))),
     bright=tuple({"zone": zone, "led": led, "proto": "ble"} for zone, led in (("strip", 0x0A), ("logo", 0x04), ("scroll", 0x01))),
 )}
@@ -125,12 +133,13 @@ class BluePort:
 class BlueDevice:
     """Dieselben Aufrufe wie ``razer.RazerDevice``, nur über Bluetooth"""
 
-    leds = None  # einzelne LEDs lassen sich so nicht färben
-    effects = ("static", "off")
+    effects = ("static", "cycle", "wave", "off")
     blends = False
 
     def __init__(self, port: BluePort, model: Model, sleep=time.sleep):
         self.port, self.model, self.sleep = port, model, sleep
+        self._shown: dict[str, bytes] = {}
+        self.before: dict[int, bytes] = {}  # was die Zonen vor dem Lichtstudio zeigten
 
     def _number(self, key: bytes, size: int) -> int:
         data = self.port.ask(key)
@@ -219,11 +228,68 @@ class BlueDevice:
     def zones(self) -> list[dict]:
         return zone_caps(self.model.zones, self.effects)
 
+    @property
+    def leds(self) -> dict:
+        """Dieselben Plätze wie am Kabel, damit ein Entwurf überall passt. Der Streifen zeigt hier nur eine Farbe."""
+        plan = places()[f"{WIRED:04x}"]
+        return studio.around(self.model.kind, [EXTRA + i for i in range(13)], 6, plan)
+
+    @staticmethod
+    def _body(light: dict) -> bytes:
+        body = {"cycle": b"\3", "wave": bytes([4, 2 if light["direction"] in (6, 7) else 1, 0x28])}.get(light["effect"])
+        color = b"\0\0\0" if light["effect"] == "off" else rgb(light["color"])
+        return (body or b"\1\0\0\1" + color).ljust(LIGHT_SIZE, b"\0")
+
+    def _state(self, led: int) -> bytes:
+        try:
+            return self.port.ask(LIGHT_READ + bytes([led]))
+        except Asleep:
+            raise
+        except RazerError:
+            return b""
+
     def show(self, light: dict, *, keep: bool = True) -> None:
+        self._put({zone["led"]: self._body(zone_light({**LIGHT_USUAL, **light}, zone["zone"])) for zone in self.model.zones})
+
+    def _put(self, wanted: dict[int, bytes]) -> None:
+        self._shown = {}
+        for led, body in wanted.items():
+            self.port.ask(LIGHT_WRITE + bytes([led]), body)
+        # Eine Schwester, die Basilisk V4 HyperSpeed, bestätigt jeden Befehl und tut trotzdem nichts. Deshalb nachsehen.
+        for attempt in range(5):
+            wanted = {led: body for led, body in wanted.items() if self._state(led) not in (body, b"")}
+            if not wanted:
+                return
+            if attempt < 4:
+                self.sleep(0.1)
+        raise RazerError("Die Maus hat das Licht über Bluetooth nicht übernommen.")
+
+    def renew(self, light: dict) -> None:
+        """Nach dem Verbinden: Die Maus vergisst über Bluetooth gesetztes Licht beim Ausschalten."""
         for zone in self.model.zones:
-            wanted = zone_light(light, zone["zone"])
-            color = b"\0\0\0" if wanted["effect"] == "off" else rgb(wanted["color"])
-            self.port.ask(COLOR_WRITE + bytes([zone["led"]]), b"\1\0\0\1" + color + b"\0\0\0")
+            body = self._body(zone_light({**LIGHT_USUAL, **light}, zone["zone"]))
+            if self._state(zone["led"]) not in (body, b""):
+                self._put({zone["led"]: body})
+
+    def forget(self) -> None:
+        self._shown = {}
+        if not self.before:
+            self.before = {zone["led"]: state for zone in self.model.zones if len(state := self._state(zone["led"])) == LIGHT_SIZE}
+
+    def frame(self, colors: dict[int, tuple[int, int, int]]) -> None:
+        for zone in self.model.zones:
+            lit = [colors.get(EXTRA + led, (0, 0, 0)) for led in ZONE_LEDS[zone["zone"]]]
+            body = b"\1\0\0\1" + bytes(round(sum(part) / len(lit)) for part in zip(*lit, strict=True)) + b"\0\0\0"
+            if self._shown.get(zone["zone"]) != body:
+                self.port.ask(LIGHT_WRITE + bytes([zone["led"]]), body)
+                self._shown[zone["zone"]] = body
+
+    def restore(self) -> bool:
+        """Wieder das Licht von vor dem Lichtstudio, falls die Maus es genannt hat"""
+        before, self.before = self.before, {}
+        if before:
+            self._put(before)
+        return bool(before)
 
     # ---- Regler ----
 
@@ -246,6 +312,21 @@ class BlueWorker(RazerWorker):
 
     def make_device(self) -> BlueDevice:
         return BlueDevice(self.port, self.model)
+
+    def _load(self) -> None:
+        super()._load()
+        light = self._light()
+        if light["source"] == "app" and not self.owed:
+            try:
+                self.device.renew(light)
+            except RazerError as error:
+                log.info("%s light: %s", self.id, error)
+
+    def _end_studio(self) -> None:
+        if self.changed or self._light()["source"] == "app" or not self.device.restore():
+            super()._end_studio()
+        self.painting = self.owed = self.changed = False
+        self.device.before = {}
 
     def pause(self, unheard: float = 0.1, port=None, *, only_errors: bool = False) -> float:
         if self.port.connected:

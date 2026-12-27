@@ -13,6 +13,7 @@ import pytest
 
 from desktopmanager.core import bluez, demo, power, razer, razer_ble
 from desktopmanager.core.config import Config, History
+from desktopmanager.core.lighting import EXTRA
 from desktopmanager.core.manager import Manager, _merge_system
 from desktopmanager.core.razer_ble import BlueDevice
 
@@ -128,6 +129,44 @@ def test_bluetooth_licht():
                           (b"\x10\3\0\1", b"\1\0\0\1\x10\x20\x30\0\0\0")]
     mouse.show({**light, "effect": "off"})
     assert sim.writes[-1][1] == b"\1\0\0\1" + bytes(6)
+    mouse.show({**light, "effect": "cycle", "zones": {"scroll": {"effect": "wave", "direction": 7}}})
+    assert [data for _, data in sim.writes[-3:]] == [b"\3" + bytes(9), b"\3" + bytes(9), b"\4\2\x28" + bytes(7)]
+    sim.stubborn = True  # bestätigen reicht nicht
+    with pytest.raises(razer.RazerError, match="nicht übernommen"):
+        mouse.show(light)
+
+
+def test_bluetooth_im_lichtstudio():
+    mouse, sim = blue()
+    assert [led[0] for led in mouse.leds["list"]] == [EXTRA + i for i in range(13)]
+    mouse.forget()
+    colors = {EXTRA: (255, 0, 0), EXTRA + 1: (0, 255, 0)} | {EXTRA + i: (0, 0, 110) for i in range(2, 7)}
+    mouse.frame(colors)
+    assert {key[3]: data[4:7] for key, data in sim.writes} == {10: b"\0\0\x32", 4: b"\0\xff\0", 1: b"\xff\0\0"}
+    mouse.frame(colors | {EXTRA: (9, 9, 9)})  # nur was sich ändert
+    assert len(sim.writes) == 4
+    assert mouse.restore() and [data for _, data in sim.writes[-3:]] == [b"\3" + bytes(9)] * 3
+    assert not mouse.restore()
+
+
+def test_bluetooth_licht_kommt_nach_dem_einschalten_wieder(start):
+    sim = demo.RazerBlueSim()
+    manager, state = start(demo.razer_blue_node(sim))
+    wait(lambda: (s := state()) and s["configurable"])
+    assert not [key for key, _ in sim.writes if key[0] == 0x10]  # nichts gewählt, nichts geschrieben
+    manager.submit(MOUSE, "lighting", {"source": "app", "effect": "static", "color": "#00ff00"})
+    green = b"\1\0\0\1\0\xff\0\0\0\0"
+    wait(lambda: sim.memory[b"\x10\3\0\1"] == green)
+    sim.asleep = True
+    sim.listener.close()
+    worker = next(w for w in manager.workers.values() if MOUSE in w.devices)
+    worker.next_check = 0
+    worker.wake.set()
+    wait(lambda: not state()["online"])
+    sim.memory |= {b"\x10\3\0" + bytes([led]): b"\3" + bytes(9) for led in (1, 4, 10)}
+    sim.asleep, worker.next_check = False, 0
+    worker.wake.set()
+    wait(lambda: sim.memory[b"\x10\3\0\1"] == green and sim.memory[b"\x10\3\0\x0a"] == green)
 
 
 def test_eigene_senkrechte_aufloesung_bleibt():

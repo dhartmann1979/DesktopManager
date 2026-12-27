@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.17.0
+
+- **Basilisk V3 Pro über Bluetooth:** macht im Lichtstudio mit, mit je einer Farbe für Mausrad, Logo und Unterlicht. Neu sind dort auch Farbkreis und Welle
+- Die Maus vergisst ihr Licht über Bluetooth beim Ausschalten. Die App setzt es nach dem Verbinden wieder und meldet, wenn die Maus es nicht übernimmt
+- **RK-M75 am Funk-Empfänger:** Effekt, Farbe, Helligkeit, Tempo, Licht an und aus, Schlafzeit und Tastensperren. Lichtstudio und Farbe je Taste gehen nur am USB-Kabel
+- Behoben: Über Bluetooth erschien die RK-M75 als Gerät von Logitech, weil sie dessen Nummer benutzt. Ihr Akkustand stimmt dort
+- Einstellen lässt sich die RK-M75 über Bluetooth nicht, sie bietet dafür keinen bekannten Weg an
+- Licht über Bluetooth und Funk ist bisher nur an nachgebauten Geräten geprüft
+
 ## 1.16.0
 
 - **Firmware der Royal Kludge RK-M75:** DesktopManager schreibt V5008 selbst in die RK-M75 mit ISO-Tasten (`258A:01AC`), ohne Windows. Vorher liest es die jetzige Firmware aus und hebt sie auf. Bisher nur an einer nachgebauten Tastatur geprüft, [Anleitung mit den Risiken](docs/HANDBUCH.md#firmware-der-rk-m75-schreiben)

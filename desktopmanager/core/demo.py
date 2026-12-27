@@ -735,7 +735,9 @@ class RazerBlueSim:
         self.data = b""
         rows = b"".join(bytes([i + 1]) + dpi.to_bytes(2, "little") * 2 + b"\0\0" for i, dpi in enumerate((800, 1600, 3200)))
         self.memory = {b"\x0b\4\1\0": b"\2\3" + rows, b"\5\4\0\0": b"\x2c\1", b"\5\1\0\1": b"\xb8", b"\5\5\0\1": b"\0", b"\0\1\0\0": b"\3\0\1\0",
-                       **{b"\x10\5\1" + bytes([led]): b"\x54" for led in (1, 4, 10)}}
+                       **{b"\x10\5\1" + bytes([led]): b"\x54" for led in (1, 4, 10)},
+                       **{b"\x10\3\0" + bytes([led]): b"\3".ljust(10, b"\0") for led in (1, 4, 10)}}
+        self.stubborn = False  # bestätigt Licht, übernimmt es aber nicht
 
     def open(self) -> razer_ble.BluePort:
         return razer_ble.BluePort(lambda: self)
@@ -772,7 +774,8 @@ class RazerBlueSim:
             answer = self.memory[place]
         else:
             self.writes.append((key, self.data))
-            self.memory[place] = self.data
+            if not (self.stubborn and key[:2] == b"\x10\3"):
+                self.memory[place] = self.data
         self._tell(bytes([number, len(answer), 0, 0, 0, 0, 0, 2]))
         for at in range(0, len(answer), 20):
             self._tell(answer[at : at + 20])
@@ -1008,6 +1011,8 @@ class KludgeRadioSim(SimPort):
         super().__init__()
         self.percent, self.charging, self.form, self.identity = percent, charging, form, identity
         self.asleep = False
+        self.profile = bytes(KludgeSim().profile)  # leer: antwortet nur auf die Frage nach dem Akku
+        self.taken, self.deaf = b"", 0
         self.sent: list[bytes] = []
 
     @staticmethod
@@ -1025,6 +1030,20 @@ class KludgeRadioSim(SimPort):
             self.inbox.append(self.frame(0x85, 1, 0, 6, *self.identity))
         elif data[1] == 0x4A and data[2] == self.form:
             self.inbox.append(self.frame(0xCA, 1, 0, 2, self.percent, 0x10 if self.charging else 1))
+        elif data[1] == 0x44 and self.profile:
+            for i in range(10):
+                part = self.profile[14 * i : 14 * i + 14]
+                self.inbox.append(self.frame(0x44, 10, i, len(part), *part))
+        elif data[1] == 0x04:
+            if self.deaf:  # ein Teil geht verloren
+                self.deaf -= 1
+                self.inbox.append(self.frame(0x04, 0x80 | data[2], data[3]))
+                return
+            assert data[2] == 10 and data[3] == len(self.taken) // 14
+            self.taken += data[5 : 5 + data[4]]
+            self.inbox.append(self.frame(0x04, 10, data[3]))
+            if len(self.taken) == 128:
+                self.profile, self.taken = self.taken, b""
 
 
 class SimLight(SimPort):

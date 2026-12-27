@@ -7,8 +7,9 @@ import pytest
 from test_devices import start, wait  # noqa: F401
 from test_small_brands import try_all
 
-from desktopmanager.core import art, brands, demo, keys, kludge
+from desktopmanager.core import art, brands, demo, keys, kludge, power
 from desktopmanager.core.hid import HidError
+from desktopmanager.core.panel import Asleep
 from desktopmanager.core.workers import PanelError
 
 BOARD = "royalkludge-rk-m75"
@@ -248,14 +249,66 @@ def test_akku_in_der_app(start, pid, identity, name):  # noqa: F811
     port = demo.KludgeRadioSim(identity=identity)
     _, state, _, _ = start(*demo.kludge_radio_nodes(port, pid))
     found = wait(lambda: (s := state("royalkludge-funk")) and s["online"] and s["battery"] and s)
-    assert found["name"] == name and found["battery"]["percent"] == 72 and found["link"] == "radio" and not found["configurable"]
+    assert found["name"] == name and found["battery"]["percent"] == 72 and found["link"] == "radio"
+    assert found["configurable"] == (identity == kludge.IDENTITY)
     port.inbox.append(port.frame(0x0A, 1, 0, 4, 5, 71, 0))
     wait(lambda: state("royalkludge-funk")["battery"]["percent"] == 71)
-    assert {data[1] for data in port.sent} == {0x05, 0x4A}
+    assert {data[1] for data in port.sent} == ({0x05, 0x4A, 0x44} if found["configurable"] else {0x05, 0x4A})
+
+
+def test_licht_ueber_funk(monkeypatch):
+    monkeypatch.setattr(kludge.RkRadio, "PATIENCE", 0.02)
+    port = demo.KludgeRadioSim()
+    before = port.profile
+    panel = kludge.RkRadio(port, {})
+    panel.start()
+    controls = {c.key: c for c in panel.controls}
+    assert "Lichtstudio" in panel.note and panel.leds() is None and "row" not in controls and not panel.dark()
+    port.sent, port.deaf = [], 1  # der erste Teil kommt beim zweiten Mal an
+    controls["effect"].write(6)
+    assert controls["effect"].read() == 6 and [i for i in range(128) if port.profile[i] != before[i]] == [kludge.EFFECT]
+    assert [data[3] for data in port.sent if data[1] == 4] == [0, *range(10)]
+    controls["brightness"].write(5)
+    assert controls["brightness"].read() == 5
+    panel.hidden["dark"]({"off": True})
+    assert panel.dark() and controls["effect"].read() == 0
+    panel.hidden["dark"]({"off": False})
+    assert not panel.dark() and controls["effect"].read() == 6
+    port.deaf = 9
+    with pytest.raises(PanelError, match="nicht angenommen"):
+        controls["effect"].write(1)
+    port.deaf, port.asleep = 0, True
+    with pytest.raises(Asleep):
+        controls["effect"].write(1)
+
+
+def test_empfaenger_ohne_einstellungen_zeigt_nur_den_akku(monkeypatch):
+    monkeypatch.setattr(kludge.RkRadio, "PATIENCE", 0.02)
+    for profile in (b"", bytes(128)):  # keine Antwort, unbekannter Aufbau
+        port = demo.KludgeRadioSim()
+        port.profile = profile
+        panel = kludge.RkRadio(port, {})
+        panel.start()
+        assert panel.controls == [] and panel.dark() is None and "nur den Akkustand" in panel.note
+        assert not [data for data in port.sent if data[1] == 4]
+
+
+def test_licht_ueber_funk_in_der_app(start):  # noqa: F811
+    port = demo.KludgeRadioSim()
+    manager, state, _, _ = start(*demo.kludge_radio_nodes(port, 0x0150))
+    wait(lambda: (s := state("royalkludge-funk")) and s["configurable"])
+    manager.submit("royalkludge-funk", "effect", 3)
+    wait(lambda: port.profile[kludge.EFFECT] == 3 and state("royalkludge-funk")["settings"]["effect"] == 3)
 
 
 def test_namen_ueber_bluetooth():
     assert brands.named("RK-M75 BT5.0") == brands.named("RK61") == "royalkludge"
+    reply = {"data": [{"/org/bluez/hci0/dev_1": {
+        "org.bluez.Device1": {"Connected": {"data": True}, "Alias": {"data": "RK-M75RGB"}, "Icon": {"data": "input-keyboard"},
+                              "Modalias": {"data": "usb:v046DpB35Ad0011"}},  # so meldet sich eine echte, mit der Nummer von Logitech
+        "org.bluez.Battery1": {"Percentage": {"data": 100}}}}]}
+    battery, = power.parse_bluez(reply)
+    assert (battery.vendor, battery.name, battery.kind, battery.pid, battery.percent) == ("royalkludge", kludge.NAME, "keyboard", 0, 100)
     assert not brands.named("Workstation 75") and brands.named("ROG Strix") == "asus"
 
 

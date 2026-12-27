@@ -286,8 +286,10 @@ Die Maus bleibt in der App ein einziges Gerät, egal wie sie verbunden ist. Zum 
 | DPI-Stufen und aktive Stufe | ja | ja | ja |
 | Schlafzeit | ja | ja | ja |
 | Helligkeit | ja | ja | ja |
-| Licht je Zone | alle Effekte, Lichtstudio | alle Effekte, Lichtstudio | feste Farbe oder aus |
+| Licht je Zone | alle Effekte, Lichtstudio | alle Effekte, Lichtstudio | feste Farbe, Farbkreis, Welle, aus und Lichtstudio mit einer Farbe je Zone |
 | Abtastrate, Mausrad, Akkuwarnung | ja | ja | nein, dafür ist kein Befehl bekannt |
+
+Das Licht über Bluetooth ist bisher nur mit einer nachgebauten Maus geprüft. Die Maus behält es dort nicht dauerhaft, deshalb setzt die App deine Wahl nach jedem Verbinden wieder. Bleibt eine Zone dunkel, sieh nach ihrer Helligkeit. Bewegte Bilder im Lichtstudio laufen langsamer als am Kabel und brauchen mehr Akku.
 
 Andere Razer-Mäuse zeigen über Bluetooth nur ihren Akkustand.
 
@@ -426,7 +428,7 @@ Diese Modelle sind nach der Beschreibung des Protokolls eingebaut und mit nachge
 
 ### Royal Kludge RK-M75
 
-Das gilt für die Fassung mit ISO-Tasten und der USB-Kennung `258A:01AC`, am USB-Kabel. Über Funk und Bluetooth stellt die App nichts ein, zeigt aber den Akku.
+Das gilt für die Fassung mit ISO-Tasten und der USB-Kennung `258A:01AC`, am USB-Kabel. Am Funk-Empfänger gehen Akku, Effekt, Farbe, Helligkeit, Tempo, Licht an und aus, Schlafzeit und Tastensperren. Lichtstudio und Farbe je Taste gehen dort nicht. Über Bluetooth zeigt die App nur den Akku.
 
 - **Farbe je Taste:** im [Lichtstudio](#lichtstudio). Die Tastatur vergisst ein Bild nach etwa einer Sekunde, deshalb schickt die App es ständig nach. Danach zeigt die Tastatur wieder ihren eigenen Effekt.
 - **Effekte:** Farbe, Helligkeit und Tempo merkt sich die Tastatur für jeden Effekt einzeln.
@@ -449,7 +451,7 @@ Leuchtet im Lichtstudio eine andere Taste als gewählt, geh die Tastatur einmal 
 
 Fn meldet sich nicht am Rechner. Klick sie im Bild an, wenn sie leuchtet. Die App liest während der Prüfung mit, welche Taste du drückst, und speichert nur, welche Leuchte zu welcher Taste gehört. „Prüfung vergessen“ bringt den alten Plan zurück.
 
-Der Akkustand am Funk-Empfänger ist noch nicht an einem echten geprüft. An einer echten RK-M75 leuchten die Tasten und das Display zeigt die Lautstärke. Die übrigen Einstellungen sind bisher nur mit einem nachgebauten Gerät geprüft.
+Akkustand und Einstellen am Funk-Empfänger sind noch nicht an einem echten geprüft. An einer echten RK-M75 leuchten die Tasten und das Display zeigt die Lautstärke. Die übrigen Einstellungen sind bisher nur mit einem nachgebauten Gerät geprüft.
 
 ## Notebook und Wacom
 
@@ -625,7 +627,7 @@ Klickst du ein Gerät an, siehst du seinen Platz in Zentimetern und kannst es in
 - Gewitter, Blaulicht und Feuerwerk blitzen. Wer empfindlich auf Lichtblitze reagiert, stellt das Tempo niedrig oder nimmt eine ruhige Vorlage.
 - Der „Pegel“ tanzt nach dem Zufall, „Musikpegel“ nach der Musik.
 - Effekte, die auf den Bildschirm reagieren, gibt es nicht.
-- Über Bluetooth macht die Basilisk V3 Pro im Lichtstudio nicht mit, dort nimmt sie nur feste Farben an.
+- Über Bluetooth hat die Basilisk V3 Pro im Lichtstudio drei Farben: Mausrad, Logo und Unterlicht. Das Unterlicht zeigt den Durchschnitt seines Streifens.
 
 ## Spiele
 

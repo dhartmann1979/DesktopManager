@@ -1,6 +1,6 @@
 # Gedächtnis: Royal Kludge RK-M75
 
-Übergabe für die nächste Sitzung, Stand 27.12.2026, Version 1.16.0. Byte für Byte steht das Protokoll in [PROTOKOLLE.md](PROTOKOLLE.md#royal-kludge-rk-m75), die Bedienung im [Handbuch](HANDBUCH.md#royal-kludge-rk-m75). Hier steht, was davon sicher ist, was fehlt und warum etwas so gebaut ist.
+Übergabe für die nächste Sitzung, Stand 27.12.2026, Version 1.17.0. Byte für Byte steht das Protokoll in [PROTOKOLLE.md](PROTOKOLLE.md#royal-kludge-rk-m75), die Bedienung im [Handbuch](HANDBUCH.md#royal-kludge-rk-m75). Hier steht, was davon sicher ist, was fehlt und warum etwas so gebaut ist.
 
 ## Gerät
 
@@ -22,7 +22,9 @@
 | Gespeichertes Bild | nur nachgebaut |
 | Zählung der unteren Buchstabenreihe | offen, siehe unten |
 | Akku am Funk-Empfänger | nur nachgebaut, Kennung des echten Empfängers unbekannt |
-| Akku über Bluetooth | erscheint nur, wenn die Tastatur ihn dem System meldet, ungeprüft |
+| Effekt, Farbe, Helligkeit am Funk-Empfänger | nur nachgebaut |
+| Einstellen über Bluetooth | kein Weg bekannt, siehe Sackgassen |
+| Akku über Bluetooth | an der echten Tastatur bestätigt (27.12.2026), 100 % wie auf ihrem Display |
 | Akku am USB-Kabel | Lesebefehle `80` bis `92` an der echten Tastatur probiert, keiner nennt ihn |
 | Tastenprüfung, Licht an/aus | nur nachgebaut |
 
@@ -32,6 +34,7 @@
 - **1.12.0:** Akku am Funk-Empfänger `258A:0148` und `258A:0150`
 - **1.13.0:** eigene Zeichnung `m75` mit Drehknopf, Display, Fn-Taste und tiefer gesetzten Pfeiltasten
 - **1.14.0:** geführte Tastenprüfung, Licht an/aus, Balken für CPU, Speicher und Lautstärke, neue Bilder für RK-M75, Basilisk und Cobra
+- **1.17.0:** Einstellungen am Funk-Empfänger
 - **1.16.0:** Firmware sichern und schreiben
 - **1.15.0:** Rautetaste in der Tastenprüfung, gespeichertes Bild ohne Gegenlesen
 
@@ -62,6 +65,8 @@
 - **Eigene Bilder auf dem Display:** Die Gerätedatei von RK sieht für `01AC` keine vor. An einer echten `0163` blieben die Befehle `0C` und `0D` ohne Wirkung.
 - **Befehle aus der `.upf` mit 247036 Byte lesen:** Der Schlüssel steckt vermutlich im Bootloader der Tastatur. Der Updater V5008 lässt sich dagegen entschlüsseln, siehe PROTOKOLLE.md.
 - **Akku am Kabel:** Die Firmware V5008 hat dafür keinen Lesebefehl. An der echten Tastatur mit V5000 nannte ihn auch keiner, ab `93` kam ein USB-Fehler.
+
+- **Licht über Bluetooth:** Die echte Tastatur bietet dort keinen Report für Einstellungen, nur Tasten, Zeiger, Anzeigen und einen Report `03` mit einem Byte von 1 bis 100. RKs Webprogramm kennt den Weg auch nicht. Daneben gibt es einen eigenen Dienst `F200` mit `F202` (lesen und schreiben). Wofür er da ist, ist unbekannt, vielleicht für Firmware. Nicht auf Verdacht hineinschreiben.
 
 ## Firmware von RK
 
