@@ -84,6 +84,8 @@ Der Schreibweg selbst (`core/sinowealth.py`) ist damit an echter Hardware bestä
 2. **Restliche Regler** an der echten Tastatur durchgehen, auch ob das gespeicherte Bild das Umstecken übersteht.
 3. **Nicht gebaut:** Tastenbelegung (Befehl `03`), Licht über Funk.
 
+**Eigene Firmware (27.12.2026 untersucht, nicht begonnen):** Das Display gehört einem zweiten Baustein, siehe PROTOKOLLE.md, „Wer das Display steuert“. Die Firmware der Tastatur zu ändern, brächte dort keine eigenen Bilder. Startet eine geänderte Firmware nicht, ist kein belegter Weg zurück ohne Zusatzgerät bekannt. Auch „Retten“ braucht einen erreichbaren Bootloader.
+
 ## Arbeitsweise
 
 - Änderungen gehen direkt auf `main`, ohne Pull Request.
