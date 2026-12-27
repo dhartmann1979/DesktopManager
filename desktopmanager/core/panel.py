@@ -35,6 +35,7 @@ class Panel:
     watched = True  # Ist das Gerät gerade in der App zu sehen? Dann lohnt es sich, öfter nachzusehen.
     from_memory = False  # Alle Werte stehen in ``memory``, Lesen fragt also nicht das Gerät
     live = False  # gerade wird gezogen: noch nicht dauerhaft speichern
+    vivid = 0  # Farbkraft ab Werk, siehe studio.curve
     leds_kind, fps = "matrix", 10  # siehe leds(); "keys" heißt: die Nummern sind Zonen aus keys.zone_of
 
     def __init__(self, port, memory: dict):
@@ -190,7 +191,7 @@ class PanelWorker(Worker):
             caps["stages"], caps["dpi"] = panel.max_stages, list(panel.dpi)
             caps["fixed_stages"] = panel.fixed_stages
         if leds := panel.leds():
-            caps["leds"] = leds if isinstance(leds, dict) else {"kind": panel.leds_kind, "list": leds, "fps": panel.fps}
+            caps["leds"] = leds if isinstance(leds, dict) else {"kind": panel.leds_kind, "list": leds, "fps": panel.fps, **({"vivid": panel.vivid} if panel.vivid else {})}
         if check := panel.key_check():
             caps["key_check"] = check
         if panel.dark() is not None:

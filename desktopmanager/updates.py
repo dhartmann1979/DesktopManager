@@ -40,6 +40,7 @@ class Updates(QtCore.QObject):
         self._told: set[str] = set()  # von selbst meldet die App alles nur einmal
         self.known: list[dict] = []
         self.usable = False
+        self.service = False  # Nur im geöffneten Service-Menü wird Firmware geschrieben
         self.searching = False
         self.flashing = ""
         self.result = {"text": "", "failed": False}
@@ -131,6 +132,16 @@ class Updates(QtCore.QObject):
 
     # ---- Firmware ----
 
+    @Slot()
+    def openService(self) -> None:
+        self.service = True
+        self.changed.emit()
+
+    @Slot()
+    def closeService(self) -> None:
+        self.service = False
+        self.changed.emit()
+
     @Slot(bool)
     def checkFirmware(self, refresh: bool) -> None:
         if self.searching or self.flashing or not self.fwupd.available():
@@ -172,7 +183,7 @@ class Updates(QtCore.QObject):
         return next((k for k in self.known if k["id"] == fwupd_id and k["updatable"]), None)
 
     def _flash(self, device: dict, write: Callable, version: str) -> None:
-        if self.flashing or self.searching:
+        if self.flashing or self.searching or not self.service:
             return
         fwupd_id = device["id"]
         self.flashing = fwupd_id
@@ -198,6 +209,7 @@ class Updates(QtCore.QObject):
     @Property(str, notify=changed)
     def json(self) -> str:
         return json.dumps({
+            "service": self.service,
             "app": {"version": __version__, "kind": self.source.kind(), "state": self.state, "ready": self.ready,
                     "checked": self.checked, "new": self.release.version if self.release else "",
                     "notes": readable(self.release.notes) if self.release else ""},

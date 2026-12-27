@@ -1,5 +1,22 @@
 # Änderungen
 
+## 1.20.0
+
+- **Firmware schreiben liegt jetzt hinter einem Service-Menü.** Es öffnet sich nur nach einer großen Warnung und deiner Zustimmung und schließt sich, sobald du die Seite verlässt. Vor jedem Schreiben fragt die App noch einmal groß nach
+- Neue Firmware meldet die App nicht mehr von selbst. Hängt ein Gerät im Bootloader, findest du „Gerät zurückholen“ weiter direkt unter „Updates“
+- **RK-M75: Jede Taste leuchtet ab Werk richtig.** Der Plan wurde an einer echten Tastatur Taste für Taste geprüft und ist jetzt fest eingebaut. Die Prüfung musst du nicht mehr selbst machen, sie bleibt für Tastaturen, die abweichen
+- Der Regler „Untere Buchstabenreihe“ ist damit überflüssig und entfällt
+
+## 1.19.0
+
+- **Lichtstudio: Farbkraft je Gerät.** Manche Tastaturen geben Farben blass wieder, weil sie schwache Farbanteile zu hell zeigen. Der neue Regler neben der Helligkeit gleicht das aus
+- **Licht an/aus bei Razer.** Hatte eine Zone wie Rad oder Logo ihre eigene Farbe, blieb sie beim Ausschalten an. Die Basilisk V3 und einige Tastaturen hatten gar keinen Knopf. Jetzt schalten alle Razer-Geräte mit einstellbarer Helligkeit ganz aus und danach wieder so ein wie zuvor, auch über Bluetooth
+- Die RK-M75 startet mit 60 % Farbkraft und wirkt damit satter. Alle anderen Geräte bleiben, wie sie waren
+
+## 1.18.0
+
+- **Lichtstudio: Helligkeit je Gerät.** Unten bei „Geräte im Lichtstudio“ hat jedes Gerät seinen eigenen Regler. Er wirkt schon beim Ziehen und gilt für alle Szenen
+
 ## 1.17.5
 
 - **V5008 für die RK-M75 ist zurückgezogen:** Sie nennt dieselbe Kennung, passt aber nicht. Auf einer echten M75 fehlte danach das Menü auf dem Display, und die Tastatur startete alle 37 Sekunden neu. Die App bietet sie nicht mehr an und schreibt sie nicht mehr

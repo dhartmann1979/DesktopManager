@@ -676,21 +676,49 @@ PageArea {
         visible: page.devices.length > 0
         icon: "cable"
         title: "Geräte im Lichtstudio"
-        hint: "Ausgeschaltete Geräte behalten ihr eigenes Licht. Bei Funkgeräten kostet bewegtes Licht spürbar Akku."
+        hint: "Helligkeit und Farbkraft gelten für alle Szenen. Wirken Farben an einem Gerät blass, gib ihm mehr Farbkraft. Ausgeschaltete Geräte behalten ihr eigenes Licht. Bei Funkgeräten kostet bewegtes Licht spürbar Akku."
         GridLayout {
             Layout.fillWidth: true
             columns: page.width > 760 ? 2 : 1
             columnSpacing: 32
-            rowSpacing: 10
+            rowSpacing: 18
             Repeater {
-                model: page.devices
-                Switch8 {
-                    required property var modelData
+                model: page.devices.length  // nur die Zahl: Neue Messwerte dürfen den Regler nicht mitten im Ziehen austauschen
+                ColumnLayout {
+                    id: member
+                    required property int index
+                    readonly property var dev: page.devices[index] || { id: "", name: "", online: true, caps: { leds: { list: [] } } }
+                    readonly property bool joined: page.setup.skip.indexOf(dev.id) < 0
                     Layout.preferredWidth: 1
-                    label: modelData.name
-                    hint: modelData.caps.leds.list.length + (modelData.caps.leds.list.length === 1 ? " LED" : " LEDs") + (modelData.online ? "" : ", schläft gerade")
-                    on: page.setup.skip.indexOf(modelData.id) < 0
-                    onToggled: value => page.set({ skip: value ? page.setup.skip.filter(id => id !== modelData.id) : page.setup.skip.concat([modelData.id]) })
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignTop
+                    spacing: 6
+                    Switch8 {
+                        label: member.dev.name
+                        hint: member.dev.caps.leds.list.length + (member.dev.caps.leds.list.length === 1 ? " LED" : " LEDs") + (member.dev.online ? "" : ", schläft gerade")
+                        on: member.joined
+                        onToggled: value => page.set({ skip: value ? page.setup.skip.filter(id => id !== member.dev.id) : page.setup.skip.concat([member.dev.id]) })
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 20
+                        Repeater {
+                            model: [{ key: "levels", label: "Helligkeit", usual: 100 }, { key: "vivid", label: "Farbkraft", usual: member.dev.caps.leds.vivid || 0 }]
+                            Slide {
+                                required property var modelData
+                                Layout.preferredWidth: 1
+                                label: modelData.label
+                                Accessible.name: modelData.label + " von " + member.dev.name
+                                enabled: member.joined
+                                value: page.setup[modelData.key][member.dev.id] ?? modelData.usual
+                                format: v => v + " %"
+                                onCommit: value => {
+                                    const next = JSON.stringify({ [modelData.key]: { [member.dev.id]: value } })
+                                    Theme.live ? studio.tryOut(next) : studio.set(next)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

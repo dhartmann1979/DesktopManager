@@ -14,6 +14,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
 
 from . import listen, strokes
 from . import load as measure
@@ -163,13 +164,17 @@ def clean(raw) -> dict:
                        if isinstance(at, (list, tuple)) and len(at) == 2 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in at)}
     turns = found["turns"] if isinstance(found["turns"], dict) else {}
     found["turns"] = {d: turn for d, raw_turn in turns.items() if (turn := round(_number(raw_turn, -3600, 3600, 0)) % 360)}
+    levels = found["levels"] if isinstance(found["levels"], dict) else {}
+    found["levels"] = {d: level for d, raw_level in levels.items() if (level := round(_number(raw_level, 0, 100, 100))) < 100}
+    vivid = found["vivid"] if isinstance(found["vivid"], dict) else {}
+    found["vivid"] = {d: round(value) for d, value in vivid.items() if isinstance(value, (int, float)) and 0 <= value <= 100}
     desk = found["desk"] if isinstance(found["desk"], dict) else {}
     found["desk"] = {key: _number(desk.get(key), low, high, DESK[key]) for key, (low, high) in DESK_ROOM.items()}
     return found
 
 
 def defaults() -> dict:
-    return {"on": False, "fps": 20, "current": 0, "scenes": scenes(), "places": {}, "turns": {}, "desk": dict(DESK), "skip": []}
+    return {"on": False, "fps": 20, "current": 0, "scenes": scenes(), "places": {}, "turns": {}, "desk": dict(DESK), "skip": [], "levels": {}, "vivid": {}}
 
 
 # ---- Orte der LEDs ----
@@ -199,6 +204,18 @@ SIZES = {"mouse": (6.2, 9.2), "mousemat": (17.0, 11.0), "headset": (7.0, 7.0)}
 
 
 def settle(leds: dict, kind: str, form: str) -> dict:
+    found = _settle(leds, kind, form)
+    return {**found, "vivid": leds["vivid"]} if "vivid" in leds else found
+
+
+@lru_cache(maxsize=128)
+def curve(vivid: int) -> bytes:
+    """Farbkraft 0 bis 100 als Kennlinie. Manche Geräte geben jeden Wert linear an ihre LEDs. Schwache Anteile leuchten dann zu hell und
+    die Farbe wirkt blass. 60 entspricht dem üblichen Gamma 2,2. Schwarz und volle Werte bleiben gleich."""
+    return bytes(round(255 * (value / 255) ** (1 + vivid / 50)) for value in range(256))
+
+
+def _settle(leds: dict, kind: str, form: str) -> dict:
     """Bringt Angaben anderer Geräteklassen auf die Zeichnung: ``size`` und Orte, die zu ihr passen."""
     if "size" in leds:
         return leds
@@ -568,10 +585,22 @@ class Studio(threading.Thread):
     def wake(self) -> None:
         self._wake.set()
 
+    def _dimmed(self, frames: dict[str, dict]) -> dict[str, dict[int, tuple[int, int, int]]]:
+        """Die Helligkeit je Gerät. Sie gilt für alle Szenen, das Licht aus Spielen bleibt davon unberührt."""
+        levels = self.config["levels"]
+        return {device: {led: tuple(round(part * levels[device] / 100) for part in color) for led, color in colors.items()} if device in levels else colors
+                for device, colors in frames.items()}
+
+    def _tuned(self, frames: dict[str, dict], devices: list[dict]) -> dict[str, dict]:
+        """Farbkraft je Gerät. Sie gleicht nur die LEDs aus, deshalb zeigt die Vorschau sie nicht."""
+        curves = {s["id"]: curve(vivid) for s in devices if (vivid := self.config["vivid"].get(s["id"], s["caps"]["leds"].get("vivid", 0)))}
+        return {device: {led: tuple(curves[device][part] for part in color) for led, color in colors.items()} if device in curves else colors
+                for device, colors in frames.items()}
+
     def preview(self) -> dict[str, dict[int, tuple[int, int, int]]]:
         scene = self.scene()
         self._attend(scene)
-        frames = scene.frame(time.monotonic() - self.started_at)
+        frames = self._dimmed(scene.frame(time.monotonic() - self.started_at))
         if play := self.manager.games.current():
             frames |= self.manager.games.frames(play[1], [s for s in self._lit() if self.manager.games.covers(s)])
         return frames
@@ -619,10 +648,11 @@ class Studio(threading.Thread):
         if usual:
             scene = self.scene()
             self._attend(scene)
-            frames, moving = scene.frame(begin - self.started_at), scene.moving
+            frames, moving = self._dimmed(scene.frame(begin - self.started_at)), scene.moving
         if played:
             frames |= self.manager.games.frames(play[1], [on[d] for d in played & set(on)])
             moving = moving or play[0].moving
+        frames = self._tuned(frames, list(on.values()))
         for device_id, state in on.items():
             at, last = self._shown.get(device_id, (0.0, None))
             colors = frames.get(device_id)

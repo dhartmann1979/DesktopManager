@@ -86,14 +86,12 @@ def test_bild_speichern_ohne_gegenlesen():
 
 
 def test_tastenplan():
-    for table in (kludge.KEYS, kludge.SHIFTED):
-        assert len(table) == len(set(table.values())) == 82 and max(table.values()) == 95
-        assert kludge.SPARE not in table.values()
-    # Stichproben aus der Gerätedatei von RK (Dev/01AC/KB.ini)
+    assert len(kludge.KEYS) == len(set(kludge.KEYS.values())) == 82 and max(kludge.KEYS.values()) == 95
+    assert kludge.SPARE not in kludge.KEYS.values()
+    # an einer echten 258A:01AC geprüft
     wanted = {0x29: 0, 0x45: 78, 0x4C: 84, 0x35: 1, 0x2A: 79, 0x4A: 91, 0x14: 8, 0x30: 74, 0x28: 81, 0x4B: 92, 0x04: 9, 0x34: 69, 0x32: 75, 0x4E: 93,
-              0x1D: 10, 0x38: 64, 0x64: 76, 0xE5: 82, 0x52: 88, 0x2C: 35, 0xE6: 53, 0x65: 59, 0xE4: 65, 0x50: 83, 0x51: 89, 0x4F: 95}
+              0x1D: 16, 0x38: 70, 0x64: 10, 0xE5: 76, 0x52: 82, 0x2C: 35, 0xE6: 53, 0x65: 59, 0xE4: 65, 0x50: 83, 0x51: 89, 0x4F: 95}
     assert {usage: kludge.KEYS[usage] for usage in wanted} == wanted
-    assert [kludge.SHIFTED[u] for u in (0x64, 0x1D, 0x38, 0xE5, 0x52)] == [10, 16, 70, 76, 82]
 
 
 def test_farbe_je_taste():
@@ -102,10 +100,7 @@ def test_farbe_je_taste():
     panel.draw({keys.zone_of(0x04): (4, 5, 6)})
     frame = port.sent[-1]
     assert frame[:8] == bytes.fromhex("0908000001007a01")
-    assert frame[8 + 30 : 8 + 33] == b"\1\2\3" and frame[8 + 27 : 8 + 30] == b"\4\5\6" and sum(frame[8:]) == 22
-    control(panel, "row").write(1)
-    panel.draw({})
-    assert port.sent[-1][8 + 48 : 8 + 51] == b"\1\2\3" and not any(port.sent[-1][8 + 30 : 8 + 33])
+    assert frame[8 + 48 : 8 + 51] == b"\1\2\3" and frame[8 + 27 : 8 + 30] == b"\4\5\6" and sum(frame[8:]) == 22
     panel.draw({zone: (0, 0, 0) for zone in panel.colors})
     assert sum(port.sent[-1][8:]) == 1  # nie ganz schwarz
     assert not port.of(kludge.SET_COLORS) and not port.of(kludge.SET_PROFILE)
@@ -263,7 +258,7 @@ def test_licht_ueber_funk(monkeypatch):
     panel = kludge.RkRadio(port, {})
     panel.start()
     controls = {c.key: c for c in panel.controls}
-    assert "Lichtstudio" in panel.note and panel.leds() is None and "row" not in controls and not panel.dark()
+    assert "Lichtstudio" in panel.note and panel.leds() is None and not panel.dark()
     port.sent, port.deaf = [], 1  # der erste Teil kommt beim zweiten Mal an
     controls["effect"].write(6)
     assert controls["effect"].read() == 6 and [i for i in range(128) if port.profile[i] != before[i]] == [kludge.EFFECT]
@@ -324,12 +319,12 @@ def test_eine_leuchte_geht_vor_und_das_ergebnis_gilt():
     panel.draw({keys.zone_of(0x1D): (4, 4, 4)})  # das Lichtstudio malt weiter, zu sehen ist die Prüfung
     assert len(port.sent) == count
     panel.hidden["lamp"](None)
-    assert port.sent[-1][8 + 30 : 8 + 33] == b"\4\4\4"
-    # Y sitzt in Wahrheit auf 16, unter 10 ist nichts
-    panel.hidden["keymap"]({"16": keys.zone_of(0x1D), "10": 0, "200": 5, "3": 9999})
-    assert panel.memory["keymap"] == {"16": keys.zone_of(0x1D), "10": 0}
+    assert port.sent[-1][8 + 48 : 8 + 51] == b"\4\4\4"
+    # eine Tastatur, die anders zählt: Y sitzt auf 10, unter 16 ist nichts
+    panel.hidden["keymap"]({"10": keys.zone_of(0x1D), "16": 0, "200": 5, "3": 9999})
+    assert panel.memory["keymap"] == {"10": keys.zone_of(0x1D), "16": 0}
     panel.draw({})
-    assert port.sent[-1][8 + 48 : 8 + 51] == b"\4\4\4" and not any(port.sent[-1][8 + 30 : 8 + 33])
+    assert port.sent[-1][8 + 30 : 8 + 33] == b"\4\4\4" and not any(port.sent[-1][8 + 48 : 8 + 51])
     assert panel.key_check()["checked"] == 2 and panel.key_check()["moved"] == 1
     panel.hidden["keymap"]({})
     assert "keymap" not in panel.memory and panel._lamps() == {led: keys.zone_of(usage) for usage, led in kludge.KEYS.items()}

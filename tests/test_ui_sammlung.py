@@ -62,7 +62,8 @@ def device(ui, name):
 
 
 def test_sammlung_laden_und_loeschen(ui, monkeypatch):
-    ui.open("Updates")
+    ui.open("Service")
+    ui.backend.updates.openService()
     depot = ui.backend.depot
     rows = json.loads(depot.json)["rows"]
     mine = [r for r in rows if r["device"]]
@@ -88,6 +89,8 @@ def test_sammlung_laden_und_loeschen(ui, monkeypatch):
     ui.spin(lambda: not ui.find("DepotRow"))
     ui.press("Logitech")
     ui.spin(lambda: len(ui.find("DepotRow")) == 8)
+    ui.open("Overview")
+    ui.spin(lambda: not ui.backend.updates.service)  # wer die Seite verlässt, schließt das Menü
 
 
 def test_fehler_beim_laden_werden_gemeldet(ui, monkeypatch):
@@ -117,11 +120,15 @@ def test_datei_ueber_fwupd_einspielen(ui, monkeypatch):
         row = next(r for r in json.loads(depot.json)["rows"] if r["id"] == entry.id)
         assert row["usable"] and row["device"] == "Maus"
         depot.use(entry.id)
+        assert not updates.flashing  # erst das Service-Menü
+        updates.openService()
+        depot.use(entry.id)
         ui.spin(lambda: not updates.flashing and calls)
         assert calls == [("b" * 40, str(path))]
         assert updates.result["text"] == f"Maus hat jetzt Version {entry.version}"
     finally:
         updates.known = before
+        updates.closeService()
     ui.spin(lambda: not updates.searching)
 
 

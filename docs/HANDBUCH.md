@@ -96,7 +96,7 @@ Im Tray braucht die App fast keine Rechenzeit. Schlafende Geräte fragt sie nur 
 4. **Einstellen:** öffnet die Seiten dieses Geräts.
 5. **Weitere Geräte:** Ein Klick auf eine Karte zeigt das Gerät groß. Die Knöpfe darin schalten das Licht um und öffnen die Einstellungen.
 6. **Lichtstudio und Spiele:** gelten für alle Geräte zusammen.
-7. **Einstellungen:** Hier findest du auch [Updates](#updates) und [Über](#über). Ein Punkt am Reiter heißt, dass eine neue Version oder Firmware da ist.
+7. **Einstellungen:** Hier findest du auch [Updates](#updates) und [Über](#über). Ein Punkt am Reiter heißt, dass eine neue Version da ist oder ein Gerät im Bootloader hängt.
 
 ### So ist die App aufgebaut
 
@@ -437,23 +437,22 @@ Das gilt für die Fassung mit ISO-Tasten und der USB-Kennung `258A:01AC`, am USB
 - **Farbe je Taste:** im [Lichtstudio](#lichtstudio). Die Tastatur vergisst ein Bild nach etwa einer Sekunde, deshalb schickt die App es ständig nach. Danach zeigt die Tastatur wieder ihren eigenen Effekt.
 - **Effekte:** Farbe, Helligkeit und Tempo merkt sich die Tastatur für jeden Effekt einzeln.
 - **Gespeichertes Bild:** Male im Lichtstudio ein Bild und wähle dann diesen Effekt. Es bleibt in der Tastatur und leuchtet auch ohne App.
-- **Licht aus und an:** Der Knopf mit der Lampe in der Übersicht und der Eintrag im Tray schalten das Licht aus und beim nächsten Mal wieder so ein, wie es war. Malte gerade das Lichtstudio, macht es danach weiter.
-- **Untere Buchstabenreihe:** Leuchtet in der Reihe Y bis Minus immer die Nachbartaste, nimm „Versetzt“. Genauer ist die Tastenprüfung unten.
+- **Licht aus und an:** Der Knopf mit der Lampe in der Übersicht und der Eintrag im Tray schalten das Licht aus und beim nächsten Mal wieder so ein, wie es war. Malte gerade das Lichtstudio, macht es danach weiter. Bei Razer-Geräten stellt der Knopf die Helligkeit auf 0 und merkt sich den Wert davor.
 - **Display:** Auf Wunsch zeigt es die Lautstärke des Rechners, die App schickt sie alle zwei Sekunden. Uhrzeit, Auslastung, eigene Bilder und Texte zeigt es nicht. CPU und Arbeitsspeicher bringst du stattdessen als Balken auf die Tasten, mit der Vorlage „Rechner im Blick“ im [Lichtstudio](#lichtstudio).
 - **Akku:** erscheint am Funk-Empfänger als eigenes Gerät. Am USB-Kabel verrät die Tastatur ihn nicht, dort steht er nur auf ihrem eigenen Display. Schläft sie, kann es bis zu fünf Minuten dauern, bis der Stand wieder kommt. Über Bluetooth zeigt die App ihn, wenn die Tastatur ihn dem System meldet.
 
 #### Tasten prüfen
 
-Leuchtet im Lichtstudio eine andere Taste als gewählt, geh die Tastatur einmal durch. Das dauert etwa zwei Minuten.
+Normalerweise brauchst du das nicht: Der eingebaute Plan ist an einer echten RK-M75 Taste für Taste geprüft. Leuchtet bei dir im Lichtstudio trotzdem eine andere Taste als gewählt, geh die Tastatur einmal durch. Das dauert etwa zwei Minuten.
 
 ![Geführte Tastenprüfung, erkannte Tasten sind grün umrandet](bilder/tastenpruefung.webp)
 
 1. **Fortschritt:** Unter „Funktionen“ auf „Prüfung starten“ klicken. Eine Taste leuchtet weiß. Drück sie, dann kommt die nächste. Deine Tastendrücke lösen dabei im Fenster der App nichts aus.
 2. **Nichts leuchtet:** wenn du nirgends ein weißes Licht siehst. Bei einem Platz ohne Leuchte ist das richtig.
 3. **Zurück:** wiederholt die letzte Taste.
-4. **Bis hier speichern:** Für den Rest gilt weiter der Plan von Royal Kludge.
+4. **Bis hier speichern:** Für den Rest gilt weiter der eingebaute Plan.
 
-Fn meldet sich nicht am Rechner. Klick sie im Bild an, wenn sie leuchtet. Die App liest während der Prüfung mit, welche Taste du drückst, und speichert nur, welche Leuchte zu welcher Taste gehört. „Prüfung vergessen“ bringt den alten Plan zurück.
+Fn meldet sich nicht am Rechner. Klick sie im Bild an, wenn sie leuchtet. Die App liest während der Prüfung mit, welche Taste du drückst, und speichert nur, welche Leuchte zu welcher Taste gehört. „Prüfung vergessen“ bringt den eingebauten Plan zurück.
 
 Akkustand und Einstellen am Funk-Empfänger sind noch nicht an einem echten geprüft. An einer echten RK-M75 leuchten die Tasten und das Display zeigt die Lautstärke. Die übrigen Einstellungen sind bisher nur mit einem nachgebauten Gerät geprüft.
 
@@ -621,6 +620,16 @@ Klickst du ein Gerät an, siehst du seinen Platz in Zentimetern und kannst es in
 
 „Anordnung zurücksetzen“ stellt alles wieder in Reihen auf. Ganz unten nimmst du Geräte aus dem Lichtstudio heraus. Sie behalten ihr eigenes Licht.
 
+### Helligkeit und Farbkraft je Gerät
+
+![Helligkeit je Gerät im Lichtstudio](bilder/studiohelligkeit.webp)
+
+1. **Mitmachen:** nimmt ein Gerät ins Lichtstudio auf oder heraus.
+2. **Helligkeit:** gilt nur für dieses Gerät und für alle Szenen. Du siehst sie schon beim Ziehen, auch in der Vorschau. So gleichst du aus, wenn die Maus heller strahlt als die Tastatur.
+3. **Farbkraft:** macht blasse Farben satter und dunkle Stellen dunkler. Weiß und reine Farben bleiben gleich. Die Vorschau ändert sich dabei nicht, schau auf das Gerät. Die RK-M75 startet mit 60 %, alle anderen mit 0 %. Die Farbkraft gilt auch für Licht aus Spielen.
+
+Die Helligkeit dämpft nur das Bild des Lichtstudios. Ist ein Gerät schon auf seiner eigenen Seite dunkel gestellt, wird es hier nicht heller als dort. Licht aus Spielen bleibt, wie das Spiel es schickt.
+
 ### Gut zu wissen
 
 - Schaltest du das Lichtstudio aus oder beendest die App, bekommt jedes Gerät das Licht zurück, das du dafür eingestellt hast. Hast du für ein Razer-Gerät noch nie einen Effekt in der App gewählt, zeigt es bis zum nächsten Aus- und Einschalten den Farbkreis, weil es den vorigen Effekt nicht verrät.
@@ -724,9 +733,33 @@ Klicke oben auf „Einstellungen“ und dann rechts auf „Updates“.
 
 1. **Deine Version:** „Suchen“ sieht sofort nach einer neuen. Von selbst geschieht das einmal am Tag.
 2. **Neue Versionen:** „Selbst einspielen“ lädt sie, prüft sie und benutzt sie ab dem nächsten Start. Bei „Nur melden“ wird nichts geladen, bis du „Laden“ klickst.
-3. **Firmware:** zeigt den Stand aller Geräte und Empfänger, soweit sie ihn verraten. Darunter stehen Einzelheiten, je nach Gerät Bootloader, Funkteil und der Stand aus der USB-Beschreibung.
-4. **Aktualisieren:** erscheint nur, wenn der Hersteller die Datei für Linux bereitstellt. Der Dienst fwupd prüft dabei die Signatur. Lass den Empfänger stecken und das Gerät an. Der Akku sollte geladen sein.
-5. **Beim Hersteller:** „Öffnen“ führt zu dessen Seite. Dort brauchst du meist Windows.
+3. **Zum Service-Menü:** führt zu allem, was Firmware in Geräte schreibt, siehe [Service-Menü](#service-menü). Im Alltag brauchst du das nicht.
+
+**Wenn eine neue Version der App nicht läuft:** Die App probiert jede neue Version vor dem Einspielen aus. Startet sie danach zweimal nicht richtig, holt der dritte Start die vorige zurück. Deine Einstellungen bleiben erhalten. Die fehlerhafte Version lässt die App aus und wartet auf die nächste.
+
+### Service-Menü
+
+> **Achtung:** Firmware schreiben kann ein Gerät dauerhaft unbrauchbar machen, auch mit einer Datei des Herstellers. Läuft dein Gerät, lass die Finger davon.
+
+Alles, was Firmware schreibt, liegt hinter dieser Schranke. DesktopManager wirbt nicht dafür und meldet auch keine neue Firmware von selbst.
+
+![Schranke vor dem Service-Menü](bilder/servicemenue.webp)
+
+1. **Zustimmen:** Erst mit diesem Schalter lässt sich das Menü öffnen.
+2. **Zurück, nichts ändern:** der richtige Knopf, wenn dein Gerät läuft.
+3. **Service-Menü öffnen:** gilt nur, bis du die Seite verlässt. Danach ist wieder zu.
+
+Vor jedem Schreiben fragt die App noch einmal groß nach. „Jetzt schreiben“ geht erst, wenn du dort bestätigst, dass das Kabel fest sitzt und der Akku geladen ist.
+
+**Hängt ein Gerät im Bootloader,** brauchst du das Service-Menü nicht: Dann steht „Gerät zurückholen“ direkt unter „Updates“, und am Reiter ist ein Punkt.
+
+### Stand der Firmware
+
+![Firmware der Geräte](bilder/firmwarestand.webp)
+
+1. **Firmware:** zeigt den Stand aller Geräte und Empfänger, soweit sie ihn verraten. Darunter stehen Einzelheiten, je nach Gerät Bootloader, Funkteil und der Stand aus der USB-Beschreibung.
+2. **Aktualisieren:** erscheint nur, wenn der Hersteller die Datei für Linux bereitstellt. Der Dienst fwupd prüft dabei die Signatur. Lass den Empfänger stecken und das Gerät an. Der Akku sollte geladen sein.
+3. **Beim Hersteller:** „Öffnen“ führt zu dessen Seite. Dort brauchst du meist Windows.
 
 **Welche Firmware sich unter Linux einspielen lässt** (Stand 23.12.2026, aus der Liste des Linux Vendor Firmware Service):
 
@@ -768,12 +801,12 @@ Bricht ein Firmware-Update bei Razer ab, bleibt die Maus oder ihr Empfänger im 
 
 ![Razer-Empfänger im Bootloader](bilder/rettung.webp)
 
-1. **Firmware schreiben:** erscheint, sobald ein Razer-Gerät da ist. Hängt eins im Bootloader, steht der Bereich ganz oben und am Reiter ist ein Punkt.
-2. **Razer-Seite öffnen:** Dort gibt es den Updater für dein Modell. Einfacher ist die [Firmware-Sammlung](#firmware-sammlung) weiter unten.
+1. **Gerät zurückholen:** erscheint unter „Updates“, sobald ein Gerät im Bootloader hängt. Für Geräte, die laufen, heißt derselbe Bereich „Firmware schreiben“ und steht im [Service-Menü](#service-menü).
+2. **Razer-Seite öffnen:** Dort gibt es den Updater für dein Modell. Einfacher ist die [Firmware-Sammlung](#firmware-sammlung) im Service-Menü.
 3. **Datei wählen:** Die App startet den Updater nicht, sie liest nur die Firmware heraus.
 4. **Inhalt:** welche Versionen in der Datei stehen. Ein Schloss heißt, dass genau diese Datei aus der Sammlung stammt oder schon geprüft ist. Bei anderen warnt die App: Nimm sie nur, wenn sie direkt von Razer kommt.
 5. **Gerät:** Den Namen nennt das Gerät selbst. Passt die Firmware nicht dazu, lässt sich nichts schreiben.
-6. **Retten:** einmal klicken, dann mit „Jetzt schreiben“ bestätigen. Die App sichert den alten Inhalt, löscht, schreibt, vergleicht alles und startet das Gerät neu. Das dauert etwa eine Minute. Zieh so lange nichts ab.
+6. **Retten:** anklicken, die Warnung lesen, den Schalter umlegen und „Jetzt schreiben“ klicken. Die App sichert den alten Inhalt, löscht, schreibt, vergleicht alles und startet das Gerät neu. Das dauert etwa eine Minute. Zieh so lange nichts ab.
 
 - **Maus in den Bootloader bringen:** ausschalten, linke und rechte Taste und das Mausrad etwa 7 Sekunden gedrückt halten und dabei das Kabel anstecken.
 - **Empfänger:** direkt an den Rechner stecken. Läuft er noch, schaltet die App ihn selbst um. Meldet er sich am USB gar nicht mehr, kommt auch diese Rettung nicht an ihn heran.
@@ -790,15 +823,13 @@ Geht nur mit der RK-M75 mit ISO-Tasten (`258A:01AC`) am USB-Kabel und nur unter 
 
 1. **Datei:** Klicke auf „Sicherung V5000 wählen“. Der Knopf erscheint, wenn eine Sicherung mit einer anderen Version da ist. Das schreibt noch nichts.
 2. **Tastatur:** Steht dort „Zugriff einrichten“, klicke zuerst darauf. Ohne diese Freigabe käme die App nach dem Umschalten nicht an die Tastatur.
-3. **Neu schreiben:** einmal klicken, dann mit „Jetzt schreiben“ bestätigen. Die Tastatur tippt so lange nicht, nimm die Maus. Lass das Kabel stecken.
+3. **Neu schreiben:** anklicken, die Warnung lesen, den Schalter umlegen und „Jetzt schreiben“ klicken. Die Tastatur tippt so lange nicht, nimm die Maus. Lass das Kabel stecken.
 
 Die App liest zuerst die jetzige Firmware aus und speichert sie. Klappt das nicht, löscht sie nichts. Danach löscht und schreibt sie, vergleicht jedes Byte und gibt die neue Firmware erst dann frei.
 
 - **Tastatur hängt, gelöscht ist nichts:** Dann steht dort „Normal starten“. Die App startet die Tastatur neu, ohne etwas zu löschen oder zu schreiben. Umstecken allein hilft nicht. Reißt das Auslesen ab, nimm ein anderes USB-Kabel. Steht dort „Zugriff einrichten“, klicke zuerst darauf.
 - **Bricht das Schreiben ab:** Die Tastatur sollte im Bootloader bleiben. Lass sie stecken und klicke auf „Retten“. An einer echten M75 ist das noch nicht bestätigt.
 - **Sicherungen:** liegen in `~/.local/state/desktopmanager/rettung` und beginnen mit `01ac-`. Mit „Andere Datei“ wählst du eine bestimmte.
-
-**Wenn eine neue Version der App nicht läuft:** Die App probiert jede neue Version vor dem Einspielen aus. Startet sie danach zweimal nicht richtig, holt der dritte Start die vorige zurück. Deine Einstellungen bleiben erhalten. Die fehlerhafte Version lässt die App aus und wartet auf die nächste.
 
 ## Einstellungen
 

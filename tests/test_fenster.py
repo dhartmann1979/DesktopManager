@@ -483,17 +483,18 @@ def test_rueckfrage_gilt_nur_dem_angetippten_geraet(ui):
     known = [{"vendor": "logitech", "updatable": True, "problem": "", "id": letter * 40, "name": f"Gerät {letter}",
               "version": "1", "pids": [], "update": "2", "minutes": 1} for letter in "bc"]
     ui.updates.fwupd.devices = lambda: list(known)
-    ui.open("Updates")
+    ui.open("Service")
+    ui.updates.openService()
     ui.spin(lambda: len(ui.updates.known) == 2)
     ui.wait(0.05)
     ui.click(next(i for i in ui.items() if i.property("text") == "Aktualisieren" and i.metaObject().className().startswith("Pill")))
-    assert ui.find("Pill", text="Jetzt einspielen")
+    assert any("Gerät b wirklich" in str(i.property("title")) for i in ui.items() if i.isVisible())
     # Das erste hat inzwischen ein anderes Programm aktualisiert, das zweite rückt an seine Stelle
     ui.updates.known = [{**known[0], "update": ""}, known[1]]
     ui.updates.changed.emit()
     ui.wait(0.05)
-    ui.click(next(i for i in ui.items() if i.metaObject().className().startswith("Pill") and i.isVisible()
-              and i.property("text") in ("Aktualisieren", "Jetzt einspielen")))
+    next(i for i in ui.items() if i.metaObject().className().startswith("Switch8") and i.isVisible() and "Kabel sitzt fest" in i.property("label")).toggled.emit(True)
+    ui.click(ui.find("Pill", text="Jetzt schreiben"))
     assert not ui.updates.flashing and installed == []
 
 

@@ -7,11 +7,6 @@ PageArea {
     title: "Updates"
     readonly property var info: JSON.parse(updates.json)
     readonly property var own: info.app
-    readonly property var fw: info.firmware
-    // Was ansteht, zuerst
-    readonly property var due: fw.rows.filter(r => r.state === "update")
-    readonly property var rest: fw.rows.filter(r => r.state !== "update")
-    Component.onCompleted: updates.checkFirmware(false)
 
     Glass {
         id: self
@@ -52,7 +47,7 @@ PageArea {
                         : page.own.checked ? "Du hast die neueste Version." : "Neue Versionen kommen von GitHub."
                     }
                 }
-                Pill { visible: !!page.own.ready; primary: true; icon: "refresh"; text: "Jetzt neu starten"; enabled: !page.fw.flashing; onClicked: updates.restart() }
+                Pill { visible: !!page.own.ready; primary: true; icon: "refresh"; text: "Jetzt neu starten"; enabled: !page.info.firmware.flashing; onClicked: updates.restart() }
                 Pill { visible: !page.own.ready && !!page.own.new && page.own.kind === "installed"; primary: true; icon: "download"; text: "Laden"; enabled: !page.own.state; onClicked: updates.loadApp() }
                 Pill { visible: !page.own.ready; icon: "refresh"; text: "Suchen"; enabled: !page.own.state; onClicked: updates.checkApp() }
             }
@@ -69,65 +64,11 @@ PageArea {
             }
         }
     }
-    RescueCard { id: first; visible: !!info.show && !!info.waiting }   // ein hängendes Gerät zuerst
+    RescueCard { visible: !!info.show && !!info.waiting || !!info.busy }   // nur was hängt und zurückgeholt werden muss
     Card {
-        icon: "chip"
-        title: "Firmware"
-        hint: page.fw.available ? "Updates kommen vom Linux Vendor Firmware Service und sind vom Hersteller signiert."
-                                : Theme.statics.windows ? "Firmware spielst du unter Windows mit dem Programm des Herstellers ein. DesktopManager zeigt dir hier, was dein Gerät meldet."
-                                : "Für Updates fehlt der Dienst fwupd. Installiere das Paket „fwupd“ und starte die App neu."
-        extra: Pill {
-            visible: page.fw.available
-            icon: "refresh"
-            text: page.fw.searching ? "Suche …" : "Nach Updates suchen"
-            enabled: !page.fw.searching && !page.fw.flashing
-            onClicked: updates.checkFirmware(true)
-        }
-        Rectangle {
-            visible: !!page.fw.flashing || page.fw.result.failed
-            Layout.fillWidth: true
-            implicitHeight: warning.implicitHeight + 24
-            radius: Theme.round(14)
-            color: Theme.tint(Theme.orange, 0.14)
-            border.color: Theme.tint(Theme.orange, 0.5)
-            Txt {
-                id: warning
-                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 14 }
-                wrapMode: Text.Wrap
-                text: page.fw.flashing ? "Das Update läuft. Zieh keinen Empfänger ab, lass das Gerät an und schalte den Rechner nicht aus. Die Geräte dieses Herstellers sind so lange nicht erreichbar."
-                                       : page.fw.result.text
-            }
-        }
-        Txt { visible: page.fw.rows.length === 0; color: Theme.dim; text: "Kein Gerät gefunden" }
-        Repeater {
-            model: page.due.length
-            FirmwareRow {
-                required property int index
-                row: page.due[index] || ({})
-                fw: page.fw
-            }
-        }
-        ColumnLayout {
-            visible: page.rest.length > 0
-            Layout.fillWidth: true
-            spacing: 0
-            Repeater {
-                model: page.rest.length
-                FirmwareRow {
-                    required property int index
-                    row: page.rest[index] || ({})
-                    fw: page.fw
-                    Rectangle { visible: parent.index > 0 || page.due.length === 0; width: parent.width; height: 1; color: Theme.line }
-                }
-            }
-        }
-    }
-    RescueCard { id: writer; visible: !!info.show && !info.waiting }
-    DepotCard {
-        onRescueWanted: {
-            const card = first.visible ? first : writer
-            card.point()
-            page.contentY = Math.max(0, Math.min(page.contentHeight - page.height, card.y - 12))
-        }
+        icon: "lock"
+        title: "Service-Menü"
+        hint: "Firmware von Geräten und Empfängern schreiben. Nur für Notfälle und auf eigenes Risiko: Ein Gerät kann danach dauerhaft unbrauchbar sein."
+        extra: Pill { danger: true; text: "Zum Service-Menü"; onClicked: app.open("Service", "") }
     }
 }

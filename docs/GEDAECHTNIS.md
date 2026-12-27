@@ -20,13 +20,14 @@
 | Effekte, Farbe, Helligkeit, Tempo | nur an der nachgebauten Tastatur geprüft |
 | Schlafzeit, Super-Sperre, WASD-Tausch | nur nachgebaut |
 | Gespeichertes Bild | nur nachgebaut |
-| Zählung der unteren Buchstabenreihe | offen, siehe unten |
+| Tastenplan | an der echten Tastatur Taste für Taste bestätigt (27.12.2026), seit 1.20.0 fest in `KEYS` |
 | Akku am Funk-Empfänger | nur nachgebaut, Kennung des echten Empfängers unbekannt |
 | Effekt, Farbe, Helligkeit am Funk-Empfänger | nur nachgebaut |
 | Einstellen über Bluetooth | kein Weg bekannt, siehe Sackgassen |
 | Akku über Bluetooth | an der echten Tastatur bestätigt (27.12.2026), 100 % wie auf ihrem Display |
 | Akku am USB-Kabel | Lesebefehle `80` bis `92` an der echten Tastatur probiert, keiner nennt ihn |
-| Tastenprüfung, Licht an/aus | nur nachgebaut |
+| Tastenprüfung | an der echten Tastatur durchgegangen (27.12.2026) |
+| Licht an/aus | nur nachgebaut |
 
 ## Versionen
 
@@ -34,6 +35,7 @@
 - **1.12.0:** Akku am Funk-Empfänger `258A:0148` und `258A:0150`
 - **1.13.0:** eigene Zeichnung `m75` mit Drehknopf, Display, Fn-Taste und tiefer gesetzten Pfeiltasten
 - **1.14.0:** geführte Tastenprüfung, Licht an/aus, Balken für CPU, Speicher und Lautstärke, neue Bilder für RK-M75, Basilisk und Cobra
+- **1.20.0:** Service-Menü vor allem, was Firmware schreibt (`pages/Service.qml`, `Updates.service`), auf Wunsch des Besitzers. Tastenplan fest eingebaut
 - **1.17.2:** Bootloader direkt über USB, „Normal starten“
 - **1.17.0:** Einstellungen am Funk-Empfänger
 - **1.16.0:** Firmware sichern und schreiben
@@ -43,7 +45,7 @@
 
 | Datei | Inhalt |
 | --- | --- |
-| `desktopmanager/core/kludge.py` | `RkM75` am Kabel, `RkRadio` am Empfänger, Tastenpläne `KEYS` und `SHIFTED` |
+| `desktopmanager/core/kludge.py` | `RkM75` am Kabel, `RkRadio` am Empfänger, Tastenplan `KEYS` |
 | `desktopmanager/core/factory.py`, `brands.py`, `art.py`, `firmware.py` | Anmeldung von Gerät, Marke, Zeichnung und Hinweis zu Updates |
 | `desktopmanager/core/keys.py` | Form `m75` (`_m75`, `M75_PARTS`) |
 | `desktopmanager/assets/keyboard/m75.png` | Bild, gerechnet mit `python tools/tastaturen3d.py m75` (Python 3.13, `bpy`) |
@@ -57,6 +59,7 @@
 - **Erst die Kennung, dann schreiben:** Die App schreibt nur, wenn Befehl `82` mit `06 00 00 00 00 1E` antwortet.
 - **Profil schonen:** Vor jeder Änderung frisch lesen, nur die nötigen Bytes ersetzen, danach gegenlesen. Gleiche Werte werden nicht noch einmal gespeichert.
 - **Bilder wiederholen:** Ein Bild hält etwa eine Sekunde. Die App schickt es alle 0,25 Sekunden nach, höchstens 25 Bilder je Sekunde.
+- **Blasse Farben:** Neben einer G915 wirkten sie dem Besitzer blass. Vermutung: Die M75 gibt die Werte linear an die LEDs, im Bild-Befehl `08` ist keine Helligkeit oder Gammastufe bekannt. `RkM75.vivid` gleicht das mit Gamma 2,2 aus (`studio.curve`), der Wert 60 ist geschätzt und nicht gemessen.
 - **Nie ganz schwarz:** Ganz schwarze Bilder flackern an der R98 Pro. Deshalb bekommt Platz 125, an dem keine Leuchte sitzt, den Wert 1. Wirklich aus geht das Licht mit Effekt 0. Ob das an der `01AC` so ist, ist ungeprüft.
 - **Lautstärke ist ab Werk aus** und lässt sich einschalten. Die Uhrzeit geht im selben Paket mit, wird aber nicht angezeigt.
 - **Akkufrage mit Pause:** Nach drei Fragen ohne Antwort wartet die App fünf Minuten, weil jede Frage die Tastatur wecken kann.
@@ -77,10 +80,9 @@ Der Schreibweg selbst (`core/sinowealth.py`) ist damit an echter Hardware bestä
 
 ## Offen
 
-1. **Tastenplan:** Die Prüfung an der echten Tastatur durchgehen („Funktionen“, „Tasten prüfen“) und „Ergebnis kopieren“. Den Plan daraus zu `KEYS` machen, dann `SHIFTED` und den Regler „Untere Buchstabenreihe“ entfernen.
-2. **Akku am Empfänger:** Empfänger einstecken, Tastatur auf 2.4G stellen, eine Taste drücken. Erscheint nichts, die Kennung mit `lsusb | grep -i 258a` nachsehen und in `RADIO_PIDS` und `brands.py` ergänzen.
-3. **Restliche Regler** an der echten Tastatur durchgehen, auch ob das gespeicherte Bild das Umstecken übersteht.
-4. **Nicht gebaut:** Tastenbelegung (Befehl `03`), Licht über Funk.
+1. **Akku am Empfänger:** Empfänger einstecken, Tastatur auf 2.4G stellen, eine Taste drücken. Erscheint nichts, die Kennung mit `lsusb | grep -i 258a` nachsehen und in `RADIO_PIDS` und `brands.py` ergänzen.
+2. **Restliche Regler** an der echten Tastatur durchgehen, auch ob das gespeicherte Bild das Umstecken übersteht.
+3. **Nicht gebaut:** Tastenbelegung (Befehl `03`), Licht über Funk.
 
 ## Arbeitsweise
 

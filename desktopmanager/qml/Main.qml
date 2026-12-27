@@ -27,10 +27,10 @@ ApplicationWindow {
     property string wantedDevice // vom Tray gesetzt
     property string wantedPage   // „Seite|Gerät“ vom letzten Mal
     readonly property string watching: !visible || visibility === Window.Minimized ? "" : deviceId || "*"
-    // Neue Version oder Firmware: Punkt am Reiter
+    // Neue Version oder ein hängendes Gerät: Punkt am Reiter
     readonly property bool news: {
-        const info = JSON.parse(updates ? updates.json : '{"app":{},"firmware":{"rows":[]}}')
-        return !!info.app.new || !!info.app.ready || info.firmware.rows.some(row => row.state === "update")
+        const info = JSON.parse(updates ? updates.json : '{"app":{}}')
+        return !!info.app.new || !!info.app.ready
             || JSON.parse(rescue ? rescue.json : "{}").waiting === true
     }
     onWatchingChanged: { Theme.awake = watching !== ""; backend.watch(watching) }
@@ -80,6 +80,7 @@ ApplicationWindow {
             : p.page === "Controls" ? (caps.controls || []).some(c => c.group !== "Equalizer") || !!caps.stages : true)
     }
     function areaOf(name, device) {
+        if (name === "Service") name = "Updates"   // steht nicht im Umschalter
         const area = areas.find(a => a.some(p => p.page === name)) || []
         const shown = device ? area.filter(p => pagesOf(device).some(q => q.page === p.page)) : area
         return shown.length > 1 ? shown : []
@@ -89,6 +90,7 @@ ApplicationWindow {
         return pagesOf(device).filter(p => (areaOf(p.page, device)[0] || p).page === p.page)
             .map(p => areaOf(p.page, device).length ? Object.assign({}, p, { label: "Tasten" }) : p)
     }
+    function askFlash(name, text, way, id) { settle(); gate.ask(name, text, way, id) }
     function toggleSize() { visibility === Window.Maximized ? showNormal() : showMaximized() }
     // Schließt eine angefangene Eingabe ab: Textfelder übernehmen ihren Inhalt, Kürzelfelder hören auf zu warten
     function settle() {
@@ -310,6 +312,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 source: "pages/" + app.page + ".qml"
+                enabled: !gate.visible
                 onLoaded: appear.restart()
                 transform: Translate { id: shift }
                 ParallelAnimation {
@@ -333,6 +336,8 @@ ApplicationWindow {
     }
 
     WindowEdges { anchors { fill: parent; margins: app.gap - 8 } visible: app.gap > 0 }
+
+    FlashGate { id: gate; anchors { fill: parent; margins: app.gap } radius: app.corner }
 
     // Kurzmeldung unten
     Rectangle {
