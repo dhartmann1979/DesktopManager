@@ -201,7 +201,8 @@ class RkM75(Panel):
             if self._read(COLORS, len(planes)) != planes:  # der Speicher hält nicht unbegrenzt viele Schreibvorgänge aus
                 self._call(self.port.set_feature, packet(SET_COLORS, planes))
                 self._sleep(0.16)
-                if self._read(COLORS, len(planes)) != planes:
+                stored = self._read(COLORS, len(planes))
+                if any(stored) and stored != planes:  # V5008 kennt nur das Schreiben, dann kommen Nullen zurück
                     raise PanelError("Die Tastatur hat das Bild nicht übernommen.")
         self._change(lambda: {OWN: 1, EFFECT: PICTURE, OWN_GROUP: 0x20})
 

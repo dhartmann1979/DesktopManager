@@ -74,6 +74,16 @@ def test_fremde_tastatur_und_seltsame_antworten():
     assert not port.of(kludge.SET_PROFILE)
 
 
+def test_bild_speichern_ohne_gegenlesen():
+    """Die Firmware V5008 nimmt gespeicherte Farben an, nennt sie aber nicht."""
+    panel, port = opened()
+    port.secret = True
+    panel.draw({keys.zone_of(0x04): (4, 5, 6)})
+    panel.draw(None)
+    control(panel, "effect").write(kludge.PICTURE)
+    assert port.colors[9] == 4 and port.profile[10] == kludge.PICTURE
+
+
 def test_tastenplan():
     for table in (kludge.KEYS, kludge.SHIFTED):
         assert len(table) == len(set(table.values())) == 82 and max(table.values()) == 95

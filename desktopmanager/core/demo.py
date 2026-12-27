@@ -961,7 +961,7 @@ class KludgeSim(SimPort):
     def __init__(self, identity: bytes = kludge.IDENTITY):
         super().__init__()
         self.identity = identity
-        self.mute = self.stubborn = False
+        self.mute = self.stubborn = self.secret = False  # ``secret``: nennt gespeicherte Farben nicht
         self.sent: list[bytes] = []
         self.answer = b""
         self.colors = bytes(3 * kludge.LEDS)
@@ -976,7 +976,8 @@ class KludgeSim(SimPort):
         assert len(data) == kludge.SIZE and data[0] == kludge.REPORT and data[4:6] == b"\1\0"
         self.sent.append(data)
         command, length = data[1], int.from_bytes(data[6:8], "little")
-        found = {kludge.INFO: self.identity + bytes((0, 0, 0x50, 0x06)), kludge.PROFILE: bytes(self.profile), kludge.COLORS: self.colors}
+        found = {kludge.INFO: self.identity + bytes((0, 0, 0x50, 0x06)), kludge.PROFILE: bytes(self.profile),
+                 kludge.COLORS: bytes(len(self.colors)) if self.secret else self.colors}
         if command in found:
             assert length == len(found[command])
             self.answer = bytes((9, command & 0x7F, 6)).ljust(kludge.SIZE, b"\0") if self.mute else (data[:8] + found[command]).ljust(kludge.SIZE, b"\0")

@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.15.0
+
+- GNOME 51: Erweiterung mit Akkuständen, DPI, Licht und Helligkeit in den Schnelleinstellungen, dazu das Tafkardarso-Design für Leiste, Fenster und Apps
+- KDE Plasma 6: Widget, Eintrag in den Systemeinstellungen und globales Design „Tafkardarso“ mit Fenster-Dekoration
+- Beides schaltest du unter „Einstellungen“ mit „Einbau in …“ ein, oder mit `desktopmanager einbauen`
+- Windows 10 und 11: DesktopManager-Setup.exe mit Autostart, eigenen Updates und einem Design für Windows
+- Behoben: Unter KDE beendete sich die App beim Start im Tray sofort
+- RK-M75: Die Tastenprüfung erkennt die Taste neben der Eingabetaste („#“ auf deutschen Tastaturen). Für Fn, das nichts an den Rechner meldet, klickst du die Taste im Bild an
+- RK-M75: „Gespeichertes Bild“ meldet keinen Fehler mehr, wenn die Tastatur ihre gespeicherten Farben nicht nennt
+- Einbau in GNOME, KDE und Windows ist in Testumgebungen geprüft, noch nicht auf einem echten Rechner
+
 ## 1.14.0
 
 - Royal Kludge RK-M75: geführte Tastenprüfung unter „Funktionen“. Eine Taste leuchtet, du drückst sie, dann kommt die nächste. Danach trifft das Lichtstudio jede Taste

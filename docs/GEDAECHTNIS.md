@@ -1,13 +1,14 @@
 # Gedächtnis: Royal Kludge RK-M75
 
-Übergabe für die nächste Sitzung, Stand 27.12.2026, Version 1.14.0. Byte für Byte steht das Protokoll in [PROTOKOLLE.md](PROTOKOLLE.md#royal-kludge-rk-m75), die Bedienung im [Handbuch](HANDBUCH.md#royal-kludge-rk-m75). Hier steht, was davon sicher ist, was fehlt und warum etwas so gebaut ist.
+Übergabe für die nächste Sitzung, Stand 27.12.2026, Version 1.15.0. Byte für Byte steht das Protokoll in [PROTOKOLLE.md](PROTOKOLLE.md#royal-kludge-rk-m75), die Bedienung im [Handbuch](HANDBUCH.md#royal-kludge-rk-m75). Hier steht, was davon sicher ist, was fehlt und warum etwas so gebaut ist.
 
 ## Gerät
 
 - RK-M75 mit ISO-Tasten, USB `258A:01AC`, meldet sich als „SINO WEALTH Gaming KB“. RK nennt diese Fassung „RK-M75N ISO Return Keyboard“, 82 Tasten.
 - Zwei HID-Interfaces: 0 ist die normale Tastatur, 1 hat Medientasten und Feature-Report `09` mit 520 Byte.
 - Keine Seriennummer. Nach dem Umstecken wechselt der hidraw-Pfad, deshalb immer neu suchen.
-- Die echte Tastatur meldet Firmware `50 00` (Befehl `82`), gezeigt als V5000. `bcdDevice` ist hier gleich. RK bietet V5006 an.
+- Die echte Tastatur meldet Firmware `50 00` (Befehl `82`), gezeigt als V5000. `bcdDevice` ist hier gleich. RK bietet V5008 an, mehr dazu unter „Firmware von RK“.
+- Die Tasten sind deutsch beschriftet, die Kennung ist trotzdem die der britischen Fassung (`01AC`). Die deutsche Firmware V60.08 gehört zur Kennung `02E6` und nicht auf diese Tastatur.
 - Die M75 mit ANSI-Tasten ist `258A:0163` und hat eine andere Kennung. DesktopManager stellt dort nichts ein.
 
 ## Was sicher ist und was nicht
@@ -31,6 +32,7 @@
 - **1.12.0:** Akku am Funk-Empfänger `258A:0148` und `258A:0150`
 - **1.13.0:** eigene Zeichnung `m75` mit Drehknopf, Display, Fn-Taste und tiefer gesetzten Pfeiltasten
 - **1.14.0:** geführte Tastenprüfung, Licht an/aus, Balken für CPU, Speicher und Lautstärke, neue Bilder für RK-M75, Basilisk und Cobra
+- **1.15.0:** Rautetaste in der Tastenprüfung, gespeichertes Bild ohne Gegenlesen
 
 ## Wo was liegt
 
@@ -57,9 +59,13 @@
 ## Sackgassen, nicht noch einmal versuchen
 
 - **Eigene Bilder auf dem Display:** Die Gerätedatei von RK sieht für `01AC` keine vor. An einer echten `0163` blieben die Befehle `0C` und `0D` ohne Wirkung.
-- **Befehle aus der Firmware lesen:** Die `.upf` ist nach 128 Byte Kopf in Blöcken zu 8 Byte verschlüsselt. Der Updater schickt sie unverändert weiter, ein Schlüssel war darin nicht zu finden. Vermutlich steckt er im Bootloader der Tastatur.
-- **Akku am Kabel über weitere Lesebefehle:** Ab `93` meldet die Tastatur USB-Fehler. Unbekannte Befehle liefern nur Speicherreste.
-- **Firmware schreiben:** nicht gebaut und nie ausgeführt. Ein Weg zur Rettung nach einem Fehlschlag ist nicht bekannt.
+- **Befehle aus der `.upf` mit 247036 Byte lesen:** Der Schlüssel steckt vermutlich im Bootloader der Tastatur. Der Updater V5008 lässt sich dagegen entschlüsseln, siehe PROTOKOLLE.md.
+- **Akku am Kabel:** Die Firmware V5008 hat dafür keinen Lesebefehl. An der echten Tastatur mit V5000 nannte ihn auch keiner, ab `93` kam ein USB-Fehler.
+- **Firmware schreiben:** nicht gebaut und nie ausgeführt. Nur mit ausdrücklichem Ja des Besitzers. Das offene Werkzeug [sinowealth-kb-tool](https://github.com/carlossless/sinowealth-kb-tool) kennt denselben Bootloader und einige RK-Modelle, die M75 aber nicht. Eine Rettung nach einem Fehlschlag ist für sie nicht belegt.
+
+## Firmware von RK
+
+V5008 bringt der App nichts: kein Akku am Kabel, kein Zeichnen auf dem Display. Was sich seit V5000 geändert hat, nennt RK nicht. V5008 beantwortet `86` nicht, die App kann gespeicherte Farben dort also nur schreiben und nicht prüfen.
 
 ## Offen
 
