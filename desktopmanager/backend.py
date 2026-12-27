@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import os
 import platform
+import subprocess
 import time
 from pathlib import Path
 
-from . import __version__
+from . import __version__, desk
 from .core import audio, brands, equalizer, looks
 from .core import config as config_module
 from .core.actions import VirtualKeyboard
@@ -78,6 +80,7 @@ class Backend(QtCore.QObject):
         self._sent: dict[tuple[str, str], float] = {}
         self._json = "[]"
         self._process: QtCore.QProcess | None = None
+        self._desk = None if demo else desk.state()
         self._incoming.connect(self._take)
         self._reported.connect(self._done)
         manager.changed = self._incoming.emit
@@ -163,7 +166,7 @@ class Backend(QtCore.QObject):
     @Property(str, notify=appChanged)
     def appJson(self) -> str:
         return json.dumps({key: self.app[key] for key in ("theme", "tray", "warn", "release_on_quit", "updates", "analog_headset", "equalizer")}
-                          | {"autostart": config_module.autostart_file().exists(), "own_frame": self.own_frame()})
+                          | {"autostart": config_module.autostart_file().exists(), "own_frame": self.own_frame(), "desk": self._desk})
 
     def own_frame(self) -> bool:
         """Zeichnet die App ihren Fensterrahmen selbst? GNOME überlässt das den Programmen."""
@@ -209,6 +212,9 @@ class Backend(QtCore.QObject):
                 config_module.set_autostart(parsed)
             except OSError as error:
                 self.toast.emit(f"Autostart nicht geändert: {error.strerror}", True)
+        elif key == "desk":
+            self._embed(parsed)
+            return
         elif isinstance(self.app.get(key), dict):
             self.app[key].update(parsed)
         else:
@@ -216,6 +222,18 @@ class Backend(QtCore.QObject):
         if key == "analog_headset" and self.manager.audio:
             self.manager.audio.jobs.put(None)
         self.manager.save()
+        self.appChanged.emit()
+
+    def _embed(self, on: bool) -> None:
+        """Erweiterung für GNOME oder Plasma einrichten oder entfernen"""
+        try:
+            text = desk.embed(on)
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+            logging.getLogger(__name__).error("Desktop: %s", error)
+            self.toast.emit("Das Einrichten im Desktop hat nicht geklappt", True)
+        else:
+            self.toast.emit(text, False)
+        self._desk = desk.state()
         self.appChanged.emit()
 
     @Slot(str)

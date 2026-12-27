@@ -2,8 +2,14 @@
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 
-const GLOW = 18; // room around the window, same as in look/frame-*.svg
+const GLOW = 18; // room around the window, same as in look/*/frame.svg
 const TYPES = [Meta.WindowType.NORMAL, Meta.WindowType.DIALOG, Meta.WindowType.MODAL_DIALOG];
+
+/** Pixels per point St draws pictures with, 1 to 3. The folders in look/ are made for this. */
+export function pixelScale() {
+    const scale = global.display.get_monitor_scale(global.display.get_primary_monitor());
+    return Math.max(1, Math.min(3, Math.ceil(scale)));
+}
 
 export class WindowFrames {
     constructor() {
@@ -21,6 +27,12 @@ export class WindowFrames {
             this._remove(window);
     }
 
+    /** After a change of monitors or scaling */
+    replaceAll() {
+        for (const window of this._frames.keys())
+            this._place(window);
+    }
+
     _add(window) {
         const actor = window.get_compositor_private();
         if (!actor || this._frames.has(window) || !TYPES.includes(window.window_type))
@@ -33,6 +45,7 @@ export class WindowFrames {
             'position-changed', () => this._place(window),
             'notify::maximized-horizontally', () => this._place(window),
             'notify::maximized-vertically', () => this._place(window),
+            'notify::wm-class', () => this._place(window),
             'notify::fullscreen', () => this._place(window),
             'unmanaging', () => this._remove(window), this);
         actor.connectObject('notify::size', () => this._place(window), 'destroy', () => this._remove(window), this);
@@ -54,12 +67,15 @@ export class WindowFrames {
         const frame = this._frames.get(window);
         if (!frame)
             return;
-        // At a screen edge the glow would lie on the neighbouring window
-        frame.visible = !window.fullscreen && !window.maximized_horizontally && !window.maximized_vertically;
+        // At a screen edge the glow would lie on the neighbouring window. The app draws the same edge itself, with its
+        // shadow inside the window.
+        frame.visible = window.get_wm_class() !== 'desktopmanager' && !window.fullscreen && !window.maximized_horizontally && !window.maximized_vertically;
         const outer = window.get_buffer_rect();
         const inner = window.get_frame_rect();
         frame.set_position(inner.x - outer.x - GLOW, inner.y - outer.y - GLOW);
-        frame.set_size(inner.width + 2 * GLOW, inner.height + 2 * GLOW);
+        const scale = pixelScale(); // drawn larger and shrunk again, so that the edge stays sharp
+        frame.set_size((inner.width + 2 * GLOW) * scale, (inner.height + 2 * GLOW) * scale);
+        frame.set_scale(1 / scale, 1 / scale);
     }
 
     _focus() {

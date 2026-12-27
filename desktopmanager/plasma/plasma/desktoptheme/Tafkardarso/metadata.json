@@ -1,0 +1,15 @@
+{
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "Tafkardarso"
+      }
+    ],
+    "Id": "Tafkardarso",
+    "Name": "Tafkardarso",
+    "Description": "Tiefblaue Flächen, abgeschrägte Ecken und Neonkanten",
+    "License": "GPL-3.0-only",
+    "Version": "1.0",
+    "Website": "https://github.com/dhartmann1979/DesktopManager"
+  }
+}

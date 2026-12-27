@@ -249,7 +249,7 @@ class SettingsWindow {
     _lookPage() {
         const banner = new Gtk.Picture({
             file: Gio.File.new_for_path(`${this._extension.path}/look/banner.jpg`),
-            content_fit: Gtk.ContentFit.COVER, height_request: 190, css_classes: ['card'], overflow: Gtk.Overflow.HIDDEN,
+            content_fit: Gtk.ContentFit.COVER, height_request: 170, css_classes: ['card'], overflow: Gtk.Overflow.HIDDEN,
             accessible_role: Gtk.AccessibleRole.PRESENTATION,
         });
         const head = new Adw.PreferencesGroup();

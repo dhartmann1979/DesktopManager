@@ -19,6 +19,9 @@ FONTS = ("Exo2-700-italic.ttf", "Exo2-800-italic.ttf", "Exo2-LICENSE.txt")
 STYLE = "desktopmanager-tafkardarso.css"  # dieselben Namen wie in lib/programme.js der Erweiterung
 IMPORT = f'@import url("{STYLE}");'
 
+HINT = "Akkustände, DPI und Licht in den Schnelleinstellungen von GNOME, dazu das Tafkardarso-Design für Leiste, Fenster und Apps."
+DONE = "Eingerichtet. Melde dich einmal ab und wieder an, dann ist die Erweiterung da."
+
 
 def _data() -> Path:
     return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")

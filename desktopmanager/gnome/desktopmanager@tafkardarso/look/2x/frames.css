@@ -1,0 +1,2 @@
+.dm-frame { border-image: url("frame.svg") 88; }
+.dm-frame:focus { border-image: url("frame-focus.svg") 88; }

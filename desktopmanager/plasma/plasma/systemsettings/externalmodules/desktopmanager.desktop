@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DesktopManager
+Comment=Mäuse, Tastaturen und Headsets einstellen
+Icon=desktopmanager
+Exec=desktopmanager
+X-KDE-System-Settings-Parent-Category=input-devices
+X-KDE-Weight=10
+X-KDE-Keywords=Rapoo,Logitech,Razer,SteelSeries,Maus,Tastatur,Headset,DPI,RGB,Akku

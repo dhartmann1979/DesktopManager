@@ -1,0 +1,5 @@
+[ContrastEffect]
+enabled=false
+
+[BlurBehindEffect]
+enabled=true

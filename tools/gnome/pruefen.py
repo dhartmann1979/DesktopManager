@@ -40,12 +40,12 @@ def main():
                                         ".find(c => c.has_style_class_name?.('dm-indicator')).get_n_children()") == c, f"Leiste „{style}“")
 
     p.set(SCHEMA, "shell-look", "true")
-    p.wait(lambda: p.js("return St.ThemeContext.get_for_stage(global.stage).get_theme().get_custom_stylesheets().some(f => f.get_path().endsWith('look/shell.css'))"), "Design geladen")
+    p.wait(lambda: p.js("return St.ThemeContext.get_for_stage(global.stage).get_theme().get_custom_stylesheets().some(f => f.get_path().includes('desktopmanager-gnome'))"), "Design geladen")
     p.set("org.gnome.desktop.interface", "color-scheme", "'default'")
     p.set("org.gnome.desktop.a11y.interface", "high-contrast", "true")
     p.set("org.gnome.desktop.a11y.interface", "high-contrast", "false")
     p.set("org.gnome.desktop.interface", "color-scheme", "'prefer-dark'")
-    p.wait(lambda: p.js("return St.ThemeContext.get_for_stage(global.stage).get_theme().get_custom_stylesheets().filter(f => f.get_path().endsWith('look/shell.css')).length") == 1,
+    p.wait(lambda: p.js("return St.ThemeContext.get_for_stage(global.stage).get_theme().get_custom_stylesheets().filter(f => f.get_path().includes('desktopmanager-gnome')).length") == 2,
            "Design überlebt den Wechsel von Kontrast und Stil")
     p.js("Main.panel.closeQuickSettings(); return 0")
 
@@ -73,9 +73,9 @@ def main():
         p.js(f"await Main.extensionManager.enableExtension('{UUID}'); return 0")
     p.wait(lambda: p.toggle("this_._items.size") == 11, "nach dreimal Aus und Ein wieder alle Geräte")
     p.js(f"await Main.extensionManager.disableExtension('{UUID}'); return 0")
-    left = p.js(f"return [{frame}.length, St.ThemeContext.get_for_stage(global.stage).get_theme().get_custom_stylesheets().filter(f => f.get_path().includes('{UUID}')).length, Main.uiGroup.get_n_children() - {before}]")
+    left = p.js(f"return [{frame}.length, St.ThemeContext.get_for_stage(global.stage).get_theme().get_custom_stylesheets().filter(f => f.get_path().includes('desktopmanager')).length, Main.uiGroup.get_n_children() - {before}]")
     p.check(left[:2] == [0, 0], f"ausgeschaltet bleibt nichts zurück {left}")
-    p.run("python3", "-m", "desktopmanager", "gnome-entfernen")
+    p.run("python3", "-m", "desktopmanager", "ausbauen")
     p.check(not (HOME / ".local/share/gnome-shell/extensions" / UUID).exists(), "Entfernen räumt den Ordner weg")
     p.end()
 

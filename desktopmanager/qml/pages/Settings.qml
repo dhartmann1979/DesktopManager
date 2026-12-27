@@ -79,6 +79,17 @@ PageArea {
         }
     }
     Card {
+        visible: !!page.conf.desk
+        icon: "grid"
+        title: "Einbau in " + (page.conf.desk ? page.conf.desk.name : "")
+        Switch8 {
+            label: "Im Desktop einbauen"
+            hint: page.conf.desk ? page.conf.desk.hint : ""
+            on: !!page.conf.desk && page.conf.desk.on
+            onToggled: value => page.store("desk", value)
+        }
+    }
+    Card {
         icon: "gear"
         title: "Start und Zugriff"
         Switch8 { label: "Beim Anmelden starten"; hint: "Startet still im Tray."; on: page.conf.autostart; onToggled: value => page.store("autostart", value) }

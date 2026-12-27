@@ -1,0 +1,17 @@
+{
+  "KPackageStructure": "Plasma/LookAndFeel",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "Tafkardarso"
+      }
+    ],
+    "Id": "de.tafkardarso.desktop",
+    "Name": "Tafkardarso",
+    "Description": "Farben, Fenster-Dekoration und Plasma-Stil von Tafkardarso",
+    "License": "GPL-3.0-only",
+    "Version": "1.0",
+    "Website": "https://github.com/dhartmann1979/DesktopManager"
+  },
+  "X-Plasma-API": "5.0"
+}

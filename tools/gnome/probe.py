@@ -55,7 +55,7 @@ class Probe:
         icons = HOME / ".local/share/icons"
         subprocess.run(["cp", "-r", "/repo/packaging/icons", str(icons)], check=True)
         # so, wie es bei Daniel eingerichtet wird
-        self.run("python3", "-m", "desktopmanager", "gnome")
+        self.run("python3", "-m", "desktopmanager", "einbauen")
         self.set("org.gnome.shell", "enabled-extensions", f"['{UUID}', 'probe@test']")
         self.set("org.gnome.shell", "welcome-dialog-last-shown-version", "'99'")
         self.set("org.gnome.shell", "favorite-apps", "['org.gnome.Nautilus.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Calculator.desktop', 'desktopmanager.desktop']")
@@ -65,7 +65,7 @@ class Probe:
         self.start("gnome-shell", "--headless", "--wayland", "--no-x11", "--virtual-monitor", os.environ.get("SIZE", "1600x1000"), log=self.log)
         if not self.wait(lambda: self.js("return 1") == 1, "Shell"):
             sys.exit(Path("/out/shell.log").read_text())
-        os.environ |= {"WAYLAND_DISPLAY": "wayland-0", "ADW_DISABLE_PORTAL": "1", "QT_QPA_PLATFORM": "wayland"}
+        os.environ |= {"WAYLAND_DISPLAY": "wayland-0", "QT_QPA_PLATFORM": "wayland"}
         if scale := os.environ.get("SCALE"):
             self.run("gdctl", "set", "--logical-monitor", "--primary", "--scale", scale, "--monitor", "Meta-0")
         time.sleep(1)
@@ -112,6 +112,13 @@ class Probe:
         self.js(f"""const stream = Gio.File.new_for_path('/out/{name}.png').replace(null, false, 0, null);
             await new Promise((done, failed) => new Shell.Screenshot().screenshot(false, stream, (shot, result) => {{ try {{ shot.screenshot_finish(result); done(); }} catch (e) {{ failed(e); }} }}));
             stream.close(null);""")
+
+    def keys(self, *names):
+        for name in names:
+            for state in ("PRESSED", "RELEASED"):
+                self.js(f"""globalThis.probe ??= global.stage.context.get_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+                    probe.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_{name}, Clutter.KeyState.{state}); return 0""")
+                time.sleep(0.1)
 
     def app(self):
         self.start(sys.executable, "-m", "desktopmanager", "--demo", "--tray", log=open("/out/app.log", "w"))

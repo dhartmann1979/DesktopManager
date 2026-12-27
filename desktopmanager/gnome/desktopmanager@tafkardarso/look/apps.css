@@ -35,7 +35,16 @@
     border-width: 0 0 1px 0;
     border-style: solid;
   }
-  headerbar:backdrop { background-image: none; border-image: linear-gradient(#24346e, #24346e) 0 0 1 0; }
+  /* Side by side, one gradient runs across both title bars */
+  .sidebar-pane headerbar {
+    background-image: linear-gradient(to right, rgb(56 198 255 / 16%), rgb(38 134 255 / 9%));
+    border-image: linear-gradient(to right, #38c6ff, #2884ff) 0 0 1 0;
+  }
+  .content-pane headerbar {
+    background-image: linear-gradient(to right, rgb(38 134 255 / 9%), rgb(30 107 255 / 6%) 30%, rgb(199 75 255 / 18%));
+    border-image: linear-gradient(to right, #2884ff, #1e6bff 30%, #c74bff) 0 0 1 0;
+  }
+  headerbar:backdrop, .sidebar-pane headerbar:backdrop, .content-pane headerbar:backdrop { background-image: none; border-image: linear-gradient(#24346e, #24346e) 0 0 1 0; }
   headerbar .title { font-family: "Exo 2", "Adwaita Sans", sans-serif; font-style: italic; font-weight: 800; }
 
   windowcontrols > button > image {

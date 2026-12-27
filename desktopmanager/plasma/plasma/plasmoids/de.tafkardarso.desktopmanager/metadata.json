@@ -1,0 +1,19 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [{"Name": "Tafkardarso"}],
+    "Category": "System Information",
+    "Description": "Battery levels, DPI, lighting and brightness of your mice, keyboards and headsets",
+    "Description[de]": "Akkustände, DPI, Licht und Helligkeit deiner Mäuse, Tastaturen und Headsets",
+    "EnabledByDefault": true,
+    "Icon": "desktopmanager",
+    "Id": "de.tafkardarso.desktopmanager",
+    "License": "GPL-3.0-only",
+    "Name": "DesktopManager",
+    "Version": "1.0",
+    "Website": "https://github.com/dhartmann1979/DesktopManager"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0",
+  "X-Plasma-NotificationArea": "true",
+  "X-Plasma-NotificationAreaCategory": "Hardware"
+}

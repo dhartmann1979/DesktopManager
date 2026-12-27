@@ -1,0 +1,5 @@
+#panel { border-image: url("bar.svg") 0 0 4 0; }
+#panel:overview, #panel.unlock-screen, #panel.login-screen { border-image: none; }
+.popup-menu-content, .candidate-popup-content, .notification-banner, .modal-dialog, .osd-window, .switcher-list { border-image: url("menu.svg") 30; }
+.quick-toggle-menu { border-image: url("card.svg") 20; }
+#dash .dash-background { border-image: url("dash.svg") 32; }
