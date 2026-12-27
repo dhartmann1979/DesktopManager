@@ -32,7 +32,7 @@ PAGES = {
     "uebersicht": ("Overview", ""), "leistung": ("MousePower", MOUSE), "tasten": ("MouseButtons", MOUSE), "seitenrad": ("MouseButtons", MOUSE),
     "sensor": ("MouseSensor", MOUSE), "vorlagen": ("MousePresets", MOUSE), "licht": ("KeyLight", KEYBOARD),
     "lichtstudio": ("Studio", ""), "studiobereich": ("Studio", ""), "studiotisch": ("Studio", ""), "studiomalen": ("Studio", ""), "studioebenen": ("Studio", ""),
-    "studiovorlagen": ("Templates", ""), "studiofarbwelt": ("Templates", ""), "studiomusik": ("Studio", ""), "studiofeuerwerk": ("Studio", ""), "studiotext": ("Studio", ""), "studioschild": ("Studio", ""), "studiovorschau": ("Studio", ""),
+    "studiovorlagen": ("Templates", ""), "studiofarbwelt": ("Templates", ""), "studiomusik": ("Studio", ""), "studiofeuerwerk": ("Studio", ""), "studiotext": ("Studio", ""), "studioschild": ("Studio", ""), "studiovorschau": ("Studio", ""), "studiohelligkeit": ("Studio", ""),
     "display": ("Screen", APEX), "displaytext": ("Screen", APEX),
     "gtasten": ("KeyMacros", KEYBOARD), "spielmodus": ("KeyGame", KEYBOARD), "profile": ("Profiles", KEYBOARD), "verbindung": ("KeyLink", KEYBOARD),
     "logitech": ("Controls", MASTER), "headset": ("Controls", HEADSET), "razer": ("Controls", RAZER),
@@ -78,12 +78,13 @@ STEPS = {
     "tastaturfirmware": ([], {"contentY": 1330}),
     "rettung": ([("rescue.demo", True)], {"contentY": 300}),
     "studiovorschau": ([("set", {"current": 0})], {"chosen": 1, "contentY": 560}),
+    "studiohelligkeit": ([("set", {"on": True, "current": 1, "levels": {KEYBOARD: 70, RAZER: 40}, "skip": [APEX]})], {"contentY": 1100}),
     "tastenpruefung": ([("studio.set", '{"on": false}'), ("keycheck.start", KLUDGE), *(("keycheck.press", zone) for zone in (38, *range(55, 67), 73, 50, 27, 28, 29, 30))], {}),
     "designn8": ([("rescue.demo", False), ("backend.setApp", "theme", '"n8"')], {}),
     "display": ([("set", {"on": True}), ("choose", 1)], {}),
     "displaytext": ([("set", {"pages": [{"type": "clock"}, {"type": "text", "text": "Bin gleich zurück"}]}), ("choose", 1)], {}),
 }
-LOW = ("uebersicht", "updates", "sammlung", "tastaturfirmware", "rettung", "studiovorschau", "designn8")  # bleiben so hoch wie das Fenster beim Öffnen, alle anderen Seiten sind ganz zu sehen
+LOW = ("uebersicht", "updates", "sammlung", "tastaturfirmware", "rettung", "studiovorschau", "studiohelligkeit", "designn8")  # bleiben so hoch wie das Fenster beim Öffnen, alle anderen Seiten sind ganz zu sehen
 HIGHEST = 2050
 # Bildschirme echter Desktops, gemacht mit tools/gnome, tools/plasma und tools/windows
 DESKTOPS = ("gnome", "gnomemenue", "plasma", "plasmaeinstellungen", "windows")
@@ -107,6 +108,7 @@ MARKS: dict[str, list[tuple]] = {
     "verbindung": [("Funk-Empfänger",), ("Abtastrate",), ("Profil im Gerät",), ("Zu anderem Gerät wechseln",)],
     "lichtstudio": [("Das Lichtstudio steuert deine Geräte",), ("Rückgängig", "below"), ("Datenregen",), ("Bereich wählen", "below"), ("Malen", "below"), ("Anordnen", "below")],
     "studioebenen": [("Ebenen",), ("Effekt dieser Ebene",), ("Farbe",), ("Tempo",), ("Deckkraft",), ("Mischmodus",)],
+    "studiohelligkeit": [("1 LED",), ("Helligkeit",)],
     "studiovorlagen": [("Überrasch mich",), ("Vereins- und Landesfarben",), ("Farbwelt",), ("Eigenes Bild oder Logo",)],
     "razerlicht": [("Effekt",), ("Mausrad",), ("Helligkeit dieser Zone",), ("Farbe",), ("Lichtstudio öffnen", "below")],
     "studiotisch": [("Anordnen", "below"), ("Breite",), ("Raster",)],

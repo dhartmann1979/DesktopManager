@@ -173,6 +173,22 @@ def test_studio_uebernimmt_und_gibt_zurueck(run):
     until(lambda: not sim.host_mode and not sim.controlled)
 
 
+def test_helligkeit_je_geraet(run):
+    sim = demo.G915Sim()
+    manager = run(*demo.g915_nodes(sim))
+    manager.studio.change(plain("#10c880"))
+    until(lambda: sim.keys.get(23) == b"\x10\xc8\x80")
+    manager.studio.change({"levels": {"logitech-g915": 50, "nicht-da": 20}})
+    until(lambda: sim.keys.get(23) == b"\x08\x64\x40")
+    assert manager.studio.preview()["logitech-g915"][23] == (8, 100, 64)  # die Vorschau zeigt dasselbe
+    manager.studio.change({"levels": {"logitech-g915": 0}})
+    until(lambda: sim.keys.get(23) == bytes(3))
+    manager.studio.change({"levels": {"logitech-g915": 100}})
+    until(lambda: sim.keys.get(23) == b"\x10\xc8\x80")
+    assert manager.studio.config["levels"] == {}
+    assert studio.clean({"levels": {"a": 140, "b": -3, "c": "hell", "d": 33.4}})["levels"] == {"b": 0, "d": 33}
+
+
 def test_studio_gibt_den_effekt_der_app_zurueck(run):
     sim = demo.G915Sim()
     manager = run(*demo.g915_nodes(sim), logitech_g915={"lighting": {"source": "app", "effect": "static", "color": "#0a0b0c"}})

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.18.0
+
+- **Lichtstudio: Helligkeit je Gerät.** Unten bei „Geräte im Lichtstudio“ hat jedes Gerät seinen eigenen Regler. Er wirkt schon beim Ziehen und gilt für alle Szenen
+
 ## 1.17.5
 
 - **V5008 für die RK-M75 ist zurückgezogen:** Sie nennt dieselbe Kennung, passt aber nicht. Auf einer echten M75 fehlte danach das Menü auf dem Display, und die Tastatur startete alle 37 Sekunden neu. Die App bietet sie nicht mehr an und schreibt sie nicht mehr

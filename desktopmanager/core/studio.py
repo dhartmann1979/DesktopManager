@@ -163,13 +163,15 @@ def clean(raw) -> dict:
                        if isinstance(at, (list, tuple)) and len(at) == 2 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in at)}
     turns = found["turns"] if isinstance(found["turns"], dict) else {}
     found["turns"] = {d: turn for d, raw_turn in turns.items() if (turn := round(_number(raw_turn, -3600, 3600, 0)) % 360)}
+    levels = found["levels"] if isinstance(found["levels"], dict) else {}
+    found["levels"] = {d: level for d, raw_level in levels.items() if (level := round(_number(raw_level, 0, 100, 100))) < 100}
     desk = found["desk"] if isinstance(found["desk"], dict) else {}
     found["desk"] = {key: _number(desk.get(key), low, high, DESK[key]) for key, (low, high) in DESK_ROOM.items()}
     return found
 
 
 def defaults() -> dict:
-    return {"on": False, "fps": 20, "current": 0, "scenes": scenes(), "places": {}, "turns": {}, "desk": dict(DESK), "skip": []}
+    return {"on": False, "fps": 20, "current": 0, "scenes": scenes(), "places": {}, "turns": {}, "desk": dict(DESK), "skip": [], "levels": {}}
 
 
 # ---- Orte der LEDs ----
@@ -568,10 +570,16 @@ class Studio(threading.Thread):
     def wake(self) -> None:
         self._wake.set()
 
+    def _dimmed(self, frames: dict[str, dict]) -> dict[str, dict[int, tuple[int, int, int]]]:
+        """Die Helligkeit je Gerät. Sie gilt für alle Szenen, das Licht aus Spielen bleibt davon unberührt."""
+        levels = self.config["levels"]
+        return {device: {led: tuple(round(part * levels[device] / 100) for part in color) for led, color in colors.items()} if device in levels else colors
+                for device, colors in frames.items()}
+
     def preview(self) -> dict[str, dict[int, tuple[int, int, int]]]:
         scene = self.scene()
         self._attend(scene)
-        frames = scene.frame(time.monotonic() - self.started_at)
+        frames = self._dimmed(scene.frame(time.monotonic() - self.started_at))
         if play := self.manager.games.current():
             frames |= self.manager.games.frames(play[1], [s for s in self._lit() if self.manager.games.covers(s)])
         return frames
@@ -619,7 +627,7 @@ class Studio(threading.Thread):
         if usual:
             scene = self.scene()
             self._attend(scene)
-            frames, moving = scene.frame(begin - self.started_at), scene.moving
+            frames, moving = self._dimmed(scene.frame(begin - self.started_at)), scene.moving
         if played:
             frames |= self.manager.games.frames(play[1], [on[d] for d in played & set(on)])
             moving = moving or play[0].moving

@@ -380,6 +380,23 @@ def test_regler_vorschau_uebernehmen_zuruecknehmen(studio):
     assert not studio.find("Pill", studio.page, text="Rückgängig").isEnabled()
 
 
+def test_helligkeit_je_geraet_schon_beim_ziehen(studio):
+    saved = []
+    save, studio.backend.manager.save = studio.backend.manager.save, lambda: saved.append(1)
+    try:
+        slide = next(i for i in studio.all("Slide", studio.page) if i.property("label") == "Helligkeit" and i.parentItem().property("dev").toVariant()["id"] == APEX)
+        studio.drag([studio.at(slide, x, 0.8) for x in (0.9, 0.7, 0.4)], release=False)
+        studio.spin(lambda: 30 <= studio.config["levels"].get(APEX, 100) <= 50)
+        studio.backend.devicesChanged.emit()  # neue Messwerte brechen das Ziehen nicht ab
+        studio.spin()
+        assert slide.property("dragging") and not saved and set(studio.config["levels"]) == {APEX}
+        QTest.mouseRelease(studio.window, LEFT, PLAIN, studio.at(slide, 0.4, 0.8))
+        studio.spin()
+        assert saved and studio.config["levels"][APEX] == slide.property("live")
+    finally:
+        studio.backend.manager.save = save
+
+
 def farbe(ui, color):
     ui.click(next(i for i in ui.all("QQuickRectangle", ui.page) if i.property("modelData") == color and i.width() == 28))
 

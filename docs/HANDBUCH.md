@@ -617,6 +617,15 @@ Klickst du ein Gerät an, siehst du seinen Platz in Zentimetern und kannst es in
 
 „Anordnung zurücksetzen“ stellt alles wieder in Reihen auf. Ganz unten nimmst du Geräte aus dem Lichtstudio heraus. Sie behalten ihr eigenes Licht.
 
+### Helligkeit je Gerät
+
+![Helligkeit je Gerät im Lichtstudio](bilder/studiohelligkeit.webp)
+
+1. **Mitmachen:** nimmt ein Gerät ins Lichtstudio auf oder heraus.
+2. **Helligkeit:** gilt nur für dieses Gerät und für alle Szenen. Du siehst sie schon beim Ziehen, auch in der Vorschau. So gleichst du aus, wenn die Maus heller strahlt als die Tastatur.
+
+Der Regler dämpft nur das Bild des Lichtstudios. Ist ein Gerät schon auf seiner eigenen Seite dunkel gestellt, wird es hier nicht heller als dort. Licht aus Spielen bleibt, wie das Spiel es schickt.
+
 ### Gut zu wissen
 
 - Schaltest du das Lichtstudio aus oder beendest die App, bekommt jedes Gerät das Licht zurück, das du dafür eingestellt hast. Hast du für ein Razer-Gerät noch nie einen Effekt in der App gewählt, zeigt es bis zum nächsten Aus- und Einschalten den Farbkreis, weil es den vorigen Effekt nicht verrät.
