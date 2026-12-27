@@ -7,7 +7,7 @@ Item {
     readonly property bool mouse: dev.kind === "mouse"
     readonly property bool keyboard: dev.kind === "keyboard"
     readonly property var light: dev.settings.lighting || (dev.settings.dark ? { source: "app", effect: "off", speed: 0, keys: ({}) } : dev.settings.light !== undefined ? backlight() : ({ source: "keyboard" }))
-    readonly property string zoneColor: ["logo_color", "color", "z1_color", "wheel_color", "z2_color"].map(k => String(dev.settings[k] || "")).find(v => v.startsWith("#")) || ""
+    readonly property string zoneColor: ["logo_color", "pad_color", "color", "z1_color", "wheel_color", "z2_color"].map(k => String(dev.settings[k] || "")).find(v => v.startsWith("#")) || ""
     readonly property bool lit: light.source === "app" && light.effect !== "off" && !!light.color
     readonly property bool shining: dev.online !== false && (lit || zoneColor !== "" && zoneColor !== "#000000")
     readonly property color glow: lit && !keyboard ? light.color : zoneColor ? zoneColor : dev.battery ? Theme.battery(dev.battery.percent, dev.battery.charging) : Theme.accent

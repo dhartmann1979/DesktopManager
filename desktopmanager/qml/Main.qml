@@ -43,6 +43,7 @@ ApplicationWindow {
         { page: "MousePresets", icon: "bookmark", label: "Vorlagen" }
     ]
     readonly property var devicePages: [
+        { page: "Pad", icon: "gamepad", label: "Eingaben" },
         { page: "KeyLight", icon: "light", label: "Beleuchtung" },
         { page: "KeyMacros", icon: "grid", label: "G-Tasten" },
         { page: "KeyGame", icon: "lock", label: "Spielmodus" },
@@ -70,14 +71,15 @@ ApplicationWindow {
         if (device.vendor === "rapoo") return mousePages
         const caps = device.caps
         return devicePages.filter(p =>
-            p.page === "KeyLight" ? (caps.effects || []).length > 0 || !!caps.brightness
+            p.page === "Pad" ? !!caps.pad
+            : p.page === "KeyLight" ? (caps.effects || []).length > 0 || !!caps.brightness
             : p.page === "Screen" ? !!caps.screen
-            : p.page === "KeyLink" ? !device.id.startsWith("notebook-") && (device.vendor !== "steelseries" || !caps.leds || device.kind !== "keyboard")
+            : p.page === "KeyLink" ? !device.id.startsWith("notebook-") && !device.id.startsWith("pad-") && (device.vendor !== "steelseries" || !caps.leds || device.kind !== "keyboard")
             : p.page === "KeyMacros" ? caps.g_keys > 0
             : p.page === "KeyGame" ? !!caps.disable_keys
             : p.page === "Profiles" ? device.vendor === "logitech" && !!caps.profiles
             : p.page === "Tone" ? device.kind === "headset" && ((caps.controls || []).some(c => c.group === "Equalizer") || !!caps.eq_note)
-            : p.page === "Controls" ? (caps.controls || []).some(c => c.group !== "Equalizer") || !!caps.stages : true)
+            : p.page === "Controls" ? (caps.controls || []).some(c => c.group !== "Equalizer") || !!caps.stages || (caps.locked || []).length > 0 : true)
     }
     function areaOf(name, device) {
         const area = areas.find(a => a.some(p => p.page === name)) || []

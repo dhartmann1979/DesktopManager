@@ -47,8 +47,14 @@ DesktopManager spricht über Linux `hidraw` direkt mit den Geräten. Diese Seite
 | [SteelSeries/gamesense-sdk](https://github.com/SteelSeries/gamesense-sdk) | Doku | Ereignisse und Zonen von GameSense |
 | [CorsairOfficial/cue-sdk](https://github.com/CorsairOfficial/cue-sdk) | Doku | Funktionen und LED-Nummern der Fassungen 3 und 4 |
 | [Aurora-RGB/Aurora-Wrappers](https://github.com/Aurora-RGB/Aurora-Wrappers), [Artemis.Plugins.Wrappers](https://github.com/Artemis-RGB/Artemis.Plugins.Wrappers), [LogiLed2Corsair](https://github.com/VRocker/LogiLed2Corsair), [lightfx-extender](https://github.com/Archomeda/lightfx-extender) | verschieden | Namen der Funktionen von Logitech LED und LightFX, Registry-Eintrag. Kein Quelltext übernommen |
+| Linux-Kernel: [xpad](https://github.com/torvalds/linux/blob/master/drivers/input/joystick/xpad.c), hid-playstation, hid-nintendo, hid-steam, hid-lg4ff | GPL-2.0 | Namen und Kennungen der Controller aus `xpad.c`, sonst nur Fakten: Namen der Leuchten und Dateien, Bedeutung der Akkustufen |
+| [SDL](https://github.com/libsdl-org/SDL) | Zlib | Kennungen und Bauart von Controllern, Ausschlussliste, Akku in den Meldungen von 8BitDo |
+| [systemd, udev-builtin-input_id.c](https://github.com/systemd/systemd/blob/main/src/udev/udev-builtin-input_id.c) | GPL-2.0 oder neuer, nur Fakten | Woran ein Joystick zu erkennen ist |
+| [xone](https://github.com/dlundqvist/xone), [xpadneo](https://github.com/atar-axis/xpadneo) | GPL-2.0, GPL-3.0, nur Fakten | Akkustufen und Leuchte der Xbox-Controller |
+| [new-lg4ff](https://github.com/berarma/new-lg4ff), [hid-tmff2](https://github.com/Kimplul/hid-tmff2) | GPL-2.0, GPL-3.0, nur Fakten | Dateien und Wertebereiche der Lenkräder |
+| [spacenavd](https://github.com/FreeSpacenav/spacenavd) | GPL-3.0, nur Fakten | Kennungen der 3D-Mäuse, Protokoll 0 am Socket |
 
-Bis auf rivalcfg wurden Fakten über die Protokolle übernommen, kein Quelltext. Von rivalcfg stammen die Modelldaten und die Umrechnung der Werte (Stand `189ff05`, unverändert), das Senden übernimmt DesktopManager.
+Bis auf rivalcfg und die Gerätelisten von Kernel und SDL wurden Fakten über die Protokolle übernommen, kein Quelltext. Von rivalcfg stammen die Modelldaten und die Umrechnung der Werte (Stand `189ff05`, unverändert), das Senden übernimmt DesktopManager.
 
 ## Rapoo
 
@@ -437,6 +443,30 @@ Erkannt wird alles aus `/proc/bus/input/devices`: Trackpoint an `INPUT_PROP_POIN
 - Angeboten wird nur, was es am Rechner gibt: Schlüssel, die das Schema nicht hat, und Eigenschaften, die KWin nicht als unterstützt meldet, fehlen.
 - Die Nummern der Stifte liest die App aus dem Zwischenspeicher der GNOME-Einstellungen (`~/.cache/gnome-control-center/wacom/devices`). Sie öffnet keine Eingabegeräte.
 - Nicht dabei: `kbd_rgb_mode` von ASUS, weil sich der Stand nicht auslesen lässt, und die Tasten am Tablet selbst.
+
+## Gamepads, Joysticks, Lenkräder und 3D-Mäuse
+
+Gelesen wird aus `/proc/bus/input/devices`, dem Ordner des Geräts in `/sys` und, solange die Seite „Eingaben“ offen ist, aus `/dev/input/event*`. Ein Gerät bekommt nie einen eigenen Befehl, das Sprechen übernimmt der Treiber des Kernels.
+
+- **Nicht gezählt:** Eingänge am Bus `0006` und unter `/devices/virtual/input/` (uinput: spacenavd, Steam), alles ohne USB und Bluetooth (HD-Audio, PC-Lautsprecher, Einschalttaste) und Geräte mit weniger als zwei Joystick-Tasten oder -Achsen. Bluetooth-Geräte liegen unter `/devices/virtual/misc/uhid/` und zählen mit.
+- **Namen und Bilder:** `data/controllers.json`, gebaut von `tools/controller_liste.py`. Unbekannte Modelle ordnet der Name zu, sonst Achsen und Tasten.
+
+| Was | Weg | Quelle |
+| --- | --- | --- |
+| Akku | `power_supply/*/capacity`, sonst `capacity_level` am Gerät | Kernel, xone, xpadneo |
+| Akku über Bluetooth | `org.bluez.Battery1`, nur wenn der Kernel nichts nennt | BlueZ |
+| Akku von 8BitDo `2dc8:6011`, `6012`, `202f`, `2067` | Meldung `01`, `03` oder `04`, Byte 14: Bit 7 lädt, darunter Prozent. Die App hört höchstens 0,4 s mit, alle 30 s bei offenem Fenster, sonst alle 5 min | SDL, `SDL_hidapi_8bitdo.c` |
+| Lichtleiste | `leds/*:rgb:indicator`, beim DUALSHOCK 4 auch `*:red`, `*:green`, `*:blue` | hid-playstation |
+| Spielerleuchten | `leds/*:player-1` bis `-5`, Muster je Spieler wie beim Hersteller | hid-playstation, hid-nintendo |
+| Leuchtring der Xbox 360 | `leds/xpadN/brightness`, 0 bis 15 | xpad |
+| Taste in der Mitte | `leds/gip*:white:status`, `leds/*:blue:player-5` | xone, hid-nintendo |
+| Lenkrad | `range`, `gain`, `autocenter` (bis 65535), `spring_level`, `damper_level`, `friction_level` (bis 100), `combine_pedals` | hid-lg4ff, new-lg4ff, hid-tmff2 |
+| Vibration, Zug | `EVIOCSFF` mit `FF_RUMBLE` oder `FF_CONSTANT`, höchstens eine halbe Sekunde | Kernel, `input.h` |
+| 3D-Maus bei laufendem spacenavd | `/run/spnav.sock`, acht Zahlen je Meldung | spacenavd |
+
+- Die gemessene Abtastrate ist der Median der Abstände zwischen zwei Meldungen. Sie zählt nur, solange sich etwas bewegt.
+- **Nicht dabei**, weil es dafür eigene Befehle an das Gerät bräuchte: Akku von Flydigi und NVIDIA SHIELD, Profile und Tastenbelegung im Gerät.
+- **Noch an keinem echten Gerät geprüft.**
 
 ## Firmware-Updates
 

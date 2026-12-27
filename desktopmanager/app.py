@@ -40,7 +40,7 @@ def _arguments() -> argparse.Namespace:
 def _manager(demo: bool) -> Manager:
     if not demo:
         return Manager(Config(), History())
-    from .core import demo_notebook, notebook
+    from .core import demo_gamepads, demo_notebook, notebook
     from .core.demo import DemoAudio, demo_nodes, fill_demo
 
     folder = Path(tempfile.mkdtemp(prefix=f"{APP_ID}-demo-"))
@@ -53,6 +53,8 @@ def _manager(demo: bool) -> Manager:
         return manager
     manager.notebook = notebook.Notebook(config, manager._announce, manager.report, lambda: bool(manager.watched),
                                          root=demo_notebook.fill(folder / "notebook"), surface=demo_notebook.DemoGnome())
+    manager.gamepads = demo_gamepads.DemoGamepads(config, manager._announce, manager.report, lambda: bool(manager.watched),
+                                                  root=demo_gamepads.fill(folder / "gamepads"), bluez=lambda: {"data": [{}]})
     return manager
 
 
@@ -63,6 +65,7 @@ def _status(manager: Manager, as_json: bool) -> int:
     manager.config.data["devices"] = {}
     manager.config.data["equalizer"]["headsets"] = {}  # den Filter betreibt die laufende App
     manager.config.data["notebook"] = {"idle": 0, "saved": {}}
+    manager.config.data["pads"] = {}
     manager.studio.config["on"] = manager.games.config["on"] = False
     manager.config.save = lambda: None
     manager.start()
@@ -71,7 +74,8 @@ def _status(manager: Manager, as_json: bool) -> int:
     while time.monotonic() < start + 8:
         time.sleep(0.25)
         devices = manager.devices()
-        now = [(d["id"], d["access"], d["online"], d["battery"]) for d in devices]
+        # Ohne den Zeitpunkt der Messung, der ändert sich bei jedem Lesen
+        now = [(d["id"], d["access"], d["online"], {**(d["battery"] or {}), "at": None}) for d in devices]
         if now != seen:
             seen, changed = now, time.monotonic()
         # Manche Geräte melden nie einen Akku. Dann genügt es, dass sich zwei Sekunden lang nichts mehr tut
@@ -165,6 +169,7 @@ def main() -> int:
     from .displays import Displays
     from .games import GamesBridge
     from .keycheck import KeyCheck
+    from .padlive import PadLive
     from .rescue import Rescue
     from .studio import StudioBridge
     from .tray import Tray, available
@@ -228,7 +233,7 @@ def main() -> int:
     displays = Displays(backend)
     rescue = Rescue(updates)
     depot = Depot(updates, rescue)
-    window = Window(backend=backend, updates=updates, rescue=rescue, depot=depot, keycheck=KeyCheck(backend), studio=StudioBridge(backend, displays), displays=displays, games=GamesBridge(backend))
+    window = Window(backend=backend, updates=updates, rescue=rescue, depot=depot, keycheck=KeyCheck(backend), padlive=PadLive(backend), studio=StudioBridge(backend, displays), displays=displays, games=GamesBridge(backend))
     if not options.tray and not window.load():
         return 1
     tray: Tray | None = None

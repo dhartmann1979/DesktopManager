@@ -94,6 +94,12 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 - Trackpoint mit Empfindlichkeit, Tempo und Scrollen, Touchpad mit Gesten, Antippen und Sperre beim Tippen
 - Stift-Tablets von Wacom und anderen mit Druckkurve, Tasten am Stift und Zuordnung zum Bildschirm
 
+**Gamepads, Joysticks, Lenkräder und 3D-Mäuse** ([Anleitung](docs/HANDBUCH.md#gamepads-joysticks-und-lenkräder), nur Linux)
+- 870 Modelle mit Namen, alle anderen erkennt die App an ihren Achsen und Tasten. 17 Gerätebilder von Xbox bis Schubregler
+- Akkustand über USB, Funk-Empfänger und Bluetooth, soweit das Gerät ihn meldet
+- Sticks, Trigger, Pedale und Tasten live, gemessene Abtastrate, Vibrationstest
+- Lichtleiste und Spielerleuchten, bei Lenkrädern Lenkwinkel und Kräfte
+
 ## Welche Modelle gehen
 
 | | Einstellen | Nur Anzeige | Geht nicht |
@@ -110,6 +116,7 @@ Diese Geräte nennen ihre Funktionen selbst. Die App fragt sie ab und zeigt die 
 | **Redragon** | M612 Predator, M724, M808 Storm, M901 Perdition, M908 Impact, mit Akku M690 PRO, M910-KS und M719 RGB-PRO. Weitere Mäuse mit SinoWealth-Chip über ratbagd, Licht mit OpenRGB | Mäuse und Tastaturen, die sich mit Kennung oder Namen zu erkennen geben | Makros |
 | **Sharkoon** | Light² 200, Drakonia, Skiller Pro+, Skiller Mech SGK3. Mäuse mit SinoWealth-Chip über ratbagd, Licht mit OpenRGB | andere Modelle, die sich mit Kennung oder Namen zu erkennen geben | Makros |
 | **Royal Kludge** | RK-M75 mit ISO-Tasten (`258A:01AC`) am USB-Kabel: Farbe je Taste, Effekte, Lautstärke auf dem Display | Akku, Effekt und Farbe der RK-M75 am Funk-Empfänger. Über Bluetooth, wenn die Tastatur ihn meldet. Andere Modelle mit ihrem Namen | Bilder auf dem Display, Tastenbelegung, Einstellen über Bluetooth |
+| **Gamepads, Joysticks, Schubregler, Lenkräder, Pedale, 3D-Mäuse** | Licht von DualSense, DUALSHOCK 4, Switch- und Xbox-Controllern, Lenkwinkel und Kräfte von Lenkrädern, soweit der Linux-Treiber sie anbietet | Eingaben live und alle Angaben, bei jedem Modell, das Linux als Spielgerät erkennt. Akku, wenn Treiber oder Bluetooth ihn melden, bei vier 8BitDo-Modellen direkt vom Gerät | Tastenbelegung und Profile im Gerät. Akku von Xbox-360-Controllern, Flydigi und NVIDIA SHIELD |
 | **HXSJ** | X600. Mäuse mit SinoWealth-Chip, die ratbagd kennt, Licht mit OpenRGB | Mäuse und Tastaturen, die sich mit Kennung oder Namen zu erkennen geben | andere Modelle, für sie gibt es keine Beschreibung |
 
 Über Bluetooth lassen sich Logitech-Geräte und die Razer Basilisk V3 Pro einstellen. Bei Rapoo und den anderen Razer-Geräten zeigt die App dann den Akkustand, wenn das Gerät ihn an das System meldet.
@@ -157,6 +164,8 @@ Kürzel und Medientasten auf den G-Tasten brauchen zusätzlich `70-desktopmanage
 
 Empfindlichkeit des Trackpoints und FnLock eines Notebooks brauchen `70-desktopmanager-notebook.rules`, danach `sudo udevadm trigger --subsystem-match=serio --subsystem-match=platform --subsystem-match=hid --subsystem-match=leds`. Die Gruppe `wheel` oder `sudo` darf diese Werte dann ändern.
 
+Licht von Controllern, Einstellungen von Lenkrädern und 3D-Mäuse brauchen `70-desktopmanager-gamepad.rules`, danach `sudo udevadm trigger --subsystem-match=hid --subsystem-match=leds --subsystem-match=input --subsystem-match=hidraw`. Auch hier gilt die Gruppe `wheel` oder `sudo`. Gamepads und Joysticks lesen darfst du ohne Regel.
+
 ### Updates
 
 Die App sieht einmal am Tag auf GitHub nach einer neuen Version, prüft die Datei und spielt sie beim nächsten Start ein. Startet die neue Version zweimal nicht richtig, kommt die vorige zurück. Unter „Einstellungen“, „Updates“ stellst du das auf „Nur melden“ oder „Aus“.
@@ -199,6 +208,9 @@ Geräte unter Linux einzustellen ist keine neue Idee. Diese Projekte waren vorhe
 - [OpenRGB](https://openrgb.org/): RGB-Licht fast aller Hersteller
 - [HeadsetControl](https://github.com/Sapd/HeadsetControl): Headsets
 - [fwupd](https://fwupd.org/): Firmware
+- [Oversteer](https://github.com/berarma/oversteer): Lenkräder
+- [spacenavd](https://github.com/FreeSpacenav/spacenavd): 3D-Mäuse
+- [xone](https://github.com/dlundqvist/xone), [xpadneo](https://github.com/atar-axis/xpadneo), [new-lg4ff](https://github.com/berarma/new-lg4ff) und [hid-tmff2](https://github.com/Kimplul/hid-tmff2): Treiber für Controller und Lenkräder
 
 Ihre Dokumentation und ihr Quelltext haben geholfen, die Protokolle zu verstehen. Woher welches Wissen stammt, steht in [PROTOKOLLE.md](docs/PROTOKOLLE.md).
 
@@ -217,7 +229,7 @@ Die Bedienungstests brauchen eigene Läufe, weil die Zeitgeber von QML nur im er
 - `desktopmanager/qml`: Oberfläche
 - `desktopmanager/tray.py`: Tray
 - `tools/brand.py` zeichnet Logo, Banner und Icons neu, `tools/bilder.py` macht die Bildschirmfotos samt ihren Nummern
-- `tools/headsets3d.py`, `maeuse3d.py`, `tastaturen3d.py` und `kleingeraete3d.py` modellieren und fotografieren die Geräte mit Blender (`pip install bpy numpy scipy pillow`)
+- `tools/headsets3d.py`, `maeuse3d.py`, `tastaturen3d.py`, `kleingeraete3d.py` und `controller3d.py` modellieren und fotografieren die Geräte mit Blender (`pip install bpy numpy scipy scikit-image pillow`)
 - `tools/gnome` und `tools/plasma` starten einen echten Desktop im Container und bedienen dort Erweiterung und Widget: `docker build -t plasma tools/plasma`, der Rest steht in `probe.sh`
 - `packaging/windows` baut das Programm und das Setup, `.github/workflows/windows.yml` testet beides auf einem echten Windows
 - `tools/bruecke`: Quelltext der Windows-DLLs, durch die Spiele unter Proton das Licht steuern. `bauen.py` übersetzt sie mit MinGW

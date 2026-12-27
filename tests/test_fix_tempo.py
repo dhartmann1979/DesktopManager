@@ -423,6 +423,7 @@ def window(monkeypatch):
     from desktopmanager.displays import Displays
     from desktopmanager.games import GamesBridge
     from desktopmanager.keycheck import KeyCheck
+    from desktopmanager.padlive import PadLive
     from desktopmanager.rescue import Rescue
     from desktopmanager.studio import StudioBridge
     from desktopmanager.updates import Updates
@@ -434,7 +435,7 @@ def window(monkeypatch):
     backend = Backend(_manager(True), demo=True)
     updates = Updates(backend, fwupd=demo.DemoFwupd(), app=demo.DemoSource)
     rescue = Rescue(updates)
-    window = Window(backend=backend, updates=updates, rescue=rescue, depot=Depot(updates, rescue), keycheck=KeyCheck(backend),
+    window = Window(backend=backend, updates=updates, rescue=rescue, depot=Depot(updates, rescue), keycheck=KeyCheck(backend), padlive=PadLive(backend),
                     studio=StudioBridge(backend), displays=Displays(backend), games=GamesBridge(backend))
     backend.manager.start()
 

@@ -45,6 +45,7 @@ PAGES = {
     "rettung": ("Updates", ""),
     "notebook": ("Controls", "notebook-keyboard"), "touchpad": ("Controls", "notebook-touchpad"),
     "trackpoint": ("Controls", "notebook-trackpoint"), "wacom": ("Controls", "notebook-tablet-056a-0374"),
+    "eingaben": ("Pad", "pad-054c-0ce6-123456"), "lenkrad": ("Controls", "pad-046d-c24f"),
     "designn8": ("Overview", ""),  # zuletzt, denn danach bleibt das andere Design eingestellt
 }
 
@@ -92,6 +93,8 @@ PLAIN = ("uebersicht", "licht", "tasten")  # für das README auch ohne Nummern
 # Nummern im Bild: Text auf der Seite (mit * am Ende für einen Anfang), wo die Nummer steht und der wievielte Treffer von oben
 MARKS: dict[str, list[tuple]] = {
     "tastenpruefung": [("* von *", "right"), ("Nichts leuchtet", "below"), ("Zurück", "below"), ("Bis hier speichern", "below")],
+    "eingaben": [("Live",), ("Linker Stick", "left"), ("R3",), ("Vibration testen",), ("Alles über dieses Gerät",)],
+    "lenkrad": [("Lenkwinkel",), ("Kraft insgesamt",), ("Pedale zusammenlegen",)],
     "notebook": [("Tastaturlicht",), ("In Pausen ausschalten",), ("Pause bis zur Wiederholung",), ("Sondertasten",)],
     "touchpad": [("Touchpad", "right", 2), ("Geschwindigkeit",), ("Beim Tippen sperren",), ("Inhalt folgt den Fingern",), ("Antippen klickt",), ("Rechtsklick durch",)],
     "trackpoint": [("Empfindlichkeit",), ("Geschwindigkeit",), ("Scrollen mit der mittleren Taste",), ("Antippen des Trackpoints klickt",)],

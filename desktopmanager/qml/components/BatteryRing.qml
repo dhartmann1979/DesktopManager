@@ -5,6 +5,7 @@ import QtQuick.Shapes
 Item {
     id: root
     property int percent: -1
+    property string level   // Wort statt Zahl, wenn das Gerät nur Stufen kennt
     property bool charging: false
     property bool online: true
     property real thickness: 10
@@ -91,8 +92,8 @@ Item {
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 2
-            Txt { id: number; text: root.percent < 0 ? "–" : Math.round(root.shown); font.pixelSize: root.width * 0.28; font.weight: 700; font.letterSpacing: -1 }
-            Txt { visible: root.percent >= 0; anchors.baseline: number.baseline; text: "%"; font.pixelSize: root.width * 0.12; font.weight: 600; color: Theme.dim }
+            Txt { id: number; text: root.percent < 0 ? "–" : root.level || Math.round(root.shown); font.pixelSize: root.width * (root.level ? 0.15 : 0.28); font.weight: 700; font.letterSpacing: root.level ? 0 : -1 }
+            Txt { visible: root.percent >= 0 && !root.level; anchors.baseline: number.baseline; text: "%"; font.pixelSize: root.width * 0.12; font.weight: 600; color: Theme.dim }
         }
         Icon {
             visible: root.charging

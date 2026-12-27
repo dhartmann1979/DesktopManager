@@ -12,7 +12,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from . import art, audio, brands, games, notebook, openrgb, power, razer_ble, studio
+from . import art, audio, brands, gamepads, games, notebook, openrgb, power, razer_ble, studio
 from .actions import VirtualKeyboard, key_codes, run_command
 from .config import FIRST_PRESET, Config, History
 from .factory import create_worker, passive_states
@@ -59,6 +59,8 @@ class Manager:
         self._lock = threading.RLock()
         self.audio = audio.Audio(config, self._announce, self.report) if system else None
         self.notebook = notebook.Notebook(config, self._announce, self.report, lambda: bool(self.watched)) if system else None
+        self.gamepads = gamepads.Gamepads(config, self._announce, self.report, lambda: bool(self.watched)) if system else None
+        self._pad_keys: dict[str, str] = {}  # Gerät in der Liste und sein Spielgerät
         self._built: set[str] = set()  # Kennungen der eingebauten Geräte
         self._audio_keys: dict[str, str] = {}  # Gerät und sein Headset im Soundserver
         self.openrgb = openrgb.OpenRGB(self._announce, self.report, lambda: bool(self.watched)) if system else None
@@ -98,6 +100,8 @@ class Manager:
         self._wake.set()
         if self.notebook and device_id:
             self.notebook.look()
+        if self.gamepads and device_id:
+            self.gamepads.look()
         with self._lock:
             for worker in self.workers.values():
                 worker.wake.set()
@@ -111,6 +115,8 @@ class Manager:
             self.audio.start()
         if self.notebook:
             self.notebook.start()
+        if self.gamepads:
+            self.gamepads.start()
         if self.openrgb:
             self.openrgb.start()
 
@@ -123,6 +129,8 @@ class Manager:
             self.audio.stop()
         if self.notebook:
             self.notebook.stop()
+        if self.gamepads:
+            self.gamepads.stop()
         if self.openrgb:
             self.openrgb.stop()
             if self.openrgb.is_alive():
@@ -177,6 +185,8 @@ class Manager:
             self._power_changed = True
         if "bluetooth" in news:
             self._connected, self._last_system = now, now - SYSTEM_INTERVAL + 5  # BlueZ braucht einen Moment
+        if self.gamepads and (delays := [news[kind] for kind in ("input", "power") if kind in news]):
+            self.gamepads.look(min(delays))
         self._scan_in(min(news.get("hidraw", math.inf), news.get("power", math.inf)))
 
     def _scan_in(self, seconds: float) -> None:
@@ -366,7 +376,10 @@ class Manager:
                         merged[state["id"]] = dict(state)
             for state in self.passive:
                 merged.setdefault(state["id"], dict(state))
+            pads = self.gamepads.pads if self.gamepads else []
             for battery in self.system:
+                if any((pad.device.pid, pad.vendor) == (battery.pid, battery.vendor) for pad in pads):
+                    continue  # sein Stand kommt schon mit dem Spielgerät
                 _merge_system(merged, battery, logitech_id(self.config, battery.pid) if battery.vendor == "logitech" else razer_id(battery))
             if self.openrgb:
                 served: dict[tuple[int, int], set[str]] = {}
@@ -375,12 +388,13 @@ class Manager:
                 self._light_keys = openrgb.merge(merged, self.openrgb.lights, self._places, served, _model)
             if self.audio:
                 self._audio_keys = audio.merge(merged, self.audio.headsets, _model)
+            self._pad_keys = gamepads.merge(merged, pads)
             self._built = notebook.merge(merged, self.notebook.devices) if self.notebook else set()
             for state in merged.values():
                 state["name"] = brands.spell(state["vendor"], state["name"])
-                if state["battery"] and state["online"]:
+                if state["battery"] and state["online"] and "level" not in state["battery"]:
                     self.history.add(state["id"], state["battery"]["percent"], state["battery"]["charging"])
-                form = art.of(state["vendor"], state["kind"], state["name"])
+                form = state.get("art") or art.of(state["vendor"], state["kind"], state["name"])
                 state["art"] = "tkl" if form == "full" and state["caps"].get("tkl") else form
                 state["hours_left"] = self.history.hours_left(state["id"])
                 if state["caps"].get("leds"):
@@ -398,6 +412,9 @@ class Manager:
         self.watched_at = time.monotonic()
         if device_id in self._built:
             self.notebook.submit(device_id, key, value, live)
+            return
+        if key.startswith("pad_") and device_id in self._pad_keys:
+            self.gamepads.submit(self._pad_keys[device_id], key, value, live)
             return
         if key.startswith("audio_") and device_id in self._audio_keys:
             self.audio.submit(self._audio_keys[device_id], device_id, key, value, live)

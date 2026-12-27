@@ -1,4 +1,5 @@
 import QtQuick
+import "facts.js" as Facts
 
 // Geräte mit Akku und Zustand, beim gewählten darunter seine Seiten
 Glass {
@@ -49,7 +50,7 @@ Glass {
                         color: group.usable && headArea.containsMouse ? Theme.panelStrong : "transparent"
                         activeFocusOnTab: group.usable || activeFocus
                         Accessible.role: Accessible.Button
-                        Accessible.name: group.dev.name + ", " + app.status(group.dev) + (group.battery ? ", Akku " + group.battery.percent + " %" : "")
+                        Accessible.name: group.dev.name + ", " + app.status(group.dev) + (group.battery ? ", Akku " + Facts.charge(group.battery) : "")
                         Keys.onSpacePressed: if (group.usable) app.open(group.pages[0].page, group.dev.id)
                         Keys.onReturnPressed: if (group.usable) app.open(group.pages[0].page, group.dev.id)
                         Behavior on color { ColorAnimation { duration: 120 } }
@@ -90,7 +91,7 @@ Glass {
                         Txt {
                             id: level
                             anchors { right: name.right; top: name.bottom; topMargin: 1 }
-                            text: group.battery ? group.battery.percent + " %" : ""
+                            text: Facts.charge(group.battery)
                             font.pixelSize: 12
                             font.weight: 600
                             color: group.battery && group.dev.online ? Theme.battery(group.battery.percent, group.battery.charging) : Theme.dim

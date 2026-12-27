@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import brands
 
-HOST, I8042, USB, BLUETOOTH = 0x19, 0x11, 0x03, 0x05
+HOST, I8042, USB, BLUETOOTH, VIRTUAL = 0x19, 0x11, 0x03, 0x05, 0x06
 EV_KEY = 1
 PROP_POINTER, PROP_DIRECT, PROP_STICK = 0, 1, 5  # INPUT_PROP_…
 BTN_PEN, BTN_FINGER = 0x140, 0x145
@@ -39,6 +39,15 @@ class Input:
     events: tuple[str, ...] = ()  # event7, …
     props: int = 0
     keys: int = field(default=0, repr=False)
+    axes: int = field(default=0, repr=False)  # Bits der Achsen (ABS), Wege (REL) und Kräfte (FF)
+    ways: int = field(default=0, repr=False)
+    forces: int = field(default=0, repr=False)
+    uniq: str = ""
+
+    @property
+    def virtual(self) -> bool:
+        """Von einem Programm erfunden, etwa von spacenavd oder Steam. Echte Bluetooth-Geräte liegen unter ``virtual/misc/uhid``."""
+        return self.bus == VIRTUAL or self.sysfs.startswith("/devices/virtual/input/")
 
     @property
     def stick(self) -> bool:
@@ -82,20 +91,22 @@ def _number(words: str) -> int:
 def parse(text: str) -> list[Input]:
     found = []
     for block in text.split("\n\n"):
-        lines = dict(re.findall(r"^[A-Z]: (Bus|Name|Sysfs|Handlers|PROP|KEY)=(.*)$", block, re.MULTILINE))
+        lines = dict(re.findall(r"^[A-Z]: (Bus|Name|Sysfs|Uniq|Handlers|PROP|KEY|ABS|REL|FF)=(.*)$", block, re.MULTILINE))
         head = re.match(r"(\w+) Vendor=(\w+) Product=(\w+)", lines.get("Bus", ""))
         if not head:
             continue
         found.append(Input(
             lines.get("Name", "").strip('"'), *(int(part, 16) for part in head.groups()), sysfs=lines.get("Sysfs", ""),
             events=tuple(re.findall(r"\bevent\d+", lines.get("Handlers", ""))), props=_number(lines.get("PROP", "")),
-            keys=_number(lines.get("KEY", ""))))
+            keys=_number(lines.get("KEY", "")), axes=_number(lines.get("ABS", "")), ways=_number(lines.get("REL", "")),
+            forces=_number(lines.get("FF", "")), uniq=lines.get("Uniq", "").strip()))
     return found
 
 
 def read(root: Path = Path("/")) -> list[Input]:
+    """Alle echten Eingabegeräte. Was Programme nur nachbilden, zählt nicht."""
     try:
-        return parse((root / "proc/bus/input/devices").read_text(errors="replace"))
+        return [device for device in parse((root / "proc/bus/input/devices").read_text(errors="replace")) if not device.virtual]
     except OSError:
         return []
 

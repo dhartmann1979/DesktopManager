@@ -18,7 +18,7 @@ ColumnLayout {
         Layout.fillWidth: true
         highlighted: row.unfolded
         onClicked: row.board.open = row.unfolded ? "" : row.device.id
-        Accessible.name: row.device ? row.device.name + (row.battery ? ", " + row.battery.percent + " %" : "") : ""
+        Accessible.name: row.device ? row.device.name + (row.battery ? ", " + (row.battery.level || row.battery.percent + " %") : "") : ""
         contentItem: RowLayout {
             spacing: Kirigami.Units.largeSpacing
             Kirigami.Icon { source: row.board.icon(row.device ? row.device.kind : ""); implicitWidth: Kirigami.Units.iconSizes.smallMedium; implicitHeight: implicitWidth }
@@ -46,7 +46,7 @@ ColumnLayout {
                 Layout.minimumWidth: Kirigami.Units.gridUnit * 2.2
                 horizontalAlignment: Text.AlignRight
                 font.features: ({ "tnum": 1 })
-                text: row.battery ? row.battery.percent + " %" : ""
+                text: row.battery ? (row.battery.level || row.battery.percent + " %") : ""
             }
         }
     }

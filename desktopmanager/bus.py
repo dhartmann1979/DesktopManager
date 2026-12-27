@@ -21,7 +21,7 @@ def summary(device: dict) -> dict:
     light = settings.get("lighting") or {}
     result = {key: device[key] for key in ("id", "name", "vendor", "kind", "link", "online", "access", "configurable", "hours_left")}
     result["firmware"] = device["firmware"]
-    result["battery"] = {key: battery[key] for key in ("percent", "charging", "full")} if battery else None
+    result["battery"] = {key: battery[key] for key in ("percent", "charging", "full", "level") if key in battery} if battery else None
     result["stages"] = settings["stages"][: settings["stage_count"]] if ready and "stages" in settings else []
     result["stage"] = settings.get("stage", 0)
     result["light"] = not (light["source"] == "app" and light["effect"] == "off") if ready and "off" in caps.get("effects", ()) else None

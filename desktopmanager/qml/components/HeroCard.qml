@@ -67,6 +67,7 @@ Glass {
                 Layout.preferredWidth: 124
                 Layout.preferredHeight: 124
                 percent: root.dev.battery ? root.dev.battery.percent : -1
+                level: root.dev.battery && root.dev.battery.level || ""
                 charging: !!root.dev.battery && root.dev.battery.charging
                 online: root.dev.online
             }
@@ -82,6 +83,7 @@ Glass {
                     elide: Text.ElideRight
                 }
                 History {
+                    visible: !(root.dev.battery && root.dev.battery.level)
                     Layout.fillWidth: true
                     Layout.preferredHeight: 92
                     deviceId: root.dev.id

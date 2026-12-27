@@ -94,7 +94,7 @@ class DevicePage {
         const {battery} = device;
         this._level.visible = this._percent.visible = battery !== null;
         this._level.value = battery?.percent ?? 0;
-        this._percent.label = `${battery?.percent ?? ''} %`;
+        this._percent.label = battery?.level ?? `${battery?.percent ?? ''} %`;
         this._status.subtitle = Words.state(device, translate);
         this._link.subtitle = Words.link(device, translate) || _('Unknown');
         this._firmware.visible = Boolean(device.firmware);
@@ -210,7 +210,7 @@ class SettingsWindow {
                 this._list.insert(row, index);
             }
             this._pages.get(device.id).update(device);
-            this._rows.get(device.id).suffix.label = device.battery ? `${device.battery.percent} %` : '';
+            this._rows.get(device.id).suffix.label = device.battery ? device.battery.level ?? `${device.battery.percent} %` : '';
         });
         if (first && !this._chosen)
             this._select(devices[0].id);

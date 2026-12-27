@@ -1,0 +1,11 @@
+# DesktopManager: Licht von Controllern und Einstellungen von Lenkrädern. Wer das System verwalten darf (Gruppe wheel oder sudo),
+# darf diese wenigen Werte ohne Kennwort ändern. Alles andere bleibt geschützt.
+ACTION=="remove", GOTO="desktopmanager_end"
+SUBSYSTEM=="leds", KERNEL=="*:rgb:indicator|*:player-?|*:white:status|xpad*|input*:red|input*:green|input*:blue", RUN+="/bin/sh -c 'for f in brightness multi_intensity; do p=/sys%p/$$f; [ -f $$p ] && { chgrp wheel $$p 2>/dev/null || chgrp sudo $$p; } && chmod g+w $$p; done; true'"
+SUBSYSTEM=="hid", KERNEL=="*:046D:*|*:044F:*|*:0EB7:*", RUN+="/bin/sh -c 'for f in range gain autocenter spring_level damper_level friction_level combine_pedals; do p=/sys%p/$$f; [ -f $$p ] && { chgrp wheel $$p 2>/dev/null || chgrp sudo $$p; } && chmod g+w $$p; done; true'"
+# Akkustand von 8BitDo mitlesen
+SUBSYSTEM=="hidraw", KERNELS=="*:2DC8:*.*", TAG+="uaccess"
+# 3D-Mäuse. Joysticks und Gamepads gibt systemd schon selbst frei
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{id/vendor}=="256f", TAG+="uaccess"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{id/vendor}=="046d", ATTRS{id/product}=="c60[356]|c62[1356789b]", TAG+="uaccess"
+LABEL="desktopmanager_end"

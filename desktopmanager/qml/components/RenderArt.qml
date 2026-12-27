@@ -1,13 +1,14 @@
 import QtQuick
 
-// Gerendertes Gerät aus tools/headsets3d.py oder tools/kleingeraete3d.py. Leuchten seine Lichter, färbt eine Maske sie in der Farbe des Geräts.
+// Gerendertes Gerät aus tools/headsets3d.py, tools/kleingeraete3d.py oder tools/controller3d.py. Leuchten seine Lichter, färbt eine Maske sie in der Farbe des Geräts.
 Item {
     id: root
     property string shape: "chip"
     property color glow: Theme.accent
     property bool lit: false
     // Beim Gerätewechsel kommt der neue Name kurz vor der neuen Zeichnung an
-    readonly property bool known: ["headset", "headphones", "mmx100", "nari", "mousemat", "touchpad", "keypad", "trackpoint", "tablet", "chip"].indexOf(shape) >= 0
+    readonly property bool known: ["headset", "headphones", "mmx100", "nari", "mousemat", "touchpad", "keypad", "trackpoint", "tablet", "chip"].concat(pads).indexOf(shape) >= 0
+    readonly property var pads: ["xbox", "dualshock", "dualsense", "switchpro", "joycon", "retro", "gamepad", "steam", "arcade", "joystick", "hotas", "throttle", "wheel", "pedals", "yoke", "handbrake", "spacemouse"]
     readonly property string file: "../../assets/devices/" + (known ? shape : "chip")
 
     // Schein hinter dem Gerät, nur bei Farb- oder Größenwechsel gemalt
@@ -41,7 +42,7 @@ Item {
     }
     Loader {
         anchors.fill: parent
-        active: root.lit && root.known && ["headphones", "mmx100", "nari", "trackpoint"].indexOf(root.shape) < 0
+        active: root.lit && root.known && ["headphones", "mmx100", "nari", "trackpoint", "xbox", "switchpro", "joycon", "retro", "gamepad", "steam", "arcade", "joystick", "hotas", "throttle", "wheel", "pedals", "yoke", "handbrake"].indexOf(root.shape) < 0
         sourceComponent: Canvas {
             readonly property url mask: root.file + "-licht.png"
             property color tone: root.glow

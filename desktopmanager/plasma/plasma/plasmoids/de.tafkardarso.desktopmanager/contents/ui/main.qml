@@ -60,7 +60,7 @@ PlasmoidItem {
     Plasmoid.icon: "desktopmanager-symbolic"
     Plasmoid.status: lowest && lowest.battery.percent <= 15 && !lowest.battery.charging ? PlasmaCore.Types.NeedsAttentionStatus : running ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.PassiveStatus
     toolTipMainText: "DesktopManager"
-    toolTipSubText: devices.filter(d => d.battery).map(d => d.name + ": " + d.battery.percent + " %").join("\n") || (running ? say("No device found", "Kein Gerät gefunden") : say("Not running", "Läuft nicht"))
+    toolTipSubText: devices.filter(d => d.battery).map(d => d.name + ": " + (d.battery.level || d.battery.percent + " %")).join("\n") || (running ? say("No device found", "Kein Gerät gefunden") : say("Not running", "Läuft nicht"))
     switchWidth: Kirigami.Units.gridUnit * 14
     switchHeight: Kirigami.Units.gridUnit * 10
 

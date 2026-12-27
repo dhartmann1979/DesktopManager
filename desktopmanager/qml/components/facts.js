@@ -7,6 +7,10 @@ var effects = {
     wave: ["Welle", "radio"], ripple: ["Echo", "target"], reactive: ["Tastendruck", "bolt"], starlight: ["Sterne", "light"], off: ["Aus", "close"]
 }
 
+// Akkustand als Text. Manche Geräte nennen nur eine Stufe, dann steht hier das Wort und nie eine erfundene Zahl
+function charge(battery) {
+    return !battery ? "" : battery.level || battery.percent + " %"
+}
 function stages(dev) {
     const set = dev.settings || {}
     return dev.configurable && set.stages ? set.stages.slice(0, set.stage_count || set.stages.length) : []

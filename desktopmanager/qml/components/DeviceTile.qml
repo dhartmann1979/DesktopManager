@@ -64,7 +64,7 @@ Glass {
             Icon { visible: !!root.dev.battery && root.dev.battery.charging; name: "bolt"; size: 16; color: Theme.accent }
             Txt {
                 visible: !!root.dev.battery
-                text: root.dev.battery ? root.dev.battery.percent + " %" : ""
+                text: Facts.charge(root.dev.battery)
                 font.pixelSize: 17
                 font.weight: 600
             }

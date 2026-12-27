@@ -109,7 +109,7 @@ class DeviceItem extends PopupMenu.PopupSubMenuMenuItem {
         const text = Words.state(device, this._translate);
         this._bar.visible = this._percent.visible = known;
         if (known) {
-            this._percent.text = `${device.battery.percent} %`;
+            this._percent.text = device.battery.level ?? `${device.battery.percent} %`;
             this._fill.width = Math.max(4, Math.round(BAR_WIDTH * device.battery.percent / 100));
             paintLevel(this._fill, level);
             paintLevel(this._percent, level);
@@ -215,7 +215,7 @@ class DevicesToggle extends QuickMenuToggle {
             }
         });
         const low = Words.lowest(devices);
-        this.subtitle = low ? `${low.battery.percent} % · ${low.name}` : null;
+        this.subtitle = low ? `${low.battery.level ?? `${low.battery.percent} %`} · ${low.name}` : null;
         this._empty.visible = devices.length === 0;
         this._empty.label.text = this._running ? _('No device found') : _('DesktopManager is not running');
         this._start.label.text = this._running ? _('Open DesktopManager') : _('Start DesktopManager');
@@ -258,7 +258,7 @@ class Indicator extends SystemIndicator {
             this.add_child(new St.Icon({gicon: this._gicon, style_class: 'system-status-icon'}));
         for (const device of devices) {
             const icon = new St.Icon({icon_name: Words.iconName(device), style_class: 'system-status-icon'});
-            const label = new St.Label({text: `${device.battery.percent} %`, y_align: Clutter.ActorAlign.CENTER, style_class: 'dm-panel-percent'});
+            const label = new St.Label({text: device.battery.level ?? `${device.battery.percent} %`, y_align: Clutter.ActorAlign.CENTER, style_class: 'dm-panel-percent'});
             paintLevel(label, Words.level(device));
             icon.opacity = label.opacity = device.online ? 255 : 150;
             this.add_child(icon);

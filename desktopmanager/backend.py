@@ -25,6 +25,7 @@ from .tray import STYLES
 PACKAGE = Path(__file__).resolve().parent
 RULE_DEVICES = PACKAGE / "data/70-desktopmanager.rules"
 RULE_NOTEBOOK = PACKAGE / "data/70-desktopmanager-notebook.rules"
+RULE_PADS = PACKAGE / "data/70-desktopmanager-gamepad.rules"
 RULE_UINPUT = PACKAGE / "data/70-desktopmanager-uinput.rules"
 INSTALL_RULE = (
     'install -m644 "$1" "/etc/udev/rules.d/$(basename "$1")" && '
@@ -32,7 +33,7 @@ INSTALL_RULE = (
     "{ modprobe uinput 2>/dev/null || true; } && udevadm trigger --subsystem-match=hidraw --subsystem-match=misc && "
     "{ udevadm trigger --subsystem-match=usb --attr-match=idVendor=0603 || true; } && "
     "{ case \"$1\" in *-notebook.rules) udevadm trigger --subsystem-match=serio --subsystem-match=hid --subsystem-match=platform "
-    "--subsystem-match=leds --subsystem-match=module;; esac; } && "
+    "--subsystem-match=leds --subsystem-match=module;; *-gamepad.rules) udevadm trigger --subsystem-match=hid --subsystem-match=leds --subsystem-match=input;; esac; } && "
     "udevadm settle --timeout=5"
 )
 
@@ -331,6 +332,11 @@ class Backend(QtCore.QObject):
         """Gibt Trackpoint, FnLock und Tastaturlicht eingebauter Geräte frei."""
         self._install(RULE_NOTEBOOK)
 
+    @Slot()
+    def unlockPads(self) -> None:
+        """Gibt Licht von Controllern, Lenkrad-Einstellungen und 3D-Mäuse frei."""
+        self._install(RULE_PADS)
+
     def _install(self, rule: Path) -> None:
         if self._process is not None:
             return
@@ -349,6 +355,8 @@ class Backend(QtCore.QObject):
             self.manager.rescan()
             if self.manager.notebook:
                 self.manager.notebook.look()
+            if self.manager.gamepads:
+                self.manager.gamepads.look()
             self.appChanged.emit()
         elif code != 126:  # 126: Kennwortabfrage abgebrochen
             self.toast.emit("Einrichten hat nicht geklappt. Die Schritte von Hand stehen in der README.", True)

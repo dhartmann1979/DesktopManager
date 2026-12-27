@@ -63,7 +63,7 @@ class Uevents:
             except BlockingIOError:
                 return found
             except OSError:  # Meldungen gingen verloren
-                return {"hidraw": SETTLE, "power": SETTLE, "bluetooth": SETTLE}
+                return {"hidraw": SETTLE, "power": SETTLE, "bluetooth": SETTLE, "input": SETTLE}
             for kind, delay in _meaning(data):
                 found[kind] = min(delay, found.get(kind, delay))
 
@@ -85,6 +85,8 @@ def _meaning(data: bytes) -> list[tuple[str, float]]:
             return [("hidraw", UDEV_WAIT)]
         case b"power_supply" if b"\0POWER_SUPPLY_SCOPE=Device\0" in data:
             return [("power", SETTLE)]
+        case b"input" if b"\0NAME=" in data:  # nur das Gerät selbst, nicht seine einzelnen Knoten
+            return [("input", UDEV_WAIT)]
         case b"bluetooth":
             return [("bluetooth", SETTLE)]
     return []

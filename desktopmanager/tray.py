@@ -50,7 +50,7 @@ def battery_text(state: dict) -> str:
         return "am Kabel" if state["online"] else "getrennt"
     if not battery:
         return "Akkustand unbekannt" if state["online"] else "schläft oder ist aus"
-    parts = [f"{battery['percent']} %"]
+    parts = [battery.get("level") or f"{battery['percent']} %"]
     if battery["charging"]:
         parts.append(cable_text(battery) or ("voll, am Ladekabel" if battery["full"] else "lädt"))
     elif not state["online"]:
@@ -60,6 +60,9 @@ def battery_text(state: dict) -> str:
     if not battery["charging"] and (cable := cable_text(battery)):
         parts.append(cable)
     return " · ".join(parts)
+
+
+PADS = ("gamepad", "arcade", "joystick", "throttle", "wheel", "pedals", "yoke", "handbrake", "spacemouse")
 
 
 def _glyph(kind: str, box: QtCore.QRectF) -> QtGui.QPainterPath:
@@ -76,6 +79,16 @@ def _glyph(kind: str, box: QtCore.QRectF) -> QtGui.QPainterPath:
                             side * 0.1, side * 0.1)
         path.moveTo(shape.x() + side * 0.08, shape.y() + side * 0.5)
         path.arcTo(QtCore.QRectF(shape.x() + side * 0.08, shape.y(), side * 0.84, side), 180, -180)
+    elif kind in PADS:
+        side = min(box.width(), box.height() * 1.5)
+        left, top, wide, high = box.center().x() - side / 2, box.center().y() - side * 0.31, side, side * 0.62
+        path.moveTo(left + wide * 0.26, top)
+        path.lineTo(left + wide * 0.74, top)
+        path.cubicTo(left + wide * 0.95, top, left + wide, top + high * 0.55, left + wide, top + high * 0.82)
+        path.cubicTo(left + wide, top + high * 1.1, left + wide * 0.82, top + high * 1.02, left + wide * 0.72, top + high * 0.7)
+        path.lineTo(left + wide * 0.28, top + high * 0.7)
+        path.cubicTo(left + wide * 0.18, top + high * 1.02, left, top + high * 1.1, left, top + high * 0.82)
+        path.cubicTo(left, top + high * 0.55, left + wide * 0.05, top, left + wide * 0.26, top)
     elif kind != "keyboard":
         side = min(box.width(), box.height())
         path.addRoundedRect(QtCore.QRectF(box.center().x() - side / 2, box.center().y() - side / 2, side, side),
@@ -102,7 +115,7 @@ def _details(painter: QtGui.QPainter, kind: str, shape: QtCore.QRectF, color: Qt
         line(0.3, 0.68, 0.7, 0.68)
 
 
-def draw(size: int, style: str, kind: str, percent: int | None, charging: bool, online: bool) -> QtGui.QPixmap:
+def draw(size: int, style: str, kind: str, percent: int | None, charging: bool, online: bool, stepped: bool = False) -> QtGui.QPixmap:
     """Zeichnet ein Tray-Icon. Es muss bei 16 bis 22 Pixeln noch lesbar sein, daher wenige große Formen."""
     pixmap = QtGui.QPixmap(size, size)
     pixmap.fill(Qt.GlobalColor.transparent)
@@ -124,6 +137,13 @@ def draw(size: int, style: str, kind: str, percent: int | None, charging: bool, 
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(color)
             painter.drawPolygon(bolt)
+        if stepped and percent is not None:  # das Gerät nennt nur Stufen: vier Balken statt einer Zahl
+            painter.setPen(Qt.PenStyle.NoPen)
+            for step in range(4):
+                painter.setBrush(color if percent > step * 25 else QtGui.QColor(255, 255, 255, 70))
+                painter.drawRoundedRect(QtCore.QRectF(1.4 + step * 5, 11.6, 4.2, 9), 1.2, 1.2)
+            painter.end()
+            return pixmap
         text = "–" if percent is None else str(percent)
         font = QtGui.QFont("IBM Plex Sans")
         font.setPixelSize(100)
@@ -186,7 +206,7 @@ def icon(style: str, state: dict) -> QtGui.QIcon:
     result = QtGui.QIcon()
     for size in (22, 44, 66):
         result.addPixmap(draw(size, style, "keyboard" if state["kind"] == "keypad" else state["kind"],
-                              battery.get("percent"), battery.get("charging", False), state["online"]))
+                              battery.get("percent"), battery.get("charging", False), state["online"], "level" in battery))
     return result
 
 
@@ -330,5 +350,6 @@ class Tray(QtCore.QObject):
         elif battery["percent"] <= settings["percent"] and device["online"] and device["id"] not in self.warned:
             self.warned.add(device["id"])
             tray = self.icons.get(device["id"]) or next(iter(self.icons.values()))
-            tray.showMessage(f"{device['name']}: noch {battery['percent']} %", "Der Akku ist fast leer. Bitte bald laden.",
+            left = f"Akku {battery['level'].lower()}" if "level" in battery else f"noch {battery['percent']} %"
+            tray.showMessage(f"{device['name']}: {left}", "Der Akku ist fast leer. Bitte bald laden.",
                              QtWidgets.QSystemTrayIcon.MessageIcon.Warning, 10000)

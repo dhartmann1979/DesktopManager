@@ -16,16 +16,17 @@
 12. [Headsets](#headsets)
 13. [Redragon, Sharkoon, HXSJ und Royal Kludge](#redragon-sharkoon-hxsj-und-royal-kludge)
 14. [Notebook und Wacom](#notebook-und-wacom)
-15. [Lichtstudio](#lichtstudio)
-16. [Spiele](#spiele)
-17. [Displays](#displays)
-18. [Zusatzprogramme](#zusatzprogramme)
-19. [Updates](#updates)
-20. [Einstellungen](#einstellungen)
-21. [Einbau in den Desktop](#einbau-in-den-desktop)
-22. [Über](#über)
-23. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
-24. [Entfernen](#entfernen)
+15. [Gamepads, Joysticks und Lenkräder](#gamepads-joysticks-und-lenkräder)
+16. [Lichtstudio](#lichtstudio)
+17. [Spiele](#spiele)
+18. [Displays](#displays)
+19. [Zusatzprogramme](#zusatzprogramme)
+20. [Updates](#updates)
+21. [Einstellungen](#einstellungen)
+22. [Einbau in den Desktop](#einbau-in-den-desktop)
+23. [Über](#über)
+24. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
+25. [Entfernen](#entfernen)
 
 Die Bilder zeigen die App mit nachgebauten Geräten. Die gelben Nummern gehören zur Liste darunter. So kannst du dir alles ohne eigene Geräte ansehen: `desktopmanager --demo`
 
@@ -514,6 +515,53 @@ Bei einem Stift, der direkt auf dem Bildschirm schreibt, fehlen die Punkte 1 bis
 
 An einem ThinkPad P14s Gen 2 mit GNOME ist nachgesehen, welche Geräte und Werte Linux dort anbietet. Alles andere, auch Wacom und KDE Plasma, ist bisher nur nachgebaut geprüft.
 
+## Gamepads, Joysticks und Lenkräder
+
+Steck einen Controller an oder verbinde ihn über Bluetooth, dann steht er in der Geräteliste: Gamepads, Arcade-Sticks, Joysticks, Schubregler, Lenkräder, Pedale, Steuerhörner, Handbremsen und 3D-Mäuse. 870 Modelle kennt die App beim Namen. Alle anderen erkennt sie an ihren Achsen und Tasten und zeigt das passende Bild dazu.
+
+Geräte, die es nur als Programm gibt, erscheinen nicht. Das sind zum Beispiel die Tastatur von spacenavd und die Controller, die Steam nachbildet. Auch die Tasten von Soundkarten, Monitoren und Docks bleiben draußen.
+
+### Eingaben
+
+![Seite eines DualSense mit Live-Anzeige](bilder/eingaben.webp)
+
+1. **Live:** Sticks, Trigger, Achsen und Tasten bewegen sich mit. Darüber steht, wie viele Meldungen der Controller je Sekunde wirklich schickt. Gelesen wird nur, solange diese Seite offen ist.
+2. **Sticks:** Der Punkt sollte in Ruhe in der Mitte stehen. Bleibt er daneben, driftet der Stick.
+3. **Tasten:** Beschriftet sind sie, wo der Treiber die Belegung kennt, sonst durchgezählt.
+4. **Vibration testen:** lässt je einen Motor eine halbe Sekunde laufen, bei einem Lenkrad gibt es einen kurzen Zug.
+5. **Alles über dieses Gerät:** Treiber, Firmware, Kennung, Anschluss, Kraft-Effekte und mehr. Was das Gerät nicht verrät, fehlt.
+
+Bei einer 3D-Maus hält der Dienst spacenavd das Gerät für sich. Die App liest dann bei ihm mit.
+
+### Akku
+
+Den Akkustand meldet das Gerät über seinen Linux-Treiber oder über Bluetooth. Die App schätzt nichts dazu:
+
+| Gerät | Was es meldet |
+| --- | --- |
+| DualSense, DUALSHOCK 4 | Prozent in Schritten von 10 |
+| Switch Pro Controller, Joy-Con | Stufen, zum Beispiel „Hoch“ |
+| Xbox am Funkadapter mit dem Treiber xone | Stufen |
+| Xbox über Bluetooth | Prozent, mit dem Treiber xpadneo Stufen |
+| Steam Controller am Empfänger | Prozent |
+| 8BitDo Ultimate 2, Ultimate 2 Wireless, Ultimate 3-mode, Ultimate 3C+ | Prozent |
+| 3Dconnexion SpaceMouse mit Akku | Prozent, wenn Linux es meldet |
+| Xbox 360, Controller über den Treiber xpad, Flydigi, NVIDIA SHIELD | nichts, was sich ohne eigene Befehle lesen ließe |
+
+Bei Stufen steht das Wort in der App und im Menü. Das Icon im Tray zeigt dann vier Balken statt einer Zahl.
+
+### Licht und Lenkrad
+
+![Einstellungen eines Lenkrads](bilder/lenkrad.webp)
+
+1. **Lenkwinkel:** von Anschlag zu Anschlag, wirkt schon beim Ziehen.
+2. **Kraft insgesamt**, Rückstellung, Federn, Dämpfung und Reibung. Welche Regler erscheinen, hängt vom Treiber ab. Mit `new-lg4ff` oder `hid-tmff2` sind es mehr als mit den Treibern im Kernel.
+3. **Pedale zusammenlegen:** für alte Spiele.
+
+Bei DualSense und DUALSHOCK 4 stellst du hier die Farbe der Lichtleiste ein, bei vielen Controllern auch die Spielerleuchten. Steht dort „Noch gesperrt“, klicke auf „Freigeben“. Treiber vergessen diese Werte beim Abstecken, deshalb setzt die App sie danach wieder.
+
+Bisher ist das alles nur mit nachgebauten Geräten geprüft, noch an keinem echten Controller. Unter Windows gibt es diese Seiten noch nicht.
+
 ## Lichtstudio
 
 ![Lichtstudio mit allen Geräten](bilder/lichtstudio.webp)
@@ -866,6 +914,7 @@ Unter Windows fehlt noch einiges:
 - Equalizer und Lautstärke von Headsets am Rechner, Licht zur Musik, Akkustände reiner Bluetooth-Geräte
 - Firmware schreiben. Nimm dafür das Programm des Herstellers
 - Seiten für Touchpad, Trackpoint und Notebook-Tasten. Dafür hat Windows eigene Einstellungen
+- Gamepads, Joysticks und Lenkräder
 - Licht, das auf Tippen reagiert: Windows lässt Programme nicht bei Tastaturen mitlesen
 
 Beende G HUB, Synapse und ähnliche Programme. Sonst überschreiben sich die Einstellungen gegenseitig.
@@ -896,6 +945,7 @@ Beende G HUB, Synapse und ähnliche Programme. Sonst überschreiben sich die Ein
 | „Der Speicher dieser Maus ist anders aufgebaut als erwartet“ | Die Maus wird nicht verändert. Melde bitte Modell und Firmware aus „Über“ |
 | Abtastrate der G915 lässt sich nicht ändern | Zuerst Licht oder G-Tasten über DesktopManager einschalten |
 | Trackpoint lässt sich nur teilweise einstellen | Auf seiner Seite auf „Freigeben“ klicken. Dein Benutzer muss zur Gruppe `wheel` oder `sudo` gehören |
+| Keine Live-Anzeige bei einer 3D-Maus | Auf der Seite „Eingaben“ auf „Freigeben“ klicken |
 | Kürzel auf G-Tasten tun nichts | Auf der Seite „G-Tasten“ auf „Freigeben“ klicken |
 | Licht reagiert nicht auf die Seite „Beleuchtung“ | Das Lichtstudio ist an. Schalte es aus oder nimm das Gerät dort heraus |
 | Ein Spiel ändert das Licht nicht | Beleuchtung im Spiel einschalten, das Spiel unter „Spiele“ einrichten und neu starten. „Vorführung“ zeigt, ob deine Geräte mitmachen |

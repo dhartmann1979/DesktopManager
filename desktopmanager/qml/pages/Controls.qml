@@ -14,7 +14,7 @@ PageArea {
     readonly property var icons: ({
         "Zeiger": "target", "Mausrad": "mouse", "Tasten": "grid", "Tastatur": "keyboard", "Beleuchtung": "light",
         "Display": "display", "Ton": "sound", "Mikrofon": "mic", "Energie": "moon",
-        "Scrollen": "wheel", "Klicken": "touchpad", "Tablet": "mat", "Stift": "pen"
+        "Scrollen": "wheel", "Klicken": "touchpad", "Tablet": "mat", "Stift": "pen", "Lenkrad": "gauge"
     })
 
     // Die Gruppen ändern sich nur, wenn sich die Regler ändern. Sonst würde jeder Klick alles neu aufbauen.
@@ -105,7 +105,7 @@ PageArea {
         icon: "lock"
         title: "Noch gesperrt"
         hint: "Der Kernel lässt hier nur Verwalter ändern: " + (page.dev.caps.locked || []).join(", ") + ". Mit der Freigabe dürfen das alle in der Gruppe wheel oder sudo. Das System fragt nach deinem Kennwort."
-        extra: Pill { text: "Freigeben"; primary: true; onClicked: backend.unlockNotebook() }
+        extra: Pill { text: "Freigeben"; primary: true; onClicked: page.dev.caps.pad ? backend.unlockPads() : backend.unlockNotebook() }
     }
 
     KeyCheckCard { visible: !!page.dev.caps.key_check; dev: page.dev }
@@ -184,7 +184,7 @@ PageArea {
         }
     }
     Card {
-        visible: page.controls.length === 0
+        visible: page.controls.length === 0 && !(page.dev.caps.locked || []).length
         icon: "info"
         title: "Keine weiteren Einstellungen"
         hint: "Dieses Gerät bietet nach eigener Auskunft nichts an, was sich hier ändern ließe."
