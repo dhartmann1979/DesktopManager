@@ -31,6 +31,7 @@ SIZE, PAGE = 0xF000, 2048  # die obersten 4 KB des Chips gehören dem Bootloader
 TAIL = 5  # dort merkt sich der Bootloader den Einsprung, beim Lesen zeigt er ihn vorn
 MARK, TALL = b"\x5a\xa5SINO", b"\x5a\xa5BLESINO"
 RULES = tuple(Path(folder) for folder in ("/etc/udev/rules.d", "/run/udev/rules.d", "/usr/local/lib/udev/rules.d", "/usr/lib/udev/rules.d", "/lib/udev/rules.d"))
+RULE = 'ATTR{idVendor}=="0603", ATTR{idProduct}=="1020"'  # Linux legt für diesen Bootloader keinen hidraw-Knoten an, siehe usbraw.py
 NOTHING = "Es wurde nichts gelöscht und nichts geschrieben"
 AGAIN = "Die Tastatur wartet im Bootloader. Lass das Kabel stecken und versuche es noch einmal"
 
@@ -178,7 +179,11 @@ def save(loader: Loader, folder: Path, pid: int, say: Callable[[str, int], None]
     old = program(data[:-TAIL] + bytes(TAIL))
     if old.pid != pid:
         raise RescueError(_foreign(old.pid))
-    path = folder / f"{pid:04x}-{old.version}-{time.strftime('%Y%m%d-%H%M%S')}-{hashlib.sha256(old.data).hexdigest()[:12]}.bin"
+    return _keep(old, folder)
+
+
+def _keep(old: Image, folder: Path) -> Path:
+    path = folder / f"{old.pid:04x}-{old.version}-{time.strftime('%Y%m%d-%H%M%S')}-{hashlib.sha256(old.data).hexdigest()[:12]}.bin"
     try:
         _store(path, old.data)
     except OSError as error:
@@ -231,7 +236,7 @@ def reachable(folders: tuple[Path, ...] = RULES) -> bool:
     for folder in folders:
         for file in folder.glob("*.rules"):
             try:
-                if "0603:1020" in file.read_text(errors="replace"):
+                if RULE in file.read_text(errors="replace"):
                     return True
             except OSError:
                 pass
@@ -263,6 +268,41 @@ def _enter(node: HidNode, nodes: Callable[[], list[HidNode]]) -> HidNode:
     if (found := wait_for(lambda: next((n for n in nodes() if stuck(n)), None), 15)) is None:
         raise RescueError(f"Die Tastatur ist nicht in den Bootloader gewechselt. {NOTHING}. Reagiert sie nicht, zieh das Kabel ab und steck es wieder an")
     return found
+
+
+def allowed(node: HidNode) -> bool:
+    return getattr(node, "allowed", True)
+
+
+def restart(key: str, nodes: Callable[[], list[HidNode]], folder: Path, say: Callable[[str, int], None], *,
+            back: float = 20, sleep: Callable[[float], None] = time.sleep) -> tuple[Image, bool]:
+    """Holt eine Tastatur zurück, die nur umgeschaltet und nie gelöscht wurde: freigeben, auslesen, sichern, neu starten.
+
+    ``ENTER`` nimmt dem Programm die Freigabe, deshalb hilft Abziehen allein nicht. Gelöscht und geschrieben wird hier nichts."""
+    node = next((n for n in nodes() if n.key == key and stuck(n)), None)
+    if node is None or begun(folder):
+        raise RescueError(f"Dieser Weg passt gerade nicht. {NOTHING}")
+    with awake():
+        port = _open(node)
+        try:
+            loader = Loader(port, sleep)
+            try:
+                loader.enable()
+                data = loader.read(lambda percent: say("Prüfen", percent))
+            except HidError as error:
+                raise RescueError(f"Die Tastatur hat nicht geantwortet ({error.strerror}). {NOTHING}. Lass sie stecken") from error
+            try:
+                image = program(data[:-TAIL] + bytes(TAIL))
+            except RescueError as error:  # dann lieber nichts starten und den Inhalt zum Nachsehen aufheben
+                path = folder / f"unklar-{time.strftime('%Y%m%d-%H%M%S')}.bin"
+                _store(path, data)
+                raise RescueError(f"{error}. {NOTHING}, der Inhalt liegt in {path}. Lass die Tastatur stecken") from error
+            _keep(image, folder)
+            loader.reboot()
+        finally:
+            port.close()
+    say("Neustart", 100)
+    return image, wait_for(lambda: next((n for n in nodes() if (n.vid, n.pid) == (VID, image.pid)), None), back) is not None
 
 
 def write(key: str, package: Package, nodes: Callable[[], list[HidNode]], folder: Path, say: Callable[[str, int], None], *,

@@ -81,6 +81,8 @@ def _meaning(data: bytes) -> list[tuple[str, float]]:
             # Beim Einstecken darf man den Knoten erst öffnen, wenn udev seine Regel angewendet hat
             early = not data.startswith(b"libudev\0") and b"\0ACTION=add\0" in data
             return [("hidraw", UDEV_WAIT if early else SETTLE)]
+        case b"usb" if b"\0PRODUCT=603/1020/" in data and b"\0DEVTYPE=usb_device\0" in data:  # Bootloader ohne hidraw, siehe usbraw
+            return [("hidraw", UDEV_WAIT)]
         case b"power_supply" if b"\0POWER_SUPPLY_SCOPE=Device\0" in data:
             return [("power", SETTLE)]
         case b"bluetooth":

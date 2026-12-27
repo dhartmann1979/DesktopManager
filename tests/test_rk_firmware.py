@@ -1,6 +1,7 @@
 """Firmware der RK-M75 schreiben, geprüft an einem nachgebauten Bootloader. Firmware von RK ist hier keine dabei."""
 
 import contextlib
+import ctypes
 import hashlib
 import struct
 from dataclasses import replace
@@ -8,9 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from desktopmanager.core import demo, depot
+from desktopmanager.core import demo, depot, usbraw, wake
 from desktopmanager.core import sinowealth as sw
 from desktopmanager.core.factory import passive_states
+from desktopmanager.core.hid import HidError
 from desktopmanager.core.rescue import Package, RescueError
 
 REACHABLE = sw.reachable
@@ -129,6 +131,98 @@ def test_fremder_bootloader_bleibt_unberuehrt(tmp_path):
     assert not usb.caught and not other.loader.log
 
 
+def restart(usb, folder):
+    return sw.restart(next(n.key for n in usb.nodes()), usb.nodes, folder, lambda *_: None, back=0.1, sleep=lambda _: None)
+
+
+def test_nur_umgeschaltet_und_haengt(tmp_path):
+    """So hing die erste echte M75: umgeschaltet, aber nie gelöscht."""
+    usb = demo.KludgeUsb(OLD)
+    usb.device.switch()
+    usb.restart()
+    assert usb.caught  # Umstecken hilft nicht
+    image, returned = restart(usb, tmp_path)
+    assert returned and image.version == "V5000" and not usb.caught
+    assert usb.loader.log == [sw.ENABLE, sw.READ, sw.REBOOT] and usb.loader.flash == OLD
+    assert next(tmp_path.glob("01ac-V5000-*.bin")).read_bytes() == OLD
+
+
+def test_neustart_nur_mit_heiler_firmware(tmp_path):
+    usb = demo.KludgeUsb(OLD)
+    usb.device.switch()
+    usb.loader.flash[:0x9000] = b"\xff" * 0x9000
+    with pytest.raises(RescueError, match="unklar-"):
+        restart(usb, tmp_path)
+    assert usb.caught and sw.REBOOT not in usb.loader.log and len(list(tmp_path.glob("unklar-*.bin"))) == 1
+    usb.loader.fail = {sw.ENABLE: 1}
+    with pytest.raises(RescueError, match="nicht geantwortet"):
+        restart(usb, tmp_path)
+    sw.note(tmp_path).write_text("01ac")  # mitten im Schreiben abgebrochen: dann nur „Retten“
+    with pytest.raises(RescueError, match="passt gerade nicht"):
+        restart(usb, tmp_path)
+
+
+@pytest.fixture
+def usbfs(tmp_path, monkeypatch):
+    """Ein nachgebautes sysfs samt usbfs mit den Angaben der echten Tastatur im Bootloader, dahinter ``KludgeLoaderSim``"""
+    usb = demo.KludgeUsb(OLD)
+    usb.device.switch()
+    folder = tmp_path / "sys/7-1.1"
+    (folder / "7-1.1:1.0").mkdir(parents=True)
+    for name, text in (("idVendor", "0603"), ("idProduct", "1020"), ("busnum", "7"), ("devnum", "13"), ("product", "Gaming KB")):
+        (folder / name).write_text(text + "\n")
+    seen = []
+
+    def ioctl(fd, number, data, mutate):
+        if number == usbraw.CLAIM:
+            assert data == bytes(4)
+            return 0
+        assert number == usbraw.CONTROL
+        kind, request, value, index, length, _, address = struct.unpack("BBHHHIP", data)
+        seen.append((kind, request, value, index, length))
+        memory = (ctypes.c_ubyte * length).from_address(address)
+        try:
+            if kind == 0x21:
+                assert memory[0] == value & 0xFF
+                usb.loader.set_feature(bytes(memory))
+                return length
+            answer = usb.loader.get_feature(value & 0xFF, length)
+        except HidError as error:
+            raise OSError(error.errno, error.strerror) from error
+        memory[:] = answer
+        return length
+
+    monkeypatch.setattr(usbraw.fcntl, "ioctl", ioctl)
+    device = tmp_path / "013"
+    device.write_bytes(b"")
+    return usb, folder, device, seen
+
+
+def test_ohne_hidraw_direkt_ueber_usb(usbfs, tmp_path):
+    usb, folder, device, seen = usbfs
+    node, = usbraw.nodes(folder.parent)
+    assert node.path == "/dev/bus/usb/007/013" and sw.stuck(node) and node.name == "Gaming KB" and not node.allowed
+    node = replace(node, path=str(device))
+    assert node.allowed
+
+    def nodes():
+        return [node] if usb.caught else usb.nodes()
+
+    image, returned = sw.restart(node.key, nodes, tmp_path / "s", lambda *_: None, back=0.1, sleep=lambda _: None)
+    assert returned and image.version == "V5000" and usb.loader.log == [sw.ENABLE, sw.READ, sw.REBOOT]
+    assert seen[0] == (0x21, 9, 0x0305, 0, 6) and seen[2] == (0xA1, 1, 0x0306, 0, 2050) and len(seen) == 33
+    write_key = next(n.key for n in usb.nodes() if n.has(feature=5))  # und jetzt ein ganzes Update auf demselben Weg
+    sw.write(write_key, package(), nodes, tmp_path / "s", lambda *_: None, back=0.1, sleep=lambda _: None)
+    assert usb.loader.flash[3:] == NEW[3:] and not usb.caught
+    (folder / "7-1.1:1.0/driver").mkdir()  # kümmert sich doch ein Treiber darum, gibt es einen hidraw-Knoten
+    assert not usbraw.nodes(folder.parent)
+
+
+def test_kernel_meldet_den_bootloader():
+    news = b"add@/devices/x\0ACTION=add\0SUBSYSTEM=usb\0DEVTYPE=usb_device\0PRODUCT=603/1020/100\0"
+    assert wake._meaning(news) == [("hidraw", wake.UDEV_WAIT)] and wake._meaning(news.replace(b"603/1020", b"46d/c33e")) == []
+
+
 def test_ohne_zugriff_schaltet_nichts_um(tmp_path, monkeypatch):
     usb = demo.KludgeUsb(OLD)
     monkeypatch.setattr(sw, "reachable", lambda: False)
@@ -173,5 +267,5 @@ def test_anzeige_im_bootloader():
     usb = demo.KludgeUsb(OLD)
     usb.caught = True
     row, = passive_states(usb.nodes(), set())
-    assert row["id"] == "0603-1020" and "Kabel" in row["error"]
+    assert row["id"] == "0603-1020" and "normal starten" in row["error"]
 

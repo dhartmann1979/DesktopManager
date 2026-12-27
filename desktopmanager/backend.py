@@ -30,6 +30,7 @@ INSTALL_RULE = (
     'install -m644 "$1" "/etc/udev/rules.d/$(basename "$1")" && '
     'rm -f "/etc/udev/rules.d/$(basename "$1" | sed s/desktopmanager/rapoodesktop/)" && udevadm control --reload && '
     "{ modprobe uinput 2>/dev/null || true; } && udevadm trigger --subsystem-match=hidraw --subsystem-match=misc && "
+    "{ udevadm trigger --subsystem-match=usb --attr-match=idVendor=0603 || true; } && "
     "{ case \"$1\" in *-notebook.rules) udevadm trigger --subsystem-match=serio --subsystem-match=hid --subsystem-match=platform "
     "--subsystem-match=leds --subsystem-match=module;; esac; } && "
     "udevadm settle --timeout=5"

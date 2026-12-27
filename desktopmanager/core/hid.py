@@ -193,6 +193,10 @@ def enumerate_nodes(wanted: Callable[[int, int], bool] = brands.wanted, root: Pa
             )
         except (OSError, KeyError, ValueError):
             continue  # Gerät verschwand während des Lesens
+    if root == SYSFS:
+        from . import usbraw
+
+        nodes += [node for node in usbraw.nodes() if wanted(node.vid, node.pid)]
     return nodes
 
 

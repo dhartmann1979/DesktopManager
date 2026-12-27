@@ -54,6 +54,14 @@ def test_tastatur_aktualisieren(oberflaeche, tmp_path, monkeypatch):
         result = json.loads(bridge.json)["result"]
         assert not result["failed"] and "V5008" in result["text"] and "wieder gemeldet" in result["text"]
         assert len(list(tmp_path.glob("01ac-V5000-*.bin"))) == 1 and not usb.caught
+        usb.device.switch()  # hängt nur im Bootloader, ohne angefangenes Update
+        bridge.package = None
+        manager.rescan()
+        caught = spin(lambda: next((r for r in json.loads(bridge.json)["targets"] if r["stuck"] and r["kind"] == "keyboard"), None))
+        assert caught["restart"] and not caught["image"]
+        bridge.restart(caught["key"])
+        spin(lambda: not oberflaeche.backend.updates.flashing, 40)
+        assert "unversehrt" in json.loads(bridge.json)["result"]["text"] and not usb.caught
         assert [m for m in messages if "qml" in m.lower() and "propagateSizeHints" not in m] == []
     finally:
         bridge.package, manager.scan_nodes = None, scan

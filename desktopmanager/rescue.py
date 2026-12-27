@@ -37,6 +37,7 @@ class Rescue(QtCore.QObject):
         self._said.connect(self._progress)
         updates.backend.devicesChanged.connect(self._look)
         updates.changed.connect(self.changed)
+        updates.backend.appChanged.connect(self.changed)  # der Gerätezugriff kann neu eingerichtet sein
 
     # ---- Geräte ----
 
@@ -100,7 +101,7 @@ class Rescue(QtCore.QObject):
         for node in self.manager.nodes:
             if caught := sinowealth.stuck(node):
                 name = sinowealth.PIDS.get(begun, "Tastatur")
-                problem = "" if begun else "Welches Modell es ist, verrät es nicht. Zieh das Kabel ab und steck es wieder an."
+                problem = "" if sinowealth.allowed(node) else "Zuerst fehlt der Zugriff auf die Tastatur."
                 version = ""
             elif sinowealth.running(node, ours):
                 name, version = sinowealth.PIDS[node.pid], versions.get(f"{node.vid:04x}:{node.pid:04x}", "")
@@ -108,7 +109,8 @@ class Rescue(QtCore.QObject):
             else:
                 continue
             found.append({"key": node.key, "stuck": caught, "problem": problem, "name": name, "kind": "keyboard", "version": version,
-                          "image": ours.images[0].version if ours and not problem else "", "rule": bool(problem) and not caught})
+                          "image": ours.images[0].version if ours and not problem and (begun or not caught) else "", "rule": bool(problem),
+                          "restart": caught and not begun and not problem})
         return found
 
     # ---- Aufträge ----
@@ -164,6 +166,14 @@ class Rescue(QtCore.QObject):
         return (sinowealth if keyboard else rescue).load(path)
 
     @Slot(str)
+    def restart(self, key: str) -> None:
+        """Eine Tastatur, die nur im Bootloader hängt, wieder normal starten. Löscht und schreibt nichts."""
+        target = next((t for t in self._targets() if t["key"] == key and t.get("restart")), None)
+        if target and not self.updates.flashing:
+            self._run(target, sinowealth.VID, lambda: sinowealth.restart(key, self.manager.scan_nodes, self.folder, self._said.emit),
+                      "Firmware {} ist unversehrt und gesichert, geändert wurde nichts.")
+
+    @Slot(str)
     def write(self, key: str) -> None:
         target = next((t for t in self._targets() if t["key"] == key and t["image"]), None)
         if not target or self.updates.flashing or self.updates.searching:
@@ -171,19 +181,23 @@ class Rescue(QtCore.QObject):
         if WINDOWS:  # dort nie an einem echten Gerät erprobt
             self.updates.toast.emit("Firmware schreibt DesktopManager nur unter Linux. Nimm unter Windows das Programm des Herstellers.", True)
             return
+        package = self.package
+        keyboard = target["kind"] == "keyboard" and package.images[0].pid in sinowealth.PIDS
+        maker, write = (sinowealth.VID, sinowealth.write) if keyboard else (VID_RAZER, rescue.rescue)
+        self._run(target, maker, lambda: write(key, package, self.manager.scan_nodes, self.folder, self._said.emit),
+                  "Firmware {} ist geschrieben und verglichen.")
+
+    def _run(self, target: dict, maker: int, work, outcome: str) -> None:
         self.frozen = [target]
         self.updates.flashing = "rescue"
         self.result, self.step, self.percent = {"text": "", "failed": False}, "Vorbereiten", 0
         self.idle.clear()
         self.updates.changed.emit()
-        package = self.package
-        keyboard = target["kind"] == "keyboard" and package.images[0].pid in sinowealth.PIDS
-        maker, write = (sinowealth.VID, sinowealth.write) if keyboard else (VID_RAZER, rescue.rescue)
 
         def job():
             try:
                 self.manager.hold(maker)
-                return write(key, package, self.manager.scan_nodes, self.folder, self._said.emit)
+                return work()
             except HidError as error:
                 raise rescue.RescueError(f"Die Verbindung ist abgerissen: {error.strerror}. Steck das Gerät neu an und versuche es noch einmal") from error
             finally:
@@ -196,7 +210,7 @@ class Rescue(QtCore.QObject):
             text = problem
             if result:
                 image, back = result
-                text = f"{target['name']}: Firmware {image.version} ist geschrieben und verglichen."
+                text = f"{target['name']}: {outcome.format(image.version)}"
                 text += " Das Gerät hat sich wieder gemeldet." if back else " Zieh das Gerät einmal ab und steck es wieder an."
             self.result = {"text": text, "failed": bool(problem)}
             self.updates.toast.emit(text, bool(problem))

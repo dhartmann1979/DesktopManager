@@ -1591,7 +1591,9 @@ class KludgeUsb:
         self.device.switch = self._enter
 
     def _enter(self) -> None:
+        """Eine echte M75 blieb danach auch nach dem Umstecken im Bootloader: Umschalten nimmt dem Programm die Freigabe."""
         self.caught = not self.stays
+        self.loader.enabled = self.loader.enabled and self.stays
 
     def restart(self) -> None:
         """Auch Abziehen und Anstecken: Ohne freigegebenes Programm bleibt sie im Bootloader."""

@@ -31,7 +31,7 @@ from .panel import PanelWorker
 from .workers import READ_ONLY, LogitechWorker, RapooWorker, RazerWorker, Worker, kind_of, slug
 
 STUCK = "Dieses Gerät wartet auf eine Firmware und lässt sich so nicht benutzen. Unter „Einstellungen“ bei „Updates“ kannst du es retten."
-WAITING = "Diese Tastatur wartet auf eine Firmware. Zieh das Kabel ab und steck es wieder an. Hilft das nicht, findest du sie unter „Einstellungen“ bei „Updates“."
+WAITING = "Diese Tastatur hängt im Update-Modus. Unter „Einstellungen“ bei „Updates“ kannst du sie normal starten oder retten."
 VID_STEELSERIES, = brands.BRANDS["steelseries"].vids  # der Katalog dahinter wird nur geladen, wenn so ein Gerät da ist
 
 

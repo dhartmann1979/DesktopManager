@@ -1,6 +1,6 @@
 # Gedächtnis: Royal Kludge RK-M75
 
-Übergabe für die nächste Sitzung, Stand 27.12.2026, Version 1.17.1. Byte für Byte steht das Protokoll in [PROTOKOLLE.md](PROTOKOLLE.md#royal-kludge-rk-m75), die Bedienung im [Handbuch](HANDBUCH.md#royal-kludge-rk-m75). Hier steht, was davon sicher ist, was fehlt und warum etwas so gebaut ist.
+Übergabe für die nächste Sitzung, Stand 27.12.2026, Version 1.17.2. Byte für Byte steht das Protokoll in [PROTOKOLLE.md](PROTOKOLLE.md#royal-kludge-rk-m75), die Bedienung im [Handbuch](HANDBUCH.md#royal-kludge-rk-m75). Hier steht, was davon sicher ist, was fehlt und warum etwas so gebaut ist.
 
 ## Gerät
 
@@ -34,6 +34,7 @@
 - **1.12.0:** Akku am Funk-Empfänger `258A:0148` und `258A:0150`
 - **1.13.0:** eigene Zeichnung `m75` mit Drehknopf, Display, Fn-Taste und tiefer gesetzten Pfeiltasten
 - **1.14.0:** geführte Tastenprüfung, Licht an/aus, Balken für CPU, Speicher und Lautstärke, neue Bilder für RK-M75, Basilisk und Cobra
+- **1.17.2:** Bootloader direkt über USB, „Normal starten“
 - **1.17.0:** Einstellungen am Funk-Empfänger
 - **1.16.0:** Firmware sichern und schreiben
 - **1.15.0:** Rautetaste in der Tastenprüfung, gespeichertes Bild ohne Gegenlesen

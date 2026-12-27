@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.17.2
+
+- **RK-M75 hing nach „Jetzt schreiben“ im Update-Modus:** Linux legt für den Bootloader dieser Tastatur keinen hidraw-Knoten an. Die App spricht ihn jetzt direkt über USB an
+- „Normal starten“ holt eine solche Tastatur zurück: Firmware auslesen, sichern, neu starten. Gelöscht und geschrieben wird dabei nichts
+- „Zugriff einrichten“ ist dafür einmal neu nötig
+
 ## 1.17.1
 
 - „Einspielen“ in der Firmware-Sammlung sagt jetzt, wie es bei „Firmware schreiben“ weitergeht, und hebt den Kasten hervor. Vorher sah es so aus, als passiere nichts
