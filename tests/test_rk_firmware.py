@@ -2,6 +2,7 @@
 
 import contextlib
 import ctypes
+import errno
 import hashlib
 import struct
 from dataclasses import replace
@@ -129,6 +130,41 @@ def test_zweimal_gleich_ausgelesen_oder_gar_nicht(tmp_path):
     with pytest.raises(RescueError, match="nicht dasselbe.*nichts gelöscht"):
         write(usb, tmp_path / "neu")
     assert sw.ERASE not in usb.loader.log and not usb.caught and not list((tmp_path / "neu").glob("*.bin"))
+
+
+def test_selbst_umgeschaltet_startet_ohne_auslesen(tmp_path):
+    """An der echten M75 riss jedes Lesen ab und danach kam auch der Neustart nicht mehr an."""
+    usb = demo.KludgeUsb(OLD)
+    usb.loader.fail = {sw.READ_PAGE: 99}
+    lost, plain = [errno.ETIMEDOUT] * 3, usb.loader.set_feature
+
+    def busy(report):
+        if report[1] == sw.REBOOT and lost:
+            raise HidError(lost.pop(), "Wartezeit")
+        plain(report)
+
+    usb.loader.set_feature = busy
+    with pytest.raises(RescueError, match="nichts gelöscht"):
+        write(usb, tmp_path)
+    assert usb.caught
+    usb.loader.log.clear()
+    lost[:] = [errno.EPROTO]
+    assert restart(usb, tmp_path) == (None, True) and not usb.caught
+    assert usb.loader.log == [sw.ENABLE, sw.REBOOT]
+
+
+def test_hinter_vielen_hubs_beginnt_nichts(tmp_path):
+    usb = demo.KludgeUsb(OLD)
+    base = "/sys/devices/pci0000:00/0000:c7:00.4/usb7/7-1/"
+
+    def nodes(where):
+        return [replace(n, sysfs=base + where) for n in usb.nodes()]
+
+    key = next(n.key for n in usb.nodes() if n.has(feature=5))
+    assert sw.hubs(nodes("7-1.1/7-1.1:1.1/0003")[0]) == 1
+    with pytest.raises(RescueError, match="2 USB-Hubs.*direkt an den Rechner"):
+        sw.write(key, package(), lambda: nodes("7-1.1/7-1.1.4/7-1.1.4:1.1/0003"), tmp_path, lambda *_: None)
+    assert not usb.caught and not usb.loader.log
 
 
 def test_neustart_obwohl_das_lesen_abreisst(tmp_path):

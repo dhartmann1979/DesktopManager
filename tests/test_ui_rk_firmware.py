@@ -61,7 +61,7 @@ def test_tastatur_aktualisieren(oberflaeche, tmp_path, monkeypatch):
         assert caught["restart"] and not caught["image"]
         bridge.restart(caught["key"])
         spin(lambda: not oberflaeche.backend.updates.flashing, 40)
-        assert "unversehrt" in json.loads(bridge.json)["result"]["text"] and not usb.caught
+        assert "Neu gestartet" in json.loads(bridge.json)["result"]["text"] and not usb.caught
         assert [m for m in messages if "qml" in m.lower() and "propagateSizeHints" not in m] == []
     finally:
         bridge.package, manager.scan_nodes = None, scan

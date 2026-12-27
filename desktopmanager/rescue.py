@@ -171,7 +171,7 @@ class Rescue(QtCore.QObject):
         target = next((t for t in self._targets() if t["key"] == key and t.get("restart")), None)
         if target and not self.updates.flashing:
             self._run(target, sinowealth.VID, lambda: sinowealth.restart(key, self.manager.scan_nodes, self.folder, self._said.emit),
-                      "Firmware {} ist unversehrt und gesichert, geändert wurde nichts.")
+                      "Firmware {} ist unversehrt und gesichert, geändert wurde nichts.", "Neu gestartet, ohne etwas zu löschen oder zu schreiben.")
 
     @Slot(str)
     def write(self, key: str) -> None:
@@ -187,7 +187,7 @@ class Rescue(QtCore.QObject):
         self._run(target, maker, lambda: write(key, package, self.manager.scan_nodes, self.folder, self._said.emit),
                   "Firmware {} ist geschrieben und verglichen.")
 
-    def _run(self, target: dict, maker: int, work, outcome: str) -> None:
+    def _run(self, target: dict, maker: int, work, outcome: str, plain: str = "") -> None:
         self.frozen = [target]
         self.updates.flashing = "rescue"
         self.result, self.step, self.percent = {"text": "", "failed": False}, "Vorbereiten", 0
@@ -210,7 +210,7 @@ class Rescue(QtCore.QObject):
             text = problem
             if result:
                 image, back = result
-                text = f"{target['name']}: {outcome.format(image.version)}"
+                text = f"{target['name']}: {outcome.format(image.version) if image else plain}"
                 text += " Das Gerät hat sich wieder gemeldet." if back else " Zieh das Gerät einmal ab und steck es wieder an."
             self.result = {"text": text, "failed": bool(problem)}
             self.updates.toast.emit(text, bool(problem))

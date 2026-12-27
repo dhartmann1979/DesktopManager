@@ -32,7 +32,7 @@ Rectangle {
                 color: root.armed ? Theme.orange : Theme.dim
                 text: root.armed ? "Die Firmware wird gelöscht und neu geschrieben. Lass das Gerät stecken, bis alles fertig ist."
                     : (root.row.stuck ? "Hängt im Bootloader. " : root.row.version ? "Läuft mit Firmware " + root.row.version + ". " : "Läuft. ")
-                      + (root.row.problem ? root.row.problem : root.row.image ? "In der Datei steht " + root.row.image + "." : root.row.stuck ? root.row.restart ? "Gelöscht ist nichts. „Normal starten“ sichert ihre Firmware und startet sie neu." : root.row.kind === "keyboard" ? "Wähle den Updater aus der Firmware-Sammlung." : "Wähle oben den Updater von Razer." : "")
+                      + (root.row.problem ? root.row.problem : root.row.image ? "In der Datei steht " + root.row.image + "." : root.row.stuck ? root.row.restart ? "Gelöscht ist nichts. „Normal starten“ holt sie zurück und schreibt nichts." : root.row.kind === "keyboard" ? "Wähle den Updater aus der Firmware-Sammlung." : "Wähle oben den Updater von Razer." : "")
             }
         }
         Pill {

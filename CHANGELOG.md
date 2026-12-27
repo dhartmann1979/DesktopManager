@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.17.4
+
+- **RK-M75 hing nach „Neu schreiben“ wieder im Update-Modus:** Riss das Auslesen ab, kam auch der Neustart nicht mehr an. „Normal starten“ lässt das Auslesen jetzt weg, wenn die App die Tastatur selbst umgeschaltet und nichts gelöscht hat. Den Neustart wiederholt sie bei Bedarf
+- Hinter einem Dock oder mehreren USB-Hubs beginnt das Update gar nicht erst. Die App bittet dann, die Tastatur direkt an den Rechner zu stecken
+
 ## 1.17.3
 
 - **Firmware der RK-M75:** Vor dem Löschen liest die App die alte Firmware zweimal vollständig aus und macht nur bei gleichem Ergebnis weiter. Reißt das Lesen ab, beginnt sie es neu, höchstens dreimal

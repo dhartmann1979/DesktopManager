@@ -10,6 +10,7 @@ noch heil ist oder das neue verglichen wurde. Bis dahin bleibt die Tastatur im B
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import os
 import re
@@ -25,6 +26,7 @@ from .rescue import Image, Package, RescueError, awake, wait_for
 VID, PIDS = 0x258A, {0x01AC: "Royal Kludge RK-M75"}
 BOOT = (0x0603, 0x1020)
 COMMAND, TRANSFER = 5, 6
+JOURNAL = "rk-protokoll.txt"
 ENTER, ENABLE, ERASE, READ, WRITE, REBOOT = 0x75, 0x55, 0x45, 0x52, 0x57, 0x5A
 READ_PAGE, WRITE_PAGE = 0x72, 0x77
 SIZE, PAGE = 0xF000, 2048  # die obersten 4 KB des Chips gehören dem Bootloader
@@ -34,6 +36,7 @@ RULES = tuple(Path(folder) for folder in ("/etc/udev/rules.d", "/run/udev/rules.
 RULE = 'ATTR{idVendor}=="0603", ATTR{idProduct}=="1020"'  # Linux legt für diesen Bootloader keinen hidraw-Knoten an, siehe usbraw.py
 NOTHING = "Es wurde nichts gelöscht und nichts geschrieben"
 DIRECT = "Steck die Tastatur direkt an den Rechner, ohne USB-Hub dazwischen"
+HUBS = 1  # mehr davon zwischen Rechner und Tastatur, und das Auslesen riss an einer echten M75 jedes Mal ab
 AGAIN = "Die Tastatur wartet im Bootloader. Lass das Kabel stecken und versuche es noch einmal"
 
 
@@ -135,10 +138,15 @@ class Loader:
         self.sleep(2)
 
     def reboot(self) -> None:
-        try:
-            self.command(REBOOT)
-        except HidError:
-            pass  # sie startet sofort neu und bestätigt den Befehl nicht mehr
+        """Nach einem Abriss läuft oft erst noch ein Befehl in die Wartezeit, der nächste kommt dann an."""
+        for _ in range(3):
+            try:
+                self.command(REBOOT)
+                return
+            except HidError as error:  # sie startet sofort neu und bestätigt den Befehl nicht immer
+                if error.errno not in (errno.ETIMEDOUT, errno.EPROTO):
+                    return
+            self.sleep(0.5)
 
     def read(self, say: Callable[[int], None]) -> bytes:
         """Reißt die Übertragung ab, beginnt das Lesen von vorn, höchstens dreimal. RKs Updater macht es ebenso."""
@@ -258,6 +266,14 @@ def begun(folder: Path) -> int:
         return 0
 
 
+def switched(folder: Path) -> bool:
+    """Hat die App in den letzten 24 Stunden selbst eine Tastatur umgeschaltet? Gelöscht hat sie nur, wenn ``begun`` etwas nennt."""
+    try:
+        return time.time() - (folder / JOURNAL).stat().st_mtime < 86400
+    except OSError:
+        return False
+
+
 def settle(folder: Path, nodes: list[HidNode]) -> None:
     """Läuft die Tastatur wieder, gilt ein fremder Bootloader nicht mehr als ihrer."""
     if (pid := begun(folder)) and any((n.vid, n.pid) == (VID, pid) and not n.bluetooth for n in nodes):
@@ -276,6 +292,12 @@ def reachable(folders: tuple[Path, ...] = RULES) -> bool:
             except OSError:
                 pass
     return False
+
+
+def hubs(node: HidNode) -> int:
+    """Wie viele USB-Hubs zwischen Rechner und Gerät liegen, laut sysfs-Pfad"""
+    places = [part for part in node.sysfs.split("/") if re.fullmatch(r"\d+-\d+(\.\d+)*", part)]
+    return places[-1].count(".") if places else 0
 
 
 def _open(node: HidNode):
@@ -310,19 +332,25 @@ def allowed(node: HidNode) -> bool:
 
 
 def restart(key: str, nodes: Callable[[], list[HidNode]], folder: Path, say: Callable[[str, int], None], *,
-            back: float = 20, sleep: Callable[[float], None] = time.sleep) -> tuple[Image, bool]:
-    """Holt eine Tastatur zurück, die nur umgeschaltet und nie gelöscht wurde: freigeben, auslesen, sichern, neu starten.
+            back: float = 20, sleep: Callable[[float], None] = time.sleep) -> tuple[Image | None, bool]:
+    """Holt eine Tastatur zurück, die nur umgeschaltet und nie gelöscht wurde: freigeben und neu starten.
 
-    ``ENTER`` nimmt dem Programm die Freigabe, deshalb hilft Abziehen allein nicht. Gelöscht und geschrieben wird hier nichts."""
+    Hat die App sie nicht gerade selbst umgeschaltet, prüft und sichert sie vorher den Inhalt. Sonst nicht, denn reißt das
+    Auslesen ab, kommt auch der Neustart nicht mehr an. Gelöscht und geschrieben wird hier nichts."""
     node = next((n for n in nodes() if n.key == key and stuck(n)), None)
     if node is None or begun(folder):
         raise RescueError(f"Dieser Weg passt gerade nicht. {NOTHING}")
     with awake():
         port = _open(node)
         try:
-            loader = Loader(port, sleep, folder / "rk-protokoll.txt")
+            ours = switched(folder)
+            loader = Loader(port, sleep, folder / JOURNAL)
             try:
                 loader.enable()
+                if ours:
+                    say("Neustart", 100)
+                    loader.reboot()
+                    return None, wait_for(lambda: next((n for n in nodes() if n.vid == VID and n.pid in PIDS and not n.bluetooth), None), back) is not None
                 data = loader.read(lambda percent: say("Prüfen", percent))
             except HidError as error:
                 loader.reboot()  # ihr Programm ist nie gelöscht worden
@@ -355,14 +383,17 @@ def write(key: str, package: Package, nodes: Callable[[], list[HidNode]], folder
             raise RescueError(f"Die Datei passt nicht zu diesem Gerät. {NOTHING}")
         if not reachable():
             raise RescueError(f"Für das Update fehlt der Zugriff auf den Bootloader. Richte ihn zuerst ein. {NOTHING}")
+        if hubs(node) > HUBS:
+            raise RescueError(f"Zwischen Rechner und Tastatur liegen {hubs(node)} USB-Hubs, ein Dock zählt mit. {DIRECT}. {NOTHING}")
         say("Umschalten", 0)
+        Loader(None, sleep, folder / JOURNAL).note(f"Umschalten von {node.pid:04X}, {hubs(node)} Hubs dazwischen")
         node = _enter(node, nodes)
     elif begun(folder) != image.pid:
         raise RescueError(f"DesktopManager weiß nicht, welches Gerät hier im Bootloader steckt. {NOTHING}. Zieh das Kabel ab und steck es wieder an")
     with awake():
         port = _open(node)
         try:
-            loader = Loader(port, sleep, folder / "rk-protokoll.txt")
+            loader = Loader(port, sleep, folder / JOURNAL)
             if healthy:
                 try:
                     save(loader, folder, image.pid, say)
