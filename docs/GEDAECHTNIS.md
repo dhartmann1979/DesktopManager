@@ -1,0 +1,76 @@
+# Gedächtnis: Royal Kludge RK-M75
+
+Übergabe für die nächste Sitzung, Stand 27.12.2026, Version 1.13.0. Byte für Byte steht das Protokoll in [PROTOKOLLE.md](PROTOKOLLE.md#royal-kludge-rk-m75), die Bedienung im [Handbuch](HANDBUCH.md#royal-kludge-rk-m75). Hier steht, was davon sicher ist, was fehlt und warum etwas so gebaut ist.
+
+## Gerät
+
+- RK-M75 mit ISO-Tasten, USB `258A:01AC`, meldet sich als „SINO WEALTH Gaming KB“. RK nennt diese Fassung „RK-M75N ISO Return Keyboard“, 82 Tasten.
+- Zwei HID-Interfaces: 0 ist die normale Tastatur, 1 hat Medientasten und Feature-Report `09` mit 520 Byte.
+- Keine Seriennummer. Nach dem Umstecken wechselt der hidraw-Pfad, deshalb immer neu suchen.
+- `bcdDevice` 50.00 ist nicht die Firmware-Version. Die App liest sie mit Befehl `82`.
+- Die M75 mit ANSI-Tasten ist `258A:0163` und hat eine andere Kennung. DesktopManager stellt dort nichts ein.
+
+## Was sicher ist und was nicht
+
+| Thema | Stand |
+| --- | --- |
+| LEDs steuern | an der echten Tastatur bestätigt (26.12.2026) |
+| Display zeigt die Lautstärke | bestätigt, Uhrzeit und Auslastung erscheinen nicht |
+| Effekte, Farbe, Helligkeit, Tempo | nur an der nachgebauten Tastatur geprüft |
+| Schlafzeit, Super-Sperre, WASD-Tausch | nur nachgebaut |
+| Gespeichertes Bild | nur nachgebaut |
+| Zählung der unteren Buchstabenreihe | offen, siehe unten |
+| Akku am Funk-Empfänger | nur nachgebaut, Kennung des echten Empfängers unbekannt |
+| Akku über Bluetooth | erscheint nur, wenn die Tastatur ihn dem System meldet, ungeprüft |
+| Akku am USB-Kabel | kein Befehl bekannt |
+
+## Versionen
+
+- **1.11.0:** Licht je Taste, Effekte, Lautstärke auf dem Display
+- **1.12.0:** Akku am Funk-Empfänger `258A:0148` und `258A:0150`
+- **1.13.0:** eigene Zeichnung `m75` mit Drehknopf, Display, Fn-Taste und tiefer gesetzten Pfeiltasten
+
+## Wo was liegt
+
+| Datei | Inhalt |
+| --- | --- |
+| `desktopmanager/core/kludge.py` | `RkM75` am Kabel, `RkRadio` am Empfänger, Tastenpläne `KEYS` und `SHIFTED` |
+| `desktopmanager/core/factory.py`, `brands.py`, `art.py`, `firmware.py` | Anmeldung von Gerät, Marke, Zeichnung und Hinweis zu Updates |
+| `desktopmanager/core/keys.py` | Form `m75` (`_m75`, `M75_PARTS`) |
+| `desktopmanager/assets/keyboard/m75.png` | Bild, gerechnet mit `python tools/tastaturen3d.py m75` (Python 3.13, `bpy`) |
+| `desktopmanager/core/demo.py` | nachgebaute Geräte `KludgeSim` und `KludgeRadioSim` |
+| `tests/test_kludge.py` | Tests dazu |
+
+## Entscheidungen und Gründe
+
+- **Erst die Kennung, dann schreiben:** Die App schreibt nur, wenn Befehl `82` mit `06 00 00 00 00 1E` antwortet.
+- **Profil schonen:** Vor jeder Änderung frisch lesen, nur die nötigen Bytes ersetzen, danach gegenlesen. Gleiche Werte werden nicht noch einmal gespeichert.
+- **Bilder wiederholen:** Ein Bild hält etwa eine Sekunde. Die App schickt es alle 0,25 Sekunden nach, höchstens 25 Bilder je Sekunde.
+- **Nie ganz schwarz:** Ganz schwarze Bilder flackern an der R98 Pro. Deshalb bekommt Platz 125, an dem keine Leuchte sitzt, den Wert 1. Wirklich aus geht das Licht mit Effekt 0. Ob das an der `01AC` so ist, ist ungeprüft.
+- **Lautstärke ist ab Werk aus** und lässt sich einschalten. Die Uhrzeit geht im selben Paket mit, wird aber nicht angezeigt.
+- **Akkufrage mit Pause:** Nach drei Fragen ohne Antwort wartet die App fünf Minuten, weil jede Frage die Tastatur wecken kann.
+
+## Sackgassen, nicht noch einmal versuchen
+
+- **Eigene Bilder auf dem Display:** Die Gerätedatei von RK sieht für `01AC` keine vor. An einer echten `0163` blieben die Befehle `0C` und `0D` ohne Wirkung.
+- **Befehle aus der Firmware lesen:** Die `.upf` ist nach 128 Byte Kopf in Blöcken zu 8 Byte verschlüsselt. Der Updater schickt sie unverändert weiter, ein Schlüssel war darin nicht zu finden. Vermutlich steckt er im Bootloader der Tastatur.
+- **Firmware schreiben:** nicht gebaut und nie ausgeführt. Ein Weg zur Rettung nach einem Fehlschlag ist nicht bekannt.
+
+## Offen
+
+1. **Untere Buchstabenreihe:** Im Lichtstudio **Y** anmalen. Leuchtet die Taste daneben, gilt `SHIFTED` („Versetzt“). Dann diese Zählung zum Standard machen und den Regler entfernen, sonst `SHIFTED` und den Regler entfernen.
+2. **Akku am Empfänger:** Empfänger einstecken, Tastatur auf 2.4G stellen, eine Taste drücken. Erscheint nichts, die Kennung mit `lsusb | grep -i 258a` nachsehen und in `RADIO_PIDS` und `brands.py` ergänzen.
+3. **Restliche Regler** an der echten Tastatur durchgehen, auch ob das gespeicherte Bild das Umstecken übersteht.
+4. **README:** Der Absatz zu echter Hardware nennt die RK-M75 noch nicht.
+5. **Nicht gebaut:** Tastenbelegung (Befehl `03`), Licht über Funk.
+6. **Razer Basilisk und Cobra:** Gewünscht war eine Optik näher am Original. Die Mausformen sind unverändert. Vorgeschlagen ist eine Funktion „Eigenes Bild“ mit einem selbst gemachten Foto, entschieden ist sie noch nicht.
+
+## Arbeitsweise
+
+- Änderungen gehen direkt auf `main`, ohne Pull Request.
+- Ändert sich `__version__` in `desktopmanager/__init__.py` auf `main`, erscheint automatisch ein Release für alle. `CHANGELOG.md` braucht dafür einen Abschnitt mit derselben Nummer. Reine Doku ändert die Nummer nicht.
+- Tests wie in der CI getrennt starten: erst alles ohne `test_ui*` und `test_fenster.py`, dann `test_fenster.py`, dann `test_ui*.py`. In einem einzigen Prozess kann Qt abstürzen. Das geschah auch mit dem Stand vor der RK-M75, sobald 13 leere Tests dazukamen.
+
+## Quellen
+
+Alle Quellen mit Lizenz stehen in [PROTOKOLLE.md](PROTOKOLLE.md). Am wichtigsten sind die Gerätedatei `Dev/01AC/KB.ini` von RK (gelesen in [3StanTech/RK-Config](https://github.com/3StanTech/RK-Config)), [Lightning-13/rk-m75](https://github.com/Lightning-13/rk-m75) und [eatmyaspirin/rk_m75](https://github.com/eatmyaspirin/rk_m75).
