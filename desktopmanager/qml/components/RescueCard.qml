@@ -5,12 +5,14 @@ import QtQuick.Layouts
 Card {
     id: root
     readonly property var info: JSON.parse(rescue ? rescue.json : '{"targets":[],"result":{}}')
-    readonly property bool found: info.targets.length > 0
+    property bool service: false   // im Service-Menü auch Geräte, die laufen. Sonst nur, was im Bootloader hängt
+    readonly property var targets: info.targets.filter(t => service || t.stuck || info.busy)
+    readonly property bool found: targets.length > 0
     visible: !!info.show
     icon: "chip"
-    title: "Firmware schreiben"
+    title: service ? "Firmware schreiben" : "Gerät zurückholen"
     readonly property bool rk: !!info.file && info.file.parts[0].kind === "keyboard" && info.file.parts[0].version.startsWith("V")
-    hint: "Für Razer und die Royal Kludge RK-M75 (258A:01AC). Aktualisiert Geräte, spielt ihre Firmware neu ein und rettet sie nach einem abgebrochenen Update. An echten Geräten geprüft sind bisher die Basilisk V3 Pro und die RK-M75 am Kabel."
+    hint: !service ? "Ein Gerät hängt im Bootloader und reagiert deshalb nicht. Hier holst du es zurück." : "Für Razer und die Royal Kludge RK-M75 (258A:01AC). Aktualisiert Geräte, spielt ihre Firmware neu ein und rettet sie nach einem abgebrochenen Update. An echten Geräten geprüft sind bisher die Basilisk V3 Pro und die RK-M75 am Kabel."
     // Nach „Einspielen“ in der Sammlung: Bei hohem Fenster steht die Karte schon im Bild und muss auffallen
     property bool lit: false
     function point() { lit = true; fade.restart() }
@@ -28,7 +30,7 @@ Card {
         wrapMode: Text.Wrap
         color: Theme.dim
         font.pixelSize: 13
-        text: "Lade unten in der Firmware-Sammlung die Datei für dein Modell oder wähle selbst einen Updater des Herstellers. DesktopManager startet ihn nicht, sondern liest nur die Firmware heraus. Windows brauchst du dafür nicht."
+        text: (root.service ? "Lade unten in der Firmware-Sammlung die Datei für dein Modell oder wähle selbst einen Updater des Herstellers. " : "Steht beim Gerät „Normal starten“, reicht das. Sonst brauchst du eine Datei: den Updater des Herstellers für genau dieses Modell oder eine eigene Sicherung. ") + "DesktopManager startet ihn nicht, sondern liest nur die Firmware heraus. Windows brauchst du dafür nicht."
     }
     RowLayout {
         visible: !!root.info.file
@@ -50,10 +52,10 @@ Card {
         }
     }
     Repeater {
-        model: root.info.targets.length
+        model: root.targets.length
         RescueRow {
             required property int index
-            row: root.info.targets[index] || ({})
+            row: root.targets[index] || ({})
             info: root.info
         }
     }

@@ -243,8 +243,9 @@ def main() -> int:
         nonlocal tray
         ready = available()
         if ready and tray is None:
-            tray = Tray(backend, icon)
-        return ready
+            # Die Leiste des Desktops meldet sich gleich nach dem Start. Ohne die kurze Pause blitzten die eigenen Icons auf
+            tray = Tray(backend, icon, 3000 if backend.embedded() and not WINDOWS else 0)
+        return ready or bool(backend.panels)  # Erweiterung und Widget öffnen die App auch ohne Tray
 
     def inform(text: str, failed: bool) -> None:
         if tray and not window.isVisible():

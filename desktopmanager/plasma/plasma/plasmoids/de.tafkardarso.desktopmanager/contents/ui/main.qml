@@ -14,6 +14,8 @@ PlasmoidItem {
     readonly property string service: "de.tafkardarso.DesktopManager"
     readonly property bool running: watcher.registered
     property var devices: []
+    property var panel: []     // ids of the devices to show in the panel, from left to right; chosen in the app
+    readonly property var shown: panel.map(id => devices.find(d => d.id === id)).filter(d => d && d.battery)
     property string open: ""   // device whose controls are unfolded
     readonly property var lowest: devices.filter(d => d.battery).sort((a, b) => a.battery.percent - b.battery.percent)[0] || null
     readonly property bool german: Qt.locale().name.startsWith("de")
@@ -25,12 +27,18 @@ PlasmoidItem {
         if (done)
             reply.finished.connect(() => { if (!reply.isError) done(reply.value) })
     }
-    function take(text) { devices = JSON.parse(text).devices }
+    function take(text) {
+        const state = JSON.parse(text)
+        devices = state.devices
+        panel = state.panel || []
+    }
     function refresh() {
-        if (running)
+        if (running) {
+            call("SetPanel", ["plasma", true])   // the app takes away its own tray icons
             call("GetState", [], take)
-        else
+        } else {
             devices = []
+        }
     }
     function icon(kind) {
         return ({ mouse: "input-mouse", keyboard: "input-keyboard", keypad: "input-keyboard", headset: "audio-headset", touchpad: "input-touchpad", tablet: "input-tablet" })[kind] || "input-gaming"
@@ -70,6 +78,12 @@ PlasmoidItem {
             icon.name: "desktopmanager"
             enabled: root.running
             onTriggered: root.call("Open", [""])
+        },
+        PlasmaCore.Action {
+            text: root.say("Quit DesktopManager", "DesktopManager beenden")
+            icon.name: "application-exit"
+            enabled: root.running
+            onTriggered: root.call("Quit")
         }
     ]
 
@@ -87,9 +101,16 @@ PlasmoidItem {
         function dbusStateChanged(text) { root.take(text) }
     }
     Component.onCompleted: refresh()
+    Component.onDestruction: call("SetPanel", ["plasma", false])
 
-    // Icon in the panel's own text color, under it the level of the emptiest device
+    // On the panel itself there is room for one icon and level per device. The system tray gives every widget a single square:
+    // there one bar per device stands under the icon, in the same order.
     compactRepresentation: MouseArea {
+        id: compact
+        readonly property bool tray: !!(Plasmoid.containmentDisplayHints & PlasmaCore.Types.ContainmentDrawsPlasmoidHeading)
+        readonly property bool wide: !tray && Plasmoid.formFactor === PlasmaCore.Types.Horizontal && root.shown.length > 0
+        Layout.minimumWidth: wide ? row.implicitWidth : -1
+        Layout.maximumWidth: wide ? row.implicitWidth : -1
         hoverEnabled: true
         activeFocusOnTab: true
         Accessible.name: root.toolTipMainText + ", " + root.toolTipSubText
@@ -97,30 +118,68 @@ PlasmoidItem {
         Keys.onReturnPressed: root.expanded = !root.expanded
         Keys.onSpacePressed: root.expanded = !root.expanded
         onClicked: root.expanded = !root.expanded
+        RowLayout {
+            id: row
+            visible: compact.wide
+            anchors.centerIn: parent
+            height: parent.height
+            spacing: Kirigami.Units.smallSpacing
+            Repeater {
+                model: compact.wide ? root.shown.length : 0
+                RowLayout {
+                    id: entry
+                    required property int index
+                    readonly property var device: root.shown[index]
+                    spacing: 2
+                    opacity: device && device.online ? 1 : 0.6
+                    Kirigami.Icon {
+                        Layout.preferredWidth: Math.min(Kirigami.Units.iconSizes.smallMedium, compact.height)
+                        Layout.preferredHeight: Layout.preferredWidth
+                        source: root.icon(entry.device ? entry.device.kind : "")
+                        active: compact.containsMouse
+                    }
+                    Components.Label {
+                        text: entry.device ? (entry.device.battery.level || entry.device.battery.percent + " %") : ""
+                        color: entry.device && (entry.device.battery.charging || entry.device.battery.percent <= 30) ? root.levelColor(entry.device.battery) : Kirigami.Theme.textColor
+                    }
+                }
+            }
+        }
         Kirigami.Icon {
             id: symbol
+            visible: !compact.wide
             anchors.centerIn: parent
-            anchors.verticalCenterOffset: bar.visible ? -2 : 0
-            width: Math.min(parent.width, parent.height) - (bar.visible ? 4 : 0)
+            anchors.verticalCenterOffset: bars.visible ? -2 : 0
+            width: Math.min(parent.width, parent.height) - (bars.visible ? 4 : 0)
             height: width
             source: Plasmoid.icon
             isMask: true
             color: Kirigami.Theme.textColor
-            active: parent.containsMouse
+            active: compact.containsMouse
             opacity: root.running ? 1 : 0.5
         }
-        Rectangle {
-            id: bar
-            visible: !!root.lowest
+        Row {
+            id: bars
+            visible: symbol.visible && root.shown.length > 0
             anchors { left: symbol.left; right: symbol.right; top: symbol.bottom; topMargin: 1 }
-            height: 3
-            radius: 1
-            color: Qt.alpha(Kirigami.Theme.textColor, 0.25)
-            Rectangle {
-                width: Math.max(2, parent.width * (root.lowest ? root.lowest.battery.percent : 0) / 100)
-                height: parent.height
-                radius: parent.radius
-                color: root.lowest ? root.levelColor(root.lowest.battery) : "transparent"
+            spacing: 1
+            Repeater {
+                model: root.shown.length
+                Rectangle {
+                    id: bar
+                    required property int index
+                    readonly property var battery: root.shown[index] ? root.shown[index].battery : null
+                    width: (bars.width - bars.spacing * (root.shown.length - 1)) / root.shown.length
+                    height: 3
+                    radius: 1
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.25)
+                    Rectangle {
+                        width: bar.battery ? Math.max(1, parent.width * bar.battery.percent / 100) : 0
+                        height: parent.height
+                        radius: parent.radius
+                        color: bar.battery ? root.levelColor(bar.battery) : "transparent"
+                    }
+                }
             }
         }
     }

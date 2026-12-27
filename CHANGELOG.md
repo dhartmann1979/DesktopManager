@@ -1,5 +1,20 @@
 # Änderungen
 
+## 1.21.0
+
+- **Symbole in der Leiste:** Du wählst, welche Geräte ein Symbol haben, wie viele es höchstens sind und in welcher Reihenfolge sie stehen, einfach durch Ziehen. Das gilt für Tray, GNOME und KDE Plasma
+- **Keine doppelten Akkustände:** Solange GNOME oder KDE Plasma sie selbst zeigt, blendet die App ihre Icons im Tray aus
+- **Farben der Fenster:** Tafkardarso färbt in GNOME jetzt auch Programme in GTK 3 und Qt, mit einheitlichen Rundungen und weichen Übergängen
+- **Schriftart:** IBM Plex Sans für den ganzen Desktop, einzeln schaltbar. Beim Ausschalten kommt die vorige Schrift zurück
+- Unter GNOME und KDE nach dem Update einmal ab- und wieder anmelden
+
+## 1.20.0
+
+- **Firmware schreiben liegt jetzt hinter einem Service-Menü.** Es öffnet sich nur nach einer großen Warnung und deiner Zustimmung und schließt sich, sobald du die Seite verlässt. Vor jedem Schreiben fragt die App noch einmal groß nach
+- Neue Firmware meldet die App nicht mehr von selbst. Hängt ein Gerät im Bootloader, findest du „Gerät zurückholen“ weiter direkt unter „Updates“
+- **RK-M75: Jede Taste leuchtet ab Werk richtig.** Der Plan wurde an einer echten Tastatur Taste für Taste geprüft und ist jetzt fest eingebaut. Die Prüfung musst du nicht mehr selbst machen, sie bleibt für Tastaturen, die abweichen
+- Der Regler „Untere Buchstabenreihe“ ist damit überflüssig und entfällt
+
 ## 1.19.0
 
 - **Lichtstudio: Farbkraft je Gerät.** Manche Tastaturen geben Farben blass wieder, weil sie schwache Farbanteile zu hell zeigen. Der neue Regler neben der Helligkeit gleicht das aus

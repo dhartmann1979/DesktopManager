@@ -20,13 +20,14 @@
 | Effekte, Farbe, Helligkeit, Tempo | nur an der nachgebauten Tastatur geprüft |
 | Schlafzeit, Super-Sperre, WASD-Tausch | nur nachgebaut |
 | Gespeichertes Bild | nur nachgebaut |
-| Zählung der unteren Buchstabenreihe | offen, siehe unten |
+| Tastenplan | an der echten Tastatur Taste für Taste bestätigt (27.12.2026), seit 1.20.0 fest in `KEYS` |
 | Akku am Funk-Empfänger | nur nachgebaut, Kennung des echten Empfängers unbekannt |
 | Effekt, Farbe, Helligkeit am Funk-Empfänger | nur nachgebaut |
 | Einstellen über Bluetooth | kein Weg bekannt, siehe Sackgassen |
 | Akku über Bluetooth | an der echten Tastatur bestätigt (27.12.2026), 100 % wie auf ihrem Display |
 | Akku am USB-Kabel | Lesebefehle `80` bis `92` an der echten Tastatur probiert, keiner nennt ihn |
-| Tastenprüfung, Licht an/aus | nur nachgebaut |
+| Tastenprüfung | an der echten Tastatur durchgegangen (27.12.2026) |
+| Licht an/aus | nur nachgebaut |
 
 ## Versionen
 
@@ -34,6 +35,7 @@
 - **1.12.0:** Akku am Funk-Empfänger `258A:0148` und `258A:0150`
 - **1.13.0:** eigene Zeichnung `m75` mit Drehknopf, Display, Fn-Taste und tiefer gesetzten Pfeiltasten
 - **1.14.0:** geführte Tastenprüfung, Licht an/aus, Balken für CPU, Speicher und Lautstärke, neue Bilder für RK-M75, Basilisk und Cobra
+- **1.20.0:** Service-Menü vor allem, was Firmware schreibt (`pages/Service.qml`, `Updates.service`), auf Wunsch des Besitzers. Tastenplan fest eingebaut
 - **1.17.2:** Bootloader direkt über USB, „Normal starten“
 - **1.17.0:** Einstellungen am Funk-Empfänger
 - **1.16.0:** Firmware sichern und schreiben
@@ -43,7 +45,7 @@
 
 | Datei | Inhalt |
 | --- | --- |
-| `desktopmanager/core/kludge.py` | `RkM75` am Kabel, `RkRadio` am Empfänger, Tastenpläne `KEYS` und `SHIFTED` |
+| `desktopmanager/core/kludge.py` | `RkM75` am Kabel, `RkRadio` am Empfänger, Tastenplan `KEYS` |
 | `desktopmanager/core/factory.py`, `brands.py`, `art.py`, `firmware.py` | Anmeldung von Gerät, Marke, Zeichnung und Hinweis zu Updates |
 | `desktopmanager/core/keys.py` | Form `m75` (`_m75`, `M75_PARTS`) |
 | `desktopmanager/assets/keyboard/m75.png` | Bild, gerechnet mit `python tools/tastaturen3d.py m75` (Python 3.13, `bpy`) |
@@ -78,10 +80,11 @@ Der Schreibweg selbst (`core/sinowealth.py`) ist damit an echter Hardware bestä
 
 ## Offen
 
-1. **Tastenplan:** Die Prüfung an der echten Tastatur durchgehen („Funktionen“, „Tasten prüfen“) und „Ergebnis kopieren“. Den Plan daraus zu `KEYS` machen, dann `SHIFTED` und den Regler „Untere Buchstabenreihe“ entfernen.
-2. **Akku am Empfänger:** Empfänger einstecken, Tastatur auf 2.4G stellen, eine Taste drücken. Erscheint nichts, die Kennung mit `lsusb | grep -i 258a` nachsehen und in `RADIO_PIDS` und `brands.py` ergänzen.
-3. **Restliche Regler** an der echten Tastatur durchgehen, auch ob das gespeicherte Bild das Umstecken übersteht.
-4. **Nicht gebaut:** Tastenbelegung (Befehl `03`), Licht über Funk.
+1. **Akku am Empfänger:** Empfänger einstecken, Tastatur auf 2.4G stellen, eine Taste drücken. Erscheint nichts, die Kennung mit `lsusb | grep -i 258a` nachsehen und in `RADIO_PIDS` und `brands.py` ergänzen.
+2. **Restliche Regler** an der echten Tastatur durchgehen, auch ob das gespeicherte Bild das Umstecken übersteht.
+3. **Nicht gebaut:** Tastenbelegung (Befehl `03`), Licht über Funk.
+
+**Eigene Firmware (27.12.2026 untersucht, nicht begonnen):** Das Display gehört einem zweiten Baustein, siehe PROTOKOLLE.md, „Wer das Display steuert“. Die Firmware der Tastatur zu ändern, brächte dort keine eigenen Bilder. Startet eine geänderte Firmware nicht, ist kein belegter Weg zurück ohne Zusatzgerät bekannt. Auch „Retten“ braucht einen erreichbaren Bootloader.
 
 ## Arbeitsweise
 

@@ -40,7 +40,8 @@ def lit(port):
 
 
 def test_einmal_durch(board):
-    truth = {led: zone_of(usage) for usage, led in kludge.SHIFTED.items()}
+    truth = {led: zone_of(usage) for usage, led in kludge.KEYS.items()}
+    truth[10], truth[16] = truth[16], truth[10]  # eine Tastatur, die anders zählt
     board.press("Prüfung starten")
     assert board.info()["of"] == len(kludge.CHECK_FIRST)
     for led in kludge.CHECK_FIRST:
@@ -48,9 +49,9 @@ def test_einmal_durch(board):
         assert board.info()["silent"] == (led == kludge.KEYS[0x65])
         board.check.press(truth.get(led, 0))
     result = board.info()["result"]
-    assert result["count"] == len(kludge.CHECK_FIRST) and result["moved"] > 10 and result["missing"] == []
+    assert result["count"] == len(kludge.CHECK_FIRST) and result["moved"] == 2 and result["missing"] == []
     device = board.spin(lambda: [d for d in board.backend.devices if d["id"] == BOARD and d["caps"]["key_check"]["checked"]])[0]
-    assert device["caps"]["key_check"]["moved"] == 13
+    assert device["caps"]["key_check"]["moved"] == 2
     board.spin(lambda: board.find("Pill", text="Neu prüfen"))
     board.press("Prüfung vergessen")
     board.spin(lambda: not next(d for d in board.backend.devices if d["id"] == BOARD)["caps"]["key_check"]["checked"])

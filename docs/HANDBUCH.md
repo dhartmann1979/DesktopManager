@@ -73,6 +73,10 @@ Linux sperrt den direkten Zugriff auf Mäuse und Tastaturen zunächst. Die App z
 
 Jedes Gerät bekommt sein eigenes Icon. Unter „Einstellungen“ wählst du, ob es den Akku als **Zahl**, **Füllstand** oder **Ring** zeigt.
 
+Dort bestimmst du auch, welche Geräte ein Symbol haben, wie viele es höchstens sind und in welcher Reihenfolge sie stehen. Bei GNOME mit AppIndicator stehen die Icons genau so. KDE Plasma und Windows sortieren Tray-Icons selbst, dort wirken Auswahl und Anzahl.
+
+Ist DesktopManager in GNOME oder KDE Plasma [eingebaut](#einbau-in-den-desktop), zeigt die Leiste des Desktops die Akkustände, und die Icons im Tray verschwinden. Schaltest du den Einbau aus, sind sie wieder da.
+
 - **Grün:** genug Akku
 - **Orange:** bald laden
 - **Rot:** fast leer
@@ -93,7 +97,7 @@ Im Tray braucht die App fast keine Rechenzeit. Schlafende Geräte fragt sie nur 
 4. **Einstellen:** öffnet die Seiten dieses Geräts.
 5. **Weitere Geräte:** Ein Klick auf eine Karte zeigt das Gerät groß. Die Knöpfe darin schalten das Licht um und öffnen die Einstellungen.
 6. **Lichtstudio und Spiele:** gelten für alle Geräte zusammen.
-7. **Einstellungen:** Hier findest du auch [Updates](#updates) und [Über](#über). Ein Punkt am Reiter heißt, dass eine neue Version oder Firmware da ist.
+7. **Einstellungen:** Hier findest du auch [Updates](#updates) und [Über](#über). Ein Punkt am Reiter heißt, dass eine neue Version da ist oder ein Gerät im Bootloader hängt.
 
 ### So ist die App aufgebaut
 
@@ -435,22 +439,21 @@ Das gilt für die Fassung mit ISO-Tasten und der USB-Kennung `258A:01AC`, am USB
 - **Effekte:** Farbe, Helligkeit und Tempo merkt sich die Tastatur für jeden Effekt einzeln.
 - **Gespeichertes Bild:** Male im Lichtstudio ein Bild und wähle dann diesen Effekt. Es bleibt in der Tastatur und leuchtet auch ohne App.
 - **Licht aus und an:** Der Knopf mit der Lampe in der Übersicht und der Eintrag im Tray schalten das Licht aus und beim nächsten Mal wieder so ein, wie es war. Malte gerade das Lichtstudio, macht es danach weiter. Bei Razer-Geräten stellt der Knopf die Helligkeit auf 0 und merkt sich den Wert davor.
-- **Untere Buchstabenreihe:** Leuchtet in der Reihe Y bis Minus immer die Nachbartaste, nimm „Versetzt“. Genauer ist die Tastenprüfung unten.
 - **Display:** Auf Wunsch zeigt es die Lautstärke des Rechners, die App schickt sie alle zwei Sekunden. Uhrzeit, Auslastung, eigene Bilder und Texte zeigt es nicht. CPU und Arbeitsspeicher bringst du stattdessen als Balken auf die Tasten, mit der Vorlage „Rechner im Blick“ im [Lichtstudio](#lichtstudio).
 - **Akku:** erscheint am Funk-Empfänger als eigenes Gerät. Am USB-Kabel verrät die Tastatur ihn nicht, dort steht er nur auf ihrem eigenen Display. Schläft sie, kann es bis zu fünf Minuten dauern, bis der Stand wieder kommt. Über Bluetooth zeigt die App ihn, wenn die Tastatur ihn dem System meldet.
 
 #### Tasten prüfen
 
-Leuchtet im Lichtstudio eine andere Taste als gewählt, geh die Tastatur einmal durch. Das dauert etwa zwei Minuten.
+Normalerweise brauchst du das nicht: Der eingebaute Plan ist an einer echten RK-M75 Taste für Taste geprüft. Leuchtet bei dir im Lichtstudio trotzdem eine andere Taste als gewählt, geh die Tastatur einmal durch. Das dauert etwa zwei Minuten.
 
 ![Geführte Tastenprüfung, erkannte Tasten sind grün umrandet](bilder/tastenpruefung.webp)
 
 1. **Fortschritt:** Unter „Funktionen“ auf „Prüfung starten“ klicken. Eine Taste leuchtet weiß. Drück sie, dann kommt die nächste. Deine Tastendrücke lösen dabei im Fenster der App nichts aus.
 2. **Nichts leuchtet:** wenn du nirgends ein weißes Licht siehst. Bei einem Platz ohne Leuchte ist das richtig.
 3. **Zurück:** wiederholt die letzte Taste.
-4. **Bis hier speichern:** Für den Rest gilt weiter der Plan von Royal Kludge.
+4. **Bis hier speichern:** Für den Rest gilt weiter der eingebaute Plan.
 
-Fn meldet sich nicht am Rechner. Klick sie im Bild an, wenn sie leuchtet. Die App liest während der Prüfung mit, welche Taste du drückst, und speichert nur, welche Leuchte zu welcher Taste gehört. „Prüfung vergessen“ bringt den alten Plan zurück.
+Fn meldet sich nicht am Rechner. Klick sie im Bild an, wenn sie leuchtet. Die App liest während der Prüfung mit, welche Taste du drückst, und speichert nur, welche Leuchte zu welcher Taste gehört. „Prüfung vergessen“ bringt den eingebauten Plan zurück.
 
 Akkustand und Einstellen am Funk-Empfänger sind noch nicht an einem echten geprüft. An einer echten RK-M75 leuchten die Tasten und das Display zeigt die Lautstärke. Die übrigen Einstellungen sind bisher nur mit einem nachgebauten Gerät geprüft.
 
@@ -778,9 +781,33 @@ Klicke oben auf „Einstellungen“ und dann rechts auf „Updates“.
 
 1. **Deine Version:** „Suchen“ sieht sofort nach einer neuen. Von selbst geschieht das einmal am Tag.
 2. **Neue Versionen:** „Selbst einspielen“ lädt sie, prüft sie und benutzt sie ab dem nächsten Start. Bei „Nur melden“ wird nichts geladen, bis du „Laden“ klickst.
-3. **Firmware:** zeigt den Stand aller Geräte und Empfänger, soweit sie ihn verraten. Darunter stehen Einzelheiten, je nach Gerät Bootloader, Funkteil und der Stand aus der USB-Beschreibung.
-4. **Aktualisieren:** erscheint nur, wenn der Hersteller die Datei für Linux bereitstellt. Der Dienst fwupd prüft dabei die Signatur. Lass den Empfänger stecken und das Gerät an. Der Akku sollte geladen sein.
-5. **Beim Hersteller:** „Öffnen“ führt zu dessen Seite. Dort brauchst du meist Windows.
+3. **Zum Service-Menü:** führt zu allem, was Firmware in Geräte schreibt, siehe [Service-Menü](#service-menü). Im Alltag brauchst du das nicht.
+
+**Wenn eine neue Version der App nicht läuft:** Die App probiert jede neue Version vor dem Einspielen aus. Startet sie danach zweimal nicht richtig, holt der dritte Start die vorige zurück. Deine Einstellungen bleiben erhalten. Die fehlerhafte Version lässt die App aus und wartet auf die nächste.
+
+### Service-Menü
+
+> **Achtung:** Firmware schreiben kann ein Gerät dauerhaft unbrauchbar machen, auch mit einer Datei des Herstellers. Läuft dein Gerät, lass die Finger davon.
+
+Alles, was Firmware schreibt, liegt hinter dieser Schranke. DesktopManager wirbt nicht dafür und meldet auch keine neue Firmware von selbst.
+
+![Schranke vor dem Service-Menü](bilder/servicemenue.webp)
+
+1. **Zustimmen:** Erst mit diesem Schalter lässt sich das Menü öffnen.
+2. **Zurück, nichts ändern:** der richtige Knopf, wenn dein Gerät läuft.
+3. **Service-Menü öffnen:** gilt nur, bis du die Seite verlässt. Danach ist wieder zu.
+
+Vor jedem Schreiben fragt die App noch einmal groß nach. „Jetzt schreiben“ geht erst, wenn du dort bestätigst, dass das Kabel fest sitzt und der Akku geladen ist.
+
+**Hängt ein Gerät im Bootloader,** brauchst du das Service-Menü nicht: Dann steht „Gerät zurückholen“ direkt unter „Updates“, und am Reiter ist ein Punkt.
+
+### Stand der Firmware
+
+![Firmware der Geräte](bilder/firmwarestand.webp)
+
+1. **Firmware:** zeigt den Stand aller Geräte und Empfänger, soweit sie ihn verraten. Darunter stehen Einzelheiten, je nach Gerät Bootloader, Funkteil und der Stand aus der USB-Beschreibung.
+2. **Aktualisieren:** erscheint nur, wenn der Hersteller die Datei für Linux bereitstellt. Der Dienst fwupd prüft dabei die Signatur. Lass den Empfänger stecken und das Gerät an. Der Akku sollte geladen sein.
+3. **Beim Hersteller:** „Öffnen“ führt zu dessen Seite. Dort brauchst du meist Windows.
 
 **Welche Firmware sich unter Linux einspielen lässt** (Stand 23.12.2026, aus der Liste des Linux Vendor Firmware Service):
 
@@ -822,12 +849,12 @@ Bricht ein Firmware-Update bei Razer ab, bleibt die Maus oder ihr Empfänger im 
 
 ![Razer-Empfänger im Bootloader](bilder/rettung.webp)
 
-1. **Firmware schreiben:** erscheint, sobald ein Razer-Gerät da ist. Hängt eins im Bootloader, steht der Bereich ganz oben und am Reiter ist ein Punkt.
-2. **Razer-Seite öffnen:** Dort gibt es den Updater für dein Modell. Einfacher ist die [Firmware-Sammlung](#firmware-sammlung) weiter unten.
+1. **Gerät zurückholen:** erscheint unter „Updates“, sobald ein Gerät im Bootloader hängt. Für Geräte, die laufen, heißt derselbe Bereich „Firmware schreiben“ und steht im [Service-Menü](#service-menü).
+2. **Razer-Seite öffnen:** Dort gibt es den Updater für dein Modell. Einfacher ist die [Firmware-Sammlung](#firmware-sammlung) im Service-Menü.
 3. **Datei wählen:** Die App startet den Updater nicht, sie liest nur die Firmware heraus.
 4. **Inhalt:** welche Versionen in der Datei stehen. Ein Schloss heißt, dass genau diese Datei aus der Sammlung stammt oder schon geprüft ist. Bei anderen warnt die App: Nimm sie nur, wenn sie direkt von Razer kommt.
 5. **Gerät:** Den Namen nennt das Gerät selbst. Passt die Firmware nicht dazu, lässt sich nichts schreiben.
-6. **Retten:** einmal klicken, dann mit „Jetzt schreiben“ bestätigen. Die App sichert den alten Inhalt, löscht, schreibt, vergleicht alles und startet das Gerät neu. Das dauert etwa eine Minute. Zieh so lange nichts ab.
+6. **Retten:** anklicken, die Warnung lesen, den Schalter umlegen und „Jetzt schreiben“ klicken. Die App sichert den alten Inhalt, löscht, schreibt, vergleicht alles und startet das Gerät neu. Das dauert etwa eine Minute. Zieh so lange nichts ab.
 
 - **Maus in den Bootloader bringen:** ausschalten, linke und rechte Taste und das Mausrad etwa 7 Sekunden gedrückt halten und dabei das Kabel anstecken.
 - **Empfänger:** direkt an den Rechner stecken. Läuft er noch, schaltet die App ihn selbst um. Meldet er sich am USB gar nicht mehr, kommt auch diese Rettung nicht an ihn heran.
@@ -844,7 +871,7 @@ Geht nur mit der RK-M75 mit ISO-Tasten (`258A:01AC`) am USB-Kabel und nur unter 
 
 1. **Datei:** Klicke auf „Sicherung V5000 wählen“. Der Knopf erscheint, wenn eine Sicherung mit einer anderen Version da ist. Das schreibt noch nichts.
 2. **Tastatur:** Steht dort „Zugriff einrichten“, klicke zuerst darauf. Ohne diese Freigabe käme die App nach dem Umschalten nicht an die Tastatur.
-3. **Neu schreiben:** einmal klicken, dann mit „Jetzt schreiben“ bestätigen. Die Tastatur tippt so lange nicht, nimm die Maus. Lass das Kabel stecken.
+3. **Neu schreiben:** anklicken, die Warnung lesen, den Schalter umlegen und „Jetzt schreiben“ klicken. Die Tastatur tippt so lange nicht, nimm die Maus. Lass das Kabel stecken.
 
 Die App liest zuerst die jetzige Firmware aus und speichert sie. Klappt das nicht, löscht sie nichts. Danach löscht und schreibt sie, vergleicht jedes Byte und gibt die neue Firmware erst dann frei.
 
@@ -852,22 +879,22 @@ Die App liest zuerst die jetzige Firmware aus und speichert sie. Klappt das nich
 - **Bricht das Schreiben ab:** Die Tastatur sollte im Bootloader bleiben. Lass sie stecken und klicke auf „Retten“. An einer echten M75 ist das noch nicht bestätigt.
 - **Sicherungen:** liegen in `~/.local/state/desktopmanager/rettung` und beginnen mit `01ac-`. Mit „Andere Datei“ wählst du eine bestimmte.
 
-**Wenn eine neue Version der App nicht läuft:** Die App probiert jede neue Version vor dem Einspielen aus. Startet sie danach zweimal nicht richtig, holt der dritte Start die vorige zurück. Deine Einstellungen bleiben erhalten. Die fehlerhafte Version lässt die App aus und wartet auf die nächste.
-
 ## Einstellungen
 
 ![Einstellungen](bilder/einstellungen.webp)
 
 1. **Bereiche:** Hier wechselst du zwischen Einstellungen, Updates und Über.
 2. **Design:** „Tafkardarso“ ist kantig und leuchtet in Neon. Das runde N8 Design gibt es in sieben Farbwelten, „Daylight“ ist hell.
-3. **Akku im Tray:** als Zahl, Füllstand oder Ring.
-4. **Ein Icon je Gerät:** Ausgeschaltet bleibt ein einziges Icon für das Gerät mit dem niedrigsten Akku.
-5. **Warnung bei schwachem Akku:** ab welchem Stand du eine Nachricht bekommst.
-6. **Beim Anmelden starten:** startet still im Tray.
-7. **Runde Fenster:** DesktopManager zeichnet seinen Rahmen selbst, mit runden Ecken und weichem Schatten. Unter GNOME ist das von Anfang an so, woanders kommt der Rahmen vom System.
-8. **Tastatur beim Beenden freigeben:** Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du die App beendest.
-9. **Gerätezugriff:** erneuert die Zugriffsregel, zum Beispiel wenn neue Marken dazukommen.
-10. **Headset mit Klinkenstecker:** Der Rechner erkennt ein solches Headset nicht. Wähle hier dein Modell.
+3. **Symbole in der Leiste:** Ziehe die Geräte in deine Reihenfolge. Der Schalter in der Zeile blendet ein Gerät aus. Mit der Tastatur verschieben die Pfeiltasten, die Leertaste schaltet. Es gilt für den Tray und für den Einbau in GNOME und KDE Plasma.
+4. **Ein Symbol je Gerät:** Ausgeschaltet bleibt ein einziges Symbol für das Gerät mit dem niedrigsten Akku.
+5. **Höchstens anzeigen:** So viele Symbole erscheinen, von oben gezählt.
+6. **Akku im Tray:** als Zahl, Füllstand oder Ring.
+7. **Warnung bei schwachem Akku:** ab welchem Stand du eine Nachricht bekommst.
+8. **Beim Anmelden starten:** startet still im Tray.
+9. **Runde Fenster:** DesktopManager zeichnet seinen Rahmen selbst, mit runden Ecken und weichem Schatten. Unter GNOME ist das von Anfang an so, woanders kommt der Rahmen vom System.
+10. **Tastatur beim Beenden freigeben:** Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du die App beendest.
+11. **Gerätezugriff:** erneuert die Zugriffsregel, zum Beispiel wenn neue Marken dazukommen.
+12. **Headset mit Klinkenstecker:** Der Rechner erkennt ein solches Headset nicht. Wähle hier dein Modell.
 
 ![Dieselbe App im N8 Design](bilder/designn8.webp)
 
@@ -877,6 +904,8 @@ So sieht dieselbe App im Design „N8 Night“ aus. Wechseln geht jederzeit, es 
 
 DesktopManager fügt sich in GNOME, KDE Plasma und Windows ein. Unter „Einstellungen“ gibt es dafür einen Schalter. Er erscheint, wenn die App einen dieser Desktops erkennt. Im Terminal heißt dasselbe `desktopmanager einbauen` und `desktopmanager ausbauen`. Updates der App halten den Einbau aktuell. Mit den Geräten spricht weiter die App. Erweiterung und Widget zeigen ihren Stand an und reichen Klicks weiter. Läuft die App nicht, bleiben sie leer.
 
+Welche Akkustände in der Leiste stehen, wie viele und in welcher Reihenfolge, stellst du unter „Einstellungen“, „Symbole in der Leiste“ ein. Solange Erweiterung oder Widget laufen, blendet die App ihre eigenen Icons im Tray aus. „Auswählen“ neben „Tafkardarso für den ganzen Desktop“ führt direkt zu Design, Fenstern und Farben.
+
 ### GNOME
 
 ![GNOME im Tafkardarso-Design](bilder/gnome.webp)
@@ -885,15 +914,33 @@ Nach dem Einschalten einmal abmelden und wieder anmelden. Nötig ist GNOME 51.
 
 ![Geräte in den Schnelleinstellungen](bilder/gnomemenue.webp)
 
-In den Schnelleinstellungen steht eine Kachel mit deinen Geräten. Ein Klick auf ein Gerät zeigt DPI-Stufen, Licht und Helligkeit. In der Leiste steht der niedrigste Akkustand, auf Wunsch auch alle oder nur das Symbol.
+In den Schnelleinstellungen steht eine Kachel mit deinen Geräten. Ein Klick auf ein Gerät zeigt DPI-Stufen, Licht und Helligkeit. In der Leiste stehen die Geräte, die du in der App ausgewählt hast. Ganz unten kannst du DesktopManager beenden.
 
-Was du davon haben möchtest, wählst du in der App „Erweiterungen“ bei DesktopManager: Anzeige in der Leiste, Tafkardarso-Design für die Shell, Neonrahmen um Fenster und die Farben der Apps. Alles lässt sich einzeln ausschalten. In die Einstellungen von GNOME selbst lässt GNOME keine fremden Seiten, deshalb liegt dieses Fenster bei den Erweiterungen.
+Was du davon haben möchtest, wählst du in der App „Erweiterungen“ bei DesktopManager unter „Aussehen“. Alles lässt sich einzeln ausschalten:
+
+- **GNOME-Shell:** Leiste, Schnelleinstellungen, Kalender und Übersicht
+- **Fensterrahmen:** Neonkante um jedes Fenster
+- **Farben der Fenster:** Titelleisten, Hintergrund, Seitenleisten und Knöpfe, mit gleichen Rundungen und weichen Übergängen. Gilt ab dem nächsten Öffnen eines Programms und nur im dunklen Stil, der dabei mit eingeschaltet wird
+- **Schriftart:** IBM Plex Sans in Menüs, Fenstern und Titelleisten, in deiner eingestellten Größe. Die Schrift ist frei und liegt der App bei
+
+Beim Ausschalten kommen deine vorige Schrift, dein voriger Stil und deine eigene `gtk.css` zurück.
+
+![Programme in GTK 3 und Qt in den Farben von Tafkardarso](bilder/gnomefenster.webp)
+
+Nicht jedes Programm lässt sich umfärben:
+
+- Firefox, Chrome, Steam, Discord, VS Code und andere Programme mit eigenem Design übernehmen die Farben gar nicht oder nur zum Teil. Der Neonrahmen gilt auch für sie
+- Qt-Programme zeichnen ihre Titelleiste selbst, sie bleibt grau. Programme von KDE nehmen oft ihr eigenes Farbschema
+- Textfelder von Editoren und Terminals haben eigene Farbschemata
+- Flatpak-Programme sehen deine Dateien nicht. Mit `flatpak override --user --filesystem=xdg-config/gtk-4.0:ro --filesystem=xdg-config/gtk-3.0:ro` erlaubst du ihnen das Lesen der Farben
+
+In die Einstellungen von GNOME selbst lässt GNOME keine fremden Seiten, deshalb liegt dieses Fenster bei den Erweiterungen.
 
 ### KDE Plasma
 
 ![Widget und Design in KDE Plasma](bilder/plasma.webp)
 
-Nach dem Einschalten einmal abmelden und wieder anmelden. Das Widget erscheint von selbst im Systemabschnitt der Kontrollleiste. Der Balken unter dem Symbol zeigt den niedrigsten Akkustand, ein Klick öffnet die Liste mit DPI, Licht und Helligkeit.
+Nach dem Einschalten einmal abmelden und wieder anmelden. Das Widget erscheint von selbst im Systemabschnitt der Kontrollleiste. Unter dem Symbol steht je ausgewähltem Gerät ein kleiner Balken, denn dort hat jedes Widget nur ein Feld. Möchtest du Symbole mit Prozentzahl nebeneinander, füge das Widget „DesktopManager“ direkt zur Kontrollleiste hinzu. Ein Klick öffnet die Liste mit DPI, Licht und Helligkeit.
 
 ![DesktopManager in den Systemeinstellungen](bilder/plasmaeinstellungen.webp)
 

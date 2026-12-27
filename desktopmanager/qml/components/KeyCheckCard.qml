@@ -16,7 +16,6 @@ Card {
         : "Leuchtet im Lichtstudio eine andere Taste als gewählt? Hier gehst du sie einmal durch, das dauert etwa zwei Minuten."
     extra: Pill {
         visible: !root.running
-        primary: root.plan.checked === 0
         enabled: !!root.dev.online
         text: root.plan.checked ? "Neu prüfen" : "Prüfung starten"
         onClicked: { keycheck.start(root.dev.id); swallow.forceActiveFocus() }
@@ -91,7 +90,7 @@ Card {
         wrapMode: Text.Wrap
         text: root.result ? root.result.count + " Leuchten geprüft, " + (root.result.moved ? root.result.moved + " davon saßen woanders. Das Lichtstudio trifft jetzt die richtigen Tasten." : "alle an ihrem Platz.")
                             + (root.result.missing.length ? " Ohne Leuchte blieben: " + root.result.missing.join(", ") + "." : "")
-            : root.plan.checked ? root.plan.checked + " Leuchten sind geprüft, " + root.plan.moved + " davon saßen woanders." : root.info.note
+            : root.plan.checked ? root.plan.checked + " Leuchten sind geprüft, " + (root.plan.moved ? root.plan.moved + " davon saßen woanders." : "alle an ihrem Platz.") : root.info.note
         color: Theme.dim
     }
     Flow {

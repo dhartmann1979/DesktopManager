@@ -7,11 +7,13 @@ import logging
 
 from . import __version__
 from .qt import QtCore, QtDBus, Slot
+from .tray import chosen
 
 log = logging.getLogger(__name__)
 
 NAME, PATH = "de.tafkardarso.DesktopManager", "/de/tafkardarso/DesktopManager"
 INTERFACE = f"{NAME}1"
+HOSTS = {"gnome": "org.gnome.Shell", "plasma": "org.kde.plasmashell"}  # Desktop -> Name des Prozesses, in dem die Anzeige läuft
 
 
 def summary(device: dict) -> dict:
@@ -39,6 +41,12 @@ class Service(QtCore.QObject):
         self._last = ""
         self.bus = QtDBus.QDBusConnection.sessionBus() if QtDBus else None
         backend.devicesChanged.connect(self._announce)
+        backend.appChanged.connect(self._announce)
+        if self.bus:
+            self.watcher = QtDBus.QDBusServiceWatcher(self)
+            self.watcher.setConnection(self.bus)
+            self.watcher.setWatchMode(QtDBus.QDBusServiceWatcher.WatchModeFlag.WatchForUnregistration)
+            self.watcher.serviceUnregistered.connect(self._left)
 
     def start(self) -> bool:
         if not self.bus or not self.bus.isConnected():
@@ -72,7 +80,26 @@ class Service(QtCore.QObject):
     @Slot(result=str)
     def GetState(self) -> str:
         shown = [d for d in self.backend.devices if not d["id"].startswith("notebook-") and (d["battery"] or d["configurable"] or not d["access"])]
-        return json.dumps({"version": __version__, "devices": [summary(d) for d in shown]})
+        panel = [d["id"] for d in chosen([d for d in shown if d["battery"]], self.backend.app["tray"])]
+        return json.dumps({"version": __version__, "devices": [summary(d) for d in shown], "panel": panel})
+
+    @Slot(str, bool)
+    def SetPanel(self, desk: str, on: bool) -> None:
+        """Erweiterung oder Widget zeigt die Akkustände selbst. Solange braucht die App keine Icons im Tray."""
+        host = HOSTS.get(desk)
+        if not host or on and not self.bus.interface().isServiceRegistered(host).value():
+            return
+        self.watcher.addWatchedService(host)
+        self.backend.setPanel(desk, on)
+
+    def _left(self, host: str) -> None:
+        for desk, name in HOSTS.items():
+            if name == host:
+                self.backend.setPanel(desk, False)
+
+    @Slot()
+    def Quit(self) -> None:
+        self.backend.quitRequested.emit()
 
     @Slot(str, int)
     def SetStage(self, device_id: str, stage: int) -> None:

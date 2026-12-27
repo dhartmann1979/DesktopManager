@@ -7,6 +7,7 @@ import {ExtensionPreferences, gettext as _, ngettext} from 'resource:///org/gnom
 
 import {appsDressed, dressApps} from './lib/apps.js';
 import {Client} from './lib/client.js';
+import {fontsOn, replace, restore, SCHEME, setFonts} from './lib/system.js';
 import * as Words from './lib/words.js';
 
 const translate = {gettext: _, ngettext};
@@ -263,25 +264,38 @@ class SettingsWindow {
         this._settings.bind('shell-look', shell, 'active', Gio.SettingsBindFlags.DEFAULT);
         const frames = new Adw.SwitchRow({title: _('Window Frames'), subtitle: _('Neon edge around every window, brightest on the active one')});
         this._settings.bind('window-frames', frames, 'active', Gio.SettingsBindFlags.DEFAULT);
-        const apps = new Adw.SwitchRow({title: _('Title Bars and Apps'), subtitle: _('For GNOME apps, from the next time they are opened'), active: appsDressed()});
+        const apps = new Adw.SwitchRow({
+            title: _('Window Colors'), subtitle: _('Title bars and contents of GNOME, GTK and Qt apps, from the next time they are opened'), active: appsDressed(),
+        });
+        const system = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        const isDark = () => system.get_string('color-scheme') === 'prefer-dark';
         apps.connect('notify::active', () => {
             if (apps.active === appsDressed())
                 return;
             try {
+                if (apps.active)
+                    replace(this._settings, SCHEME, 'prefer-dark');
                 dressApps(apps.active, this._extension.path);
+                if (!apps.active)
+                    restore(this._settings, SCHEME, value => value === 'prefer-dark');
             } catch (error) {
                 console.warn(`DesktopManager: gtk.css: ${error.message}`);
                 this._view.add_toast(new Adw.Toast({title: _('The style file for apps could not be changed')}));
-                apps.active = !apps.active;
+                apps.active = appsDressed();
             }
         });
-        for (const row of [shell, frames, apps])
+        const fonts = new Adw.SwitchRow({title: _('Font'), subtitle: _('IBM Plex Sans in menus, windows and title bars, in the size you have set'), active: fontsOn()});
+        fonts.connect('notify::active', () => fonts.active !== fontsOn() && setFonts(this._settings, fonts.active));
+        for (const row of [shell, frames, apps, fonts])
             group.add(row);
 
-        const system = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
-        const dark = new Adw.SwitchRow({title: _('Dark Style'), subtitle: _('Title bars and apps only take on the look in the dark style')});
-        dark.active = system.get_string('color-scheme') === 'prefer-dark';
-        dark.connect('notify::active', () => system.set_string('color-scheme', dark.active ? 'prefer-dark' : 'default'));
+        const dark = new Adw.SwitchRow({title: _('Dark Style'), subtitle: _('Window colors only take on the look in the dark style'), active: isDark()});
+        system.connect('changed::color-scheme', () => (dark.active = isDark()));
+        dark.connect('notify::active', () => {
+            if (dark.active !== isDark())
+                system.set_string('color-scheme', dark.active ? 'prefer-dark' : 'default');
+        });
+        this._system = system; // its signal ends with the object
         const style = new Adw.PreferencesGroup();
         style.add(dark);
         return clamp(head, group, style);
@@ -289,20 +303,14 @@ class SettingsWindow {
 
     _panelPage() {
         const group = new Adw.PreferencesGroup({title: _('Battery Levels')});
-        const choices = [
-            ['lowest', _('Lowest Battery'), _('The device that needs charging first')],
-            ['all', _('All Devices'), _('One icon and level for each device')],
-            ['icon', _('Icon Only'), _('Levels are in the quick settings')],
-        ];
-        let lead = null;
-        for (const [value, title, subtitle] of choices) {
-            const check = new Gtk.CheckButton({group: lead, active: this._settings.get_string('panel') === value, valign: Gtk.Align.CENTER});
-            lead ??= check;
-            check.connect('toggled', () => check.active && this._settings.set_string('panel', value));
-            const row = new Adw.ActionRow({title, subtitle, activatable_widget: check});
-            row.add_prefix(check);
-            group.add(row);
-        }
+        const row = new Adw.ActionRow({
+            title: _('Symbols in the Top Bar'), subtitle: _('Which devices, how many and in which order is set in DesktopManager under “Symbole in der Leiste”'),
+        });
+        const button = new Gtk.Button({label: _('Open Settings'), valign: Gtk.Align.CENTER});
+        button.connect('clicked', () => this._client.open('settings'));
+        row.add_suffix(button);
+        row.activatable_widget = button;
+        group.add(row);
         return clamp(group);
     }
 }

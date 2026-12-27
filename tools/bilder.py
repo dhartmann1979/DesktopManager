@@ -39,9 +39,9 @@ PAGES = {
     "asus": ("Controls", "asus-rog-keris-wireless-aimpoint"), "mmx": ("Controls", "audio-beyerdynamic-mmx-150-wireless"),
     "equalizer": ("Tone", "audio-beyerdynamic-mmx-150-wireless"),
     "saiggi": ("Controls", SAIGGI), "steelseries": ("Controls", STEELSERIES), "razerlicht": ("KeyLight", RAZER), "updates": ("Updates", ""), "einstellungen": ("Settings", ""), "info": ("About", ""), "spiele": ("Games", ""),
-    "sammlung": ("Updates", ""), "lichtvorlagen": ("KeyLight", RAZER),
+    "servicemenue": ("Service", ""), "firmwarestand": ("Service", ""), "sammlung": ("Service", ""), "lichtvorlagen": ("KeyLight", RAZER),
     "tastenpruefung": ("Controls", KLUDGE),  # die Tastatur steckt nur für dieses Bild
-    "tastaturfirmware": ("Updates", ""),
+    "tastaturfirmware": ("Service", ""),
     "rettung": ("Updates", ""),
     "notebook": ("Controls", "notebook-keyboard"), "touchpad": ("Controls", "notebook-touchpad"),
     "trackpoint": ("Controls", "notebook-trackpoint"), "wacom": ("Controls", "notebook-tablet-056a-0374"),
@@ -75,9 +75,10 @@ STEPS = {
                     "zones": {"logo": {"effect": "static", "color": "#ff2d9b"}}})], {"zone": "logo"}),
     "spiele": ([("games.demo",)], {}),
     "lichtvorlagen": ([("studio.set", '{"on": false}')], {}),
-    "sammlung": ([], {"contentY": 1810}),
-    "tastaturfirmware": ([], {"contentY": 1330}),
-    "rettung": ([("rescue.demo", True)], {"contentY": 300}),
+    "firmwarestand": ([("updates.openService",)], {"contentY": 120}),
+    "sammlung": ([("updates.openService",)], {"contentY": 1810}),
+    "tastaturfirmware": ([("updates.openService",)], {"contentY": 1330}),
+    "rettung": ([("rescue.demo", True)], {"contentY": 200}),
     "studiovorschau": ([("set", {"current": 0})], {"chosen": 1, "contentY": 560}),
     "studiohelligkeit": ([("set", {"on": True, "current": 1, "levels": {KEYBOARD: 70, RAZER: 40}, "vivid": {KEYBOARD: 20}, "skip": [APEX]})], {"contentY": 1100}),
     "tastenpruefung": ([("studio.set", '{"on": false}'), ("keycheck.start", KLUDGE), *(("keycheck.press", zone) for zone in (38, *range(55, 67), 73, 50, 27, 28, 29, 30))], {}),
@@ -85,10 +86,10 @@ STEPS = {
     "display": ([("set", {"on": True}), ("choose", 1)], {}),
     "displaytext": ([("set", {"pages": [{"type": "clock"}, {"type": "text", "text": "Bin gleich zurück"}]}), ("choose", 1)], {}),
 }
-LOW = ("uebersicht", "updates", "sammlung", "tastaturfirmware", "rettung", "studiovorschau", "studiohelligkeit", "designn8")  # bleiben so hoch wie das Fenster beim Öffnen, alle anderen Seiten sind ganz zu sehen
+LOW = ("uebersicht", "updates", "firmwarestand", "sammlung", "tastaturfirmware", "rettung", "studiovorschau", "studiohelligkeit", "designn8")  # bleiben so hoch wie das Fenster beim Öffnen, alle anderen Seiten sind ganz zu sehen
 HIGHEST = 2050
 # Bildschirme echter Desktops, gemacht mit tools/gnome, tools/plasma und tools/windows
-DESKTOPS = ("gnome", "gnomemenue", "plasma", "plasmaeinstellungen", "windows")
+DESKTOPS = ("gnome", "gnomemenue", "gnomefenster", "plasma", "plasmaeinstellungen", "windows")
 PLAIN = ("uebersicht", "licht", "tasten")  # für das README auch ohne Nummern
 # Nummern im Bild: Text auf der Seite (mit * am Ende für einen Anfang), wo die Nummer steht und der wievielte Treffer von oben
 MARKS: dict[str, list[tuple]] = {
@@ -116,15 +117,17 @@ MARKS: dict[str, list[tuple]] = {
     "razerlicht": [("Effekt",), ("Mausrad",), ("Helligkeit dieser Zone",), ("Farbe",), ("Lichtstudio öffnen", "below")],
     "studiotisch": [("Anordnen", "below"), ("Breite",), ("Raster",)],
     "display": [("DesktopManager zeigt das Bild auf dem Gerät",), ("Seiten",), ("Seite wechseln nach",), ("Farben umkehren",), ("Seite 2: *",)],
-    "updates": [("[0-9]*.[0-9]*.[0-9]*",), ("Neue Versionen",), ("Firmware",), ("Aktualisieren", "below"), ("Beim Hersteller", "left")],
+    "updates": [("[0-9]*.[0-9]*.[0-9]*",), ("Neue Versionen",), ("Zum Service-Menü", "below")],
+    "servicemenue": [("Ich habe das gelesen*",), ("Zurück, nichts ändern", "below"), ("Service-Menü öffnen", "below")],
+    "firmwarestand": [("Firmware",), ("Aktualisieren", "below"), ("Beim Hersteller", "left")],
     "sammlung": [("Meine Geräte", "below"), ("Laden", "below"), ("2.01.01", "left")],
     "lichtvorlagen": [("Zweifarbig", "below"), ("Jetziges Licht speichern", "left")],
     "tastaturfirmware": [("01ac-V5000*",), ("Royal Kludge RK-M75", "right", 1), ("Neu schreiben", "below")],
-    "rettung": [("Firmware schreiben",), ("Razer-Seite öffnen", "below"), ("Andere Datei", "below"), ("BasiliskV3Pro_*",), ("Empfänger von Razer*",), ("Retten", "below")],
+    "rettung": [("Gerät zurückholen",), ("Razer-Seite öffnen", "below"), ("Andere Datei", "below"), ("BasiliskV3Pro_*",), ("Empfänger von Razer*",), ("Retten", "below")],
     "spiele": [("* steuert das Licht",), ("Vorführung", "below"), ("Spiele dürfen das Licht steuern",), ("Welche Geräte machen mit?",), ("Sternenkurier",),
                ("Razer Chroma",), ("Für OpenRGB-Programme",)],
     "info": [("Eine Software von Tafkardarso",), ("* Geräte gefunden",), ("Neu suchen", "below")],
-    "einstellungen": [("Updates", "below"), ("Design",), ("Akku im Tray",), ("Ein Icon je Gerät",), ("Warnung bei schwachem Akku",), ("Beim Anmelden starten",), ("Runde Fenster",), ("Tastatur beim Beenden freigeben",), ("Gerätezugriff",), ("Headset mit Klinkenstecker",)],
+    "einstellungen": [("Updates", "below"), ("Design",), ("Symbole in der Leiste",), ("Ein Symbol je Gerät",), ("Höchstens anzeigen",), ("Akku im Tray",), ("Warnung bei schwachem Akku",), ("Beim Anmelden starten",), ("Runde Fenster",), ("Tastatur beim Beenden freigeben",), ("Gerätezugriff",), ("Headset mit Klinkenstecker",)],
 }
 
 

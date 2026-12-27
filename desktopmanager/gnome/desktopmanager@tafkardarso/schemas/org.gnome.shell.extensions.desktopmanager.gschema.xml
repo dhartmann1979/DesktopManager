@@ -8,7 +8,7 @@
   <schema id="org.gnome.shell.extensions.desktopmanager" path="/org/gnome/shell/extensions/desktopmanager/">
     <key name="panel" enum="org.gnome.shell.extensions.desktopmanager.panel">
       <default>'lowest'</default>
-      <summary>Battery levels in the top bar: the lowest one, all of them, or only an icon</summary>
+      <summary>No longer used. After an update the shell keeps running the old extension until the next login, and that one still asks for it</summary>
     </key>
     <key name="shell-look" type="b">
       <default>false</default>
@@ -17,6 +17,10 @@
     <key name="window-frames" type="b">
       <default>false</default>
       <summary>Neon frame around windows</summary>
+    </key>
+    <key name="before" type="a{ss}">
+      <default>{}</default>
+      <summary>Settings of GNOME replaced by the look, as they were before</summary>
     </key>
   </schema>
 </schemalist>

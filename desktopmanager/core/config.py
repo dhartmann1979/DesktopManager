@@ -28,7 +28,8 @@ DEFAULTS = {
     "theme": "tafkardarso",
     "design": 2,  # fehlt in Dateien aus der Zeit, als N8 die Vorgabe war
     "frame": "auto",  # Fensterrahmen: own mit runden Ecken, system, auto: own unter GNOME
-    "tray": {"style": "number", "per_device": True},
+    # order: Kennungen von links nach rechts, hidden: ohne Symbol, limit: höchstens so viele, 0 für alle
+    "tray": {"style": "number", "per_device": True, "order": [], "hidden": [], "limit": 0},
     "warn": {"enabled": True, "percent": 15},
     "release_on_quit": True,
     "updates": "auto",  # auto: laden und beim nächsten Start einspielen, notify: nur melden, off: nie nachsehen

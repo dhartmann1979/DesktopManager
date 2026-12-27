@@ -170,6 +170,7 @@ class DevicesToggle extends QuickMenuToggle {
             Main.panel.closeQuickSettings();
             extension.openPreferences();
         });
+        this._quit = this.menu.addAction(_('Quit DesktopManager'), () => this._client.quit());
         this.connect('clicked', () => this.menu.open());
         this.update(null);
     }
@@ -216,6 +217,7 @@ class DevicesToggle extends QuickMenuToggle {
         });
         const low = Words.lowest(devices);
         this.subtitle = low ? `${low.battery.level ?? `${low.battery.percent} %`} · ${low.name}` : null;
+        this._quit.visible = this._running;
         this._empty.visible = devices.length === 0;
         this._empty.label.text = this._running ? _('No device found') : _('DesktopManager is not running');
         this._start.label.text = this._running ? _('Open DesktopManager') : _('Start DesktopManager');
@@ -224,32 +226,30 @@ class DevicesToggle extends QuickMenuToggle {
 
 export const Indicator = GObject.registerClass(
 class Indicator extends SystemIndicator {
-    _init(extension, client, settings, translate) {
+    _init(extension, client, translate) {
         super._init();
-        this._settings = settings;
         this._gicon = Gio.icon_new_for_string(`${extension.path}/icons/desktopmanager-symbolic.svg`);
         this._devices = null;
+        this._panel = [];
         this._shown = '';
         this.add_style_class_name('dm-indicator');
         this.toggle = new DevicesToggle(extension, client, translate);
         this.quickSettingsItems.push(this.toggle);
-        settings.connectObject('changed::panel', () => this._draw(), this);
         this.connect('destroy', () => this.quickSettingsItems.forEach(item => item.destroy()));
         this._draw();
     }
 
-    update(devices) {
+    /** @param {string[]} panel ids of the devices to show, from left to right; chosen in the settings of the app */
+    update(devices, panel = []) {
         this._devices = devices;
+        this._panel = panel;
         this.toggle.update(devices);
         this._draw();
     }
 
     _draw() {
-        const style = this._settings.get_string('panel');
-        const known = (this._devices ?? []).filter(d => d.battery);
-        const low = Words.lowest(known);
-        const devices = style === 'all' ? known : style === 'lowest' && low ? [low] : [];
-        const wanted = JSON.stringify([style, this._devices !== null, devices.map(d => [d.kind, d.battery, d.online])]);
+        const devices = this._panel.map(id => this._devices?.find(d => d.id === id)).filter(d => d?.battery);
+        const wanted = JSON.stringify([this._devices !== null, devices.map(d => [d.kind, d.battery, d.online])]);
         if (wanted === this._shown)
             return;
         this._shown = wanted;

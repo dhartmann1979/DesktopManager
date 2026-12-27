@@ -7,13 +7,14 @@ sys.path.insert(0, str(Path(__file__).parent))
 from probe import HOME, SCHEMA, UUID, Probe
 
 MOUSE, KEYBOARD, RAZER = "rapoo-vt0-pro-4k-b", "logitech-g915", "razer-basilisk-v3-pro"
-GTK = HOME / ".config/gtk-4.0"
+GTK, GTK3 = HOME / ".config/gtk-4.0", HOME / ".config/gtk-3.0"
 SETTINGS = "Main.panel.statusArea.quickSettings"
 APPS = f"const m = await import('file://{HOME}/.local/share/gnome-shell/extensions/{UUID}/lib/apps.js');"
 
 
 def main():
     p = Probe()
+    p.start("python3", "/repo/tools/gnome/watcher.py")
     state = p.js(f"const e = Main.extensionManager.lookup('{UUID}'); return [e.state, e.error]")
     p.check(state == [1, ""], f"Erweiterung läuft {state}")
     p.check("läuft nicht" in p.toggle("this_._empty.label.text"), "Hinweis, solange die App fehlt")
@@ -34,10 +35,24 @@ def main():
     p.wait(lambda: item(KEYBOARD, "item._light.state") is True, "Licht der Tastatur wieder an")
     item(RAZER, "(item._slider.value = 0.2)")
     p.wait(lambda: item(RAZER, "item._limits.value") == 51, "Helligkeit der Basilisk auf 20 %")
-    for style, count in (("all", 9 * 2), ("lowest", 2), ("icon", 1)):
-        p.set(SCHEMA, "panel", f"'{style}'")
-        p.wait(lambda c=count: p.toggle("Main.panel.statusArea.quickSettings._indicators.get_children()"
-                                        ".find(c => c.has_style_class_name?.('dm-indicator')).get_n_children()") == c, f"Leiste „{style}“")
+    def bar():
+        return p.toggle("Main.panel.statusArea.quickSettings._indicators.get_children().find(c => c.has_style_class_name?.('dm-indicator'))"
+                        ".get_children().map(c => c.text ?? '').filter(t => t)")
+
+    p.check(p.tray_icons() == 0, "keine eigenen Icons im Tray, solange die Erweiterung läuft")
+    p.check(len(bar()) == 9, f"alle neun Akkustände in der Leiste {bar()}")
+    p.app_call("setApp", "tray", '{"limit": 3}')
+    p.wait(lambda: len(bar()) == 3, "höchstens drei Symbole")
+    first = bar()
+    p.app_call("moveIcon", KEYBOARD, 0)
+    p.wait(lambda: bar() == ["84 %", *first[:2]], "G915 steht nach dem Umordnen vorn")
+    p.app_call("showIcon", KEYBOARD, False)
+    p.wait(lambda: "84 %" not in bar() and len(bar()) == 3, "ausgeblendetes Gerät fehlt, das nächste rückt nach")
+    p.app_call("setApp", "tray", '{"per_device": false}')
+    p.wait(lambda: bar() == ["54 %"], "nur der niedrigste Akku")
+    p.app_call("setApp", "tray", '{"per_device": true, "limit": 0}')
+    p.app_call("showIcon", KEYBOARD, True)
+    p.wait(lambda: len(bar()) == 9, "wieder alle")
 
     p.set(SCHEMA, "shell-look", "true")
     p.wait(lambda: p.js("return St.ThemeContext.get_for_stage(global.stage).get_theme().get_custom_stylesheets().some(f => f.get_path().includes('desktopmanager-gnome'))"), "Design geladen")
@@ -58,12 +73,34 @@ def main():
     p.js("global.get_window_actors()[0].meta_window.unmaximize(); return 0")
     p.wait(lambda: p.js(f"return {frame}[0].visible") is True, "Rahmen kommt zurück")
 
-    GTK.mkdir(parents=True, exist_ok=True)
-    (GTK / "gtk.css").write_text("window { color: red; }\n")
+    for folder in (GTK, GTK3):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "gtk.css").write_text("window { color: red; }\n")
+    (GTK3 / "settings.ini").write_text("[Settings]\ngtk-cursor-blink=false\n")
     p.js(f"{APPS} m.dressApps(true, '{HOME}/.local/share/gnome-shell/extensions/{UUID}'); return 0")
-    p.check((GTK / "gtk.css").read_text().startswith("@import") and p.js(f"{APPS} return m.appsDressed()"), "Design für Apps eingetragen")
+    p.check(all((f / "gtk.css").read_text().startswith("@import") for f in (GTK, GTK3)) and p.js(f"{APPS} return m.appsDressed()"), "Farben für GTK 4 und GTK 3 eingetragen")
+    p.check("prefer-dark-theme=1" in (GTK3 / "settings.ini").read_text(), "GTK 3 ist dunkel")
+    p.start("python3", "/repo/tools/gnome/fenster.py", "gtk3", log=open("/out/gtk3.log", "w"))
+    p.start("python3", "/repo/tools/gnome/fenster.py", "qt", log=open("/out/qt.log", "w"))
+    p.wait(lambda: "#" in Path("/out/qt.log").read_text(), "Qt-Programm")
+    colors = next(line for line in Path("/out/qt.log").read_text().splitlines() if line.startswith("#"))
+    p.check(colors.startswith("#0a0f30 #38c6ff"), f"Qt-Programme übernehmen die Farben {colors}")
+    p.check("Gtk-WARNING" not in Path("/out/gtk3.log").read_text(), "GTK 3 versteht den Stil: " + Path("/out/gtk3.log").read_text()[:600])
+    p.picture("programme", 2)
+    p.set("org.gnome.desktop.interface", "color-scheme", "'default'")
+    p.wait(lambda: (GTK3 / "gtk.css").read_text() == "window { color: red; }\n", "im hellen Stil bleibt GTK 3 unberührt")
+    p.set("org.gnome.desktop.interface", "color-scheme", "'prefer-dark'")
+    p.wait(lambda: (GTK3 / "gtk.css").read_text().startswith("@import"), "im dunklen Stil kommt er wieder")
     p.js(f"{APPS} m.dressApps(false, ''); return 0")
-    p.check((GTK / "gtk.css").read_text() == "window { color: red; }\n" and len(list(GTK.iterdir())) == 1, "eigene gtk.css unverändert zurück")
+    p.check(all((f / "gtk.css").read_text() == "window { color: red; }\n" for f in (GTK, GTK3)) and len(list(GTK.iterdir())) == 1
+            and (GTK3 / "settings.ini").read_text().strip() == "[Settings]\ngtk-cursor-blink=false", "eigene Dateien unverändert zurück")
+
+    p.set("org.gnome.desktop.interface", "font-name", "'Cantarell 12'")
+    fonts = f"const m = await import('file://{HOME}/.local/share/gnome-shell/extensions/{UUID}/lib/system.js'); const own = Main.extensionManager.lookup('{UUID}').stateObj._settings;"
+    p.js(f"{fonts} m.setFonts(own, true); return 0")
+    p.wait(lambda: p.run("gsettings", "get", "org.gnome.desktop.interface", "font-name") == "'IBM Plex Sans 12'", "Schrift in der eingestellten Größe")
+    p.js(f"{fonts} m.setFonts(own, false); return 0")
+    p.wait(lambda: p.run("gsettings", "get", "org.gnome.desktop.interface", "font-name") == "'Cantarell 12'", "vorige Schrift zurück")
 
     p.js(f"Main.extensionManager.openExtensionPrefs('{UUID}', '', {{}}); return 0")
     p.wait(lambda: "DesktopManager" in p.js("return global.get_window_actors().map(a => a.meta_window.title)"), "Einstellungsfenster")
@@ -73,6 +110,7 @@ def main():
         p.js(f"await Main.extensionManager.enableExtension('{UUID}'); return 0")
     p.wait(lambda: p.toggle("this_._items.size") == 11, "nach dreimal Aus und Ein wieder alle Geräte")
     p.js(f"await Main.extensionManager.disableExtension('{UUID}'); return 0")
+    p.wait(lambda: p.tray_icons() == 10, "ohne Erweiterung kommen die Icons im Tray zurück")
     left = p.js(f"return [{frame}.length, St.ThemeContext.get_for_stage(global.stage).get_theme().get_custom_stylesheets().filter(f => f.get_path().includes('desktopmanager')).length, Main.uiGroup.get_n_children() - {before}]")
     p.check(left[:2] == [0, 0], f"ausgeschaltet bleibt nichts zurück {left}")
     p.run("python3", "-m", "desktopmanager", "ausbauen")

@@ -46,19 +46,18 @@ EFFECTS = [[0, "Aus"], [1, "Dauerlicht"], [2, "Atmen"], [3, "Regenbogen"], [4, "
 COLOR_NAMES = [[0, "Rot"], [1, "Grün"], [2, "Blau"], [3, "Gelb"], [4, "Pink"], [5, "Türkis"], [6, "Weiß"], [7, "Bunt"]]
 FN = 0x65  # hat keinen eigenen HID-Code und bekommt die Nummer der Menütaste
 
-# HID-Usage -> Leuchte, Spalte mal sechs plus Reihe
+# HID-Usage -> Leuchte, Spalte mal sechs plus Reihe. An einer echten 258A:01AC Taste für Taste geprüft. RK nennt für die Reihe
+# über der Leertaste noch eine andere Zählung, mit „<“ hinter Minus. Sie stimmt dort nicht.
 KEYS = {
     0x29: 0, **{0x3A + i: 12 + 6 * i for i in range(12)}, 0x4C: 84,
     0x35: 1, **{0x1E + i: 7 + 6 * i for i in range(10)}, 0x2D: 67, 0x2E: 73, 0x2A: 79, 0x4A: 91,
     0x2B: 2, **{u: 8 + 6 * i for i, u in enumerate((0x14, 0x1A, 0x08, 0x15, 0x17, 0x1C, 0x18, 0x0C, 0x12, 0x13, 0x2F, 0x30))}, 0x28: 81, 0x4B: 92,
     0x39: 3, **{u: 9 + 6 * i for i, u in enumerate((0x04, 0x16, 0x07, 0x09, 0x0A, 0x0B, 0x0D, 0x0E, 0x0F, 0x33, 0x34, 0x32))}, 0x4E: 93,
-    0xE1: 4, 0x64: 76, **{u: 10 + 6 * i for i, u in enumerate((0x1D, 0x1B, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38))}, 0xE5: 82, 0x52: 88,
+    0xE1: 4, 0x64: 10, **{u: 16 + 6 * i for i, u in enumerate((0x1D, 0x1B, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38))}, 0xE5: 76, 0x52: 82,
     0xE0: 5, 0xE3: 11, 0xE2: 17, 0x2C: 35, 0xE6: 53, FN: 59, 0xE4: 65, 0x50: 83, 0x51: 89, 0x4F: 95,
 }
-# RK nennt für die Reihe über der Leertaste eine zweite Zählung: „<“ steht vorn, alles andere rückt eine Spalte weiter
-SHIFTED = {**KEYS, 0x64: 10, **{u: 16 + 6 * i for i, u in enumerate((0x1D, 0x1B, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38))}, 0xE5: 76, 0x52: 82}
 
-CHECK_FIRST = sorted({*KEYS.values(), *SHIFTED.values()}, key=lambda led: (led % 6, led // 6))  # Reihe für Reihe von links
+CHECK_FIRST = sorted(KEYS.values(), key=lambda led: (led % 6, led // 6))  # Reihe für Reihe von links
 CHECK_REST = [led for led in range(126) if led not in CHECK_FIRST]  # falls danach noch Tasten fehlen
 LAMP = b"\xff\xff\xff"
 
@@ -259,8 +258,6 @@ class RkM75(Board):
     def _controls(self) -> list[Control]:
         return [
             *self._light_controls(),
-            Control("row", "choice", "Beleuchtung", "Untere Buchstabenreihe", **self._remember("row", 0), options=[[0, "Normal"], [1, "Versetzt"]],
-                    hint="Leuchtet im Lichtstudio in der Reihe Y bis Minus die Nachbartaste, nimm „Versetzt“."),
             Control("status", "switch", "Display", "Lautstärke anzeigen", **self._remember("status", False),
                     hint="Zeigt die Lautstärke des Rechners auf dem Display der Tastatur."),
             *self._board_controls(),
@@ -294,7 +291,7 @@ class RkM75(Board):
             self._show()
 
     def _set_keymap(self, found: dict) -> None:
-        """Ergebnis der Prüfung: Leuchte -> Taste, 0 für eine Leuchte, die es nicht gibt. Leer heißt zurück zum Plan von RK."""
+        """Ergebnis der Prüfung: Leuchte -> Taste, 0 für eine Leuchte, die es nicht gibt. Leer heißt zurück zu KEYS."""
         known = {zone_of(usage) for usage in KEYS}
         clean = {str(int(led)): int(zone) for led, zone in found.items() if 0 <= int(led) < LEDS and (not zone or int(zone) in known)}
         self.memory["keymap"] = clean
@@ -302,8 +299,8 @@ class RkM75(Board):
             del self.memory["keymap"]
 
     def _lamps(self) -> dict[int, int]:
-        """Leuchte -> Taste. Geprüftes geht vor dem Plan von RK."""
-        plan = {led: zone_of(usage) for usage, led in (SHIFTED if self.memory.get("row") else KEYS).items()}
+        """Leuchte -> Taste. Selbst Geprüftes geht vor."""
+        plan = {led: zone_of(usage) for usage, led in KEYS.items()}
         found = {int(led): zone for led, zone in (self.memory.get("keymap") or {}).items()}
         seen = set(found.values())
         return {led: zone for led, zone in ({led: zone for led, zone in plan.items() if zone not in seen} | found).items() if zone}

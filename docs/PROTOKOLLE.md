@@ -324,7 +324,11 @@ Kabellose Mäuse und Tastaturen am Slipstream-Empfänger oder am Kabel, Interfac
   - RKs Updater schreibt danach noch acht Byte ab `FF80` neu, darunter die Kennung. DesktopManager lässt das weg, weil es den Bereich des Bootloaders berührt und die Kennung gleich bleibt. Das Werkzeug oben kommt auch ohne aus.
 - **Fassungen der M75** laut Web-Treiber von RK (`drive.rkgaming.com`): `0163` US, `01AC` UK, `02C0` ES, `02C3` PT, `02E5` FR, `02E6` DE. Die Tastenbelegung ab Werk ist in den Firmwares für UK und DE Byte für Byte gleich, nur auf der Fn-Ebene unterscheidet sich die rechte Umschalttaste.
 - **Tastenprüfung:** Die App zeigt mit `08` je eine weiße Leuchte. Das Ergebnis steht in den eigenen Einstellungen der App (`keymap`), nicht in der Tastatur.
-- Offen: die Zählung der unteren Reihe, die gespeicherten Farben und das Profil an einer echten `01AC`, die Akkufrage an einem echten Empfänger, ein Akkustand am Kabel, die Tastenbelegung (Befehl `03`), Licht über Funk.
+- **Tastenplan:** An einer echten `01AC` mit der geführten Prüfung bestätigt (27.12.2026). Alle 82 Tasten haben eine Leuchte, Leuchte 88 gibt es nicht. In der Reihe über der Leertaste stimmt die Zählung mit „<“ auf 10 und Minus auf 70.
+- **Wer das Display steuert:** Aus der ausgelesenen V5000 gelesen (nur Analyse, nichts daran geändert). Im Prozessor der Tastatur stehen weder Schrift noch Bilder. Er spricht über eine serielle Leitung mit einem zweiten Baustein, Rahmen `5A Befehl Länge Daten Prüfsumme`. Dreh am Knopf (`B1`), Wahl der Verbindung (`B7`), Schlaf (`B6`) und Lautstärke (`C4`) gehen als ein Byte dorthin. Menü und Anzeige liegen also sehr wahrscheinlich in diesem zweiten Baustein, dessen Firmware nicht vorliegt.
+- **Befehl `0B`:** Die V5000 liest daraus nur das erste Byte, die Lautstärke, und reicht es als `C4` weiter. Uhrzeit, CPU und Speicher verwirft sie. Eine geänderte Firmware der Tastatur könnte daran nichts ändern, solange der zweite Baustein kein anderes Paket kennt.
+- **Tempo:** Beide USB-Endpunkte der V5000 melden 1 ms, also schon 1000 Abfragen je Sekunde.
+- Offen: die gespeicherten Farben und das Profil an einer echten `01AC`, die Akkufrage an einem echten Empfänger, ein Akkustand am Kabel, die Tastenbelegung (Befehl `03`), Licht über Funk.
 
 ## Razer Nari
 

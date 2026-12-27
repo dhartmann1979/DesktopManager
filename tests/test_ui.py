@@ -16,7 +16,7 @@ QtCore, QtGui, QtQml, QtWidgets = qt.QtCore, qt.QtGui, qt.QtQml, qt.QtWidgets
 MOUSE, KEYBOARD = "rapoo-vt0-pro-4k-b", "logitech-g915"
 APEX = "steelseries-apex-pro"
 OFFICE, HEADSET, RAZER = "logitech-b034", "logitech-0ab5", "razer-basilisk-v3-pro"
-PAGES = [("Studio", ""), ("Templates", ""), ("Screen", APEX), ("KeyLight", APEX), ("Overview", ""), ("Settings", ""), ("About", ""), ("Updates", ""), ("MousePower", MOUSE), ("MouseButtons", MOUSE),
+PAGES = [("Studio", ""), ("Templates", ""), ("Screen", APEX), ("KeyLight", APEX), ("Overview", ""), ("Settings", ""), ("About", ""), ("Updates", ""), ("Service", ""), ("MousePower", MOUSE), ("MouseButtons", MOUSE),
          ("MouseSensor", MOUSE), ("MousePresets", MOUSE), ("KeyLight", KEYBOARD), ("KeyMacros", KEYBOARD),
          ("KeyGame", KEYBOARD), ("Profiles", KEYBOARD), ("KeyLink", KEYBOARD),
          ("Controls", OFFICE), ("KeyLink", OFFICE), ("Controls", HEADSET), ("Tone", HEADSET), ("KeyLight", HEADSET), ("KeyLink", HEADSET),
@@ -165,6 +165,21 @@ def test_tray(ui):
     assert any("73 %" in t for t in texts) and "Beenden" in texts
 
 
+def test_symbole_in_den_einstellungen_ordnen(ui):
+    backend, _, _, _ = ui
+
+    def shown():
+        return [(d["id"], d["on"]) for d in json.loads(backend.iconsJson)]
+
+    before = [name for name, _ in shown()]
+    backend.moveIcon(before[3], 0)
+    backend.showIcon(before[0], False)
+    assert shown()[:2] == [(before[3], True), (before[0], False)] and len(shown()) == len(before)
+    backend.showIcon(before[0], True)
+    backend.moveIcon(before[3], 3)
+    assert shown() == [(name, True) for name in before]
+
+
 def test_warnung_nur_einmal(ui):
     backend, _, _, _ = ui
     tray = tray_module.Tray(backend, QtGui.QIcon())
@@ -197,6 +212,11 @@ def test_firmware_update(ui):
     updates.installFirmware("f" * 40)
     assert not state()["flashing"]  # nur, was fwupd selbst gemeldet hat
     updates.installFirmware(row["fwupd"])
+    updates.reinstallFirmware(row["fwupd"])
+    assert not state()["flashing"]  # nie ohne geöffnetes Service-Menü
+    updates.openService()
+    updates.installFirmware(row["fwupd"])
+    updates.closeService()  # die Seite zu verlassen, bricht nichts ab
     assert state()["flashing"] == row["fwupd"]
     spin(lambda: not any(d["vendor"] == "logitech" for d in backend.devices))  # niemand funkt dazwischen
     spin(lambda: not state()["flashing"] and not state()["searching"], 12)

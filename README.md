@@ -172,7 +172,9 @@ Die App sieht einmal am Tag auf GitHub nach einer neuen Version, prüft die Date
 
 ### Firmware der Geräte und Empfänger
 
-Die Seite „Updates“ zeigt die Version jedes Geräts und Empfängers, je nach Gerät auch Bootloader und Funkteil. Die [Firmware-Sammlung](docs/HANDBUCH.md#firmware-sammlung) kennt 162 Dateien der Hersteller, lädt sie direkt dort, prüft sie und hebt sie auf. Einspielen geht, wenn der Hersteller die Datei für Linux bereitstellt. Das läuft über den Dienst [fwupd](https://fwupd.org), der die Signatur des Herstellers prüft. Ausnahme ist Razer: 31 der Updater kann die App [selbst schreiben](docs/HANDBUCH.md#razer-firmware-schreiben), auch wenn ein Gerät im Bootloader hängt. Für die Royal Kludge RK-M75 (`258A:01AC`) gibt es [denselben Weg](docs/HANDBUCH.md#firmware-der-rk-m75-schreiben), bisher nur an einer nachgebauten Tastatur geprüft.
+**Achtung:** Firmware schreiben kann ein Gerät dauerhaft unbrauchbar machen. Deshalb liegt es hinter dem [Service-Menü](docs/HANDBUCH.md#service-menü) mit eigener Zustimmung und einer Rückfrage vor jedem Schreiben. Nur ein Gerät, das schon im Bootloader hängt, lässt sich ohne das Menü zurückholen.
+
+Das Service-Menü zeigt die Version jedes Geräts und Empfängers, je nach Gerät auch Bootloader und Funkteil. Die [Firmware-Sammlung](docs/HANDBUCH.md#firmware-sammlung) kennt 162 Dateien der Hersteller, lädt sie direkt dort, prüft sie und hebt sie auf. Einspielen geht, wenn der Hersteller die Datei für Linux bereitstellt. Das läuft über den Dienst [fwupd](https://fwupd.org), der die Signatur des Herstellers prüft. Ausnahme ist Razer: 31 der Updater kann die App [selbst schreiben](docs/HANDBUCH.md#razer-firmware-schreiben), auch wenn ein Gerät im Bootloader hängt. Für die Royal Kludge RK-M75 (`258A:01AC`) gibt es [denselben Weg](docs/HANDBUCH.md#firmware-der-rk-m75-schreiben), bisher nur an einer nachgebauten Tastatur geprüft.
 
 | | Update aus der App | Weg beim Hersteller |
 | --- | --- | --- |
