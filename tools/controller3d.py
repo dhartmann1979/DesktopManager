@@ -648,7 +648,7 @@ if __name__ == "__main__":
         ALL[name]()
         target = Path("/tmp/r") / f"{name}.png" if draft else TARGET / f"{name}.png"
         target.parent.mkdir(parents=True, exist_ok=True)
-        s.shoot(target, (420, 420) if draft else (1000, 1000), samples=24 if draft else 110)
+        s.shoot(target, (420, 420) if draft else (1000, 1000), samples=24 if draft else 40)  # sichtbar gleich wie 110, in einem Drittel der Zeit
         s.fade(target)
         if name in LIT and not draft:
             s.glow(TARGET / f"{name}-licht.png", (500, 500))

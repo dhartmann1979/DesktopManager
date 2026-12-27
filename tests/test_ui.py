@@ -45,7 +45,7 @@ def ui(oberflaeche):
         end = time.monotonic() + 0.15
         spin(lambda: time.monotonic() > end)
 
-    spin(lambda: sum(d["configurable"] for d in backend.devices) == 14 and len(backend.devices) == 15)
+    spin(lambda: sum(d["configurable"] for d in backend.devices) == 19 and len(backend.devices) == 20)
     return backend, open_page, spin, messages
 
 
@@ -156,7 +156,8 @@ def test_vorlagen(ui):
 def test_tray(ui):
     backend, _, _, _ = ui
     tray = tray_module.Tray(backend, QtGui.QIcon())
-    assert set(tray.icons) == {d["id"] for d in backend.devices if d["id"] != APEX and not d["id"].startswith("notebook-")} and len(tray.icons) == 10
+    silent = {APEX, "pad-046d-c24f", "pad-044f-0402"}  # am Kabel und ohne Akku
+    assert set(tray.icons) == {d["id"] for d in backend.devices if d["id"] not in silent and not d["id"].startswith("notebook-")} and len(tray.icons) == 13
     assert "73 %" in tray.icons[MOUSE].toolTip()
     backend.setApp("tray", '{"per_device": false}')
     assert set(tray.icons) == {"app"}
@@ -218,7 +219,7 @@ def test_firmware_update(ui):
     updates.installFirmware(row["fwupd"])
     updates.closeService()  # die Seite zu verlassen, bricht nichts ab
     assert state()["flashing"] == row["fwupd"]
-    spin(lambda: not any(d["vendor"] == "logitech" for d in backend.devices))  # niemand funkt dazwischen
+    spin(lambda: not any(d["vendor"] == "logitech" and not d["id"].startswith("pad-") for d in backend.devices))  # niemand funkt dazwischen
     spin(lambda: not state()["flashing"] and not state()["searching"], 12)
     assert not state()["result"]["failed"] and not any(r["state"] == "update" for r in state()["rows"])
     spin(lambda: device(backend, OFFICE)["configurable"])
