@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.22.1
+
+- **Stadia Controller:** eigenes Gerätebild, alle Tasten mit Namen, auch Assistant und Aufnahme, und der Akkustand über Bluetooth. Bisher nur mit einem nachgebauten Gerät geprüft
+
 ## 1.22.0
 
 - **Gamepads, Joysticks, Schubregler, Lenkräder, Pedale und 3D-Mäuse (Linux):** 870 Modelle mit Namen, alle anderen erkennt die App an ihren Achsen und Tasten. Dazu 17 neue Gerätebilder

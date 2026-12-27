@@ -554,7 +554,7 @@ Den Akkustand meldet das Gerät über seinen Linux-Treiber oder über Bluetooth.
 
 Bei Stufen steht das Wort in der App und im Menü. Das Icon im Tray zeigt dann vier Balken statt einer Zahl.
 
-**Stadia Controller:** Bluetooth geht nur, wenn er noch vor Ende 2024 bei Google auf Bluetooth umgestellt wurde. Sonst läuft er nur am USB-Kabel. Zum Koppeln hältst du die Stadia-Taste und Y zwei Sekunden, bis das Licht orange blinkt. Vibration braucht Linux 6.6 oder neuer.
+**Stadia Controller:** Bluetooth geht nur, wenn er schon auf Bluetooth umgestellt wurde. Googles Seite dafür gibt es seit Januar 2026 nicht mehr. Sonst läuft er nur am USB-Kabel. Zum Koppeln hältst du die Stadia-Taste und Y zwei Sekunden, bis das Licht orange blinkt. Vibration braucht Linux 6.6 oder neuer.
 
 ### Licht und Lenkrad
 
