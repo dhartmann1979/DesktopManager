@@ -17,6 +17,7 @@ from desktopmanager.core.hid import HidError
 from desktopmanager.core.rescue import Package, RescueError
 
 REACHABLE = sw.reachable
+ENTRY = depot.Entry("royalkludge", "RK-M75 (258A:01AC)", "keyboard", "V5008", "u.exe", "", "", "0" * 64, 1, "rk", ("01ac",))
 OLD, NEW = demo.kludge_program(0x5000), demo.kludge_program(0x5008)
 
 
@@ -153,18 +154,12 @@ def test_selbst_umgeschaltet_startet_ohne_auslesen(tmp_path):
     assert usb.loader.log == [sw.ENABLE, sw.REBOOT]
 
 
-def test_hinter_vielen_hubs_beginnt_nichts(tmp_path):
-    usb = demo.KludgeUsb(OLD)
-    base = "/sys/devices/pci0000:00/0000:c7:00.4/usb7/7-1/"
-
-    def nodes(where):
-        return [replace(n, sysfs=base + where) for n in usb.nodes()]
-
-    key = next(n.key for n in usb.nodes() if n.has(feature=5))
-    assert sw.hubs(nodes("7-1.1/7-1.1:1.1/0003")[0]) == 1
-    with pytest.raises(RescueError, match="2 USB-Hubs.*direkt an den Rechner"):
-        sw.write(key, package(), lambda: nodes("7-1.1/7-1.1.4/7-1.1.4:1.1/0003"), tmp_path, lambda *_: None)
-    assert not usb.caught and not usb.loader.log
+def test_sicherung_mit_anderer_version(tmp_path):
+    for name in ("01ac-V5000-20261227-154006-a.bin", "01ac-V5000-20261227-153950-b.bin", "01ac-V5008-20261227-154038-c.bin", "00aa-1.bin"):
+        (tmp_path / name).touch()
+    version, path = sw.spare(tmp_path, 0x01AC, "V5008")
+    assert version == "V5000" and path.name.endswith("-a.bin")
+    assert sw.spare(tmp_path, 0x01AC, "V5000")[0] == "V5008" and not sw.spare(tmp_path, 0x01AC, "") and not sw.spare(tmp_path, 0x02E6, "V5000")
 
 
 def test_neustart_obwohl_das_lesen_abreisst(tmp_path):
@@ -308,11 +303,16 @@ def test_updater_lesen(tmp_path, monkeypatch):
     path = updater(tmp_path / "u.exe")
     with pytest.raises(RescueError, match="niemand geprüft"):
         sw.load(path)
-    entry = next(e for e in depot.catalog() if e.way == "rk")
-    monkeypatch.setattr(depot, "catalog", lambda: (replace(entry, sha256=hashlib.sha256(path.read_bytes()).hexdigest()),))
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    with monkeypatch.context() as patch:  # RKs V5008 hat eine echte M75 gestört
+        patch.setattr(sw, "UNFIT", {digest})
+        with pytest.raises(RescueError, match="passt nicht"):
+            sw.load(path)
+    assert not depot.offers("royalkludge", "01ac", "V5000")
+    monkeypatch.setattr(depot, "catalog", lambda: (replace(ENTRY, sha256=digest),))
     image, = sw.load(path).images
     assert image.data == NEW and image.version == "V5008" and depot.writable(path)
-    assert depot.contents(entry, path) == "Firmware V5008 für 258A:01AC"
+    assert depot.contents(ENTRY, path) == "Firmware V5008 für 258A:01AC"
     with pytest.raises(RescueError, match="258A:02E6"):  # die deutsche Fassung
         sw.load(updater(tmp_path / "de.exe", pid=0x02E6))
     (tmp_path / "de.upf").write_bytes(sw.TALL + b"\2" + bytes(7) + b"\x25\x8a\x02\xe6" + bytes(200))
@@ -323,7 +323,8 @@ def test_updater_lesen(tmp_path, monkeypatch):
             sw.program(broken)
 
 
-def test_sammlung_vergleicht_versionen():
+def test_sammlung_vergleicht_versionen(monkeypatch):
+    monkeypatch.setattr(depot, "catalog", lambda: (ENTRY,))
     entry, = depot.offers("royalkludge", "01ac", "V5000")
     assert [depot.compare(entry, v, "01ac") for v in ("V5000", "V5008", "V5010", "")] == ["newer", "same", "older", ""]
     assert depot.advice("royalkludge", "01ac", "V5000")["state"] == "offer"

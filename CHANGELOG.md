@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.17.5
+
+- **V5008 für die RK-M75 ist zurückgezogen:** Sie nennt dieselbe Kennung, passt aber nicht. Auf einer echten M75 fehlte danach das Menü auf dem Display, und die Tastatur startete alle 37 Sekunden neu. Die App bietet sie nicht mehr an und schreibt sie nicht mehr
+- „Sicherung V5000 wählen“ holt die alte Firmware ohne Suchen im Dateifenster
+- Die Sperre hinter Docks und USB-Hubs aus 1.17.4 ist wieder weg. Schuld an den Abrissen war das Kabel. Vor dem Löschen liest die App weiterhin zweimal vollständig aus
+
 ## 1.17.4
 
 - **RK-M75 hing nach „Neu schreiben“ wieder im Update-Modus:** Riss das Auslesen ab, kam auch der Neustart nicht mehr an. „Normal starten“ lässt das Auslesen jetzt weg, wenn die App die Tastatur selbst umgeschaltet und nichts gelöscht hat. Den Neustart wiederholt sie bei Bedarf

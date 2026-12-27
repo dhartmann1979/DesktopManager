@@ -736,7 +736,7 @@ Für Razer gibt es dort auch keine Datei, dafür den eigenen Weg unter [Razer-Fi
 
 ### Firmware-Sammlung
 
-Die App kennt 163 Dateien: 81 Updater von Razer, 22 von Logitech, einen von Royal Kludge und 59 Dateien des Linux Vendor Firmware Service für Logitech, SteelSeries, CORSAIR und Wacom. Mitgeliefert werden sie nicht, sie kommen auf Klick direkt vom Hersteller.
+Die App kennt 162 Dateien: 81 Updater von Razer, 22 von Logitech und 59 Dateien des Linux Vendor Firmware Service für Logitech, SteelSeries, CORSAIR und Wacom. Mitgeliefert werden sie nicht, sie kommen auf Klick direkt vom Hersteller.
 
 ![Firmware-Sammlung mit den Dateien für die eigenen Geräte](bilder/sammlung.webp)
 
@@ -751,12 +751,11 @@ Nach dem Laden liest die App aus der Datei, für welche Modelle sie ist und welc
 | **fwupd** (Logitech, SteelSeries, CORSAIR, Wacom) | „Einspielen“ oder „Neu installieren“ in der Liste. fwupd prüft die Signatur, auch ältere Fassungen gehen |
 | **Razer**, 31 Updater | „Einspielen“ öffnet [Razer-Firmware schreiben](#razer-firmware-schreiben) mit dieser Datei |
 | **Razer**, die übrigen 50 | nur mit dem Updater unter Windows. Der Aufbau ist anders, und die App schreibt nichts, was sie nicht sicher versteht |
-| **Royal Kludge** RK-M75 `258A:01AC` | „Einspielen“ öffnet [Firmware der RK-M75 schreiben](#firmware-der-rk-m75-schreiben) mit dieser Datei |
 | **Logitech**, Updater für G-Geräte | nur unter Windows |
 
 - **Selbst schreiben kann die App bei Razer:** Basilisk Ultimate, Basilisk V3 Pro und 35K, Cobra HyperSpeed, Cobra Pro, DeathAdder V2 Pro und V3 Pro, Mamba Wireless, Naga Pro, Naga V2 Pro, Pro Click, Viper Mini Signature Edition, Viper V2 Pro und V3 Pro, BlackWidow (2019), BlackWidow V3 und V3 Pro, BlackWidow V4 Low-profile HyperSpeed (auch Tenkeyless), DeathStalker V2 Pro (auch Tenkeyless), Huntsman, Huntsman Elite, Huntsman Mini Analog, Huntsman V2 Analog, Joro, Kitsune und Turret für Xbox One. An echter Hardware ist das nur mit der Basilisk V3 Pro geprüft.
 - **Basilisk V3 Pro und V3 Pro 35K:** Es gibt eine neuere Fassung, 3.00.01. Razer bietet sie nur auf der Supportseite an. Lade sie dort und wähle sie unter „Firmware schreiben“ mit „Updater wählen“.
-- **Ohne öffentliche Datei:** G915 und LIGHTSPEED-Empfänger, Rapoo, ASUS, ROCCAT, Turtle Beach, Redragon, Sharkoon, HXSJ, Saiggi und beyerdynamic.
+- **Ohne passende öffentliche Datei:** RK-M75, G915 und LIGHTSPEED-Empfänger, Rapoo, ASUS, ROCCAT, Turtle Beach, Redragon, Sharkoon, HXSJ, Saiggi und beyerdynamic.
 - **Ordner:** `~/.local/share/desktopmanager/firmware`. Alle Dateien zusammen brauchen etwa 1,2 GB.
 
 ### Razer-Firmware schreiben
@@ -781,19 +780,19 @@ Bricht ein Firmware-Update bei Razer ab, bleibt die Maus oder ihr Empfänger im 
 
 Geht nur mit der RK-M75 mit ISO-Tasten (`258A:01AC`) am USB-Kabel und nur unter Linux. Andere RK-Tastaturen lehnt die App ab, auch die M75 mit anderer Kennung.
 
-**Bisher ist das nur an einer nachgebauten Tastatur geprüft.** Du brauchst V5008 nicht, damit DesktopManager alles kann. RK nennt nicht, was sich geändert hat, und den Akkustand am Kabel meldet auch V5008 nicht.
+**V5008 von RK nicht einspielen.** Sie nennt dieselbe Kennung, passt aber nicht: Auf einer echten M75 fehlte danach das Menü auf dem Display, und die Tastatur startete alle 37 Sekunden neu. DesktopManager lehnt die Datei ab. Der Weg hier dient dazu, eine eigene Sicherung zurückzuschreiben.
 
 ![Firmware der RK-M75](bilder/tastaturfirmware.webp)
 
-1. **Datei:** In der [Firmware-Sammlung](#firmware-sammlung) V5008 laden und dort auf „Einspielen“ klicken. Das schreibt noch nichts, es legt die Datei nur im Kasten „Firmware schreiben“ bereit. Die App nimmt nur diese geprüfte Datei und eigene Sicherungen.
+1. **Datei:** Klicke auf „Sicherung V5000 wählen“. Der Knopf erscheint, wenn eine Sicherung mit einer anderen Version da ist. Das schreibt noch nichts.
 2. **Tastatur:** Steht dort „Zugriff einrichten“, klicke zuerst darauf. Ohne diese Freigabe käme die App nach dem Umschalten nicht an die Tastatur.
 3. **Neu schreiben:** einmal klicken, dann mit „Jetzt schreiben“ bestätigen. Die Tastatur tippt so lange nicht, nimm die Maus. Lass das Kabel stecken.
 
 Die App liest zuerst die jetzige Firmware aus und speichert sie. Klappt das nicht, löscht sie nichts. Danach löscht und schreibt sie, vergleicht jedes Byte und gibt die neue Firmware erst dann frei.
 
-- **Tastatur hängt, gelöscht ist nichts:** Dann steht dort „Normal starten“. Die App startet die Tastatur neu, ohne etwas zu löschen oder zu schreiben. Umstecken allein hilft nicht. Reißt das Auslesen ab, stecke sie direkt an den Rechner, ohne USB-Hub. Steht dort „Zugriff einrichten“, klicke zuerst darauf.
-- **Bricht das Schreiben ab:** Die Tastatur sollte im Bootloader bleiben. Lass sie stecken und klicke auf „Retten“. An einer echten M75 ist das noch nicht bestätigt. Hilft es nicht, bleibt RKs Updater unter Windows.
-- **Zurück zur alten Fassung:** mit „Andere Datei“ die Sicherung wählen. Sie liegt in `~/.local/state/desktopmanager/rettung` und beginnt mit `01ac-V5000`.
+- **Tastatur hängt, gelöscht ist nichts:** Dann steht dort „Normal starten“. Die App startet die Tastatur neu, ohne etwas zu löschen oder zu schreiben. Umstecken allein hilft nicht. Reißt das Auslesen ab, nimm ein anderes USB-Kabel. Steht dort „Zugriff einrichten“, klicke zuerst darauf.
+- **Bricht das Schreiben ab:** Die Tastatur sollte im Bootloader bleiben. Lass sie stecken und klicke auf „Retten“. An einer echten M75 ist das noch nicht bestätigt.
+- **Sicherungen:** liegen in `~/.local/state/desktopmanager/rettung` und beginnen mit `01ac-`. Mit „Andere Datei“ wählst du eine bestimmte.
 
 **Wenn eine neue Version der App nicht läuft:** Die App probiert jede neue Version vor dem Einspielen aus. Startet sie danach zweimal nicht richtig, holt der dritte Start die vorige zurück. Deine Einstellungen bleiben erhalten. Die fehlerhafte Version lässt die App aus und wartet auf die nächste.
 

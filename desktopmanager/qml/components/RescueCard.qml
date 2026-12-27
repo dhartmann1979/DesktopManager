@@ -10,7 +10,7 @@ Card {
     icon: "chip"
     title: "Firmware schreiben"
     readonly property bool rk: !!info.file && info.file.parts[0].kind === "keyboard" && info.file.parts[0].version.startsWith("V")
-    hint: "Für Razer und die Royal Kludge RK-M75 (258A:01AC). Aktualisiert Geräte, spielt ihre Firmware neu ein und rettet sie nach einem abgebrochenen Update. An echten Geräten geprüft ist bisher nur die Basilisk V3 Pro am Kabel."
+    hint: "Für Razer und die Royal Kludge RK-M75 (258A:01AC). Aktualisiert Geräte, spielt ihre Firmware neu ein und rettet sie nach einem abgebrochenen Update. An echten Geräten geprüft sind bisher die Basilisk V3 Pro und die RK-M75 am Kabel."
     // Nach „Einspielen“ in der Sammlung: Bei hohem Fenster steht die Karte schon im Bild und muss auffallen
     property bool lit: false
     function point() { lit = true; fade.restart() }
@@ -92,7 +92,7 @@ Card {
         color: Theme.dim
         font.pixelSize: 13
         text: (root.found ? "" : root.info.file ? "Gerade steckt kein passendes Gerät. " : "")
-              + (root.rk ? "Die App liest zuerst die jetzige Firmware aus und speichert sie in " + root.info.folder + ". Erst danach löscht sie etwas. Einen erprobten Rettungsweg gibt es für die RK-M75 noch nicht."
+              + (root.rk ? "Die App liest zuerst die jetzige Firmware aus und speichert sie in " + root.info.folder + ". Erst danach löscht sie etwas."
               : "Maus reagiert nicht? Ausschalten, linke und rechte Taste und das Mausrad etwa 7 Sekunden gedrückt halten und dabei das Kabel anstecken. "
               + "Den Empfänger steckst du direkt an den Rechner. Meldet er sich dort gar nicht mehr, kommt auch diese Rettung nicht an ihn heran.")
     }

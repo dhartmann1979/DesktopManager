@@ -114,7 +114,7 @@ MARKS: dict[str, list[tuple]] = {
     "updates": [("[0-9]*.[0-9]*.[0-9]*",), ("Neue Versionen",), ("Firmware",), ("Aktualisieren", "below"), ("Beim Hersteller", "left")],
     "sammlung": [("Meine Geräte", "below"), ("Laden", "below"), ("2.01.01", "left")],
     "lichtvorlagen": [("Zweifarbig", "below"), ("Jetziges Licht speichern", "left")],
-    "tastaturfirmware": [("Update_SH68F90*",), ("Royal Kludge RK-M75", "right", 1), ("Neu schreiben", "below")],
+    "tastaturfirmware": [("01ac-V5000*",), ("Royal Kludge RK-M75", "right", 1), ("Neu schreiben", "below")],
     "rettung": [("Firmware schreiben",), ("Razer-Seite öffnen", "below"), ("Andere Datei", "below"), ("BasiliskV3Pro_*",), ("Empfänger von Razer*",), ("Retten", "below")],
     "spiele": [("* steuert das Licht",), ("Vorführung", "below"), ("Spiele dürfen das Licht steuern",), ("Welche Geräte machen mit?",), ("Sternenkurier",),
                ("Razer Chroma",), ("Für OpenRGB-Programme",)],
@@ -230,10 +230,10 @@ def main() -> None:
             wait(1500)
             view = next(i for i in items(window.contentItem()) if i.isVisible() and i.property("title") and i.property("contentY") is not None)
             calls, values = STEPS.get(name, ((), {}))
-            if name == "tastaturfirmware":  # eine erfundene Datei für die nachgebaute RK-M75, der Zugriff gilt als eingerichtet
+            if name == "tastaturfirmware":  # eine erfundene Sicherung für die nachgebaute RK-M75, der Zugriff gilt als eingerichtet
                 sinowealth.reachable = lambda: True
                 rescue = QtQml.qmlContext(window).contextProperty("rescue")
-                rescue.package = Package("Update_SH68F90_TM_KeyBoard_PID1AC_UK_V5008.exe", (sinowealth.program(demo.kludge_program(0x5008)),), True)
+                rescue.package = Package("01ac-V5000-20261227-154006-7d0cf861debe.bin", (sinowealth.program(demo.kludge_program(0x5000)),), True)
                 rescue.changed.emit()
                 wait(800)
             for call, *args in calls:

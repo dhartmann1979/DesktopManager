@@ -49,6 +49,12 @@ Rectangle {
             onClicked: rescue.restart(root.row.key)
         }
         Pill {
+            visible: !!root.row.backup && root.row.backup !== root.row.image
+            enabled: !root.info.blocked
+            text: "Sicherung " + (root.row.backup || "") + " wählen"
+            onClicked: rescue.pick_backup(root.row.backup)
+        }
+        Pill {
             visible: !!root.row.image
             enabled: !root.info.blocked
             primary: !root.armed && !!root.row.stuck

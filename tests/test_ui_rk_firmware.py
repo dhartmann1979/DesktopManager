@@ -54,6 +54,12 @@ def test_tastatur_aktualisieren(oberflaeche, tmp_path, monkeypatch):
         result = json.loads(bridge.json)["result"]
         assert not result["failed"] and "V5008" in result["text"] and "wieder gemeldet" in result["text"]
         assert len(list(tmp_path.glob("01ac-V5000-*.bin"))) == 1 and not usb.caught
+        bridge.package = None  # die Sicherung ist ohne Dateifenster zu haben
+        spare = sinowealth.spare
+        monkeypatch.setattr(sinowealth, "spare", lambda folder, pid, _: spare(folder, pid, "V5008"))
+        assert spin(row)["backup"] == "V5000"
+        bridge.pick_backup("V5000")
+        assert spin(lambda: (r := row()) and r["image"] and r)["image"] == "V5000"
         usb.device.switch()  # hängt nur im Bootloader, ohne angefangenes Update
         bridge.package = None
         manager.rescan()

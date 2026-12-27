@@ -71,9 +71,9 @@
 
 ## Firmware von RK
 
-V5008 bringt der App nichts: kein Akku am Kabel, kein Zeichnen auf dem Display. Was sich seit V5000 geändert hat, nennt RK nicht. V5008 beantwortet `86` nicht, die App kann gespeicherte Farben dort also nur schreiben und nicht prüfen.
+**V5008 gehört nicht auf diese Tastatur.** Am 27.12.2026 vom Besitzer mit 1.17.3 geschrieben, Vergleich fehlerfrei. Danach hing das Display in der Auswahl der Verbindung (USB, 2.4G, BT1 bis BT3), und die Tastatur meldete sich alle 37 Sekunden neu an. Kennung und „UK“ im Namen reichen als Prüfung also nicht. Nur 12532 von 61440 Byte sind in V5000 und V5008 gleich, die Seiten 27 bis 29 sind nur in V5000 belegt. Der Updater steht in `UNFIT` und fehlt in der Sammlung.
 
-Schreiben kann DesktopManager sie seit 1.16.0 (`core/sinowealth.py`), auf Wunsch des Besitzers. Geprüft ist das nur an `KludgeUsb` in `demo.py`. Offen sind an der echten Tastatur: das Auslesen der alten Fassung, das Schreiben, der zweite Versuch nach einem Abbruch.
+Der Schreibweg selbst (`core/sinowealth.py`) ist damit an echter Hardware bestätigt: umschalten, zweimal auslesen, sichern, löschen, schreiben, vergleichen, neu starten. Offen ist „Retten“ nach einem Abbruch mitten im Schreiben.
 
 ## Offen
 

@@ -35,8 +35,10 @@ MARK, TALL = b"\x5a\xa5SINO", b"\x5a\xa5BLESINO"
 RULES = tuple(Path(folder) for folder in ("/etc/udev/rules.d", "/run/udev/rules.d", "/usr/local/lib/udev/rules.d", "/usr/lib/udev/rules.d", "/lib/udev/rules.d"))
 RULE = 'ATTR{idVendor}=="0603", ATTR{idProduct}=="1020"'  # Linux legt für diesen Bootloader keinen hidraw-Knoten an, siehe usbraw.py
 NOTHING = "Es wurde nichts gelöscht und nichts geschrieben"
-DIRECT = "Steck die Tastatur direkt an den Rechner, ohne USB-Hub dazwischen"
-HUBS = 1  # mehr davon zwischen Rechner und Tastatur, und das Auslesen riss an einer echten M75 jedes Mal ab
+DIRECT = "Nimm ein anderes USB-Kabel und steck die Tastatur direkt an den Rechner"
+# RKs Updater V5008 nennt dieselbe Kennung, ist aber für eine andere Bauart: Auf einer echten M75 mit V5000 ging das Menü auf dem
+# Display nicht mehr, und die Tastatur startete alle 37 Sekunden neu.
+UNFIT = {"4f75ad12eea26982baf2af80041b427735dc5b76d7ea2545582c7096c331d2fb"}
 AGAIN = "Die Tastatur wartet im Bootloader. Lass das Kabel stecken und versuche es noch einmal"
 
 
@@ -91,6 +93,8 @@ def load(path: Path) -> Package:
     vid, pid, size = struct.unpack_from(">3H", raw.ljust(at + 12, b"\0"), at + 6)
     if vid != VID or pid not in PIDS:
         raise RescueError(_foreign(pid))
+    if digest in UNFIT:
+        raise RescueError("Diese Firmware von RK passt nicht: Mit ihr startet die RK-M75 ständig neu und das Menü auf dem Display fehlt. Nimm deine Sicherung")
     if not any(entry.sha256 == digest for entry in depot.catalog()):
         raise RescueError("Diese Datei hat noch niemand geprüft. Nimm die aus der Firmware-Sammlung")
     start = at + 12
@@ -98,6 +102,12 @@ def load(path: Path) -> Package:
     if image.pid != pid:
         raise RescueError("Kopf und Inhalt der Firmware passen nicht zusammen")
     return Package(path.name, (image,), True)
+
+
+def spare(folder: Path, pid: int, version: str) -> tuple[str, Path] | None:
+    """Die neueste Sicherung mit einer anderen Version als der laufenden"""
+    found = [(path.name.split("-")[1], path) for path in folder.glob(f"{pid:04x}-V*-*-*-*.bin")]
+    return max((item for item in found if version and item[0] != version), key=lambda item: item[1].name.split("-", 2)[2], default=None)
 
 
 # ---- Der Bootloader ----
@@ -383,8 +393,6 @@ def write(key: str, package: Package, nodes: Callable[[], list[HidNode]], folder
             raise RescueError(f"Die Datei passt nicht zu diesem Gerät. {NOTHING}")
         if not reachable():
             raise RescueError(f"Für das Update fehlt der Zugriff auf den Bootloader. Richte ihn zuerst ein. {NOTHING}")
-        if hubs(node) > HUBS:
-            raise RescueError(f"Zwischen Rechner und Tastatur liegen {hubs(node)} USB-Hubs, ein Dock zählt mit. {DIRECT}. {NOTHING}")
         say("Umschalten", 0)
         Loader(None, sleep, folder / JOURNAL).note(f"Umschalten von {node.pid:04X}, {hubs(node)} Hubs dazwischen")
         node = _enter(node, nodes)

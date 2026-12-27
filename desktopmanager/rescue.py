@@ -103,15 +103,27 @@ class Rescue(QtCore.QObject):
                 name = sinowealth.PIDS.get(begun, "Tastatur")
                 problem = "" if sinowealth.allowed(node) else "Zuerst fehlt der Zugriff auf die Tastatur."
                 version = ""
-            elif sinowealth.running(node, ours):
+            elif sinowealth.running(node, ours) or self._spare(node, versions):
                 name, version = sinowealth.PIDS[node.pid], versions.get(f"{node.vid:04x}:{node.pid:04x}", "")
                 problem = "" if sinowealth.reachable() else "Der Gerätezugriff muss einmal neu eingerichtet werden, sonst käme die App nach dem Umschalten nicht an die Tastatur."
             else:
                 continue
             found.append({"key": node.key, "stuck": caught, "problem": problem, "name": name, "kind": "keyboard", "version": version,
                           "image": ours.images[0].version if ours and not problem and (begun or not caught) else "", "rule": bool(problem),
-                          "restart": caught and not begun and not problem})
+                          "restart": caught and not begun and not problem, "backup": "" if problem else (self._spare(node, versions) or ("",))[0]})
         return found
+
+    def _spare(self, node, versions: dict[str, str]):
+        if node.vid != sinowealth.VID or node.pid not in sinowealth.PIDS or node.bluetooth or not node.has(feature=sinowealth.COMMAND):
+            return None
+        return sinowealth.spare(self.folder, node.pid, versions.get(f"{node.vid:04x}:{node.pid:04x}", ""))
+
+    @Slot(str)
+    def pick_backup(self, version: str) -> None:
+        """Die eigene Sicherung wählen, ohne sie im Ordner zu suchen"""
+        paths = sorted(self.folder.glob(f"*-{version}-*.bin"), key=lambda path: path.name.split("-", 2)[2])
+        if version and paths and not self.updates.flashing:
+            self.load(str(paths[-1]))
 
     # ---- Aufträge ----
 
