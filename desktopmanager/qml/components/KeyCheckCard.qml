@@ -72,8 +72,9 @@ Card {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         font.pixelSize: 13
-        color: Theme.dim
-        text: (root.info.note ? root.info.note + ". " : "") + "Bei Fn, oder wenn ein Druck nicht ankommt, klick die leuchtende Taste hier im Bild an."
+        color: root.info.silent ? Theme.accentText : Theme.dim
+        text: root.info.silent ? "Jetzt leuchtet vermutlich Fn. Fn meldet sich nicht am Rechner, klick sie deshalb hier im Bild an."
+            : (root.info.note ? root.info.note + ". " : "") + "Bei Fn, oder wenn ein Druck nicht ankommt, klick die leuchtende Taste hier im Bild an."
     }
     Flow {
         visible: root.running

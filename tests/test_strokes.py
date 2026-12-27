@@ -152,3 +152,7 @@ def test_real_logitech_reports(descriptor, number):
         assert found == (number, {(7, 0xE1), (7, usage)}), hex(usage)
     if number:
         assert strokes.held(bytes([3, 0xCD, 0, 0xE9, 0]), plan) == (3, {(12, 0xCD), (12, 0xE9)})
+
+
+def test_rautetaste_meldet_sich_auf_zwei_arten():
+    assert strokes.zone(strokes.KEYBOARD, 0x31) == strokes.zone(strokes.KEYBOARD, 0x32) == strokes.zone_of(0x32)

@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 import time
 
-from .core.keys import boards
+from .core.keys import boards, zone_of
 from .core.strokes import Strokes
 from .qt import Property, QtCore, QtGui, Signal, Slot
 
+FN = zone_of(0x65)
 SETTLE = 0.12  # Sekunden, bis die Leuchte sicher gewechselt hat. Ein Druck davor gilt noch der alten
 
 
@@ -153,5 +154,5 @@ class KeyCheck(QtCore.QObject):
     def json(self) -> str:
         at = len(self.steps)
         guess = self.plan.get("base", {}).get(str(self.order[at]), 0) if self.device else 0
-        return json.dumps({"device": self.device, "at": at + 1, "of": len(self.order) if self.device else 0, "guess": guess, "note": self.note,
+        return json.dumps({"device": self.device, "at": at + 1, "of": len(self.order) if self.device else 0, "guess": guess, "silent": guess == FN, "note": self.note,
                            "done": sorted({z for z in self.found.values() if z}) if self.device else [], "result": self.result})
