@@ -45,6 +45,7 @@ def test_einmal_durch(board):
     assert board.info()["of"] == len(kludge.CHECK_FIRST)
     for led in kludge.CHECK_FIRST:
         board.spin(lambda led=led: board.port.of(kludge.FRAME) and lit(board.port) == [led])
+        assert board.info()["silent"] == (led == kludge.KEYS[0x65])
         board.check.press(truth.get(led, 0))
     result = board.info()["result"]
     assert result["count"] == len(kludge.CHECK_FIRST) and result["moved"] > 10 and result["missing"] == []

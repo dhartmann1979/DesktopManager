@@ -123,6 +123,8 @@ def zone(page: int, usage: int) -> int | None:
         return LAMP_USAGES.get(usage)
     if page == BUTTONS:
         return 2000 + usage if 2000 + usage in CLICKS else None
+    if usage == 0x31:  # die Rautetaste neben Enter, viele ISO-Tastaturen melden sie wie den Backslash der US-Tastatur
+        usage = 0x32
     return zone_of(usage) if 4 <= usage <= 0xA4 or 0xE0 <= usage <= 0xE7 else None
 
 
