@@ -673,6 +673,13 @@ def test_seiten_anlegen_ordnen_loeschen(display):
 def test_zeichnen_und_radieren(display):
     display.pill("3. Zeichnung")
     image = next(i for i in display.all("QQuickImage", display.page) if i.width() > 200)
+    places = [None]
+
+    def still():  # die Seite gleitet beim Öffnen noch ein paar Pixel herein
+        places.append(display.at(image, 0, 0))
+        return len(places) > 8 and len(set(places[-8:])) == 1
+
+    display.spin(still)
     dot = image.width() / 128
 
     def pixel(x, y):
