@@ -8,7 +8,7 @@
 
 # DesktopManager
 
-Tray-App für Linux von **Tafkardarso**. Sie zeigt die Akkustände deiner Mäuse, Tastaturen und Headsets im Tray und stellt sie ein. Dabei sind Rapoo, Logitech, Razer, ASUS, SteelSeries, ROCCAT, Turtle Beach, CORSAIR, Redragon, Sharkoon, HXSJ, Saiggi und beyerdynamic.
+Tray-App für Linux und Windows von **Tafkardarso**. Sie zeigt die Akkustände deiner Mäuse, Tastaturen und Headsets im Tray und stellt sie ein. Dabei sind Rapoo, Logitech, Razer, ASUS, SteelSeries, ROCCAT, Turtle Beach, CORSAIR, Redragon, Sharkoon, HXSJ, Saiggi und beyerdynamic.
 
 ![Übersicht](docs/bilder/start-uebersicht.webp)
 
@@ -23,6 +23,11 @@ Tray-App für Linux von **Tafkardarso**. Sie zeigt die Akkustände deiner Mäuse
 **Zwei Designs**
 - Tafkardarso: kantig, dunkel und mit Neonlicht, dazu ein eigenes [Icon-Set](docs/marke/README.md)
 - N8 Design: rund und aus Glas, in sieben Farbwelten
+
+**Zu Hause in deinem Desktop** ([Anleitung](docs/HANDBUCH.md#einbau-in-den-desktop))
+- GNOME: Akkustände, DPI und Licht in den Schnelleinstellungen, dazu Leiste, Fenster und Apps im Tafkardarso-Design
+- KDE Plasma: Widget in der Kontrollleiste, eigener Eintrag in den Systemeinstellungen und ein globales Design mit Fenster-Dekoration
+- Windows: Setup, Autostart, Updates und ein Design für ganz Windows
 
 **Lichtstudio** ([Anleitung](docs/HANDBUCH.md#lichtstudio))
 - 183 Vorlagen mit bewegter Vorschau in 15 Farbwelten, vom Feuerwerk bis zum Schild, dessen Tasten beim Tippen aufblitzen, dazu eigene Bilder, GIFs und Laufschrift
@@ -118,6 +123,12 @@ Alle Seiten mit Bildern erklärt das [Handbuch](docs/HANDBUCH.md).
 
 ## Installieren
 
+### Windows 10 und 11
+
+[DesktopManager-Setup.exe](https://github.com/dhartmann1979/DesktopManager/releases/latest/download/DesktopManager-Setup.exe) laden und starten. Das Setup ist nicht signiert, deshalb warnt Windows davor: „Weitere Informationen“, „Trotzdem ausführen“. Was unter Windows noch fehlt, steht im [Handbuch](docs/HANDBUCH.md#windows).
+
+### Linux
+
 Du brauchst Python 3.10 und Qt 6.6 oder neuer.
 
 ```sh
@@ -178,6 +189,19 @@ Einstellungen liegen in `~/.config/desktopmanager`. Die App hieß bis Version 0.
 
 Laufen gleichzeitig Solaar, OpenRGB oder OpenRazer, überschreiben sich die Programme gegenseitig. Benutze je Gerät nur eines davon.
 
+## Andere Projekte
+
+Geräte unter Linux einzustellen ist keine neue Idee. Diese Projekte waren vorher da und können manches besser:
+
+- [Piper](https://github.com/libratbag/piper) und [libratbag](https://github.com/libratbag/libratbag): Gaming-Mäuse vieler Marken
+- [Solaar](https://github.com/pwr-Solaar/Solaar): Logitech-Geräte und ihre Empfänger
+- [OpenRazer](https://openrazer.github.io/) und [Polychromatic](https://polychromatic.app/): Razer
+- [OpenRGB](https://openrgb.org/): RGB-Licht fast aller Hersteller
+- [HeadsetControl](https://github.com/Sapd/HeadsetControl): Headsets
+- [fwupd](https://fwupd.org/): Firmware
+
+Ihre Dokumentation und ihr Quelltext haben geholfen, die Protokolle zu verstehen. Woher welches Wissen stammt, steht in [PROTOKOLLE.md](docs/PROTOKOLLE.md).
+
 ## Entwickeln
 
 ```sh
@@ -194,6 +218,8 @@ Die Bedienungstests brauchen eigene Läufe, weil die Zeitgeber von QML nur im er
 - `desktopmanager/tray.py`: Tray
 - `tools/brand.py` zeichnet Logo, Banner und Icons neu, `tools/bilder.py` macht die Bildschirmfotos samt ihren Nummern
 - `tools/headsets3d.py`, `maeuse3d.py`, `tastaturen3d.py` und `kleingeraete3d.py` modellieren und fotografieren die Geräte mit Blender (`pip install bpy numpy scipy pillow`)
+- `tools/gnome` und `tools/plasma` starten einen echten Desktop im Container und bedienen dort Erweiterung und Widget: `docker build -t plasma tools/plasma`, der Rest steht in `probe.sh`
+- `packaging/windows` baut das Programm und das Setup, `.github/workflows/windows.yml` testet beides auf einem echten Windows
 - `tools/bruecke`: Quelltext der Windows-DLLs, durch die Spiele unter Proton das Licht steuern. `bauen.py` übersetzt sie mit MinGW
 
 ## Lizenz

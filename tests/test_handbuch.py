@@ -20,7 +20,7 @@ def tool():
 
 
 def test_jedes_bild_ist_da_und_kommt_aus_dem_skript(tool):
-    made = {*tool.PAGES, "tray", *(f"start-{name}" for name in tool.PLAIN)}
+    made = {*tool.PAGES, "tray", *tool.DESKTOPS, *(f"start-{name}" for name in tool.PLAIN)}
     for folder, text in (("docs", MANUAL), (".", README)):
         for path in re.findall(r"!\[[^\]]*\]\(([^)]+)\)", text):
             assert (ROOT / folder / path).is_file(), path

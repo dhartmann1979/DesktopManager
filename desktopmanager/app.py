@@ -28,7 +28,7 @@ def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog=APP_ID, description="Mäuse, Tastaturen und Headsets einstellen, Akkustände im Tray.")
     parser.add_argument("command", nargs="?", choices=["status", "pruefen", "einbauen", "ausbauen"],
                         help="status: Akkustände ausgeben; pruefen: Rapoo-Maus testen (Lesen und kurzes Schreiben); "
-                             "einbauen: Erweiterung für GNOME oder Widget für KDE Plasma einrichten; ausbauen: wieder entfernen")
+                             "einbauen: Erweiterung für GNOME, Widget für KDE Plasma oder Design für Windows einrichten; ausbauen: wieder entfernen")
     parser.add_argument("--json", action="store_true", help="status als JSON ausgeben")
     parser.add_argument("--tray", action="store_true", help="nur im Tray starten")
     parser.add_argument("--demo", action="store_true", help="mit nachgebauten Geräten starten")
@@ -92,7 +92,10 @@ def _embed(on: bool) -> int:
 
     try:
         print(desk.embed(on))
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 1
+    except (OSError, subprocess.CalledProcessError) as error:
         print(f"Das hat nicht geklappt: {error}", file=sys.stderr)
         return 1
     return 0

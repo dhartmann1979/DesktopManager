@@ -229,7 +229,9 @@ class Backend(QtCore.QObject):
         """Erweiterung für GNOME oder Plasma einrichten oder entfernen"""
         try:
             text = desk.embed(on)
-        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        except ValueError as error:  # etwas ist noch zu tun, der Text sagt es
+            self.toast.emit(str(error), True)
+        except (OSError, subprocess.CalledProcessError) as error:
             logging.getLogger(__name__).error("Desktop: %s", error)
             self.toast.emit("Das Einrichten im Desktop hat nicht geklappt", True)
         else:

@@ -22,13 +22,16 @@
 18. [Zusatzprogramme](#zusatzprogramme)
 19. [Updates](#updates)
 20. [Einstellungen](#einstellungen)
-21. [Über](#über)
-22. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
-23. [Entfernen](#entfernen)
+21. [Einbau in den Desktop](#einbau-in-den-desktop)
+22. [Über](#über)
+23. [Wenn etwas nicht klappt](#wenn-etwas-nicht-klappt)
+24. [Entfernen](#entfernen)
 
 Die Bilder zeigen die App mit nachgebauten Geräten. Die gelben Nummern gehören zur Liste darunter. So kannst du dir alles ohne eigene Geräte ansehen: `desktopmanager --demo`
 
 ## Installieren
+
+Unter Windows genügt das Setup, siehe [Windows](#windows). Unter Linux geht es so:
 
 **1. Qt installieren**
 
@@ -792,6 +795,51 @@ Bricht ein Firmware-Update bei Razer ab, bleibt die Maus oder ihr Empfänger im 
 
 So sieht dieselbe App im Design „N8 Night“ aus. Wechseln geht jederzeit, es ändert nur das Aussehen.
 
+## Einbau in den Desktop
+
+DesktopManager fügt sich in GNOME, KDE Plasma und Windows ein. Unter „Einstellungen“ gibt es dafür einen Schalter. Er erscheint, wenn die App einen dieser Desktops erkennt. Im Terminal heißt dasselbe `desktopmanager einbauen` und `desktopmanager ausbauen`. Updates der App halten den Einbau aktuell. Mit den Geräten spricht weiter die App. Erweiterung und Widget zeigen ihren Stand an und reichen Klicks weiter. Läuft die App nicht, bleiben sie leer.
+
+### GNOME
+
+![GNOME im Tafkardarso-Design](bilder/gnome.webp)
+
+Nach dem Einschalten einmal abmelden und wieder anmelden. Nötig ist GNOME 51.
+
+![Geräte in den Schnelleinstellungen](bilder/gnomemenue.webp)
+
+In den Schnelleinstellungen steht eine Kachel mit deinen Geräten. Ein Klick auf ein Gerät zeigt DPI-Stufen, Licht und Helligkeit. In der Leiste steht der niedrigste Akkustand, auf Wunsch auch alle oder nur das Symbol.
+
+Was du davon haben möchtest, wählst du in der App „Erweiterungen“ bei DesktopManager: Anzeige in der Leiste, Tafkardarso-Design für die Shell, Neonrahmen um Fenster und die Farben der Apps. Alles lässt sich einzeln ausschalten. In die Einstellungen von GNOME selbst lässt GNOME keine fremden Seiten, deshalb liegt dieses Fenster bei den Erweiterungen.
+
+### KDE Plasma
+
+![Widget und Design in KDE Plasma](bilder/plasma.webp)
+
+Nach dem Einschalten einmal abmelden und wieder anmelden. Das Widget erscheint von selbst im Systemabschnitt der Kontrollleiste. Der Balken unter dem Symbol zeigt den niedrigsten Akkustand, ein Klick öffnet die Liste mit DPI, Licht und Helligkeit.
+
+![DesktopManager in den Systemeinstellungen](bilder/plasmaeinstellungen.webp)
+
+In den Systemeinstellungen steht DesktopManager unter „Eingabe & Ausgabe“ und öffnet die App.
+
+Das Design wählst du unter „Farben & Designs“, „Globales Design“, „Tafkardarso“. Es bringt Farben, Fenster-Dekoration und Plasma-Stil mit. Jeder Teil lässt sich auch einzeln wählen. Die Kontrollleiste übernimmt es manchmal erst nach dem nächsten Anmelden. Vor dem Ausbauen wähle ein anderes Design, solange bleiben seine Dateien liegen.
+
+### Windows
+
+![DesktopManager unter Windows](bilder/windows.webp)
+
+Lade [DesktopManager-Setup.exe](https://github.com/dhartmann1979/DesktopManager/releases/latest/download/DesktopManager-Setup.exe) und starte es. Es braucht keine Administratorrechte. Weil das Setup nicht signiert ist, warnt Windows davor: „Weitere Informationen“, „Trotzdem ausführen“. Neue Versionen spielt die App selbst ein.
+
+Der Schalter „Design für Windows“ richtet das Design „Tafkardarso“ ein: dunkel, blaue Akzente, farbige Titelleisten und ein eigener Hintergrund. Zurück geht es unter „Personalisierung“, „Designs“. Danach kannst du den Schalter ausschalten.
+
+Unter Windows fehlt noch einiges:
+
+- Equalizer und Lautstärke von Headsets am Rechner, Licht zur Musik, Akkustände reiner Bluetooth-Geräte
+- Firmware schreiben. Nimm dafür das Programm des Herstellers
+- Seiten für Touchpad, Trackpoint und Notebook-Tasten. Dafür hat Windows eigene Einstellungen
+- Licht, das auf Tippen reagiert: Windows lässt Programme nicht bei Tastaturen mitlesen
+
+Beende G HUB, Synapse und ähnliche Programme. Sonst überschreiben sich die Einstellungen gegenseitig.
+
 ## Über
 
 ![Über DesktopManager, mit allen gefundenen Geräten](bilder/info.webp)
@@ -832,4 +880,6 @@ Mehr Meldungen zeigt `desktopmanager --verbose` im Terminal.
 
 ## Entfernen
 
-Lade das Paket wie bei der Installation und starte `./install.sh --uninstall`. Deine Einstellungen bleiben in `~/.config/desktopmanager` und der Akkuverlauf in `~/.local/state/desktopmanager`, bis du die Ordner löschst. Die Zugriffsregeln entfernst du mit `sudo rm -f /etc/udev/rules.d/70-desktopmanager*.rules`.
+Unter Windows: „Einstellungen“, „Apps“, „DesktopManager“, „Deinstallieren“.
+
+Unter Linux: Lade das Paket wie bei der Installation und starte `./install.sh --uninstall`. Deine Einstellungen bleiben in `~/.config/desktopmanager` und der Akkuverlauf in `~/.local/state/desktopmanager`, bis du die Ordner löschst. Die Zugriffsregeln entfernst du mit `sudo rm -f /etc/udev/rules.d/70-desktopmanager*.rules`.

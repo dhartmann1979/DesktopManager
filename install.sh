@@ -20,6 +20,8 @@ remove_old() {
 
 if [ "${1:-}" = "--uninstall" ]; then
     remove_old
+    # Widget, Erweiterung und Design. Ein noch gewähltes Design bleibt liegen, die Meldung dazu kommt von der App
+    [ ! -d "$app/desktopmanager" ] || (cd "$app" && python3 -m desktopmanager ausbauen) || true
     rm -f "$config/autostart/rapoodesktop.desktop"
     rm -f "$launcher" "$desktop" "$icons"/*/apps/desktopmanager.png "$icons/scalable/apps/desktopmanager.svg" \
         "$icons/symbolic/apps/desktopmanager-symbolic.svg" "$config/autostart/desktopmanager.desktop"

@@ -98,6 +98,7 @@ def remove() -> None:
     _enable(False)
     shutil.rmtree(target(), ignore_errors=True)
     shutil.rmtree(_data() / "fonts/desktopmanager", ignore_errors=True)
+    shutil.rmtree(Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "desktopmanager-gnome", ignore_errors=True)
     folder = _gtk()
     (folder / STYLE).unlink(missing_ok=True)
     main = folder / "gtk.css"

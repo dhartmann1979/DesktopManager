@@ -83,6 +83,8 @@ STEPS = {
 }
 LOW = ("uebersicht", "updates", "sammlung", "rettung", "studiovorschau", "designn8")  # bleiben so hoch wie das Fenster beim Öffnen, alle anderen Seiten sind ganz zu sehen
 HIGHEST = 2050
+# Bildschirme echter Desktops, gemacht mit tools/gnome, tools/plasma und tools/windows
+DESKTOPS = ("gnome", "gnomemenue", "plasma", "plasmaeinstellungen", "windows")
 PLAIN = ("uebersicht", "licht", "tasten")  # für das README auch ohne Nummern
 # Nummern im Bild: Text auf der Seite (mit * am Ende für einen Anfang), wo die Nummer steht und der wievielte Treffer von oben
 MARKS: dict[str, list[tuple]] = {

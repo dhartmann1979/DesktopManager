@@ -14,6 +14,9 @@ concurrency: release
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      new: ${{ steps.version.outputs.new }}
+      version: ${{ steps.version.outputs.version }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -51,3 +54,26 @@ jobs:
             awk -v v="## $VERSION" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md
           } > "$RUNNER_TEMP/notes.md"
           gh release create "v$VERSION" "$name.tar.gz" desktopmanager.tar.gz --target "$GITHUB_SHA" --title "DesktopManager $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+
+  # Windows kommt danach, damit ein Fehler dort die Version für Linux nicht aufhält
+  windows:
+    needs: release
+    if: needs.release.outputs.new == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/windows.yml
+
+  windows-setup:
+    needs: [release, windows]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: setup
+      - run: |
+          cp "DesktopManager-$VERSION-Setup.exe" DesktopManager-Setup.exe  # fester Name für die Anleitung
+          gh release upload "v$VERSION" "DesktopManager-$VERSION-Setup.exe" DesktopManager-Setup.exe

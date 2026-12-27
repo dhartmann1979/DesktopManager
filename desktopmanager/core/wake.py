@@ -69,7 +69,9 @@ class Uevents:
 
 
 if sys.platform == "win32":
-    pass
+    from . import winsys
+
+    Wake, Uevents = winsys.Wake, winsys.Uevents
 
 
 def _meaning(data: bytes) -> list[tuple[str, float]]:
