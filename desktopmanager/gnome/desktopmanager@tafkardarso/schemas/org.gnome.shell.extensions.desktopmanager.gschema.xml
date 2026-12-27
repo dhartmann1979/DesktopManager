@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
+  <enum id="org.gnome.shell.extensions.desktopmanager.panel">
+    <value nick="lowest" value="0"/>
+    <value nick="all" value="1"/>
+    <value nick="icon" value="2"/>
+  </enum>
   <schema id="org.gnome.shell.extensions.desktopmanager" path="/org/gnome/shell/extensions/desktopmanager/">
+    <key name="panel" enum="org.gnome.shell.extensions.desktopmanager.panel">
+      <default>'lowest'</default>
+      <summary>No longer used. After an update the shell keeps running the old extension until the next login, and that one still asks for it</summary>
+    </key>
     <key name="shell-look" type="b">
       <default>false</default>
       <summary>Tafkardarso look for GNOME Shell</summary>
