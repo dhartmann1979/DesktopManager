@@ -120,41 +120,14 @@ msgstr "Fensterrahmen"
 msgid "Neon edge around every window, brightest on the active one"
 msgstr "Neonkante um jedes Fenster, am hellsten beim aktiven"
 
-msgid "Title Bars and Apps"
-msgstr "Titelleisten und Apps"
-
-msgid "For GNOME apps, from the next time they are opened"
-msgstr "Für GNOME-Apps, ab dem nächsten Öffnen"
-
 msgid "The style file for apps could not be changed"
 msgstr "Die Stildatei für Apps ließ sich nicht ändern"
 
 msgid "Dark Style"
 msgstr "Dunkler Stil"
 
-msgid "Title bars and apps only take on the look in the dark style"
-msgstr "Titelleisten und Apps übernehmen das Design nur im dunklen Stil"
-
 msgid "Battery Levels"
 msgstr "Akkustände"
-
-msgid "Lowest Battery"
-msgstr "Niedrigster Akku"
-
-msgid "The device that needs charging first"
-msgstr "Das Gerät, das als Nächstes ans Kabel muss"
-
-msgid "All Devices"
-msgstr "Alle Geräte"
-
-msgid "One icon and level for each device"
-msgstr "Je Gerät ein Symbol mit Akkustand"
-
-msgid "Icon Only"
-msgstr "Nur Symbol"
-
-msgid "Levels are in the quick settings"
-msgstr "Die Akkustände stehen in den Schnelleinstellungen"
 
 msgid "About %d day left"
 msgid_plural "About %d days left"
@@ -166,3 +139,29 @@ msgid_plural "About %d hours left"
 msgstr[0] "Noch etwa %d Stunde"
 msgstr[1] "Noch etwa %d Stunden"
 
+msgid "Window Colors"
+msgstr "Farben der Fenster"
+
+msgid "Title bars and contents of GNOME, GTK and Qt apps, from the next time they are opened"
+msgstr "Titelleisten und Inhalt von GNOME-, GTK- und Qt-Programmen, ab dem nächsten Öffnen"
+
+msgid "Font"
+msgstr "Schriftart"
+
+msgid "IBM Plex Sans in menus, windows and title bars, in the size you have set"
+msgstr "IBM Plex Sans in Menüs, Fenstern und Titelleisten, in deiner eingestellten Größe"
+
+msgid "Window colors only take on the look in the dark style"
+msgstr "Die Farben der Fenster gelten nur im dunklen Stil"
+
+msgid "Symbols in the Top Bar"
+msgstr "Symbole in der oberen Leiste"
+
+msgid "Which devices, how many and in which order is set in DesktopManager under “Symbole in der Leiste”"
+msgstr "Welche Geräte, wie viele und in welcher Reihenfolge stellst du in DesktopManager unter „Symbole in der Leiste“ ein"
+
+msgid "Open Settings"
+msgstr "Einstellungen öffnen"
+
+msgid "Quit DesktopManager"
+msgstr "DesktopManager beenden"

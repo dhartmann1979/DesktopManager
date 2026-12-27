@@ -1,15 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
-  <enum id="org.gnome.shell.extensions.desktopmanager.panel">
-    <value nick="lowest" value="0"/>
-    <value nick="all" value="1"/>
-    <value nick="icon" value="2"/>
-  </enum>
   <schema id="org.gnome.shell.extensions.desktopmanager" path="/org/gnome/shell/extensions/desktopmanager/">
-    <key name="panel" enum="org.gnome.shell.extensions.desktopmanager.panel">
-      <default>'lowest'</default>
-      <summary>Battery levels in the top bar: the lowest one, all of them, or only an icon</summary>
-    </key>
     <key name="shell-look" type="b">
       <default>false</default>
       <summary>Tafkardarso look for GNOME Shell</summary>
@@ -17,6 +8,10 @@
     <key name="window-frames" type="b">
       <default>false</default>
       <summary>Neon frame around windows</summary>
+    </key>
+    <key name="before" type="a{ss}">
+      <default>{}</default>
+      <summary>Settings of GNOME replaced by the look, as they were before</summary>
     </key>
   </schema>
 </schemalist>

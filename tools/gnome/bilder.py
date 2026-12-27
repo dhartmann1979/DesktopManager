@@ -30,7 +30,9 @@ quick(False)
 
 for key in ("shell-look", "window-frames"):
     p.set(SCHEMA, key, "true")
-p.js(f"const m = await import('file://{HOME}/.local/share/gnome-shell/extensions/{UUID}/lib/apps.js'); m.dressApps(true, '{HOME}/.local/share/gnome-shell/extensions/{UUID}'); return 0")
+p.js(f"const m = await import('file://{HOME}/.local/share/gnome-shell/extensions/{UUID}/lib/apps.js'); m.dressApps(true, '{HOME}/.local/share/gnome-shell/extensions/{UUID}');"
+     f"const s = await import('file://{HOME}/.local/share/gnome-shell/extensions/{UUID}/lib/system.js'); s.setFonts(Main.extensionManager.lookup('{UUID}').stateObj._settings, true); return 0")
+p.app_call("setApp", "tray", '{"limit": 4}')
 brief = HOME / "Notizen.txt"
 brief.write_text("Einkaufen\n  Brot, Milch, Kaffee\n\nAm Wochenende\n  Headset laden\n  Lichtstudio: Szene für die G915\n")
 p.start("gnome-text-editor", str(brief))
@@ -53,4 +55,12 @@ p.js("Main.panel.statusArea.dateMenu.menu.open(); return 0")
 p.picture("kalender", 1.5)
 p.js("Main.panel.statusArea.dateMenu.menu.close(); Main.overview.show(); return 0")
 p.picture("uebersicht", 2)
+p.js("Main.overview.hide(); global.get_window_actors().forEach(a => a.meta_window.delete(global.get_current_time())); return 0")
+time.sleep(2)
+WINDOWS = "/repo/tools/gnome/fenster.py"
+p.start("python3", WINDOWS, "gtk3")
+place("GTK 3", 60, 70, 640, 440)
+p.start("python3", WINDOWS, "qt")
+place("Qt", 740, 70, 800, 440)
+p.picture("fenster", 2)
 p.end()

@@ -508,3 +508,28 @@ def test_schneller_strich_auf_der_tastatur_laesst_keine_taste_aus(ui):
     ui.drag(area, *(((k["x"] + k["w"] / 2) * unit / area.width(), (k["y"] + k["h"] / 2) * unit / area.height()) for k in (left, right)))
     ui.idle()
     assert len(ui.settings(KEYBOARD)["lighting"]["keys"]) == 6  # A S D F G H
+
+
+def test_symbole_in_der_leiste_mit_der_maus_ordnen(ui):
+    ui.open("Settings")
+    ui.spin(lambda: len(json.loads(ui.backend.iconsJson)) > 5)
+
+    def order():
+        return [d["id"] for d in json.loads(ui.backend.iconsJson)]
+
+    def shown():
+        rows = [i for i in ui.items() if i.isVisible() and i.property("over") is not None and i.property("place") is not None]
+        return [r.property("name") for r in sorted(rows, key=lambda r: r.property("y"))]
+
+    before = order()
+    assert shown() == before
+    listing = next(i for i in ui.items() if i.property("held") is not None and i.property("limit") is not None)
+    step, height = listing.property("step"), listing.height()
+    ui.drag(listing, *((0.3, (20 + step * place) / height) for place in (0, 0.4, 1, 1.6, 2)))
+    assert order() == [*before[1:3], before[0], *before[3:]]
+    ui.wait(0.4)  # die Zeilen gleiten an ihren Platz
+    assert shown() == order()
+    QTest.mouseClick(ui.window, LEFT, NONE, ui.spot(listing, 1 - 30 / listing.width(), 20 / height))
+    ui.wait()
+    assert ui.backend.app["tray"]["hidden"] == [order()[0]]
+    assert not [m for m in ui.messages if "IconOrder" in m or "Settings.qml" in m]

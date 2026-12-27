@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 import time
 
-from . import APP_NAME
+from . import APP_ID, APP_NAME
 from .qt import QtCore, QtDBus, QtGui, QtWidgets
 from .theme import battery_color
 
@@ -181,6 +183,31 @@ def _outlined(drawing: QtGui.QPixmap, width: float) -> QtGui.QPixmap:
     return result
 
 
+def candidates(devices: list[dict], settings: dict) -> list[dict]:
+    """Geräte, die ein Symbol haben können, in der gewählten Reihenfolge. Neue stehen am Ende.
+
+    Was am Kabel hängt und keinen Akku hat, steht nur im Menü."""
+    able = [d for d in devices if d["battery"] or not d["access"] or d["configurable"] and d["link"] != "cable" and not d["id"].startswith("notebook-")]
+    order = {name: place for place, name in enumerate(settings["order"])}
+    return sorted(able, key=lambda d: order.get(d["id"], len(order)))
+
+
+def chosen(devices: list[dict], settings: dict) -> list[dict]:
+    """Geräte, deren Symbol gerade zu sehen sein soll, im Tray genauso wie in der Leiste von GNOME und Plasma"""
+    wanted = [d for d in candidates(devices, settings) if d["id"] not in settings["hidden"]]
+    if not settings["per_device"]:
+        return [min(wanted, key=lambda d: d["battery"]["percent"] if d["battery"] else 101)] if wanted else []
+    return wanted[: settings["limit"] or None]
+
+
+def move(order: list[str], visible: list[str], name: str, place: int) -> list[str]:
+    """Neue Reihenfolge, nachdem ``name`` an ``place`` gerückt ist. Gerade nicht angeschlossene Geräte behalten ihren Platz."""
+    moved = [n for n in visible if n != name]
+    moved.insert(place, name)
+    queue = iter(moved)
+    return [next(queue) if n in visible else n for n in [*order, *(n for n in visible if n not in order)]]
+
+
 def icon(style: str, state: dict) -> QtGui.QIcon:
     battery = state["battery"] or {}
     result = QtGui.QIcon()
@@ -190,8 +217,18 @@ def icon(style: str, state: dict) -> QtGui.QIcon:
     return result
 
 
+def announce(title: str, text: str) -> None:
+    """Meldung des Desktops, ohne dass die App ein Icon im Tray braucht"""
+    if tool := shutil.which("gdbus"):
+        name = "org.freedesktop.Notifications"
+        subprocess.Popen([tool, "call", "--session", "--dest", name, "--object-path", "/org/freedesktop/Notifications", "--method", f"{name}.Notify",
+                          APP_NAME, "0", APP_ID, title, text, "[]", f"{{'desktop-entry': <'{APP_ID}'>}}", "10000"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 class Tray(QtCore.QObject):
-    def __init__(self, backend, app_icon: QtGui.QIcon):
+    def __init__(self, backend, app_icon: QtGui.QIcon, patience: int = 0):
+        """``patience``: So viele Millisekunden bekommt der Einbau im Desktop, um sich zu melden, bevor eigene Icons erscheinen."""
         super().__init__()
         self.backend = backend
         self.app_icon = app_icon
@@ -200,22 +237,29 @@ class Tray(QtCore.QObject):
         self.entries: dict[str, tuple[list, list]] = {}
         self.signatures: dict[str, tuple] = {}
         self.warned: set[str] = set()
+        self.waiting = patience > 0
         backend.devicesChanged.connect(self.refresh)
         backend.appChanged.connect(self.refresh)
+        self.refresh()
+        if self.waiting:
+            QtCore.QTimer.singleShot(patience, self._waited)
+
+    def _waited(self) -> None:
+        self.waiting = False
         self.refresh()
 
     def refresh(self) -> None:
         devices = [d for d in self.backend.devices if d["battery"] or d["configurable"] or not d["access"]]
         settings = self.backend.app["tray"]
-        # Was am Kabel hängt und keinen Akku hat, steht nur im Menü
-        own = [d for d in devices if d["battery"] or not d["access"] or d["link"] != "cable" and not d["id"].startswith("notebook-")]
-        if settings["per_device"]:
-            shown = {d["id"]: d for d in own}
-        else:
-            lowest = min(own, key=lambda d: d["battery"]["percent"] if d["battery"] else 101, default=None)
-            shown = {"app": lowest} if lowest else {}
+        own = chosen(devices, settings)
+        shown = {d["id"]: d for d in reversed(own)} if settings["per_device"] else {"app": own[0]} if own else {}
         shown = shown or {"app": None}
-        for key in [k for k in self.icons if k not in shown]:
+        if self.backend.panels or self.waiting:  # Erweiterung oder Widget zeigt sie schon
+            shown = {}
+        # Leisten stellen ein neues Icon links neben die alten. Für die gewählte Reihenfolge entstehen sie daher von rechts nach
+        # links, und ab der ersten Abweichung noch einmal.
+        same = next((n for n, (a, b) in enumerate(zip(self.icons, shown)) if a != b), min(len(self.icons), len(shown)))
+        for key in list(self.icons)[same:]:
             self.icons[key].hide()
             for gone in (self.icons.pop(key), self.menus.pop(key)):
                 gone.deleteLater()
@@ -318,8 +362,15 @@ class Tray(QtCore.QObject):
 
     def notify(self, text: str, failed: bool) -> None:
         """Meldung, solange das Fenster zu ist"""
-        level = QtWidgets.QSystemTrayIcon.MessageIcon
-        next(iter(self.icons.values())).showMessage(APP_NAME, text, level.Warning if failed else level.Information, 10000)
+        self._tell("", APP_NAME, text, failed)
+
+    def _tell(self, key: str, title: str, text: str, urgent: bool) -> None:
+        tray = self.icons.get(key) or next(iter(self.icons.values()), None)
+        if tray:
+            level = QtWidgets.QSystemTrayIcon.MessageIcon
+            tray.showMessage(title, text, level.Warning if urgent else level.Information, 10000)
+        else:  # ohne eigenes Icon geht die Meldung direkt an den Desktop
+            announce(title, text)
 
     def _warn(self, device: dict) -> None:
         battery, settings = device["battery"], self.backend.app["warn"]
@@ -329,6 +380,4 @@ class Tray(QtCore.QObject):
             self.warned.discard(device["id"])
         elif battery["percent"] <= settings["percent"] and device["online"] and device["id"] not in self.warned:
             self.warned.add(device["id"])
-            tray = self.icons.get(device["id"]) or next(iter(self.icons.values()))
-            tray.showMessage(f"{device['name']}: noch {battery['percent']} %", "Der Akku ist fast leer. Bitte bald laden.",
-                             QtWidgets.QSystemTrayIcon.MessageIcon.Warning, 10000)
+            self._tell(device["id"], f"{device['name']}: noch {battery['percent']} %", "Der Akku ist fast leer. Bitte bald laden.", True)
