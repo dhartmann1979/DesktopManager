@@ -8,6 +8,7 @@ import logging
 import os
 import platform
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -166,7 +167,7 @@ class Backend(QtCore.QObject):
     @Property(str, notify=appChanged)
     def appJson(self) -> str:
         return json.dumps({key: self.app[key] for key in ("theme", "tray", "warn", "release_on_quit", "updates", "analog_headset", "equalizer")}
-                          | {"autostart": config_module.autostart_file().exists(), "own_frame": self.own_frame(), "desk": self._desk})
+                          | {"autostart": config_module.autostart(), "own_frame": self.own_frame(), "desk": self._desk})
 
     def own_frame(self) -> bool:
         """Zeichnet die App ihren Fensterrahmen selbst? GNOME überlässt das den Programmen."""
@@ -181,7 +182,7 @@ class Backend(QtCore.QObject):
     def staticJson(self) -> str:
         """Was sich zur Laufzeit nicht ändert."""
         return json.dumps({
-            "version": __version__, "themes": THEMES, "tray_styles": STYLES, "demo": self.demo,
+            "version": __version__, "windows": sys.platform == "win32", "themes": THEMES, "tray_styles": STYLES, "demo": self.demo,
             "boards": boards(), "analog_headsets": audio.ANALOG, "sounds": equalizer.PRESETS, "lettering": {b.key: b.lettering for b in brands.BRANDS.values()},
             "keys": {usage: label for usage, (label, _) in KEYS.items()},
             "modifiers": {bit: label for bit, (label, _, _) in MODIFIERS.items()},

@@ -28,10 +28,10 @@ PageArea {
             Column {
                 Layout.fillWidth: true
                 spacing: 3
-                Txt { text: "Linux erlaubt den Zugriff noch nicht"; font.weight: 600; font.pixelSize: 16 }
-                Txt { width: parent.width; wrapMode: Text.Wrap; color: Theme.dim; text: "Einmalig wird eine udev-Regel eingerichtet, damit du deine Geräte ohne Administratorrechte einstellen kannst. Das System fragt dabei nach deinem Kennwort." }
+                Txt { text: Theme.statics.windows ? "Ein anderes Programm hält ein Gerät fest" : "Linux erlaubt den Zugriff noch nicht"; font.weight: 600; font.pixelSize: 16 }
+                Txt { width: parent.width; wrapMode: Text.Wrap; color: Theme.dim; text: Theme.statics.windows ? "Beende die Software des Herstellers, zum Beispiel G HUB oder Synapse. DesktopManager versucht es dann von selbst noch einmal." : "Einmalig wird eine udev-Regel eingerichtet, damit du deine Geräte ohne Administratorrechte einstellen kannst. Das System fragt dabei nach deinem Kennwort." }
             }
-            Pill { text: "Zugriff einrichten"; primary: true; onClicked: backend.installRule(false) }
+            Pill { visible: !Theme.statics.windows; text: "Zugriff einrichten"; primary: true; onClicked: backend.installRule(false) }
         }
     }
 

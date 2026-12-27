@@ -74,6 +74,7 @@ PageArea {
         icon: "chip"
         title: "Firmware"
         hint: page.fw.available ? "Updates kommen vom Linux Vendor Firmware Service und sind vom Hersteller signiert."
+                                : Theme.statics.windows ? "Firmware spielst du unter Windows mit dem Programm des Herstellers ein. DesktopManager zeigt dir hier, was dein Gerät meldet."
                                 : "Für Updates fehlt der Dienst fwupd. Installiere das Paket „fwupd“ und starte die App neu."
         extra: Pill {
             visible: page.fw.available

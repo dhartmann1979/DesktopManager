@@ -47,7 +47,7 @@ PageArea {
                 Accessible.name: "DesktopManager"
             }
             Txt { text: "Eine Software von Tafkardarso"; font.pixelSize: 20; font.family: "Exo 2"; font.italic: true; font.weight: 700; color: "#ffffff" }
-            Txt { width: parent.width; text: "Version " + Theme.statics.version + " für Linux. Ein Programm für alle Mäuse, Tastaturen und Headsets, egal von welcher Marke."; color: "#c6d2ec"; wrapMode: Text.Wrap }
+            Txt { width: parent.width; text: "Version " + Theme.statics.version + " für " + (Theme.statics.windows ? "Windows" : "Linux") + ". Ein Programm für alle Mäuse, Tastaturen und Headsets, egal von welcher Marke."; color: "#c6d2ec"; wrapMode: Text.Wrap }
             Txt { width: parent.width; text: Theme.statics.system; font.pixelSize: 12; color: "#95a3c6"; elide: Text.ElideRight }
         }
     }

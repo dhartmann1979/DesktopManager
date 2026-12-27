@@ -7,6 +7,7 @@ import os
 import re
 import select
 import socket
+import sys
 
 NETLINK_KOBJECT_UEVENT = 15
 KERNEL, UDEV = 1, 2  # dieselbe Meldung einmal vom Kernel und einmal von udev, sobald die Zugriffsrechte stimmen
@@ -65,6 +66,10 @@ class Uevents:
                 return {"hidraw": SETTLE, "power": SETTLE, "bluetooth": SETTLE}
             for kind, delay in _meaning(data):
                 found[kind] = min(delay, found.get(kind, delay))
+
+
+if sys.platform == "win32":
+    from .winsys import Uevents, Wake  # noqa: F811
 
 
 def _meaning(data: bytes) -> list[tuple[str, float]]:

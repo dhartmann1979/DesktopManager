@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import fcntl
 import os
 import shlex
 import struct
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -17,6 +17,11 @@ _UI_DEV_CREATE = 0x5501
 _UI_SET_EVBIT = 0x40045564
 _UI_SET_KEYBIT = 0x40045565
 _EV_SYN, _EV_KEY = 0, 1
+
+if sys.platform == "win32":
+    from . import winsys
+else:
+    import fcntl
 
 
 class VirtualKeyboard:
@@ -57,6 +62,10 @@ class VirtualKeyboard:
             self._fd = -1
 
 
+if sys.platform == "win32":
+    VirtualKeyboard = winsys.VirtualKeyboard  # noqa: F811
+
+
 def key_codes(modifiers: int, usage: int) -> list[int]:
     """Linux-Tastencodes eines Kürzels, Modifikatoren zuerst."""
     codes = [code for bit, (_, code, _) in MODIFIERS.items() if modifiers & bit]
@@ -65,8 +74,12 @@ def key_codes(modifiers: int, usage: int) -> list[int]:
 
 def run_command(command: str) -> None:
     """Startet ein Programm ohne Shell und unabhängig von der App."""
-    if not (words := shlex.split(command)):
+    if not command.strip():
         raise ValueError("Es ist kein Programm eingetragen.")
+    if sys.platform == "win32":  # Windows zerlegt die Zeile selbst, dort ist \\ kein Sonderzeichen
+        subprocess.Popen(command, cwd=Path.home(), creationflags=subprocess.DETACHED_PROCESS, close_fds=True)
+        return
+    words = shlex.split(command)
     subprocess.Popen(
         words, start_new_session=True, cwd=Path.home(),
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

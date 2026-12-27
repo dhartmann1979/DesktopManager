@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .core import razer, rescue
 from .core.config import _dir
-from .core.hid import VID_RAZER, HidError, NoAccess
+from .core.hid import WINDOWS, VID_RAZER, HidError, NoAccess
 from .qt import Property, QtCore, QtWidgets, Signal, Slot
 
 log = logging.getLogger(__name__)
@@ -127,6 +127,9 @@ class Rescue(QtCore.QObject):
     def write(self, key: str) -> None:
         target = next((t for t in self._targets() if t["key"] == key and t["image"]), None)
         if not target or self.updates.flashing or self.updates.searching:
+            return
+        if WINDOWS:  # dort nie an einem echten Gerät erprobt
+            self.updates.toast.emit("Firmware schreibt DesktopManager nur unter Linux. Nimm unter Windows das Programm des Herstellers.", True)
             return
         self.frozen = [target]
         self.updates.flashing = "rescue"

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-import fcntl
 import json
 import logging
 import os
@@ -14,6 +13,12 @@ import time
 from pathlib import Path
 
 from .. import APP_ID, APP_NAME
+
+WINDOWS = sys.platform == "win32"
+if WINDOWS:
+    from . import winsys
+else:
+    import fcntl
 
 log = logging.getLogger(__name__)
 
@@ -39,7 +44,7 @@ DEFAULTS = {
 
 
 def _dir(variable: str, fallback: str) -> Path:
-    base = os.environ.get(variable)
+    base = os.environ.get(variable) or WINDOWS and os.environ.get("APPDATA" if variable == "XDG_CONFIG_HOME" else "LOCALAPPDATA")
     parent = Path(base) if base else Path.home() / fallback
     folder = parent / APP_ID
     if not folder.exists() and (parent / OLD_ID).is_dir():
@@ -49,6 +54,14 @@ def _dir(variable: str, fallback: str) -> Path:
             log.error("Einstellungen nicht übernommen: %s", error)
             shutil.rmtree(folder, ignore_errors=True)  # beim nächsten Start noch einmal von vorn
     return folder
+
+
+def lock_file(file) -> None:
+    """Sperrt eine offene Datei bis zum Schließen. OSError, wenn ein anderes Programm sie hält."""
+    if WINDOWS:
+        winsys.lock(file)
+    else:
+        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 def _write(path: Path, text: str) -> None:
@@ -133,7 +146,7 @@ class Journal:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         lock = self.path.with_suffix(".lock").open("w")
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_file(lock)
         except OSError:
             lock.close()
             return False
@@ -152,6 +165,8 @@ class Journal:
             file.flush()
             os.fsync(file.fileno())
         temporary.replace(self.path)
+        if WINDOWS:  # kennt das für Ordner nicht
+            return
         folder = os.open(self.path.parent, os.O_RDONLY)
         try:
             os.fsync(folder)
@@ -221,7 +236,14 @@ def autostart_file(app: str = APP_ID) -> Path:
     return (Path(base) if base else Path.home() / ".config") / "autostart" / f"{app}.desktop"
 
 
+def autostart() -> bool:
+    return winsys.autostart() if WINDOWS else autostart_file().exists()
+
+
 def set_autostart(on: bool) -> None:
+    if WINDOWS:
+        winsys.set_autostart(on)
+        return
     path = autostart_file()
     if not on:
         path.unlink(missing_ok=True)

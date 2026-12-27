@@ -83,7 +83,7 @@ PageArea {
         icon: "grid"
         title: "Einbau in " + (page.conf.desk ? page.conf.desk.name : "")
         Switch8 {
-            label: "Im Desktop einbauen"
+            label: Theme.statics.windows ? "Design für Windows" : "Im Desktop einbauen"
             hint: page.conf.desk ? page.conf.desk.hint : ""
             on: !!page.conf.desk && page.conf.desk.on
             onToggled: value => page.store("desk", value)
@@ -97,8 +97,9 @@ PageArea {
         Switch8 { label: "Runde Fenster"; hint: "DesktopManager zeichnet seinen Rahmen selbst, mit runden Ecken und weichem Schatten. Ausgeschaltet kommt der Rahmen vom System."; on: page.conf.own_frame; onToggled: value => page.store("frame", value ? "own" : "system") }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
         Switch8 { label: "Tastatur beim Beenden freigeben"; hint: "Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du DesktopManager beendest."; on: page.conf.release_on_quit; onToggled: value => page.store("release_on_quit", value) }
-        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
+        Rectangle { visible: !Theme.statics.windows; Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
         RowLayout {
+            visible: !Theme.statics.windows
             Layout.fillWidth: true
             spacing: 16
             Column {

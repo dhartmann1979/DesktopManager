@@ -28,10 +28,11 @@ from .. import APP_ID, APP_NAME, REPOSITORY, __version__
 
 log = logging.getLogger(__name__)
 
+WINDOWS = sys.platform == "win32"
 PACKAGE = Path(__file__).resolve().parents[1]
 LATEST = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 DOWNLOADS = f"https://github.com/{REPOSITORY}/releases/download/"
-MAX_SIZE = 60_000_000
+MAX_SIZE = 200_000_000 if WINDOWS else 60_000_000  # unter Windows liegen Python und Qt bei
 PROBE_SECONDS = 6  # so lange muss eine neue Version zur Probe laufen
 PROVEN_SECONDS = 30  # danach gilt sie auch mit den echten Geräten als brauchbar
 
@@ -49,7 +50,7 @@ class Release:
 
 
 def _home() -> Path:
-    base = os.environ.get("XDG_DATA_HOME")
+    base = os.environ.get("LOCALAPPDATA" if WINDOWS else "XDG_DATA_HOME")
     return (Path(base) if base else Path.home() / ".local/share") / APP_ID
 
 
@@ -59,6 +60,8 @@ def _staged() -> Path:
 
 def kind() -> str:
     """``installed``: mit install.sh eingerichtet, ``source``: Quellordner, ``system``: Paket der Distribution"""
+    if getattr(sys, "frozen", False):  # das fertige Programm für Windows
+        return "installed"
     if PACKAGE.parent == _home().resolve():
         return "installed"
     return "source" if (PACKAGE.parent / "install.sh").exists() else "system"
@@ -94,7 +97,7 @@ def latest() -> Release | None:
             return None
         if version == _read("gesperrt"):
             raise UpdateError(f"Version {version} ist da, lief auf diesem Rechner aber nicht. Die App wartet auf die nächste.")
-        name = f"{APP_ID}-{version}.tar.gz"
+        name = f"{APP_NAME}-{version}-Setup.exe" if WINDOWS else f"{APP_ID}-{version}.tar.gz"
         asset = next((a for a in answer["assets"] if a["name"] == name), None)
         digest = (asset or {}).get("digest") or ""
         if not asset or not asset["browser_download_url"].lower().startswith(DOWNLOADS.lower()) or not digest.startswith("sha256:"):
@@ -137,6 +140,10 @@ def fetch(release: Release) -> None:
         data = _get(release.url, MAX_SIZE)
         if hashlib.sha256(data).hexdigest() != release.sha256:
             raise UpdateError("Die geladene Datei ist beschädigt. Sie wurde verworfen.")
+        if WINDOWS:
+            (folder / "setup.exe").write_bytes(data)
+            (folder / "bereit").write_text(release.version)
+            return
         archive = folder / "archiv.tar.gz"
         archive.write_bytes(data)
         with tarfile.open(archive) as bundle:
@@ -188,6 +195,9 @@ def activate() -> bool:
     version = staged()
     if not version or kind() != "installed":
         return False
+    if WINDOWS:
+        _run_setup()
+        return False
     folder, before = _staged(), _home() / "vorher"
     try:
         (folder / "bereit").unlink()  # nur ein Versuch, sonst hinge der Start in einer Schleife
@@ -204,6 +214,19 @@ def activate() -> bool:
         (_home() / "frisch").write_text(f"{version} 0")
     shutil.rmtree(folder, ignore_errors=True)
     return run.returncode == 0
+
+
+def _run_setup() -> None:
+    """Das Setup tauscht die Dateien, sobald die App beendet ist, und startet sie wieder."""
+    folder = _staged()
+    try:
+        (folder / "bereit").unlink()  # nur ein Versuch
+        tray = ["/TRAY=1"] if "--tray" in sys.argv else []
+        subprocess.Popen([str(folder / "setup.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE=1", *tray], close_fds=True)
+    except OSError as error:
+        log.error("Setup nicht gestartet: %s", error)
+        return
+    sys.exit(0)
 
 
 def revert() -> bool:

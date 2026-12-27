@@ -16,7 +16,7 @@ from . import art, audio, brands, games, notebook, openrgb, power, razer_ble, st
 from .actions import VirtualKeyboard, key_codes, run_command
 from .config import FIRST_PRESET, Config, History
 from .factory import create_worker, passive_states
-from .hid import HidNode, enumerate_nodes
+from .hid import WINDOWS, HidNode, enumerate_nodes
 from .keys import MEDIA
 from .wake import Uevents, Wake
 from .workers import Worker, logitech_id, razer_id
@@ -221,7 +221,7 @@ class Manager:
             self._found, self._last_system = set(current), -math.inf  # sonst bliebe ein abgezogenes Gerät als Systemakku stehen
         with self._lock:
             # Auch Knoten ohne Zugriff noch einmal versuchen, sobald die udev-Regel greift
-            allowed = [k for k, w in self.workers.items() if not w.is_alive() and os.access(w.node.path, os.R_OK | os.W_OK)]
+            allowed = [k for k, w in self.workers.items() if not w.is_alive() and (WINDOWS or os.access(w.node.path, os.R_OK | os.W_OK))]
             for key in [k for k in self.workers if k not in current or k in allowed]:
                 worker = self.workers.pop(key)
                 worker.stop()
@@ -519,6 +519,10 @@ class Manager:
 
 def _slept() -> float:
     """Wie lange der Rechner seit dem Start im Ruhezustand war (Sekunden)"""
+    if WINDOWS:
+        from .winsys import slept
+
+        return slept()
     return time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic()
 
 

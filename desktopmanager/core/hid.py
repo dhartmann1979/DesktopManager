@@ -1,4 +1,4 @@
-"""Zugriff auf HID-Geräte über Linux hidraw – ohne Zusatzbibliotheken.
+"""Zugriff auf HID-Geräte über Linux hidraw – ohne Zusatzbibliotheken. Unter Windows übernimmt ``winhid``.
 
 Ein hidraw-Knoten steht für ein USB-Interface oder ein Bluetooth-Gerät. Was ein Knoten kann, steht in
 seinem Report-Descriptor; danach wird ausgewählt, nicht nach Interface-Nummern.
@@ -7,16 +7,20 @@ seinem Report-Descriptor; danach wird ausgewählt, nicht nach Interface-Nummern.
 from __future__ import annotations
 
 import errno
-import fcntl
 import os
 import re
 import select
+import sys
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import brands
+
+WINDOWS = sys.platform == "win32"
+if not WINDOWS:
+    import fcntl
 
 SYSFS = Path("/sys/class/hidraw")
 BUS_BLUETOOTH = 0x0005
@@ -145,6 +149,10 @@ class HidNode:
         )
 
     def open(self) -> HidrawPort:
+        if WINDOWS:
+            from .winhid import WindowsPort
+
+            return WindowsPort(self.path)
         return HidrawPort(self.path)
 
 
@@ -160,6 +168,10 @@ def _revision(folder: Path) -> str:
 
 
 def enumerate_nodes(wanted: Callable[[int, int], bool] = brands.wanted, root: Path = SYSFS) -> list[HidNode]:
+    if WINDOWS:
+        from . import winhid
+
+        return winhid.enumerate_nodes(wanted)
     nodes = []
     for entry in sorted(root.glob("hidraw*"), key=lambda p: int(p.name[6:] or 0)):
         try:

@@ -122,7 +122,7 @@ def _probe(mouse: rapoo.RapooMouse, image: dict[int, bytes], key: str, value, sa
 def _undisturbed():
     """Ein Abbruch wirkt erst, wenn der alte Wert wieder in der Maus steht."""
     caught: list[int] = []
-    stops = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    stops = [number for name in ("SIGINT", "SIGTERM", "SIGHUP") if (number := getattr(signal, name, None))]
     before = [signal.signal(number, lambda number, _: caught.append(number)) for number in stops]
     try:
         yield caught

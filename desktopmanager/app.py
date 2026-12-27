@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import fcntl
 import json
 import logging
 import os
@@ -17,7 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from . import APP_ID, APP_NAME, __version__
-from .core.config import Config, History
+from .core.config import WINDOWS, Config, History, lock_file
 from .core.manager import Manager
 
 TRAY_PATIENCE = 20_000  # so lange darf die Leiste nach der Anmeldung auf sich warten lassen (Millisekunden)
@@ -101,6 +100,11 @@ def _embed(on: bool) -> int:
 
 def _again() -> None:
     """Startet die App neu und behält die Aufrufoptionen."""
+    if WINDOWS:  # execv gäbe es dort zwar, es startet aber daneben ein zweites Programm
+        from .core.winsys import command
+
+        subprocess.Popen(command(*sys.argv[1:]), close_fds=True)
+        sys.exit(0)
     os.execv(sys.executable, [sys.executable, "-m", APP_ID, *sys.argv[1:]])
 
 
@@ -110,7 +114,7 @@ def _first(lock, hand_over: Callable[[], bool]) -> bool:
     waited = False
     while not hand_over():
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_file(lock)
         except OSError:
             if time.monotonic() > end:  # die andere hängt
                 return True
@@ -167,11 +171,15 @@ def main() -> int:
         # Aus dem Quellordner gestartet: Ohne Starter kann Qt die App nicht beim Portal anmelden und warnt davor.
         QtCore.QLoggingCategory.setFilterRules("qt.qpa.services.warning=false")
     QtGui.QGuiApplication.setDesktopFileName(APP_ID)
+    if WINDOWS:
+        from .core.winsys import identify
+
+        identify()
     app = QtWidgets.QApplication(sys.argv[:1])
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(__version__)
 
-    server_name = f"{APP_ID}-{os.getuid()}" + ("-demo" if options.demo else "")
+    server_name = f"{APP_ID}-{os.environ.get('USERNAME', '') if WINDOWS else os.getuid()}" + ("-demo" if options.demo else "")
 
     def hand_over() -> bool:
         socket = QtNetwork.QLocalSocket()
@@ -292,7 +300,7 @@ def main() -> int:
     notifier = QtCore.QSocketNotifier(alarm.fileno(), QtCore.QSocketNotifier.Type.Read)
     notifier.activated.connect(lambda *_: alarm.recv(64))
 
-    if sys.stdout.isatty():
+    if sys.stdout and sys.stdout.isatty():
         print(f"{APP_NAME} läuft{' im Tray' if options.tray and tray else ''}. Beenden mit Strg+C.")
     backend.manager.start()
     if not options.demo:

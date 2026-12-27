@@ -1,10 +1,10 @@
-"""Einbau in den Desktop: Erweiterung für GNOME oder Widget für Plasma, je nachdem, was gerade läuft."""
+"""Einbau in den Desktop: Erweiterung für GNOME, Widget für Plasma oder Design für Windows, je nachdem, was gerade läuft."""
 
 from __future__ import annotations
 
-from . import gnome, plasma
+from . import gnome, plasma, windows
 
-DESKS = {"GNOME": gnome, "KDE Plasma": plasma}
+DESKS = {"GNOME": gnome, "KDE Plasma": plasma, "Windows": windows}
 
 
 def current():
@@ -21,7 +21,7 @@ def embed(on: bool) -> str:
     """Wirft OSError, ValueError oder CalledProcessError. Gibt zurück, was der Mensch jetzt wissen muss."""
     found = current()
     if not found:
-        raise OSError("Weder GNOME noch KDE Plasma läuft")
+        raise OSError("Weder GNOME noch KDE Plasma noch Windows läuft")
     name, module = found
     module.install() if on else module.remove()
     return module.DONE if on else f"Aus {name} entfernt"

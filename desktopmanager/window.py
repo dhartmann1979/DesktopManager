@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import sys
 from pathlib import Path
 
 from .qt import QtCore, QtGui, Signal
@@ -41,6 +42,8 @@ class Window(QtCore.QObject):
         self.window = self.engine.rootObjects()[0]
         self.engine.rootObjects()[0].gripChanged.connect(self._grip)
         self._grip()
+        if sys.platform == "win32":
+            self.window.colorChanged.connect(self._title_bar)
         for name, value in self._last.items():
             self.window.setProperty(name, value)
         self.window.visibleChanged.connect(self._visible_changed)
@@ -53,6 +56,12 @@ class Window(QtCore.QObject):
         left, top, width, height = (int(v) for v in self.window.property("grip").getRect())
         self.window.setMask(QtGui.QRegion(left, top, width, height) if left > 0 else QtGui.QRegion())
 
+    def _title_bar(self, *_) -> None:
+        if sys.platform == "win32" and self.window.isVisible():
+            from .core.winsys import title_bar
+
+            title_bar(int(self.window.winId()), self.window.property("color").getRgb()[:3])
+
     def isVisible(self) -> bool:
         return self.window is not None and self.window.isVisible()
 
@@ -62,6 +71,7 @@ class Window(QtCore.QObject):
         if device_id:
             self.window.setProperty("wantedDevice", device_id)
         self.window.show()
+        self._title_bar()
         self.window.raise_()
         self.window.requestActivate()
 
@@ -85,5 +95,5 @@ class Window(QtCore.QObject):
         self.engine = None
         try:
             ctypes.CDLL(None).malloc_trim(0)  # sonst behält die glibc den freien Speicher
-        except AttributeError:
+        except (AttributeError, TypeError):  # musl, Windows
             pass
