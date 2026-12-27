@@ -30,6 +30,7 @@ from . import (
     rescue,
     roccat,
     saiggi,
+    sinowealth,
     steelseries,
 )
 from .hid import BUS_BLUETOOTH, VID_LOGITECH, VID_RAPOO, VID_RAZER, Collection, HidError, HidNode
@@ -961,6 +962,7 @@ class KludgeSim(SimPort):
     def __init__(self, identity: bytes = kludge.IDENTITY):
         super().__init__()
         self.identity = identity
+        self.switch = lambda: None  # wechselt in den Bootloader
         self.mute = self.stubborn = self.secret = False  # ``secret``: nennt gespeicherte Farben nicht
         self.sent: list[bytes] = []
         self.answer = b""
@@ -973,6 +975,9 @@ class KludgeSim(SimPort):
         self.profile[-2:] = kludge.PROFILE_END
 
     def set_feature(self, data: bytes) -> None:
+        if data == bytes((sinowealth.COMMAND, sinowealth.ENTER, 0, 0, 0, 0)):
+            self.switch()
+            raise HidError(32, "Broken pipe")
         assert len(data) == kludge.SIZE and data[0] == kludge.REPORT and data[4:6] == b"\1\0"
         self.sent.append(data)
         command, length = data[1], int.from_bytes(data[6:8], "little")
@@ -1492,7 +1497,92 @@ def kludge_nodes(port: KludgeSim, path: str = "/dev/demo18") -> list[SimNode]:
     name = "SINO WEALTH Gaming KB"
     return [SimNode(path, 3, kludge.VID, kludge.PID, name, f"{path}/input0", collections=(Collection(1, 6, frozenset({0}), frozenset({0})),), port=SimPort()),
             SimNode(path + "b", 3, kludge.VID, kludge.PID, name, f"{path}/input1",
-                    collections=(Collection(1, 6, frozenset({1})), Collection(0xFF02, 1, features=frozenset({kludge.REPORT}))), port=port)]
+                    collections=(Collection(1, 6, frozenset({1})), Collection(0xFF02, 1, features=frozenset({kludge.REPORT})),
+                                 Collection(0xFF00, 1, features=frozenset({sinowealth.COMMAND, sinowealth.TRANSFER}))), port=port)]
+
+
+def kludge_program(version: int = 0x5000, pid: int = kludge.PID) -> bytes:
+    """Ein erfundenes Programm mit echtem USB-Descriptor"""
+    about = bytes((0x12, 1, 0x10, 1, 0, 0, 0, 8)) + struct.pack("<3H", kludge.VID, pid, version)
+    return (b"\x02\x12\x34" + about + bytes(i * 7 % 251 for i in range(9000)) + bytes((version & 255,)) * 50).ljust(sinowealth.SIZE, b"\0")
+
+
+class KludgeLoaderSim(SimPort):
+    """Der Bootloader von Sinowealth. Den Einsprung hält er getrennt und zeigt ihn beim Lesen vorn. Schreiben löscht nur Bits.
+
+    ``fail``: Befehl und wie oft er scheitert, ``flip``: Stellen, die je Durchgang einmal falsch ankommen."""
+
+    def __init__(self, usb):
+        super().__init__()
+        self.usb, self.log = usb, []
+        self.flash = bytearray(usb.program)
+        self.entry, self.enabled, self.open_ = bytes(self.flash[:3]), True, False
+        self.at = 0
+        self.fail: dict[int, int] = {}
+        self.flip: list[int] = []
+
+    def _maybe(self, code: int) -> None:
+        if self.fail.get(code, 0):
+            self.fail[code] -= 1
+            raise HidError(32, "Broken pipe")
+
+    def set_feature(self, report: bytes) -> None:
+        code = report[1]
+        self.log.append(code)
+        self._maybe(code)
+        if report[0] == sinowealth.TRANSFER:
+            assert code == sinowealth.WRITE_PAGE and len(report) == sinowealth.PAGE + 2
+            for i, byte in enumerate(report[2:]):
+                self.flash[self.at + i] &= byte
+            if self.at == 0 and report[2] == 2:
+                self.entry = bytes(report[2:5])
+            self.at += sinowealth.PAGE
+            return
+        assert report[0] == sinowealth.COMMAND and len(report) == 6
+        if code == sinowealth.ERASE:
+            self.flash[:] = b"\xff" * len(self.flash)
+            self.entry, self.enabled, self.open_ = b"\xff" * 3, False, True
+        elif code == sinowealth.ENABLE:
+            self.enabled = self.open_ = True
+        elif code in (sinowealth.READ, sinowealth.WRITE):
+            assert report[2:] == b"\0\0\0\xf0"
+            self.at = 0
+            if code == sinowealth.WRITE and self.flip:
+                self.flash[self.flip.pop()] = 0
+        elif code == sinowealth.REBOOT:
+            self.usb.restart()
+            raise HidError(19, "Gerät getrennt")
+
+    def get_feature(self, report_id: int, length: int) -> bytes:
+        assert (report_id, length) == (sinowealth.TRANSFER, sinowealth.PAGE + 2)
+        self._maybe(sinowealth.READ_PAGE)
+        page = bytearray(self.flash[self.at : self.at + sinowealth.PAGE]) if self.open_ else bytearray(sinowealth.PAGE)
+        if self.at == 0 and self.open_:
+            page[:3] = self.entry
+        self.at += sinowealth.PAGE
+        return bytes((sinowealth.TRANSFER, sinowealth.READ_PAGE)) + page
+
+
+class KludgeUsb:
+    """Eine RK-M75, die zwischen Betrieb und Bootloader wechselt und sich dabei am USB neu anmeldet"""
+
+    def __init__(self, program: bytes = b"", *, path: str = "/dev/demo18"):
+        self.program, self.path, self.caught, self.stays = program or kludge_program(), path, False, False
+        self.device, self.loader = KludgeSim(), KludgeLoaderSim(self)
+        self.device.switch = self._enter
+
+    def _enter(self) -> None:
+        self.caught = not self.stays
+
+    def restart(self) -> None:
+        """Auch Abziehen und Anstecken: Ohne freigegebenes Programm bleibt sie im Bootloader."""
+        self.caught = not self.loader.enabled
+
+    def nodes(self) -> list[SimNode]:
+        if self.caught:
+            return [SimNode(self.path, 3, *sinowealth.BOOT, "SINO WEALTH USB KEYBOARD", f"{self.path}/input0",
+                            collections=(Collection(0xFF00, 1, features=frozenset({sinowealth.COMMAND, sinowealth.TRANSFER})),), port=self.loader)]
+        return kludge_nodes(self.device, self.path)
 
 
 def kludge_radio_nodes(port: KludgeRadioSim, pid: int = 0x0148, path: str = "/dev/demo19") -> list[SimNode]:

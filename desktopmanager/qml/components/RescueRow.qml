@@ -20,7 +20,7 @@ Rectangle {
         id: body
         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 16 }
         spacing: 14
-        Icon { name: root.row.kind === "dongle" ? "dongle" : root.row.kind === "mouse" ? "mouse" : "chip"; size: 24; color: root.tone }
+        Icon { name: root.row.kind === "dongle" ? "dongle" : root.row.kind === "mouse" ? "mouse" : root.row.kind === "keyboard" ? "keyboard" : "chip"; size: 24; color: root.tone }
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 2
@@ -32,8 +32,14 @@ Rectangle {
                 color: root.armed ? Theme.orange : Theme.dim
                 text: root.armed ? "Die Firmware wird gelöscht und neu geschrieben. Lass das Gerät stecken, bis alles fertig ist."
                     : (root.row.stuck ? "Hängt im Bootloader. " : root.row.version ? "Läuft mit Firmware " + root.row.version + ". " : "Läuft. ")
-                      + (root.row.problem ? root.row.problem : root.row.image ? "In der Datei steht " + root.row.image + "." : root.row.stuck ? "Wähle oben den Updater von Razer." : "")
+                      + (root.row.problem ? root.row.problem : root.row.image ? "In der Datei steht " + root.row.image + "." : root.row.stuck ? root.row.kind === "keyboard" ? "Wähle den Updater aus der Firmware-Sammlung." : "Wähle oben den Updater von Razer." : "")
             }
+        }
+        Pill {
+            visible: !!root.row.rule
+            primary: true
+            text: "Zugriff einrichten"
+            onClicked: backend.installRule(false)
         }
         Pill {
             visible: !!root.row.image

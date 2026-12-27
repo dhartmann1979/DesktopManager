@@ -300,7 +300,7 @@ def identify(node: HidNode) -> int:
         port.close()
 
 
-def _await(find: Callable, seconds: float):
+def wait_for(find: Callable, seconds: float):
     until = time.monotonic() + seconds
     while (found := find()) is None:
         if time.monotonic() > until:
@@ -317,7 +317,7 @@ def _open(node: HidNode):
         except NoAccess:
             return None
 
-    if (port := _await(attempt, 3)) is None:
+    if (port := wait_for(attempt, 3)) is None:
         raise RescueError("Kein Zugriff auf das Gerät. DesktopManager richtet ihn unter „Einstellungen“ bei „Gerätezugriff“ ein")
     return port
 
@@ -332,7 +332,7 @@ def _enter(node: HidNode, nodes: Callable[[], list[HidNode]]) -> HidNode:
         pass  # es startet sofort neu
     finally:
         port.close()
-    if (found := _await(lambda: next((n for n in nodes() if stuck(n) and n.key not in before), None), 15)) is None:
+    if (found := wait_for(lambda: next((n for n in nodes() if stuck(n) and n.key not in before), None), 15)) is None:
         raise RescueError("Das Gerät ist nicht in den Bootloader gewechselt. Es wurde nichts geschrieben")
     return found
 
@@ -361,7 +361,7 @@ def rescue(key: str, package: Package, nodes: Callable[[], list[HidNode]], folde
         finally:
             port.close()
     say("Neustart", 100)
-    return image, _await(lambda: next((n for n in nodes() if (n.vid, n.pid) == (VID_RAZER, image.pid)), None), back) is not None
+    return image, wait_for(lambda: next((n for n in nodes() if (n.vid, n.pid) == (VID_RAZER, image.pid)), None), back) is not None
 
 
 class awake:

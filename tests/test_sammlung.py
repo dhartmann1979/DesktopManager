@@ -30,7 +30,7 @@ def test_liste_ist_vollstaendig_und_zeigt_nur_auf_hersteller():
     for row in rows:
         assert urlsplit(row.url).scheme == "https" and urlsplit(row.url).hostname in depot.HOSTS
         assert re.fullmatch(r"[0-9a-f]{64}", row.sha256) and row.page.startswith("https://") and row.name
-        assert row.way in ("razer", "fwupd", "windows") and 0 < row.size < depot.LARGEST
+        assert row.way in ("razer", "rk", "fwupd", "windows") and 0 < row.size < depot.LARGEST
         assert all(re.fullmatch(r"[0-9a-f]{4}", pid) for pid in row.pids)
         assert set(row.parts) <= set(row.pids)
         assert row.way != "razer" or (row.vendor == "razer" and row.pids)

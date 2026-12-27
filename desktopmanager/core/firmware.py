@@ -223,7 +223,7 @@ def _judge(vendor: str, match: dict | None, usable: bool, pid: str = "", *, flas
         if pid in FWUPD_KNOWS.get(vendor, ()):
             return {"state": "unknown", "text": "fwupd kennt dieses Modell, meldet es hier aber nicht. Meist hilft eine neuere Version von fwupd."}
         if vendor == "razer" and pid in FROM_FILE:
-            return {"state": "elsewhere", "text": "Razer bietet den Updater nur für Windows an. DesktopManager kann ihn trotzdem benutzen, unter „Razer-Firmware schreiben“ auf dieser Seite.",
+            return {"state": "elsewhere", "text": "Razer bietet den Updater nur für Windows an. DesktopManager kann ihn trotzdem benutzen, unter „Firmware schreiben“ auf dieser Seite.",
                     "link": ELSEWHERE["razer"][1]}
         text, link = ELSEWHERE.get(vendor, ("Für dieses Gerät ist kein Update-Weg bekannt.", ""))
         if flashable and vendor == "logitech":

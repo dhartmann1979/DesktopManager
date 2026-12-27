@@ -12,13 +12,14 @@ from .qt import Property, QtCore, QtGui, Signal, Slot
 
 log = logging.getLogger(__name__)
 
-LABELS = {"razer": "Razer", "logitech": "Logitech", "steelseries": "SteelSeries", "corsair": "CORSAIR", "wacom": "Wacom"}
+LABELS = {"razer": "Razer", "logitech": "Logitech", "steelseries": "SteelSeries", "corsair": "CORSAIR", "wacom": "Wacom", "royalkludge": "Royal Kludge"}
+OWN = ("razer", "rk")  # schreibt die App selbst
 
 
 class Depot(QtCore.QObject):
     changed = Signal()
     progressed = Signal()
-    chosen = Signal()  # eine Datei liegt jetzt bei „Razer schreiben“ bereit
+    chosen = Signal()  # eine Datei liegt jetzt bei „Firmware schreiben“ bereit
     _step = Signal(int, int)
 
     def __init__(self, updates, rescue, folder: Path | None = None):
@@ -72,7 +73,7 @@ class Depot(QtCore.QObject):
 
     @staticmethod
     def _read(entry: core.Entry, path: Path) -> tuple[str, bool]:
-        return core.contents(entry, path), entry.way == "razer" and core.writable(path)
+        return core.contents(entry, path), entry.way in OWN and core.writable(path)
 
     def _loaded(self, entry: core.Entry, found, problem: str) -> None:
         self.waiting.pop(0)
@@ -137,7 +138,7 @@ class Depot(QtCore.QObject):
         entry = self.entries.get(entry_id)
         if not entry or not self.store.has(entry) or self.updates.flashing:
             return
-        if entry.way == "razer":
+        if entry.way in OWN:
             self.rescue.load(str(self.store.path(entry)))
             self.chosen.emit()
         elif entry.way == "fwupd" and (device := self._device(entry)):
@@ -175,7 +176,7 @@ class Depot(QtCore.QObject):
                 "id": entry.id, "vendor": entry.vendor, "name": entry.name, "kind": entry.kind, "version": entry.version, "size": entry.size,
                 "way": entry.way, "page": entry.page, "stored": stored, "waiting": entry.id in self.waiting, "device": name, "running": version,
                 "standing": core.compare(entry, version, pid) if version else "", "contents": contents,
-                "usable": stored and (ready if entry.way == "razer" else entry.way == "fwupd" and self._device(entry) is not None),
+                "usable": stored and (ready if entry.way in OWN else entry.way == "fwupd" and self._device(entry) is not None),
             })
         rows.sort(key=lambda r: (not r["device"], r["vendor"], r["name"], [-n for n in core.number(r["version"])]))
         return json.dumps({"rows": rows, "used": self.store.used(), "stored": sum(r["stored"] for r in rows), "folder": str(self.store.folder),

@@ -41,6 +41,7 @@ CHIPS = (0x258A, 0x04D9, 0x25A7, 0x3554, 0x248A, 0x320F, 0x3151)
 PRODUCTS = {(0x1BCF, 0x08A0): "hxsj", (0x0C45, 0x8513): "sharkoon", (0x04D9, 0xA067): "sharkoon", (0x04D9, 0xA096): "sharkoon",
             (0x258A, 0x01AC): "royalkludge",  # RK-M75 mit ISO-Tasten, meldet sich als „SINO WEALTH Gaming KB“
             (0x258A, 0x0148): "royalkludge", (0x258A, 0x0150): "royalkludge",  # Funk-Empfänger
+            (0x0603, 0x1020): "other",  # Bootloader von Sinowealth, steckt in Tastaturen vieler Marken
             (0x068E, 0x00AC): "razer"}  # Basilisk V3 Pro über Bluetooth; die Kennung teilt sich Razer mit einem Joystick-Hersteller
 BY_VID = {vid: brand for brand in BRANDS.values() for vid in brand.vids}
 VIDS = (*BY_VID, *CHIPS)

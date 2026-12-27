@@ -41,6 +41,7 @@ PAGES = {
     "saiggi": ("Controls", SAIGGI), "steelseries": ("Controls", STEELSERIES), "razerlicht": ("KeyLight", RAZER), "updates": ("Updates", ""), "einstellungen": ("Settings", ""), "info": ("About", ""), "spiele": ("Games", ""),
     "sammlung": ("Updates", ""), "lichtvorlagen": ("KeyLight", RAZER),
     "tastenpruefung": ("Controls", KLUDGE),  # die Tastatur steckt nur für dieses Bild
+    "tastaturfirmware": ("Updates", ""),
     "rettung": ("Updates", ""),
     "notebook": ("Controls", "notebook-keyboard"), "touchpad": ("Controls", "notebook-touchpad"),
     "trackpoint": ("Controls", "notebook-trackpoint"), "wacom": ("Controls", "notebook-tablet-056a-0374"),
@@ -74,6 +75,7 @@ STEPS = {
     "spiele": ([("games.demo",)], {}),
     "lichtvorlagen": ([("studio.set", '{"on": false}')], {}),
     "sammlung": ([], {"contentY": 1810}),
+    "tastaturfirmware": ([], {"contentY": 1330}),
     "rettung": ([("rescue.demo", True)], {"contentY": 300}),
     "studiovorschau": ([("set", {"current": 0})], {"chosen": 1, "contentY": 560}),
     "tastenpruefung": ([("studio.set", '{"on": false}'), ("keycheck.start", KLUDGE), *(("keycheck.press", zone) for zone in (38, *range(55, 67), 73, 50, 27, 28, 29, 30))], {}),
@@ -81,7 +83,7 @@ STEPS = {
     "display": ([("set", {"on": True}), ("choose", 1)], {}),
     "displaytext": ([("set", {"pages": [{"type": "clock"}, {"type": "text", "text": "Bin gleich zurück"}]}), ("choose", 1)], {}),
 }
-LOW = ("uebersicht", "updates", "sammlung", "rettung", "studiovorschau", "designn8")  # bleiben so hoch wie das Fenster beim Öffnen, alle anderen Seiten sind ganz zu sehen
+LOW = ("uebersicht", "updates", "sammlung", "tastaturfirmware", "rettung", "studiovorschau", "designn8")  # bleiben so hoch wie das Fenster beim Öffnen, alle anderen Seiten sind ganz zu sehen
 HIGHEST = 2050
 # Bildschirme echter Desktops, gemacht mit tools/gnome, tools/plasma und tools/windows
 DESKTOPS = ("gnome", "gnomemenue", "plasma", "plasmaeinstellungen", "windows")
@@ -112,7 +114,8 @@ MARKS: dict[str, list[tuple]] = {
     "updates": [("[0-9]*.[0-9]*.[0-9]*",), ("Neue Versionen",), ("Firmware",), ("Aktualisieren", "below"), ("Beim Hersteller", "left")],
     "sammlung": [("Meine Geräte", "below"), ("Laden", "below"), ("2.01.01", "left")],
     "lichtvorlagen": [("Zweifarbig", "below"), ("Jetziges Licht speichern", "left")],
-    "rettung": [("Razer-Firmware schreiben",), ("Razer-Seite öffnen", "below"), ("Andere Datei", "below"), ("BasiliskV3Pro_*",), ("Empfänger von Razer*",), ("Retten", "below")],
+    "tastaturfirmware": [("Update_SH68F90*",), ("Royal Kludge RK-M75", "right", 1), ("Neu schreiben", "below")],
+    "rettung": [("Firmware schreiben",), ("Razer-Seite öffnen", "below"), ("Andere Datei", "below"), ("BasiliskV3Pro_*",), ("Empfänger von Razer*",), ("Retten", "below")],
     "spiele": [("* steuert das Licht",), ("Vorführung", "below"), ("Spiele dürfen das Licht steuern",), ("Welche Geräte machen mit?",), ("Sternenkurier",),
                ("Razer Chroma",), ("Für OpenRGB-Programme",)],
     "info": [("Eine Software von Tafkardarso",), ("* Geräte gefunden",), ("Neu suchen", "below")],
@@ -194,7 +197,8 @@ def main() -> None:
         environ[name] = tempfile.mkdtemp()
 
     from desktopmanager.app import main as start
-    from desktopmanager.core import demo
+    from desktopmanager.core import demo, sinowealth
+    from desktopmanager.core.rescue import Package
 
     failed: list[BaseException] = []
 
@@ -217,7 +221,7 @@ def main() -> None:
             if window.property("page") == page:  # sonst bliebe die Seite vom vorigen Bild mit ihrer Rollhöhe stehen
                 QtCore.QMetaObject.invokeMethod(window, "open", QtCore.Q_ARG("QVariant", "About"), QtCore.Q_ARG("QVariant", ""))
                 wait(300)
-            nodes, plugged = manager().scan_nodes(), demo.kludge_nodes(demo.KludgeSim()) if device == KLUDGE else []
+            nodes, plugged = manager().scan_nodes(), demo.kludge_nodes(demo.KludgeSim()) if device == KLUDGE or name == "tastaturfirmware" else []
             if plugged:
                 nodes.extend(plugged)
                 manager().rescan()
@@ -226,6 +230,12 @@ def main() -> None:
             wait(1500)
             view = next(i for i in items(window.contentItem()) if i.isVisible() and i.property("title") and i.property("contentY") is not None)
             calls, values = STEPS.get(name, ((), {}))
+            if name == "tastaturfirmware":  # eine erfundene Datei für die nachgebaute RK-M75, der Zugriff gilt als eingerichtet
+                sinowealth.reachable = lambda: True
+                rescue = QtQml.qmlContext(window).contextProperty("rescue")
+                rescue.package = Package("Update_SH68F90_TM_KeyBoard_PID1AC_UK_V5008.exe", (sinowealth.program(demo.kludge_program(0x5008)),), True)
+                rescue.changed.emit()
+                wait(800)
             for call, *args in calls:
                 if "." in call:  # Aufruf der Brücke statt der Seite
                     bridge, call = call.split(".")

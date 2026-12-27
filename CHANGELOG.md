@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.16.0
+
+- **Firmware der Royal Kludge RK-M75:** DesktopManager schreibt V5008 selbst in die RK-M75 mit ISO-Tasten (`258A:01AC`), ohne Windows. Vorher liest es die jetzige Firmware aus und hebt sie auf. Bisher nur an einer nachgebauten Tastatur geprüft, [Anleitung mit den Risiken](docs/HANDBUCH.md#firmware-der-rk-m75-schreiben)
+- Dateien für andere RK-Tastaturen lehnt die App ab, auch die der deutschen M75 mit anderer Kennung
+- Bricht das Schreiben ab, bietet die App die Tastatur im Bootloader zum Retten an
+- Aus „Razer-Firmware schreiben“ ist „Firmware schreiben“ geworden
+
 ## 1.15.0
 
 - GNOME 51: Erweiterung mit Akkuständen, DPI, Licht und Helligkeit in den Schnelleinstellungen, dazu das Tafkardarso-Design für Leiste, Fenster und Apps

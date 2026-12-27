@@ -3,7 +3,7 @@
 Die App bringt nur eine Liste mit Adressen und Prüfsummen mit (data/firmware.json). Die Dateien gehören den Herstellern und
 kommen direkt von deren Servern. Behalten wird eine Datei nur, wenn ihre SHA-256-Summe stimmt. Kein Updater wird gestartet.
 
-``way`` sagt, was die App mit einer Datei anfangen kann: ``razer`` schreibt sie selbst (rescue.py), ``fwupd`` übergibt sie
+``way`` sagt, was die App mit einer Datei anfangen kann: ``razer`` und ``rk`` schreibt sie selbst (rescue.py, sinowealth.py), ``fwupd`` übergibt sie
 dem Dienst fwupd, ``windows`` braucht das Programm des Herstellers unter Windows.
 """
 
@@ -29,7 +29,7 @@ from .firmware import FirmwareError, _guids
 
 log = logging.getLogger(__name__)
 
-HOSTS = ("dl.razerzone.com", "cdn.fwupd.org", "r2.fwupd.org", "download01.logi.com")  # cdn.fwupd.org leitet auf r2.fwupd.org weiter
+HOSTS = ("dl.razerzone.com", "cdn.fwupd.org", "r2.fwupd.org", "download01.logi.com", "drive.rkgaming.com")  # cdn.fwupd.org leitet auf r2.fwupd.org weiter
 LARGEST = 128 * 1024 * 1024
 CHUNK = 256 * 1024
 # Neuere Fassungen, die Razer nur auf der Supportseite anbietet, ohne feste Adresse. Laden muss sie der Nutzer selbst.
@@ -51,7 +51,7 @@ class Entry:
     page: str
     sha256: str
     size: int  # Bytes, 0: unbekannt
-    way: str  # razer, fwupd, windows
+    way: str  # razer, rk, fwupd, windows
     pids: tuple[str, ...] = ()
     guids: tuple[str, ...] = ()
     marks: tuple[str, ...] = ()  # so nennt sich die Firmware von Logitech, zum Beispiel MPM14
@@ -73,7 +73,7 @@ def catalog() -> tuple[Entry, ...]:
 
 def number(text: str) -> tuple[int, ...]:
     """Die Zahlen am Anfang einer Version, zum Beispiel aus ``2.01.01`` oder ``1.14.00_r2``"""
-    found = re.match(r"(?:v|RQR)?(\d+(?:\.\d+)*)", text.strip())
+    found = re.match(r"(?:v|V|RQR)?(\d+(?:\.\d+)*)", text.strip())
     return tuple(int(part) for part in found[1].split(".")) if found else ()
 
 
@@ -99,7 +99,7 @@ def compare(entry: Entry, firmware: str, pid: str = "") -> str:
         # Die erste Zahl der Datei gehört zur Marke, eine Maus und ihr Empfänger haben verschiedene
         theirs = theirs[1:] if mark in entry.marks and theirs and mark.lstrip("ABCDEFGHIJKLMNOPQRSTUVWXYZ").lstrip("0") == str(theirs[0]) else ()
     length = min(len(theirs), len(ours))  # manche Geräte nennen nur die ersten Stellen
-    if not length or (length < 2 and not entry.marks):
+    if not length or (length < 2 and not entry.marks and entry.way != "rk"):
         return ""
     theirs, ours = theirs[:length], ours[:length]
     return "newer" if theirs > ours else "same" if theirs == ours else "older"
@@ -130,8 +130,8 @@ def advice(vendor: str, pid: str, firmware: str) -> dict | None:
     if vendor == "razer" and (latest := BY_HAND.get(pid)) and firmware:
         if number(firmware) >= number(latest):
             return found | {"state": "current", "text": f"Aktuell. Eine neuere Fassung als {latest} ist nicht bekannt."}
-        return found | {"state": "offer", "text": f"Es gibt Version {latest}. Razer bietet sie nur auf der Supportseite an: dort laden und unter „Razer-Firmware schreiben“ auswählen."}
-    way = "DesktopManager kann sie einspielen, siehe Firmware-Sammlung." if best.way == "razer" else "Die Datei liegt in der Firmware-Sammlung, zum Einspielen braucht sie Windows."
+        return found | {"state": "offer", "text": f"Es gibt Version {latest}. Razer bietet sie nur auf der Supportseite an: dort laden und unter „Firmware schreiben“ auswählen."}
+    way = "DesktopManager kann sie einspielen, siehe Firmware-Sammlung." if best.way in ("razer", "rk") else "Die Datei liegt in der Firmware-Sammlung, zum Einspielen braucht sie Windows."
     if standing == "newer":
         return found | {"state": "offer", "text": f"Der Hersteller bietet Version {file} an. {way}"}
     if standing == "same":
@@ -230,8 +230,13 @@ def marks(path: Path) -> list[str]:
 
 def contents(entry: Entry, path: Path) -> str:
     """Kurze Beschreibung des Inhalts, gelesen aus der Datei selbst"""
-    from . import rescue
+    from . import rescue, sinowealth
 
+    if entry.way == "rk":
+        try:
+            return " · ".join(f"Firmware {image.version} für 258A:{image.pid:04X}" for image in sinowealth.load(path).images)
+        except rescue.RescueError as error:
+            return str(error)
     if entry.vendor == "razer":
         try:
             return "Firmware " + " · ".join(f"{version} für {_model(pid)}" for pid, version in rescue.parts(path).items())
@@ -250,10 +255,10 @@ def _model(pid: str) -> str:
 
 
 def writable(path: Path) -> bool:
-    """Kann die App diese Datei von Razer selbst schreiben?"""
-    from . import rescue
+    """Kann die App diese Datei selbst schreiben?"""
+    from . import rescue, sinowealth
 
     try:
-        return bool(rescue.images(path))
+        return bool(sinowealth.load(path).images if sinowealth.known(path.read_bytes()) else rescue.images(path))
     except rescue.RescueError:
         return False

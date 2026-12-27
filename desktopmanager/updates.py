@@ -203,6 +203,6 @@ class Updates(QtCore.QObject):
                     "notes": readable(self.release.notes) if self.release else ""},
             "firmware": {
                 "available": self.fwupd.available(), "searching": self.searching, "flashing": self.flashing, "result": self.result,
-                "rows": firmware.rows([d for d in self.backend.devices if d["id"] != "razer-110e"], self.manager.receivers(), self.known, usable=self.usable, advise=depot.advice),
+                "rows": firmware.rows([d for d in self.backend.devices if d["id"] not in ("razer-110e", "0603-1020")], self.manager.receivers(), self.known, usable=self.usable, advise=depot.advice),
             },
         })

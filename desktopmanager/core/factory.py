@@ -24,12 +24,14 @@ from . import (
     roccat,
     saiggi,
     sharkoon,
+    sinowealth,
 )
 from .hid import VID_LOGITECH, VID_RAPOO, VID_RAZER, HidNode
 from .panel import PanelWorker
 from .workers import READ_ONLY, LogitechWorker, RapooWorker, RazerWorker, Worker, kind_of, slug
 
 STUCK = "Dieses Gerät wartet auf eine Firmware und lässt sich so nicht benutzen. Unter „Einstellungen“ bei „Updates“ kannst du es retten."
+WAITING = "Diese Tastatur wartet auf eine Firmware. Zieh das Kabel ab und steck es wieder an. Hilft das nicht, findest du sie unter „Einstellungen“ bei „Updates“."
 VID_STEELSERIES, = brands.BRANDS["steelseries"].vids  # der Katalog dahinter wird nur geladen, wenn so ein Gerät da ist
 
 
@@ -194,6 +196,13 @@ def passive_states(nodes: list[HidNode], served: set[tuple[int, int]]) -> list[d
             found.append({
                 "id": f"razer-{pid:04x}", "vendor": "razer", "kind": "other", "name": "Razer-Gerät im Bootloader", "access": True, "online": True,
                 "configurable": False, "battery": None, "firmware": "", "error": STUCK, "caps": {}, "settings": {},
+                "usb": f"{vid:04x}:{pid:04x}", "link": "cable",
+            })
+            continue
+        if sinowealth.stuck(node):
+            found.append({
+                "id": f"{vid:04x}-{pid:04x}", "vendor": "other", "kind": "keyboard", "name": "Tastatur im Bootloader", "access": True, "online": True,
+                "configurable": False, "battery": None, "firmware": "", "error": WAITING, "caps": {}, "settings": {},
                 "usb": f"{vid:04x}:{pid:04x}", "link": "cable",
             })
             continue

@@ -33,7 +33,7 @@ Item {
                 color: root.armed ? Theme.orange : Theme.dim
                 text: root.armed ? "Akku geladen? Während des Einspielens darf nichts abgezogen werden."
                     : [root.row.device ? "Passt zu " + root.row.device + (root.row.running ? ", dort läuft " + root.row.running : "") + (({ newer: ". Die Datei ist neuer.", same: ". Dieselbe Fassung.", older: ". Die Datei ist älter." })[root.row.standing] || ".") : "",
-                       ({ razer: "Einspielen mit DesktopManager.", fwupd: "Einspielen über fwupd.", windows: "Zum Einspielen braucht diese Datei Windows." })[root.row.way] || ""].filter(t => !!t).join(" ")
+                       ({ razer: "Einspielen mit DesktopManager.", rk: "Einspielen mit DesktopManager.", fwupd: "Einspielen über fwupd.", windows: "Zum Einspielen braucht diese Datei Windows." })[root.row.way] || ""].filter(t => !!t).join(" ")
             }
             Txt { Layout.fillWidth: true; visible: text !== ""; text: root.row.contents || ""; color: Theme.faint; font.family: Theme.mono; font.pixelSize: 11; wrapMode: Text.Wrap }
         }
@@ -51,7 +51,7 @@ Item {
             danger: root.armed
             text: root.armed ? "Jetzt einspielen" : root.row.standing === "same" ? "Neu installieren" : "Einspielen"
             onClicked: {
-                if (root.row.way === "razer") { depot.use(root.row.id); return }   // dort folgt die Bestätigung
+                if (root.row.way === "razer" || root.row.way === "rk") { depot.use(root.row.id); return }   // dort folgt die Bestätigung
                 if (root.armed) depot.use(root.row.id)
                 root.armed = !root.armed
             }

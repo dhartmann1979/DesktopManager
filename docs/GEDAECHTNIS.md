@@ -1,6 +1,6 @@
 # Gedächtnis: Royal Kludge RK-M75
 
-Übergabe für die nächste Sitzung, Stand 27.12.2026, Version 1.15.0. Byte für Byte steht das Protokoll in [PROTOKOLLE.md](PROTOKOLLE.md#royal-kludge-rk-m75), die Bedienung im [Handbuch](HANDBUCH.md#royal-kludge-rk-m75). Hier steht, was davon sicher ist, was fehlt und warum etwas so gebaut ist.
+Übergabe für die nächste Sitzung, Stand 27.12.2026, Version 1.16.0. Byte für Byte steht das Protokoll in [PROTOKOLLE.md](PROTOKOLLE.md#royal-kludge-rk-m75), die Bedienung im [Handbuch](HANDBUCH.md#royal-kludge-rk-m75). Hier steht, was davon sicher ist, was fehlt und warum etwas so gebaut ist.
 
 ## Gerät
 
@@ -32,6 +32,7 @@
 - **1.12.0:** Akku am Funk-Empfänger `258A:0148` und `258A:0150`
 - **1.13.0:** eigene Zeichnung `m75` mit Drehknopf, Display, Fn-Taste und tiefer gesetzten Pfeiltasten
 - **1.14.0:** geführte Tastenprüfung, Licht an/aus, Balken für CPU, Speicher und Lautstärke, neue Bilder für RK-M75, Basilisk und Cobra
+- **1.16.0:** Firmware sichern und schreiben
 - **1.15.0:** Rautetaste in der Tastenprüfung, gespeichertes Bild ohne Gegenlesen
 
 ## Wo was liegt
@@ -61,11 +62,12 @@
 - **Eigene Bilder auf dem Display:** Die Gerätedatei von RK sieht für `01AC` keine vor. An einer echten `0163` blieben die Befehle `0C` und `0D` ohne Wirkung.
 - **Befehle aus der `.upf` mit 247036 Byte lesen:** Der Schlüssel steckt vermutlich im Bootloader der Tastatur. Der Updater V5008 lässt sich dagegen entschlüsseln, siehe PROTOKOLLE.md.
 - **Akku am Kabel:** Die Firmware V5008 hat dafür keinen Lesebefehl. An der echten Tastatur mit V5000 nannte ihn auch keiner, ab `93` kam ein USB-Fehler.
-- **Firmware schreiben:** nicht gebaut und nie ausgeführt. Nur mit ausdrücklichem Ja des Besitzers. Das offene Werkzeug [sinowealth-kb-tool](https://github.com/carlossless/sinowealth-kb-tool) kennt denselben Bootloader und einige RK-Modelle, die M75 aber nicht. Eine Rettung nach einem Fehlschlag ist für sie nicht belegt.
 
 ## Firmware von RK
 
 V5008 bringt der App nichts: kein Akku am Kabel, kein Zeichnen auf dem Display. Was sich seit V5000 geändert hat, nennt RK nicht. V5008 beantwortet `86` nicht, die App kann gespeicherte Farben dort also nur schreiben und nicht prüfen.
+
+Schreiben kann DesktopManager sie seit 1.16.0 (`core/sinowealth.py`), auf Wunsch des Besitzers. Geprüft ist das nur an `KludgeUsb` in `demo.py`. Offen sind an der echten Tastatur: das Auslesen der alten Fassung, das Schreiben, der zweite Versuch nach einem Abbruch.
 
 ## Offen
 

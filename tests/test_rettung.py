@@ -182,7 +182,7 @@ def test_fremdes_geraet_bekommt_nichts(updater, tmp_path):
 
 
 def test_ohne_zugriff(updater, tmp_path, monkeypatch):
-    monkeypatch.setattr(rb, "_await", lambda find, seconds: find())
+    monkeypatch.setattr(rb, "wait_for", lambda find, seconds: find())
     usb = demo.RazerUsb(0x00AA)
 
     def closed(self):

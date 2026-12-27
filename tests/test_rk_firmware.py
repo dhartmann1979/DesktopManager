@@ -1,0 +1,177 @@
+"""Firmware der RK-M75 schreiben, geprüft an einem nachgebauten Bootloader. Firmware von RK ist hier keine dabei."""
+
+import contextlib
+import hashlib
+import struct
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from desktopmanager.core import demo, depot
+from desktopmanager.core import sinowealth as sw
+from desktopmanager.core.factory import passive_states
+from desktopmanager.core.rescue import Package, RescueError
+
+REACHABLE = sw.reachable
+OLD, NEW = demo.kludge_program(0x5000), demo.kludge_program(0x5008)
+
+
+@pytest.fixture(autouse=True)
+def quick(monkeypatch):
+    monkeypatch.setattr(sw, "reachable", lambda: True)
+    monkeypatch.setattr(sw, "awake", contextlib.nullcontext)
+
+
+def package(data=NEW):
+    return Package("x.exe", (sw.program(data),), True)
+
+
+def write(usb, folder, *, data=NEW, back=0.1, steps=None):
+    key = next(n.key for n in usb.nodes() if n.has(feature=5))
+    return sw.write(key, package(data), usb.nodes, folder, lambda step, percent: steps is not None and steps.append(step), back=back, sleep=lambda _: None)
+
+
+def encrypted(data, key=b"\x5a\xdd\x1d\x75"):
+    out = bytearray()
+    for a, b in struct.iter_unpack(">2I", data):
+        total = 0
+        for _ in range(32):
+            total = (total - 0x61C89647) & 0xFFFFFFFF
+            a = (a + (((b >> 5) + key[1]) ^ ((b << 4) + key[0]) ^ (total + b))) & 0xFFFFFFFF
+            b = (b + (((a >> 5) + key[3]) ^ ((a << 4) + key[2]) ^ (total + a))) & 0xFFFFFFFF
+        out += struct.pack(">2I", a, b)
+    return bytes(out) + key
+
+
+def updater(path, data=NEW, pid=0x01AC):
+    path.write_bytes(b"MZ" + bytes(99) + sw.MARK + struct.pack(">3H", 0x258A, pid, len(data)) + encrypted(data) + b"Rest")
+    return path
+
+
+def test_alles_geht_gut(tmp_path):
+    usb, steps = demo.KludgeUsb(OLD), []
+    image, returned = write(usb, tmp_path, steps=steps)
+    assert returned and image.version == "V5008" and not usb.caught
+    assert usb.loader.entry == NEW[:3] and usb.loader.flash[3:] == NEW[3:]
+    assert list(dict.fromkeys(steps)) == ["Umschalten", "Sichern", "Löschen", "Schreiben", "Vergleichen", "Neustart"]
+    backup, = tmp_path.glob("01ac-V5000-*.bin")
+    assert backup.read_bytes() == OLD and not sw.begun(tmp_path)
+    # Die Sicherung lässt sich ohne Umweg zurückschreiben
+    old = sw.load(backup)
+    assert old.checked and old.images[0].version == "V5000"
+    write(usb, tmp_path, data=old.images[0].data)
+    assert usb.loader.flash[3:] == OLD[3:]
+    backup.write_bytes(NEW)
+    with pytest.raises(RescueError, match="beschädigt"):
+        sw.load(backup)
+
+
+def test_freigabe_nur_nach_dem_vergleich(tmp_path):
+    """Nach dem Löschen darf „freigeben“ erst wieder hinausgehen, wenn alles stimmt."""
+    usb = demo.KludgeUsb(OLD)
+    usb.loader.flip = [5000]  # wird im ersten Durchgang bemerkt, der zweite gelingt
+    write(usb, tmp_path)
+    log = usb.loader.log
+    assert log.count(sw.ERASE) == 2 and log.count(sw.ENABLE) == 2
+    assert log[0] == sw.ENABLE and log[-2:] == [sw.ENABLE, sw.REBOOT] and log.index(sw.ERASE) > log.index(sw.READ)
+
+
+@pytest.mark.parametrize("code", [sw.ERASE, sw.WRITE, sw.WRITE_PAGE])
+def test_abbruch_und_zweiter_versuch(tmp_path, code):
+    usb = demo.KludgeUsb(OLD)
+    usb.loader.fail = {code: 3}
+    with pytest.raises(RescueError, match="wartet im Bootloader"):
+        write(usb, tmp_path)
+    assert usb.caught and usb.loader.log.count(sw.ENABLE) == 1 and sw.REBOOT not in usb.loader.log
+    usb.restart()  # Strom weg, wieder da
+    if code == sw.ERASE:  # nie gelöscht, die alte läuft weiter
+        assert not usb.caught
+    else:
+        assert usb.caught and sw.begun(tmp_path) == 0x01AC
+        backups = list(tmp_path.glob("*.bin"))
+        assert write(usb, tmp_path)[1] and list(tmp_path.glob("*.bin")) == backups  # die Sicherung der alten Fassung bleibt
+        assert usb.loader.flash[3:] == NEW[3:] and not sw.begun(tmp_path)
+
+
+def test_ohne_sicherung_wird_nichts_geloescht(tmp_path):
+    for break_it in (lambda u: u.loader.fail.update({sw.READ_PAGE: 1}), lambda u: u.loader.flash.__setitem__(slice(0, 40), bytes(40)),
+                     lambda u: setattr(u.loader, "flash", bytearray(OLD.replace(b"\xac\x01", b"\xe6\x02", 1)))):
+        usb = demo.KludgeUsb(OLD)
+        break_it(usb)
+        with pytest.raises(RescueError, match="nichts gelöscht"):
+            write(usb, tmp_path)
+        assert sw.ERASE not in usb.loader.log and not usb.caught and not sw.begun(tmp_path)
+    file = tmp_path / "belegt"
+    file.write_text("")
+    usb = demo.KludgeUsb(OLD)
+    with pytest.raises(RescueError, match="nicht speichern"):
+        write(usb, file)
+    assert sw.ERASE not in usb.loader.log and not usb.caught
+
+
+def test_fremder_bootloader_bleibt_unberuehrt(tmp_path):
+    usb = demo.KludgeUsb(OLD)
+    usb.caught = True
+    with pytest.raises(RescueError, match="weiß nicht"):
+        write(usb, tmp_path)
+    assert not usb.loader.log
+    sw.note(tmp_path).write_text("01ac")
+    usb.caught = False
+    sw.settle(tmp_path, usb.nodes())
+    assert not sw.begun(tmp_path)
+    # Steckt schon ein anderes Gerät im Bootloader, wäre nicht klar, welches gemeint ist
+    other = demo.KludgeUsb(OLD, path="/dev/demo77")
+    other.caught = True
+    key = next(n.key for n in usb.nodes() if n.has(feature=5))
+    with pytest.raises(RescueError, match="anderes Gerät"):
+        sw.write(key, package(), lambda: usb.nodes() + other.nodes(), tmp_path, lambda *_: None)
+    assert not usb.caught and not other.loader.log
+
+
+def test_ohne_zugriff_schaltet_nichts_um(tmp_path, monkeypatch):
+    usb = demo.KludgeUsb(OLD)
+    monkeypatch.setattr(sw, "reachable", lambda: False)
+    with pytest.raises(RescueError, match="fehlt der Zugriff"):
+        write(usb, tmp_path)
+    assert not usb.caught and not usb.loader.log
+
+
+def test_zugriff_steht_in_der_regel(tmp_path, monkeypatch):
+    monkeypatch.setattr(sw.os, "geteuid", lambda: 1000)
+    assert not REACHABLE((tmp_path, tmp_path / "fehlt"))
+    (tmp_path / "70.rules").write_text((Path(demo.__file__).parents[1] / "data/70-desktopmanager.rules").read_text())
+    assert REACHABLE((tmp_path,))
+
+
+def test_updater_lesen(tmp_path, monkeypatch):
+    path = updater(tmp_path / "u.exe")
+    with pytest.raises(RescueError, match="niemand geprüft"):
+        sw.load(path)
+    entry = next(e for e in depot.catalog() if e.way == "rk")
+    monkeypatch.setattr(depot, "catalog", lambda: (replace(entry, sha256=hashlib.sha256(path.read_bytes()).hexdigest()),))
+    image, = sw.load(path).images
+    assert image.data == NEW and image.version == "V5008" and depot.writable(path)
+    assert depot.contents(entry, path) == "Firmware V5008 für 258A:01AC"
+    with pytest.raises(RescueError, match="258A:02E6"):  # die deutsche Fassung
+        sw.load(updater(tmp_path / "de.exe", pid=0x02E6))
+    (tmp_path / "de.upf").write_bytes(sw.TALL + b"\2" + bytes(7) + b"\x25\x8a\x02\xe6" + bytes(200))
+    with pytest.raises(RescueError, match="258A:02E6"):
+        sw.load(tmp_path / "de.upf")
+    for broken in (NEW[:-1], NEW[:-1] + b"\1", b"\0" + NEW[1:], NEW.replace(b"\x8a\x25", b"\0\0", 1)):
+        with pytest.raises(RescueError):
+            sw.program(broken)
+
+
+def test_sammlung_vergleicht_versionen():
+    entry, = depot.offers("royalkludge", "01ac", "V5000")
+    assert [depot.compare(entry, v, "01ac") for v in ("V5000", "V5008", "V5010", "")] == ["newer", "same", "older", ""]
+    assert depot.advice("royalkludge", "01ac", "V5000")["state"] == "offer"
+
+
+def test_anzeige_im_bootloader():
+    usb = demo.KludgeUsb(OLD)
+    usb.caught = True
+    row, = passive_states(usb.nodes(), set())
+    assert row["id"] == "0603-1020" and "Kabel" in row["error"]
+

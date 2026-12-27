@@ -1,15 +1,16 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Razer-Geräte im Bootloader retten: Datei wählen, Gerät bestätigen, zusehen
+// Firmware von Razer und Royal Kludge schreiben, auch in hängende Geräte: Datei wählen, Gerät bestätigen, zusehen
 Card {
     id: root
     readonly property var info: JSON.parse(rescue ? rescue.json : '{"targets":[],"result":{}}')
     readonly property bool found: info.targets.length > 0
     visible: !!info.show
     icon: "chip"
-    title: "Razer-Firmware schreiben"
-    hint: "Rettet Mäuse und Empfänger, die nach einem abgebrochenen Update im Bootloader hängen, aktualisiert sie und spielt ihre Firmware neu ein. An echten Geräten geprüft ist bisher die Basilisk V3 Pro am Kabel."
+    title: "Firmware schreiben"
+    readonly property bool rk: !!info.file && info.file.parts[0].kind === "keyboard" && info.file.parts[0].version.startsWith("V")
+    hint: "Für Razer und die Royal Kludge RK-M75 (258A:01AC). Aktualisiert Geräte, spielt ihre Firmware neu ein und rettet sie nach einem abgebrochenen Update. An echten Geräten geprüft ist bisher nur die Basilisk V3 Pro am Kabel."
     border.color: info.waiting ? Theme.tint(Theme.orange, 0.6) : Theme.line
     extra: [
         Pill { text: "Razer-Seite öffnen"; onClicked: Qt.openUrlExternally("https://mysupport.razer.com/app/answers/detail/a_id/6405") },
@@ -22,7 +23,7 @@ Card {
         wrapMode: Text.Wrap
         color: Theme.dim
         font.pixelSize: 13
-        text: "Lade unten in der Firmware-Sammlung die Datei für dein Modell oder wähle einen eigenen Updater von Razer. DesktopManager startet ihn nicht, sondern liest nur die Firmware heraus. Windows brauchst du dafür nicht."
+        text: "Lade unten in der Firmware-Sammlung die Datei für dein Modell oder wähle selbst einen Updater des Herstellers. DesktopManager startet ihn nicht, sondern liest nur die Firmware heraus. Windows brauchst du dafür nicht."
     }
     RowLayout {
         visible: !!root.info.file
@@ -38,8 +39,8 @@ Card {
                 wrapMode: Text.Wrap
                 font.pixelSize: 12
                 color: root.info.file && !root.info.file.checked ? Theme.orange : Theme.dim
-                text: !root.info.file ? "" : root.info.file.parts.map(p => (p.kind === "dongle" ? "Empfänger " : p.kind === "mouse" ? "Maus " : "Gerät ") + p.version).join(" · ")
-                      + (root.info.file.checked ? " · geprüfte Datei von Razer" : " · Diese Datei kennt DesktopManager noch nicht. Nimm sie nur, wenn sie direkt von Razer kommt.")
+                text: !root.info.file ? "" : root.info.file.parts.map(p => (p.kind === "dongle" ? "Empfänger " : p.kind === "mouse" ? "Maus " : p.kind === "keyboard" ? "Tastatur " : "Gerät ") + p.version).join(" · ")
+                      + (root.info.file.checked ? (root.info.file.name.endsWith(".bin") ? " · eigene Sicherung" : " · geprüfte Datei des Herstellers") : " · Diese Datei kennt DesktopManager noch nicht. Nimm sie nur, wenn sie direkt vom Hersteller kommt.")
             }
         }
     }
@@ -86,7 +87,8 @@ Card {
         color: Theme.dim
         font.pixelSize: 13
         text: (root.found ? "" : root.info.file ? "Gerade steckt kein passendes Gerät. " : "")
-              + "Maus reagiert nicht? Ausschalten, linke und rechte Taste und das Mausrad etwa 7 Sekunden gedrückt halten und dabei das Kabel anstecken. "
-              + "Den Empfänger steckst du direkt an den Rechner. Meldet er sich dort gar nicht mehr, kommt auch diese Rettung nicht an ihn heran."
+              + (root.rk ? "Die App liest zuerst die jetzige Firmware aus und speichert sie in " + root.info.folder + ". Erst danach löscht sie etwas. Einen erprobten Rettungsweg gibt es für die RK-M75 noch nicht."
+              : "Maus reagiert nicht? Ausschalten, linke und rechte Taste und das Mausrad etwa 7 Sekunden gedrückt halten und dabei das Kabel anstecken. "
+              + "Den Empfänger steckst du direkt an den Rechner. Meldet er sich dort gar nicht mehr, kommt auch diese Rettung nicht an ihn heran.")
     }
 }

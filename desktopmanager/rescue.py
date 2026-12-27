@@ -1,4 +1,4 @@
-"""Razer-Geräte im Bootloader retten, wie die Oberfläche es sieht."""
+"""Firmware in Razer-Geräte und die RK-M75 schreiben und hängende Geräte retten, wie die Oberfläche es sieht."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import logging
 import threading
 from pathlib import Path
 
-from .core import razer, rescue
+from .core import razer, rescue, sinowealth
 from .core.config import _dir
 from .core.hid import VID_RAZER, WINDOWS, HidError, NoAccess
 from .qt import Property, QtCore, QtWidgets, Signal, Slot
@@ -44,6 +44,7 @@ class Rescue(QtCore.QObject):
         """Fragt jeden neuen Bootloader einmal nach seinem Modell. Das ändert nichts am Gerät."""
         if self.updates.flashing:
             return
+        sinowealth.settle(self.folder, self.manager.nodes)
         waiting = {node.key: node for node in self.manager.nodes if rescue.stuck(node)}
         self.models = {key: model for key, model in self.models.items() if key in waiting}
         for key, node in waiting.items():
@@ -91,7 +92,24 @@ class Rescue(QtCore.QObject):
                 if self.package and not image:
                     row["problem"] = "In der gewählten Datei steht keine Firmware für dieses Gerät."
             found.append(row)
-        return sorted(found, key=lambda row: not row["stuck"])
+        return sorted([*found, *self._keyboards(versions)], key=lambda row: not row["stuck"])
+
+    def _keyboards(self, versions: dict[str, str]) -> list[dict]:
+        found, begun = [], sinowealth.begun(self.folder)
+        ours = self.package if self.package and self.package.images[0].pid in sinowealth.PIDS else None
+        for node in self.manager.nodes:
+            if caught := sinowealth.stuck(node):
+                name = sinowealth.PIDS.get(begun, "Tastatur")
+                problem = "" if begun else "Welches Modell es ist, verrät es nicht. Zieh das Kabel ab und steck es wieder an."
+                version = ""
+            elif sinowealth.running(node, ours):
+                name, version = sinowealth.PIDS[node.pid], versions.get(f"{node.vid:04x}:{node.pid:04x}", "")
+                problem = "" if sinowealth.reachable() else "Der Gerätezugriff muss einmal neu eingerichtet werden, sonst käme die App nach dem Umschalten nicht an die Tastatur."
+            else:
+                continue
+            found.append({"key": node.key, "stuck": caught, "problem": problem, "name": name, "kind": "keyboard", "version": version,
+                          "image": ours.images[0].version if ours and not problem else "", "rule": bool(problem) and not caught})
+        return found
 
     # ---- Aufträge ----
 
@@ -113,7 +131,7 @@ class Rescue(QtCore.QObject):
 
     @staticmethod
     def _dialog() -> str:
-        return QtWidgets.QFileDialog.getOpenFileName(None, "Updater von Razer", "", "Updater von Razer (*.exe)")[0]
+        return QtWidgets.QFileDialog.getOpenFileName(None, "Updater oder Sicherung", "", "Updater oder Sicherung (*.exe *.bin *.upf)")[0]
 
     def load(self, path: str) -> None:
         def done(package, problem: str) -> None:
@@ -121,7 +139,15 @@ class Rescue(QtCore.QObject):
             self.result = {"text": problem, "failed": bool(problem)}
             self.changed.emit()
 
-        self.updates._work(lambda: rescue.load(Path(path)), done)
+        self.updates._work(lambda: self._load(Path(path)), done)
+
+    @staticmethod
+    def _load(path: Path) -> rescue.Package:
+        try:
+            keyboard = sinowealth.known(path.read_bytes()) if path.stat().st_size < rescue.LARGEST else False
+        except OSError as error:
+            raise rescue.RescueError(f"Die Datei lässt sich nicht lesen: {error.strerror}") from error
+        return (sinowealth if keyboard else rescue).load(path)
 
     @Slot(str)
     def write(self, key: str) -> None:
@@ -137,11 +163,13 @@ class Rescue(QtCore.QObject):
         self.idle.clear()
         self.updates.changed.emit()
         package = self.package
+        keyboard = target["kind"] == "keyboard" and package.images[0].pid in sinowealth.PIDS
+        maker, write = (sinowealth.VID, sinowealth.write) if keyboard else (VID_RAZER, rescue.rescue)
 
         def job():
             try:
-                self.manager.hold(VID_RAZER)
-                return rescue.rescue(key, package, self.manager.scan_nodes, self.folder, self._said.emit)
+                self.manager.hold(maker)
+                return write(key, package, self.manager.scan_nodes, self.folder, self._said.emit)
             except HidError as error:
                 raise rescue.RescueError(f"Die Verbindung ist abgerissen: {error.strerror}. Steck das Gerät neu an und versuche es noch einmal") from error
             finally:
@@ -176,9 +204,9 @@ class Rescue(QtCore.QObject):
     def json(self) -> str:
         targets = self._targets()
         package = self.package
-        owned = any(d["vendor"] == "razer" for d in self.updates.backend.devices)
+        owned = any(d["vendor"] == "razer" or d["usb"] == "258a:01ac" for d in self.updates.backend.devices)
         return json.dumps({
-            "show": bool(targets or package or owned), "waiting": any(t["stuck"] for t in targets),
+            "show": bool(targets or package or owned), "folder": str(self.folder), "waiting": any(t["stuck"] for t in targets),
             "file": package and {"name": package.name, "checked": package.checked,
                                  "parts": [{"kind": i.kind, "version": i.version} for i in package.images]},
             "targets": targets, "busy": self.updates.flashing == "rescue", "blocked": bool(self.updates.flashing or self.updates.searching),
