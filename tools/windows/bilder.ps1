@@ -3,6 +3,11 @@ param([string]$Setup)
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force bilder | Out-Null
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+# -Wait von Start-Process wartet auch auf die App, die das Setup startet, also ewig
+function Run($file, $options) {
+    $process = Start-Process $file $options -PassThru
+    if (!$process.WaitForExit(120000)) { throw "$file wird nicht fertig" }
+}
 function Shot($name) {
     $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
@@ -24,7 +29,7 @@ function Tell($name) {
     for ($i = 0; $i -lt $text.Length; $i += 4000) { "BILD $name " + $text.Substring($i, [Math]::Min(4000, $text.Length - $i)) }
 }
 $app = "$env:LOCALAPPDATA\Programs\DesktopManager"
-Start-Process $Setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=autostart /LOG=bilder\setup.log' -Wait
+Run $Setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=autostart /LOG=bilder\setup.log'
 if (!(Test-Path "$app\DesktopManager.exe")) { throw 'Setup hat nichts installiert' }
 (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').DesktopManager
 & "$app\desktopmanager-konsole.exe" --version
@@ -47,10 +52,10 @@ Shot 'design'
 $theme = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes').CurrentTheme
 Write-Output "Gewähltes Design: $theme"
 # Aktualisieren über sich selbst startet die App wieder
-Start-Process $Setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1 /TRAY=1' -Wait
+Run $Setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1 /TRAY=1'
 Start-Sleep 6
 if (!(Get-Process DesktopManager -ErrorAction SilentlyContinue)) { throw 'Nach dem Update läuft die App nicht wieder' }
-Start-Process "$app\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+Run "$app\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES'
 Start-Sleep 4
 if (Test-Path "$app\DesktopManager.exe") { throw 'Deinstallieren lässt die App liegen' }
 if ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').DesktopManager) { throw 'Autostart bleibt übrig' }
