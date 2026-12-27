@@ -20,7 +20,7 @@ from .core.keys import KEYS, MEDIA, MODIFIERS, boards
 from .core.manager import Manager
 from .qt import BINDING, Property, QtCore, Signal, Slot
 from .theme import THEMES
-from .tray import STYLES
+from .tray import STYLES, candidates, move
 
 PACKAGE = Path(__file__).resolve().parent
 RULE_DEVICES = PACKAGE / "data/70-desktopmanager.rules"
@@ -65,6 +65,7 @@ class Backend(QtCore.QObject):
     appChanged = Signal()
     presetsChanged = Signal()
     looksChanged = Signal()
+    iconsChanged = Signal()
     toast = Signal(str, bool)  # Text, Fehler
     openRequested = Signal(str)
     quitRequested = Signal()
@@ -83,6 +84,10 @@ class Backend(QtCore.QObject):
         self._json = "[]"
         self._process: QtCore.QProcess | None = None
         self._desk = None if demo else desk.state()
+        self.panels: set[str] = set()  # Desktops, deren Leiste die Akkustände gerade selbst zeigt
+        self._icons = "[]"
+        self.devicesChanged.connect(self._sort_icons)
+        self.appChanged.connect(self._sort_icons)
         self._incoming.connect(self._take)
         self._reported.connect(self._done)
         manager.changed = self._incoming.emit
@@ -168,7 +173,42 @@ class Backend(QtCore.QObject):
     @Property(str, notify=appChanged)
     def appJson(self) -> str:
         return json.dumps({key: self.app[key] for key in ("theme", "tray", "warn", "release_on_quit", "updates", "analog_headset", "equalizer")}
-                          | {"autostart": config_module.autostart(), "own_frame": self.own_frame(), "desk": self._desk})
+                          | {"autostart": config_module.autostart(), "own_frame": self.own_frame(), "desk": self._desk and self._desk | {"live": bool(self.panels)}})
+
+    def _sort_icons(self) -> None:
+        settings = self.app["tray"]
+        text = json.dumps([{"id": d["id"], "name": d["name"], "kind": d["kind"], "on": d["id"] not in settings["hidden"]} for d in candidates(self.devices, settings)])
+        if text != self._icons:
+            self._icons = text
+            self.iconsChanged.emit()
+
+    @Property(str, notify=iconsChanged)
+    def iconsJson(self) -> str:
+        """Geräte, die ein Symbol in der Leiste haben können, in der gewählten Reihenfolge"""
+        return self._icons
+
+    @Slot(str, int)
+    def moveIcon(self, device_id: str, place: int) -> None:
+        settings = self.app["tray"]
+        self._store_icons("order", move(settings["order"], [d["id"] for d in candidates(self.devices, settings)], device_id, place))
+
+    @Slot(str, bool)
+    def showIcon(self, device_id: str, on: bool) -> None:
+        self._store_icons("hidden", [n for n in self.app["tray"]["hidden"] if n != device_id] + ([] if on else [device_id]))
+
+    def _store_icons(self, key: str, names: list[str]) -> None:
+        if names != self.app["tray"][key]:
+            self.app["tray"][key] = names
+            self.manager.save()
+            self.appChanged.emit()
+
+    def embedded(self) -> bool:
+        return bool(self._desk and self._desk["on"])
+
+    def setPanel(self, name: str, on: bool) -> None:
+        if (name in self.panels) != on:
+            self.panels.symmetric_difference_update({name})
+            self.appChanged.emit()
 
     def own_frame(self) -> bool:
         """Zeichnet die App ihren Fensterrahmen selbst? GNOME überlässt das den Programmen."""
@@ -239,6 +279,14 @@ class Backend(QtCore.QObject):
             self.toast.emit(text, False)
         self._desk = desk.state()
         self.appChanged.emit()
+
+    @Slot()
+    def openLook(self) -> None:
+        """Dorthin, wo der Desktop das Tafkardarso-Design schaltet"""
+        try:
+            desk.look()
+        except OSError as error:
+            self.toast.emit(str(error), True)
 
     @Slot(str)
     def toggleLight(self, device_id: str) -> None:

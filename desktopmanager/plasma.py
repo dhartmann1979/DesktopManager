@@ -18,6 +18,7 @@ PARTS = (WIDGET, ENTRY, "color-schemes/Tafkardarso.colors", "aurorae/themes/Tafk
          "plasma/look-and-feel/de.tafkardarso.desktop")
 HINT = ("Widget mit Akkuständen, DPI und Licht im Systemabschnitt der Kontrollleiste, ein Eintrag in den Systemeinstellungen und das "
         "globale Design „Tafkardarso“ zum Auswählen.")
+LOOK = "Globales Design mit Farben, Fenster-Dekoration und Plasma-Stil", ["systemsettings", "kcm_lookandfeel"]
 DONE = "Eingerichtet. Melde dich einmal ab und wieder an. Das Design wählst du in den Systemeinstellungen unter „Globales Design“."
 
 

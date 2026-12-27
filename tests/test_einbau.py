@@ -78,6 +78,8 @@ def test_gnome_einrichten_und_entfernen(daten, monkeypatch):
     def run(command, **_):
         if command[:2] == ["gsettings", "set"]:
             enabled[:] = eval(command[-1])
+        if "--schemadir" in command:
+            return SimpleNamespace(stdout="@a{ss} {}")
         return SimpleNamespace(stdout=str(enabled))
 
     monkeypatch.setattr(gnome.subprocess, "run", run)
@@ -110,7 +112,9 @@ def test_schnittstelle_nimmt_nur_an_was_das_geraet_kann():
     mouse = base | {"id": "maus", "name": "Maus", "kind": "mouse", "caps": {}, "settings": {"stages": [400, 800, 1600, 0], "stage_count": 3, "stage": 1}}
     board = base | {"id": "tasten", "name": "Tasten", "kind": "keyboard", "caps": {"effects": ["off", "color"], "brightness": [0, 100]},
                     "settings": {"lighting": {"source": "app", "effect": "off"}, "brightness": 40}}
-    backend = SimpleNamespace(devices=[mouse, board, mouse | {"id": "notebook-touchpad"}], devicesChanged=SimpleNamespace(connect=lambda call: None),
+    signal = SimpleNamespace(connect=lambda call: None)
+    backend = SimpleNamespace(devices=[mouse, board, mouse | {"id": "notebook-touchpad"}], devicesChanged=signal, appChanged=signal,
+                              app={"tray": {"per_device": True, "order": [], "hidden": [], "limit": 0}},
                               submit=lambda *a, **k: calls.append(a), toggleLight=lambda d: calls.append(("light", d)))
     service = Service(backend)
     shown = json.loads(service.GetState())["devices"]
@@ -123,3 +127,50 @@ def test_schnittstelle_nimmt_nur_an_was_das_geraet_kann():
     service.SetLight("tasten", False)
     service.SetLight("tasten", True)
     assert calls == [("maus", "stage", 2), ("tasten", "brightness", 100), ("light", "tasten")]
+
+
+def test_gnome_ausbauen_bringt_schrift_stil_und_dateien_zurueck(daten, monkeypatch):
+    font, scheme = "org.gnome.desktop.interface font-name", "org.gnome.desktop.interface color-scheme"
+    now, calls = {font: "'IBM Plex Sans 12'", scheme: "'default'"}, []
+
+    def run(command, **_):
+        calls.append(command)
+        if command[:2] == ["gsettings", "--schemadir"] and "get" in command:
+            return SimpleNamespace(stdout=str({font: "'Cantarell 12'", scheme: ""}))
+        if command[1] == "get":
+            return SimpleNamespace(stdout=now.get(" ".join(command[2:]), "@as []"))
+        return SimpleNamespace(stdout="")
+
+    monkeypatch.setattr(gnome.subprocess, "run", run)
+    gnome.install()
+    folder = daten / "config/gtk-3.0"
+    folder.mkdir(parents=True)
+    (folder / gnome.STYLE).write_text("/* before: false */\nwindow { }")
+    (folder / "gtk.css").write_text(gnome.IMPORT + "\n")
+    (folder / "settings.ini").write_text("[Settings]\ngtk-application-prefer-dark-theme=1\ngtk-cursor-blink=true\n")
+    gnome.remove()
+    assert ["gsettings", "set", *font.split(), "'Cantarell 12'"] in calls
+    assert not [c for c in calls if c[1] in ("set", "reset") and c[-1] == "color-scheme"]  # hell gestellt hat ihn jemand von Hand
+    assert (folder / "settings.ini").read_text() == "[Settings]\ngtk-application-prefer-dark-theme=false\ngtk-cursor-blink=true\n"
+    assert [f.name for f in folder.iterdir()] == ["settings.ini"]
+
+
+def test_leiste_bekommt_auswahl_anzahl_und_reihenfolge():
+    pytest.importorskip("desktopmanager.qt")
+    from desktopmanager.tray import candidates, chosen, move
+
+    def one(name, percent):
+        return {"id": name, "battery": {"percent": percent} if percent else None, "access": True, "configurable": True, "link": "cable"}
+
+    devices = [one("a", 50), one("b", 20), one("c", 70), one("kabel", None), one("d", 90)]
+    settings = {"per_device": True, "order": ["d", "weg", "b"], "hidden": ["b"], "limit": 2}
+
+    def names(found):
+        return [d["id"] for d in found]
+
+    assert names(candidates(devices, settings)) == ["d", "b", "a", "c"]
+    assert names(chosen(devices, settings)) == ["d", "a"]
+    assert names(chosen(devices, settings | {"limit": 0})) == ["d", "a", "c"]
+    assert names(chosen(devices, settings | {"per_device": False})) == ["a"]  # b ist leerer, aber ausgeblendet
+    assert chosen(devices, settings | {"hidden": ["a", "b", "c", "d"]}) == []
+    assert move(["d", "weg", "b"], ["d", "b", "a", "c"], "c", 0) == ["c", "weg", "d", "b", "a"]  # „weg“ behält seinen Platz

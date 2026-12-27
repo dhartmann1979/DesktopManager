@@ -11,6 +11,9 @@ from pathlib import Path
 
 from gi.repository import Gio, GLib
 
+CALLS = Path("/tmp/aufrufe")
+os.environ["DEMO_AUFRUFE"] = str(CALLS)
+
 HOME, OUT = Path(os.environ["HOME"]), Path("/out")
 DATA = HOME / ".local/share"
 SERVICE = "de.tafkardarso.DesktopManager"
@@ -133,13 +136,29 @@ class Probe:
         if not good:
             self.failures.append(what)
 
+    def app_call(self, *call):
+        """Ruft in der App auf, was sonst ein Klick in ihren Einstellungen auslöst"""
+        with CALLS.open("a") as file:
+            file.write(json.dumps(call) + "\n")
+
+    def tray_icons(self):
+        """Wie viele eigene Icons die App im Tray hat"""
+        bus, asks = Gio.bus_get_sync(Gio.BusType.SESSION), "org.freedesktop.DBus.Properties"
+
+        def get(service, path, interface, key):
+            return bus.call_sync(service, path, asks, "Get", GLib.Variant("(ss)", (interface, key)), None, 0, 5000).unpack()[0]
+
+        items = get("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher", "org.kde.StatusNotifierWatcher", "RegisteredStatusNotifierItems")
+        titles = [get(item.split("/")[0], "/" + item.split("/", 1)[1], "org.kde.StatusNotifierItem", "Title") for item in items]
+        return titles.count("DesktopManager")
+
     def picture(self, name, pause=1.0):
         time.sleep(pause)
         grab = "import sys; from PyQt6.QtGui import QGuiApplication as A; a = A(sys.argv); a.primaryScreen().grabWindow(0).save(sys.argv[1])"
         subprocess.run([sys.executable, "-c", grab, f"/out/{name}.png"], env=os.environ | {"DISPLAY": ":7", "QT_QPA_PLATFORM": "xcb"}, check=True, stderr=subprocess.DEVNULL, timeout=20)
 
     def app(self):
-        self.start(sys.executable, "-m", "desktopmanager", "--demo", "--tray", name="app")
+        self.start(sys.executable, "/repo/tools/demo.py", "--demo", "--tray", name="app")
         self.wait(lambda: self.owned(SERVICE), "App")
         time.sleep(3)
 

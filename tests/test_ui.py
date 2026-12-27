@@ -165,6 +165,21 @@ def test_tray(ui):
     assert any("73 %" in t for t in texts) and "Beenden" in texts
 
 
+def test_symbole_in_den_einstellungen_ordnen(ui):
+    backend, _, _, _ = ui
+
+    def shown():
+        return [(d["id"], d["on"]) for d in json.loads(backend.iconsJson)]
+
+    before = [name for name, _ in shown()]
+    backend.moveIcon(before[3], 0)
+    backend.showIcon(before[0], False)
+    assert shown()[:2] == [(before[3], True), (before[0], False)] and len(shown()) == len(before)
+    backend.showIcon(before[0], True)
+    backend.moveIcon(before[3], 3)
+    assert shown() == [(name, True) for name in before]
+
+
 def test_warnung_nur_einmal(ui):
     backend, _, _, _ = ui
     tray = tray_module.Tray(backend, QtGui.QIcon())

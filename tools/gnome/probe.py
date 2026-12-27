@@ -9,6 +9,9 @@ from pathlib import Path
 
 from gi.repository import Gio, GLib
 
+CALLS = Path("/tmp/aufrufe")
+os.environ["DEMO_AUFRUFE"] = str(CALLS)
+
 HOME, OUT = Path(os.environ["HOME"]), Path("/out")
 UUID = "desktopmanager@tafkardarso"
 SCHEMA = "org.gnome.shell.extensions.desktopmanager"
@@ -23,6 +26,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 const XML = `<node><interface name="probe.Shell"><method name="Eval"><arg type="s" direction="in"/><arg type="s" direction="out"/></method></interface></node>`;
 export default class {
     enable() {
+        if (this.object)
+            return; // die Shell schaltet sie beim Abschalten einer anderen Erweiterung kurz aus und ein
         this.object = Gio.DBusExportedObject.wrapJSObject(XML, this);
         this.object.export(Gio.DBus.session, '/probe');
         this.name = Gio.bus_own_name(Gio.BusType.SESSION, 'probe.Shell', 0, null, null, null);
@@ -107,6 +112,22 @@ class Probe:
         if not good:
             self.failures.append(what)
 
+    def app_call(self, *call):
+        """Ruft in der App auf, was sonst ein Klick in ihren Einstellungen auslöst"""
+        with CALLS.open("a") as file:
+            file.write(json.dumps(call) + "\n")
+
+    def tray_icons(self):
+        """Wie viele eigene Icons die App im Tray hat"""
+        bus, asks = Gio.bus_get_sync(Gio.BusType.SESSION), "org.freedesktop.DBus.Properties"
+
+        def get(service, path, interface, key):
+            return bus.call_sync(service, path, asks, "Get", GLib.Variant("(ss)", (interface, key)), None, 0, 5000).unpack()[0]
+
+        items = get("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher", "org.kde.StatusNotifierWatcher", "RegisteredStatusNotifierItems")
+        titles = [get(item.split("/")[0], "/" + item.split("/", 1)[1], "org.kde.StatusNotifierItem", "Title") for item in items]
+        return titles.count("DesktopManager")
+
     def picture(self, name, pause=1.0):
         time.sleep(pause)
         self.js(f"""const stream = Gio.File.new_for_path('/out/{name}.png').replace(null, false, 0, null);
@@ -121,7 +142,7 @@ class Probe:
                 time.sleep(0.1)
 
     def app(self):
-        self.start(sys.executable, "-m", "desktopmanager", "--demo", "--tray", log=open("/out/app.log", "w"))
+        self.start(sys.executable, "/repo/tools/demo.py", "--demo", "--tray", log=open("/out/app.log", "w"))
         self.wait(lambda: self.toggle("this_._items.size") not in (0, None), "App")
         time.sleep(3)
 

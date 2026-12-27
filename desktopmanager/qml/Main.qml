@@ -149,6 +149,7 @@ ApplicationWindow {
         if (!id || devices.some(d => d.id === id && d.configurable)) open(name, id)
     }
     onWantedDeviceChanged: {
+        if (wantedDevice === "settings") open("Settings", "")   // aus der Erweiterung im Desktop
         const device = devices.find(d => d.id === wantedDevice)
         if (device) {
             const first = pagesOf(device)[0]

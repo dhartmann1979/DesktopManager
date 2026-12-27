@@ -38,6 +38,7 @@ OWN = r"Software\DesktopManager"
 SWITCHES = {"titel": (r"Software\Microsoft\Windows\DWM", "ColorPrevalence"), "leiste": (THEMES + r"\Personalize", "ColorPrevalence")}
 WALLPAPER = Path(__file__).resolve().parent / "assets/hintergrund.jpg"
 HINT = "Richtet das Design „Tafkardarso“ für ganz Windows ein: dunkel, blaue Akzente, farbige Titelleisten und ein eigener Hintergrund."
+LOOK = "Design, Farben und Titelleisten", ["explorer.exe", "ms-settings:themes"]
 DONE = "Windows öffnet jetzt „Designs“. Dort kannst du jederzeit zu deinem alten Design zurück."
 
 

@@ -7,20 +7,32 @@ const PATH = '/de/tafkardarso/DesktopManager';
 const INTERFACE = `${NAME}1`;
 
 export class Client {
-    /** @param {Function} changed called with the list of devices, or null while the app is not running */
-    constructor(changed) {
+    /**
+     * @param {Function} changed called with the list of devices and the ids to show in the panel, or null while the app is not running
+     * @param {boolean} panel levels are visible in the panel, so the app takes away its own tray icons
+     */
+    constructor(changed, panel = false) {
         this._changed = changed;
+        this._panel = panel;
         this._cancellable = new Gio.Cancellable();
         this._subscription = Gio.DBus.session.signal_subscribe(
             NAME, INTERFACE, 'StateChanged', PATH, null, Gio.DBusSignalFlags.NONE,
             (_bus, _sender, _path, _interface, _signal, parameters) => this._take(parameters));
         this._watch = Gio.bus_watch_name(Gio.BusType.SESSION, NAME, Gio.BusNameWatcherFlags.NONE,
-            () => this._call('GetState', null, reply => this._take(reply)),
+            () => {
+                if (this._panel)
+                    this._call('SetPanel', new GLib.Variant('(sb)', ['gnome', true]));
+                this._call('GetState', null, reply => this._take(reply));
+            },
             () => this._changed(null));
     }
 
     destroy() {
         this._cancellable.cancel();
+        if (this._panel) { // the last word, so not with the cancelled one
+            Gio.DBus.session.call(NAME, PATH, INTERFACE, 'SetPanel', new GLib.Variant('(sb)', ['gnome', false]), null,
+                Gio.DBusCallFlags.NO_AUTO_START, -1, null, null);
+        }
         Gio.bus_unwatch_name(this._watch);
         Gio.DBus.session.signal_unsubscribe(this._subscription);
         this._changed = () => {};
@@ -42,9 +54,14 @@ export class Client {
         this._call('Open', new GLib.Variant('(s)', [id]));
     }
 
+    quit() {
+        this._call('Quit', null);
+    }
+
     _take(parameters) {
         const [text] = parameters.deepUnpack();
-        this._changed(JSON.parse(text).devices);
+        const {devices, panel} = JSON.parse(text);
+        this._changed(devices, panel);
     }
 
     _call(method, parameters, done = null) {

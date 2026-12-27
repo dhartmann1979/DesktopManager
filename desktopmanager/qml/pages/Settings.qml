@@ -6,6 +6,7 @@ PageArea {
     id: page
     title: "Einstellungen"
     readonly property var conf: Theme.settings
+    readonly property var icons: JSON.parse(backend.iconsJson)   // Geräte, die ein Symbol in der Leiste haben können
     readonly property var themes: Theme.statics.themes
     function store(key, value) { backend.setApp(key, JSON.stringify(value)) }
 
@@ -32,6 +33,24 @@ PageArea {
         }
     }
 
+    Card {
+        icon: "levels"
+        title: "Symbole in der Leiste"
+        hint: "Ziehe die Geräte in die Reihenfolge, in der sie in der Leiste stehen sollen. Das gilt für den Tray und für den Einbau in GNOME und KDE Plasma."
+        IconOrder { entries: page.icons }
+        Txt { visible: page.icons.length === 0; text: "Noch kein Gerät mit Akku gefunden."; color: Theme.dim }
+        Switch8 { label: "Ein Symbol je Gerät"; hint: "Ausgeschaltet steht dort nur das Gerät mit dem niedrigsten Akkustand."; on: page.conf.tray.per_device; onToggled: value => page.store("tray", { per_device: value }) }
+        Slide {
+            readonly property int all: page.icons.length
+            visible: all > 1
+            enabled: page.conf.tray.per_device
+            label: "Höchstens anzeigen"
+            from: 1; to: Math.max(2, all)
+            value: page.conf.tray.limit > 0 ? Math.min(page.conf.tray.limit, all) : all
+            format: v => v >= all ? "alle" : v
+            onCommit: value => page.store("tray", { limit: value >= all ? 0 : value })
+        }
+    }
     GridLayout {
         Layout.fillWidth: true
         columns: page.width > 700 ? 2 : 1
@@ -42,6 +61,7 @@ PageArea {
             Layout.preferredWidth: 1
             icon: "display"
             title: "Akku im Tray"
+            hint: page.conf.desk && page.conf.desk.live ? "Gerade ausgeblendet, denn " + page.conf.desk.name + " zeigt die Akkustände selbst." : ""
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 10
@@ -58,7 +78,6 @@ PageArea {
                     }
                 }
             }
-            Switch8 { label: "Ein Icon je Gerät"; hint: "Ausgeschaltet zeigt ein einzelnes Icon das Gerät mit dem niedrigsten Akkustand."; on: page.conf.tray.per_device; onToggled: value => page.store("tray", { per_device: value }) }
             Item { Layout.fillHeight: true }
         }
         Card {
@@ -87,6 +106,26 @@ PageArea {
             hint: page.conf.desk ? page.conf.desk.hint : ""
             on: !!page.conf.desk && page.conf.desk.on
             onToggled: value => page.store("desk", value)
+        }
+        Txt {
+            Layout.fillWidth: true
+            visible: !Theme.statics.windows && !!page.conf.desk && page.conf.desk.on && !page.conf.desk.live
+            text: "Die Anzeige in der Leiste läuft noch nicht. Melde dich einmal ab und wieder an. So lange bleiben die Icons im Tray."
+            color: Theme.orange
+            wrapMode: Text.Wrap
+        }
+        Rectangle { visible: look.visible; Layout.fillWidth: true; implicitHeight: 1; color: Theme.line }
+        RowLayout {
+            id: look
+            visible: !!page.conf.desk && page.conf.desk.on
+            Layout.fillWidth: true
+            spacing: 16
+            Column {
+                Layout.fillWidth: true
+                Txt { text: "Tafkardarso für den ganzen Desktop"; font.weight: 600 }
+                Txt { width: parent.width; text: page.conf.desk ? page.conf.desk.look : ""; color: Theme.dim; font.pixelSize: 12; wrapMode: Text.Wrap }
+            }
+            Pill { icon: "drop"; text: "Auswählen"; onClicked: backend.openLook() }
         }
     }
     Card {

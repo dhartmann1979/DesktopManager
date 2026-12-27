@@ -5,6 +5,7 @@ import St from 'gi://St';
 import {Extension, gettext, ngettext} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {dressClassic} from './lib/apps.js';
 import {Client} from './lib/client.js';
 import {pixelScale, WindowFrames} from './lib/frames.js';
 import {Indicator} from './lib/indicator.js';
@@ -13,8 +14,8 @@ export default class DesktopManagerExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._sheets = [];
-        this._client = new Client(devices => this._indicator?.update(devices));
-        this._indicator = new Indicator(this, this._client, this._settings, {gettext, ngettext});
+        this._client = new Client((devices, panel) => this._indicator?.update(devices, panel), true);
+        this._indicator = new Indicator(this, this._client, {gettext, ngettext});
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._indicator);
 
         this._settings.connectObject(
@@ -23,10 +24,23 @@ export default class DesktopManagerExtension extends Extension {
         // Switching between light, dark and high contrast loads a new theme without our style sheet
         St.ThemeContext.get_for_stage(global.stage).connectObject('changed', () => this._dress(), this);
         Main.layoutManager.connectObject('monitors-changed', () => this._frameWindows(), this);
+        this._system = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        this._system.connectObject('changed::color-scheme', () => this._dressClassic(), this);
+        this._dressClassic();
         this._frameWindows();
     }
 
+    _dressClassic() {
+        try {
+            dressClassic(this.path);
+        } catch (error) {
+            console.warn(`DesktopManager: gtk-3.0: ${error.message}`);
+        }
+    }
+
     disable() {
+        this._system.disconnectObject(this);
+        this._system = null;
         St.ThemeContext.get_for_stage(global.stage).disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
         this._settings.disconnectObject(this);

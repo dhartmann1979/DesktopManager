@@ -190,8 +190,9 @@ class FakeBackend(QtCore.QObject):
 
     def __init__(self, devices=()):
         super().__init__()
+        self.panels = set()
         self.manager, self.devices, self.calls = FakeManager(), list(devices), []
-        self.app = {"updates": "auto", "tray": {"style": "number", "per_device": True}, "warn": {"enabled": True, "percent": 15}}
+        self.app = {"updates": "auto", "tray": {"style": "number", "per_device": True, "order": [], "hidden": [], "limit": 0}, "warn": {"enabled": True, "percent": 15}}
 
     def submit(self, *call):
         self.calls.append(call)
@@ -332,6 +333,41 @@ def test_menues_sammeln_sich_nicht_an(tray):
     QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete.value)
     assert len(tray.menus["maus"].findChildren(QtWidgets.QMenu)) == 1
     assert len(tray.findChildren(QtWidgets.QSystemTrayIcon)) == 1
+
+
+def test_reihenfolge_anzahl_und_ausblenden(tray):
+    change(tray, *[device(id=name) for name in "abc"])
+    assert list(tray.icons) == ["c", "b", "a"]  # die Leiste stellt neue Icons links dazu, das erste Gerät kommt also zuletzt
+    kept = tray.icons["c"]
+    tray.backend.app["tray"]["order"] = ["b", "a", "c"]
+    tray.backend.appChanged.emit()
+    assert list(tray.icons) == ["c", "a", "b"] and tray.icons["c"] is kept
+    tray.backend.app["tray"] |= {"hidden": ["b"], "limit": 1}
+    tray.backend.appChanged.emit()
+    assert list(tray.icons) == ["a"]
+
+
+def test_einbau_im_desktop_ersetzt_die_icons(tray, monkeypatch):
+    told = []
+    monkeypatch.setattr(tray_module, "announce", lambda *text: told.append(text))
+    tray.backend.panels.add("gnome")
+    tray.backend.appChanged.emit()
+    assert not tray.icons
+    tray.notify("Neue Version ist da", False)
+    change(tray, device(battery={"percent": 5, "charging": False}))
+    assert [t[0] for t in told] == ["DesktopManager", "Maus: noch 5 %"]
+    tray.backend.panels.clear()
+    tray.backend.appChanged.emit()
+    assert list(tray.icons) == ["maus"]
+
+
+def test_icons_warten_kurz_auf_den_einbau(application):
+    tray = Tray(FakeBackend([device()]), QtGui.QIcon(), 50)
+    assert not tray.icons
+    end = time.monotonic() + 3
+    while not tray.icons and time.monotonic() < end:
+        application.processEvents()
+    assert list(tray.icons) == ["maus"]
 
 
 def test_klick_auf_die_aktuelle_stufe_laesst_den_haken_stehen(tray):

@@ -88,7 +88,7 @@ STEPS = {
 LOW = ("uebersicht", "updates", "firmwarestand", "sammlung", "tastaturfirmware", "rettung", "studiovorschau", "studiohelligkeit", "designn8")  # bleiben so hoch wie das Fenster beim Öffnen, alle anderen Seiten sind ganz zu sehen
 HIGHEST = 2050
 # Bildschirme echter Desktops, gemacht mit tools/gnome, tools/plasma und tools/windows
-DESKTOPS = ("gnome", "gnomemenue", "plasma", "plasmaeinstellungen", "windows")
+DESKTOPS = ("gnome", "gnomemenue", "gnomefenster", "plasma", "plasmaeinstellungen", "windows")
 PLAIN = ("uebersicht", "licht", "tasten")  # für das README auch ohne Nummern
 # Nummern im Bild: Text auf der Seite (mit * am Ende für einen Anfang), wo die Nummer steht und der wievielte Treffer von oben
 MARKS: dict[str, list[tuple]] = {
@@ -124,7 +124,7 @@ MARKS: dict[str, list[tuple]] = {
     "spiele": [("* steuert das Licht",), ("Vorführung", "below"), ("Spiele dürfen das Licht steuern",), ("Welche Geräte machen mit?",), ("Sternenkurier",),
                ("Razer Chroma",), ("Für OpenRGB-Programme",)],
     "info": [("Eine Software von Tafkardarso",), ("* Geräte gefunden",), ("Neu suchen", "below")],
-    "einstellungen": [("Updates", "below"), ("Design",), ("Akku im Tray",), ("Ein Icon je Gerät",), ("Warnung bei schwachem Akku",), ("Beim Anmelden starten",), ("Runde Fenster",), ("Tastatur beim Beenden freigeben",), ("Gerätezugriff",), ("Headset mit Klinkenstecker",)],
+    "einstellungen": [("Updates", "below"), ("Design",), ("Symbole in der Leiste",), ("Ein Symbol je Gerät",), ("Höchstens anzeigen",), ("Akku im Tray",), ("Warnung bei schwachem Akku",), ("Beim Anmelden starten",), ("Runde Fenster",), ("Tastatur beim Beenden freigeben",), ("Gerätezugriff",), ("Headset mit Klinkenstecker",)],
 }
 
 

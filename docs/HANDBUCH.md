@@ -72,6 +72,10 @@ Linux sperrt den direkten Zugriff auf Mäuse und Tastaturen zunächst. Die App z
 
 Jedes Gerät bekommt sein eigenes Icon. Unter „Einstellungen“ wählst du, ob es den Akku als **Zahl**, **Füllstand** oder **Ring** zeigt.
 
+Dort bestimmst du auch, welche Geräte ein Symbol haben, wie viele es höchstens sind und in welcher Reihenfolge sie stehen. Bei GNOME mit AppIndicator stehen die Icons genau so. KDE Plasma und Windows sortieren Tray-Icons selbst, dort wirken Auswahl und Anzahl.
+
+Ist DesktopManager in GNOME oder KDE Plasma [eingebaut](#einbau-in-den-desktop), zeigt die Leiste des Desktops die Akkustände, und die Icons im Tray verschwinden. Schaltest du den Einbau aus, sind sie wieder da.
+
 - **Grün:** genug Akku
 - **Orange:** bald laden
 - **Rot:** fast leer
@@ -833,14 +837,16 @@ Die App liest zuerst die jetzige Firmware aus und speichert sie. Klappt das nich
 
 1. **Bereiche:** Hier wechselst du zwischen Einstellungen, Updates und Über.
 2. **Design:** „Tafkardarso“ ist kantig und leuchtet in Neon. Das runde N8 Design gibt es in sieben Farbwelten, „Daylight“ ist hell.
-3. **Akku im Tray:** als Zahl, Füllstand oder Ring.
-4. **Ein Icon je Gerät:** Ausgeschaltet bleibt ein einziges Icon für das Gerät mit dem niedrigsten Akku.
-5. **Warnung bei schwachem Akku:** ab welchem Stand du eine Nachricht bekommst.
-6. **Beim Anmelden starten:** startet still im Tray.
-7. **Runde Fenster:** DesktopManager zeichnet seinen Rahmen selbst, mit runden Ecken und weichem Schatten. Unter GNOME ist das von Anfang an so, woanders kommt der Rahmen vom System.
-8. **Tastatur beim Beenden freigeben:** Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du die App beendest.
-9. **Gerätezugriff:** erneuert die Zugriffsregel, zum Beispiel wenn neue Marken dazukommen.
-10. **Headset mit Klinkenstecker:** Der Rechner erkennt ein solches Headset nicht. Wähle hier dein Modell.
+3. **Symbole in der Leiste:** Ziehe die Geräte in deine Reihenfolge. Der Schalter in der Zeile blendet ein Gerät aus. Mit der Tastatur verschieben die Pfeiltasten, die Leertaste schaltet. Es gilt für den Tray und für den Einbau in GNOME und KDE Plasma.
+4. **Ein Symbol je Gerät:** Ausgeschaltet bleibt ein einziges Symbol für das Gerät mit dem niedrigsten Akku.
+5. **Höchstens anzeigen:** So viele Symbole erscheinen, von oben gezählt.
+6. **Akku im Tray:** als Zahl, Füllstand oder Ring.
+7. **Warnung bei schwachem Akku:** ab welchem Stand du eine Nachricht bekommst.
+8. **Beim Anmelden starten:** startet still im Tray.
+9. **Runde Fenster:** DesktopManager zeichnet seinen Rahmen selbst, mit runden Ecken und weichem Schatten. Unter GNOME ist das von Anfang an so, woanders kommt der Rahmen vom System.
+10. **Tastatur beim Beenden freigeben:** Die Tastatur kehrt zu ihrem eigenen Profil zurück, wenn du die App beendest.
+11. **Gerätezugriff:** erneuert die Zugriffsregel, zum Beispiel wenn neue Marken dazukommen.
+12. **Headset mit Klinkenstecker:** Der Rechner erkennt ein solches Headset nicht. Wähle hier dein Modell.
 
 ![Dieselbe App im N8 Design](bilder/designn8.webp)
 
@@ -850,6 +856,8 @@ So sieht dieselbe App im Design „N8 Night“ aus. Wechseln geht jederzeit, es 
 
 DesktopManager fügt sich in GNOME, KDE Plasma und Windows ein. Unter „Einstellungen“ gibt es dafür einen Schalter. Er erscheint, wenn die App einen dieser Desktops erkennt. Im Terminal heißt dasselbe `desktopmanager einbauen` und `desktopmanager ausbauen`. Updates der App halten den Einbau aktuell. Mit den Geräten spricht weiter die App. Erweiterung und Widget zeigen ihren Stand an und reichen Klicks weiter. Läuft die App nicht, bleiben sie leer.
 
+Welche Akkustände in der Leiste stehen, wie viele und in welcher Reihenfolge, stellst du unter „Einstellungen“, „Symbole in der Leiste“ ein. Solange Erweiterung oder Widget laufen, blendet die App ihre eigenen Icons im Tray aus. „Auswählen“ neben „Tafkardarso für den ganzen Desktop“ führt direkt zu Design, Fenstern und Farben.
+
 ### GNOME
 
 ![GNOME im Tafkardarso-Design](bilder/gnome.webp)
@@ -858,15 +866,33 @@ Nach dem Einschalten einmal abmelden und wieder anmelden. Nötig ist GNOME 51.
 
 ![Geräte in den Schnelleinstellungen](bilder/gnomemenue.webp)
 
-In den Schnelleinstellungen steht eine Kachel mit deinen Geräten. Ein Klick auf ein Gerät zeigt DPI-Stufen, Licht und Helligkeit. In der Leiste steht der niedrigste Akkustand, auf Wunsch auch alle oder nur das Symbol.
+In den Schnelleinstellungen steht eine Kachel mit deinen Geräten. Ein Klick auf ein Gerät zeigt DPI-Stufen, Licht und Helligkeit. In der Leiste stehen die Geräte, die du in der App ausgewählt hast. Ganz unten kannst du DesktopManager beenden.
 
-Was du davon haben möchtest, wählst du in der App „Erweiterungen“ bei DesktopManager: Anzeige in der Leiste, Tafkardarso-Design für die Shell, Neonrahmen um Fenster und die Farben der Apps. Alles lässt sich einzeln ausschalten. In die Einstellungen von GNOME selbst lässt GNOME keine fremden Seiten, deshalb liegt dieses Fenster bei den Erweiterungen.
+Was du davon haben möchtest, wählst du in der App „Erweiterungen“ bei DesktopManager unter „Aussehen“. Alles lässt sich einzeln ausschalten:
+
+- **GNOME-Shell:** Leiste, Schnelleinstellungen, Kalender und Übersicht
+- **Fensterrahmen:** Neonkante um jedes Fenster
+- **Farben der Fenster:** Titelleisten, Hintergrund, Seitenleisten und Knöpfe, mit gleichen Rundungen und weichen Übergängen. Gilt ab dem nächsten Öffnen eines Programms und nur im dunklen Stil, der dabei mit eingeschaltet wird
+- **Schriftart:** IBM Plex Sans in Menüs, Fenstern und Titelleisten, in deiner eingestellten Größe. Die Schrift ist frei und liegt der App bei
+
+Beim Ausschalten kommen deine vorige Schrift, dein voriger Stil und deine eigene `gtk.css` zurück.
+
+![Programme in GTK 3 und Qt in den Farben von Tafkardarso](bilder/gnomefenster.webp)
+
+Nicht jedes Programm lässt sich umfärben:
+
+- Firefox, Chrome, Steam, Discord, VS Code und andere Programme mit eigenem Design übernehmen die Farben gar nicht oder nur zum Teil. Der Neonrahmen gilt auch für sie
+- Qt-Programme zeichnen ihre Titelleiste selbst, sie bleibt grau. Programme von KDE nehmen oft ihr eigenes Farbschema
+- Textfelder von Editoren und Terminals haben eigene Farbschemata
+- Flatpak-Programme sehen deine Dateien nicht. Mit `flatpak override --user --filesystem=xdg-config/gtk-4.0:ro --filesystem=xdg-config/gtk-3.0:ro` erlaubst du ihnen das Lesen der Farben
+
+In die Einstellungen von GNOME selbst lässt GNOME keine fremden Seiten, deshalb liegt dieses Fenster bei den Erweiterungen.
 
 ### KDE Plasma
 
 ![Widget und Design in KDE Plasma](bilder/plasma.webp)
 
-Nach dem Einschalten einmal abmelden und wieder anmelden. Das Widget erscheint von selbst im Systemabschnitt der Kontrollleiste. Der Balken unter dem Symbol zeigt den niedrigsten Akkustand, ein Klick öffnet die Liste mit DPI, Licht und Helligkeit.
+Nach dem Einschalten einmal abmelden und wieder anmelden. Das Widget erscheint von selbst im Systemabschnitt der Kontrollleiste. Unter dem Symbol steht je ausgewähltem Gerät ein kleiner Balken, denn dort hat jedes Widget nur ein Feld. Möchtest du Symbole mit Prozentzahl nebeneinander, füge das Widget „DesktopManager“ direkt zur Kontrollleiste hinzu. Ein Klick öffnet die Liste mit DPI, Licht und Helligkeit.
 
 ![DesktopManager in den Systemeinstellungen](bilder/plasmaeinstellungen.webp)
 
