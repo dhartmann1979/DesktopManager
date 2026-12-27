@@ -1,5 +1,15 @@
 # Änderungen
 
+## 1.22.0
+
+- **Gamepads, Joysticks, Schubregler, Lenkräder, Pedale und 3D-Mäuse (Linux):** 870 Modelle mit Namen, alle anderen erkennt die App an ihren Achsen und Tasten. Dazu 17 neue Gerätebilder
+- **Akkustand** über USB, Funk-Empfänger und Bluetooth, soweit das Gerät ihn meldet. Kennt es nur Stufen, steht dort zum Beispiel „Hoch“ statt einer Prozentzahl
+- **Neue Seite „Eingaben“:** Sticks, Trigger, Pedale und Tasten live, gemessene Abtastrate, Vibrationstest und alle Angaben zum Gerät
+- Lichtleiste und Spielerleuchten, bei Lenkrädern Lenkwinkel und Kräfte. Dafür einmal auf „Freigeben“ klicken
+- Virtuelle Geräte wie die Tastatur von spacenavd und Tasten von Soundkarten erscheinen nicht mehr
+- `desktopmanager status` ist schneller fertig, wenn viele Geräte mit Akku da sind
+- Die Spielgeräte sind bisher nur mit nachgebauten Geräten geprüft
+
 ## 1.21.1
 
 - **Schriftart in GNOME:** Der Schalter konnte die Schrift riesig machen, wenn deine bisherige Schrift eine eigene Strichstärke hatte. Jetzt bleibt deine Größe erhalten, und es wird nie eine Größe außerhalb von 6 bis 32 gesetzt
