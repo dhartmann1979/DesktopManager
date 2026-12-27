@@ -77,7 +77,7 @@ def test_gnome_einrichten_und_entfernen(daten, monkeypatch):
 
     def run(command, **_):
         if command[:2] == ["gsettings", "set"]:
-            enabled[:] = eval(command[-1])  # noqa: S307
+            enabled[:] = eval(command[-1])
         return SimpleNamespace(stdout=str(enabled))
 
     monkeypatch.setattr(gnome.subprocess, "run", run)

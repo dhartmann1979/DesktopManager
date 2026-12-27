@@ -8,6 +8,20 @@ function Shot($name) {
     $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
     [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
     $image.Save("$pwd\bilder\$name.png")
+    $image.Dispose()
+    if ($env:BILDER_IM_PROTOKOLL) { Tell $name }
+}
+# Kommt an die Bilder nur über das Protokoll heran, wer die Ablage von GitHub nicht erreicht
+function Tell($name) {
+    $image = [System.Drawing.Image]::FromFile("$pwd\bilder\$name.png")
+    $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+    $quality = New-Object System.Drawing.Imaging.EncoderParameters 1
+    $quality.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality, [long]85)
+    $memory = New-Object System.IO.MemoryStream
+    $image.Save($memory, $codec, $quality)
+    $image.Dispose()
+    $text = [Convert]::ToBase64String($memory.ToArray())
+    for ($i = 0; $i -lt $text.Length; $i += 4000) { "BILD $name " + $text.Substring($i, [Math]::Min(4000, $text.Length - $i)) }
 }
 $app = "$env:LOCALAPPDATA\Programs\DesktopManager"
 Start-Process $Setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=autostart /LOG=bilder\setup.log' -Wait

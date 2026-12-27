@@ -49,6 +49,8 @@ def _manager(demo: bool) -> Manager:
     nodes = demo_nodes()
     manager = Manager(config, history, scan=lambda: nodes, system=False)
     manager.audio = DemoAudio(config, manager._announce, manager.report)
+    if WINDOWS:  # eingebaute Geräte stellt dort Windows selbst ein
+        return manager
     manager.notebook = notebook.Notebook(config, manager._announce, manager.report, lambda: bool(manager.watched),
                                          root=demo_notebook.fill(folder / "notebook"), surface=demo_notebook.DemoGnome())
     return manager

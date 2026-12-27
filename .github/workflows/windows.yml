@@ -52,6 +52,8 @@ jobs:
           ls -la dist
       - name: Installieren, starten, aktualisieren, entfernen
         shell: pwsh
+        env:
+          BILDER_IM_PROTOKOLL: ${{ github.ref != 'refs/heads/main' && '1' || '' }}
         run: tools/windows/bilder.ps1 -Setup (Get-Item dist\*-Setup.exe).FullName
       - if: always()
         uses: actions/upload-artifact@v4
