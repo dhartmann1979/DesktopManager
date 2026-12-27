@@ -139,10 +139,13 @@ class Depot(QtCore.QObject):
         if not entry or not self.store.has(entry) or self.updates.flashing:
             return
         if entry.way in OWN:
-            self.rescue.load(str(self.store.path(entry)))
-            self.chosen.emit()
+            self.rescue.load(str(self.store.path(entry)), self._ready)
         elif entry.way == "fwupd" and (device := self._device(entry)):
             self.updates.installFile(device["id"], str(self.store.path(entry)), entry.version)
+
+    def _ready(self) -> None:
+        self.chosen.emit()
+        self.updates.toast.emit(self.rescue.next_step(), self.rescue.package is None)
 
     def _device(self, entry: core.Entry) -> dict | None:
         """Das Gerät, für das fwupd diese Datei annimmt"""

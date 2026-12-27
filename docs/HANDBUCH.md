@@ -785,7 +785,7 @@ Geht nur mit der RK-M75 mit ISO-Tasten (`258A:01AC`) am USB-Kabel und nur unter 
 
 ![Firmware der RK-M75](bilder/tastaturfirmware.webp)
 
-1. **Datei:** In der [Firmware-Sammlung](#firmware-sammlung) V5008 laden und dort auf „Einspielen“ klicken. Die App nimmt nur diese geprüfte Datei und eigene Sicherungen.
+1. **Datei:** In der [Firmware-Sammlung](#firmware-sammlung) V5008 laden und dort auf „Einspielen“ klicken. Das schreibt noch nichts, es legt die Datei nur im Kasten „Firmware schreiben“ bereit. Die App nimmt nur diese geprüfte Datei und eigene Sicherungen.
 2. **Tastatur:** Steht dort „Zugriff einrichten“, klicke zuerst darauf. Ohne diese Freigabe käme die App nach dem Umschalten nicht an die Tastatur.
 3. **Neu schreiben:** einmal klicken, dann mit „Jetzt schreiben“ bestätigen. Die Tastatur tippt so lange nicht, nimm die Maus. Lass das Kabel stecken.
 

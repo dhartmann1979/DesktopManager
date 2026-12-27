@@ -1,6 +1,6 @@
 # Gedächtnis: Royal Kludge RK-M75
 
-Übergabe für die nächste Sitzung, Stand 27.12.2026, Version 1.17.0. Byte für Byte steht das Protokoll in [PROTOKOLLE.md](PROTOKOLLE.md#royal-kludge-rk-m75), die Bedienung im [Handbuch](HANDBUCH.md#royal-kludge-rk-m75). Hier steht, was davon sicher ist, was fehlt und warum etwas so gebaut ist.
+Übergabe für die nächste Sitzung, Stand 27.12.2026, Version 1.17.1. Byte für Byte steht das Protokoll in [PROTOKOLLE.md](PROTOKOLLE.md#royal-kludge-rk-m75), die Bedienung im [Handbuch](HANDBUCH.md#royal-kludge-rk-m75). Hier steht, was davon sicher ist, was fehlt und warum etwas so gebaut ist.
 
 ## Gerät
 

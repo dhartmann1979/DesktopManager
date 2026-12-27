@@ -31,6 +31,8 @@ def test_tastatur_aktualisieren(oberflaeche, tmp_path, monkeypatch):
         return next((t for t in json.loads(bridge.json)["targets"] if t["kind"] == "keyboard" and t["name"].endswith("RK-M75")), None)
 
     monkeypatch.setattr(bridge, "folder", tmp_path)
+    told = []
+    oberflaeche.backend.updates.toast.connect(lambda text, failed: told.append((text, failed)))
     messages.clear()
     manager.scan_nodes = lambda: [n for n in scan() if n.vid != 0x258A] + usb.nodes()
     try:
@@ -38,10 +40,14 @@ def test_tastatur_aktualisieren(oberflaeche, tmp_path, monkeypatch):
         bridge.package = Package("V5008.exe", (sinowealth.program(demo.kludge_program(0x5008)),), True)
         first = spin(row)
         assert first["rule"] and not first["image"]  # erst der Zugriff, dann das Update
+        oberflaeche.backend.depot._ready()
+        assert told[-1][0].endswith("zuerst auf „Zugriff einrichten“.") and not told[-1][1]
         bridge.write(first["key"])
         assert not oberflaeche.backend.updates.flashing
         access[0] = True
         target = spin(lambda: (r := row()) and r["image"] and r)
+        oberflaeche.backend.depot._ready()
+        assert "Geschrieben ist noch nichts" in told[-1][0]
         bridge.write(target["key"])
         assert oberflaeche.backend.updates.flashing == "rescue"
         spin(lambda: not oberflaeche.backend.updates.flashing, 40)

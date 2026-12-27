@@ -133,13 +133,27 @@ class Rescue(QtCore.QObject):
     def _dialog() -> str:
         return QtWidgets.QFileDialog.getOpenFileName(None, "Updater oder Sicherung", "", "Updater oder Sicherung (*.exe *.bin *.upf)")[0]
 
-    def load(self, path: str) -> None:
+    def load(self, path: str, after=None) -> None:
+        """``after`` wird aufgerufen, sobald Datei und passende Geräte in der Oberfläche stehen."""
         def done(package, problem: str) -> None:
             self.package = package
             self.result = {"text": problem, "failed": bool(problem)}
             self.changed.emit()
+            if after:
+                after()
 
         self.updates._work(lambda: self._load(Path(path)), done)
+
+    def next_step(self) -> str:
+        """Was nach dem Wählen einer Datei zu tun ist. Bis dahin ist noch nichts geschrieben."""
+        if not self.package:
+            return self.result["text"]
+        targets = [t for t in self._targets() if t["image"] or t.get("rule")]
+        if not targets:
+            return "Die Datei liegt bereit. Es fehlt noch das passende Gerät, steck es per USB-Kabel an."
+        if any(t["image"] for t in targets):
+            return "Die Datei liegt bereit. Geschrieben ist noch nichts, das startest du bei „Firmware schreiben“."
+        return "Die Datei liegt bereit. Klicke bei „Firmware schreiben“ zuerst auf „Zugriff einrichten“."
 
     @staticmethod
     def _load(path: Path) -> rescue.Package:

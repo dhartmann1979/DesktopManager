@@ -123,5 +123,11 @@ PageArea {
         }
     }
     RescueCard { id: writer; visible: !!info.show && !info.waiting }
-    DepotCard { onRescueWanted: page.contentY = Math.max(0, Math.min(page.contentHeight - page.height, (first.visible ? first.y : writer.y) - 12)) }
+    DepotCard {
+        onRescueWanted: {
+            const card = first.visible ? first : writer
+            card.point()
+            page.contentY = Math.max(0, Math.min(page.contentHeight - page.height, card.y - 12))
+        }
+    }
 }

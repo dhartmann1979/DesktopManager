@@ -11,7 +11,12 @@ Card {
     title: "Firmware schreiben"
     readonly property bool rk: !!info.file && info.file.parts[0].kind === "keyboard" && info.file.parts[0].version.startsWith("V")
     hint: "Für Razer und die Royal Kludge RK-M75 (258A:01AC). Aktualisiert Geräte, spielt ihre Firmware neu ein und rettet sie nach einem abgebrochenen Update. An echten Geräten geprüft ist bisher nur die Basilisk V3 Pro am Kabel."
-    border.color: info.waiting ? Theme.tint(Theme.orange, 0.6) : Theme.line
+    // Nach „Einspielen“ in der Sammlung: Bei hohem Fenster steht die Karte schon im Bild und muss auffallen
+    property bool lit: false
+    function point() { lit = true; fade.restart() }
+    Timer { id: fade; interval: 6000; onTriggered: root.lit = false }
+    border.color: lit ? Theme.accent : info.waiting ? Theme.tint(Theme.orange, 0.6) : Theme.line
+    border.width: lit ? 3 : 1
     extra: [
         Pill { text: "Razer-Seite öffnen"; onClicked: Qt.openUrlExternally("https://mysupport.razer.com/app/answers/detail/a_id/6405") },
         Pill { primary: !root.info.file; icon: "download"; text: root.info.file ? "Andere Datei" : "Updater wählen"; enabled: !root.info.busy; onClicked: rescue.choose() }

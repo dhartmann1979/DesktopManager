@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.17.1
+
+- „Einspielen“ in der Firmware-Sammlung sagt jetzt, wie es bei „Firmware schreiben“ weitergeht, und hebt den Kasten hervor. Vorher sah es so aus, als passiere nichts
+
 ## 1.17.0
 
 - **Basilisk V3 Pro über Bluetooth:** macht im Lichtstudio mit, mit je einer Farbe für Mausrad, Logo und Unterlicht. Neu sind dort auch Farbkreis und Welle
