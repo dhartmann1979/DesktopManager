@@ -92,6 +92,9 @@ Item {
         return Qt.rgba(out(r), out(g), out(b), 1)
     }
 
+    // Aufdruck farbiger Kappen, durch die kein Licht kommt
+    readonly property var prints: ({ black: "#d9c5b8", grey: "#eceef2", beige: "#26282e" })
+
     // Unter der Platte: dunkler Grund und die Lichtfelder der Tasten
     Rectangle {
         anchors { fill: parent; margins: 2 }
@@ -182,7 +185,7 @@ Item {
                 required property int index
                 readonly property bool marked: modelData.usage > 0 && root.marked.indexOf(modelData.usage) >= 0
                 readonly property bool twin: modelData.upper !== "" && root.unit > 20
-                readonly property color ink: marked ? "#ffffff" : root.ink(root.leds[index] || Qt.color("#00000000"))
+                readonly property color ink: marked ? "#ffffff" : modelData.cap ? root.prints[modelData.cap] : root.ink(root.leds[index] || Qt.color("#00000000"))
                 x: modelData.x * root.unit
                 y: modelData.y * root.unit
                 width: modelData.w * root.unit
@@ -217,7 +220,7 @@ Item {
                     y: root.unit * 0.63 - height / 2
                     visible: key.twin
                     text: key.modelData.upper
-                    color: key.marked ? "#ffffff" : "#8b919c"
+                    color: key.marked || key.modelData.cap ? key.ink : "#8b919c"
                     font.family: Theme.sans
                     font.weight: 600
                     font.pixelSize: Math.max(5, root.unit * 0.21)

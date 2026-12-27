@@ -27,7 +27,7 @@ def control(panel, key):
 
 def test_alle_regler():
     panel, port = opened()
-    assert panel.firmware() == "50.06"
+    assert panel.firmware() == "V5006"
     before = bytes(port.profile)
     try_all(panel)
     changed = {i for i, (a, b) in enumerate(zip(before, port.profile, strict=True)) if a != b}
@@ -173,7 +173,7 @@ def test_in_der_app(start):  # noqa: F811
     port = demo.KludgeSim()
     manager, state, ready, send = start(*demo.kludge_nodes(port))
     found = ready(BOARD)
-    assert found["name"] == "Royal Kludge RK-M75" and found["kind"] == "keyboard" and found["firmware"] == "50.06"
+    assert found["name"] == "Royal Kludge RK-M75" and found["kind"] == "keyboard" and found["firmware"] == "V5006"
     leds = found["caps"]["leds"]
     drawn = {key["zone"] for key in keys.boards()["m75"]["keys"]}
     assert leds["kind"] == "keys" and len(leds["list"]) == 82
@@ -247,3 +247,83 @@ def test_akku_in_der_app(start, pid, identity, name):  # noqa: F811
 def test_namen_ueber_bluetooth():
     assert brands.named("RK-M75 BT5.0") == brands.named("RK61") == "royalkludge"
     assert not brands.named("Workstation 75") and brands.named("ROG Strix") == "asus"
+
+
+# ---- Geführte Tastenprüfung ----
+
+def test_eine_leuchte_geht_vor_und_das_ergebnis_gilt():
+    panel, port = opened()
+    panel.draw({keys.zone_of(0x1D): (1, 2, 3)})
+    panel.hidden["lamp"](7)
+    frame = port.sent[-1]
+    assert frame[1] == kludge.FRAME and frame[8 + 21 : 8 + 24] == b"\xff\xff\xff" and sum(frame[8:]) == 766
+    count = len(port.sent)
+    panel.draw({keys.zone_of(0x1D): (4, 4, 4)})  # das Lichtstudio malt weiter, zu sehen ist die Prüfung
+    assert len(port.sent) == count
+    panel.hidden["lamp"](None)
+    assert port.sent[-1][8 + 30 : 8 + 33] == b"\4\4\4"
+    # Y sitzt in Wahrheit auf 16, unter 10 ist nichts
+    panel.hidden["keymap"]({"16": keys.zone_of(0x1D), "10": 0, "200": 5, "3": 9999})
+    assert panel.memory["keymap"] == {"16": keys.zone_of(0x1D), "10": 0}
+    panel.draw({})
+    assert port.sent[-1][8 + 48 : 8 + 51] == b"\4\4\4" and not any(port.sent[-1][8 + 30 : 8 + 33])
+    assert panel.key_check()["checked"] == 2 and panel.key_check()["moved"] == 1
+    panel.hidden["keymap"]({})
+    assert "keymap" not in panel.memory and panel._lamps() == {led: keys.zone_of(usage) for usage, led in kludge.KEYS.items()}
+
+
+def test_pruefung_kennt_jede_leuchte_genau_einmal():
+    assert sorted(kludge.CHECK_FIRST + kludge.CHECK_REST) == list(range(126))
+    assert kludge.CHECK_FIRST[:3] == [0, 12, 18] and {70, 76} <= set(kludge.CHECK_FIRST)
+
+
+def test_pruefung_in_der_app(start):  # noqa: F811
+    port = demo.KludgeSim()
+    manager, state, ready, _ = start(*demo.kludge_nodes(port))
+    ready(BOARD)
+    manager.submit(BOARD, "lamp", 9)
+    wait(lambda: port.of(kludge.FRAME) and port.of(kludge.FRAME)[-1][8 + 27] == 255)
+    manager.submit(BOARD, "lamp", None)
+    manager.submit(BOARD, "keymap", {"9": keys.zone_of(0x16)})
+    wait(lambda: state(BOARD)["caps"]["key_check"]["checked"] == 1)
+    assert manager.config.device(BOARD)["memory"]["keymap"] == {"9": keys.zone_of(0x16)}
+
+
+# ---- Licht an und aus ----
+
+def test_licht_aus_und_wieder_wie_vorher(start):  # noqa: F811
+    port = demo.KludgeSim()
+    manager, state, ready, send = start(*demo.kludge_nodes(port))
+    assert ready(BOARD)["caps"]["switch"]
+    manager.studio.change({"on": False})
+    wait(lambda: not manager.studio.covers(BOARD))
+    send(BOARD, "effect", 6)
+    before = bytes(port.profile)
+    manager.toggle_light(BOARD)
+    wait(lambda: state(BOARD)["settings"]["dark"] and port.profile[10] == 0)
+    manager.toggle_light(BOARD)
+    wait(lambda: not state(BOARD)["settings"]["dark"])
+    assert bytes(port.profile) == before
+    # Von Hand auf „Aus“ gestellt: Einschalten nimmt den ersten Effekt
+    send(BOARD, "effect", 0)
+    assert state(BOARD)["settings"]["dark"]
+    manager.toggle_light(BOARD)
+    wait(lambda: port.profile[10] == 1)
+
+
+def test_licht_aus_haelt_auch_das_lichtstudio_an(start):  # noqa: F811
+    port = demo.KludgeSim()
+    manager, state, ready, _ = start(*demo.kludge_nodes(port))
+    ready(BOARD)
+    manager.studio.change({"on": True})
+    wait(lambda: port.of(kludge.FRAME))
+    manager.toggle_light(BOARD)
+    wait(lambda: state(BOARD)["settings"]["dark"])
+    assert manager.studio.config["skip"] == [BOARD]
+    time.sleep(0.4)
+    count = len(port.of(kludge.FRAME))
+    time.sleep(0.5)
+    assert len(port.of(kludge.FRAME)) == count
+    manager.toggle_light(BOARD)
+    wait(lambda: len(port.of(kludge.FRAME)) > count and not state(BOARD)["settings"]["dark"])
+    assert manager.studio.config["skip"] == [] and port.profile[10]

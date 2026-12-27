@@ -215,6 +215,11 @@ def catalog() -> list[dict]:
             "Lagerfeuerlied": [layer("candle", speed=25, size=60, opacity=60), layer("pulse", colors=["#ff6a00", "#ffd27a"], size=45, blend="add")],
             "Synthwave": [layer("gradient", colors=["#1a0033", "#7a0a7a", "#ff4f81"], angle=90, size=60), layer("spectrum", colors=["#00e5ff", "#ff9bf0"], size=55, blend="add")],
         },
+        "Rechner": {
+            "Rechner im Blick": [static("#020308"), layer("cores"), layer("volume")],
+            "Rechner in Blau": [static("#00030a"), layer("cores", colors=["#0a5cff", "#2fd0ff", "#ffffff", "#bf5af2"]), layer("volume", colors=["#0a5cff", "#ffffff"])],
+            "Lautstärkebalken": [layer("clouds", colors=["#0b1a3a", "#3f6fd8", "#7a3cff"], speed=20, size=60, opacity=60), layer("volume")],
+        },
         "Neon": {
             "Neonröhren": [layer("stripes", colors=["#ff007a", "#10001a", "#00e5ff", "#10001a"], speed=10, size=25, angle=0)],
             "Neon-Nebel": [layer("clouds", colors=["#14002a", "#ff007a", "#00e5ff"], speed=25, size=60)],

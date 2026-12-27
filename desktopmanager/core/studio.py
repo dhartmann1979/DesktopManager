@@ -16,7 +16,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from . import listen, strokes
-from .effects import LETTERS, MAKERS, mix, noise, read_picture, smooth
+from . import load as measure
+from .effects import LETTERS, MAKERS, VOLUME_SHOWN, mix, noise, read_picture, smooth
 from .keys import LOGO_ZONE, boards
 from .lighting import EXTRA, rgb
 
@@ -72,6 +73,8 @@ EFFECTS = {
     "dancefloor": ("Tanzfläche", "grid", ("speed", "size", "density"), ["#ff2d9b", "#00e5ff", "#ffe600", "#7dff00", "#a14bff"]),
     "circuit": ("Leiterbahnen", "chip", ("speed", "size", "density"), ["#00ffb0", "#00a8ff"]),
     "glitch": ("Störung", "bolt", ("speed", "size", "density"), ["#ff0050", "#00f0ff", "#ffffff"]),
+    "cores": ("CPU und Speicher", "levels", (), ["#30d158", "#ffd60a", "#ff453a", "#0a84ff"]),
+    "volume": ("Lautstärke", "sound", (), ["#30d158", "#ffd60a", "#ff453a"]),
     "battery": ("Akkustand", "gauge", (), ["#ff453a", "#ffd60a", "#30d158"]),
 }
 GROUPS = {
@@ -80,9 +83,10 @@ GROUPS = {
                  "orbit", "chase", "wipe", "kaleido"),
     "Natur": ("starlight", "aurora", "clouds", "rain", "snow", "surf", "fire", "candle", "bubbles", "blobs", "meteor", "lightning"),
     "Reagiert": ("touch", "splash", "spectrum", "pulse"),
+    "Rechner": ("cores", "volume"),
     "Besonderes": ("fireworks", "warp", "radar", "circuit", "dancefloor", "glitch", "levels", "heartbeat", "police"),
 }
-TYPED, HEARD = ("touch", "splash"), ("spectrum", "pulse")
+TYPED, HEARD, MEASURED = ("touch", "splash"), ("spectrum", "pulse"), ("cores", "volume")
 BLENDS = {"normal": "Normal", "add": "Aufhellen", "multiply": "Abdunkeln"}
 LAYER = {"on": True, "speed": 40, "size": 50, "density": 40, "angle": 0, "opacity": 100, "blend": "normal",
          "targets": None, "keys": {}, "source": "", "text": "", "picture": None}
@@ -271,7 +275,7 @@ class Painter:
 
     def __init__(self, config: dict, spots: list[Spot], batteries: dict[str, int],
                  boards: frozenset[str] = frozenset(), taps: Callable[[float], list] = strokes.typing,
-                 sound: Callable[[float], listen.Sound] = listen.dancing):
+                 sound: Callable[[float], listen.Sound] = listen.dancing, load: Callable[[float], measure.Load] = measure.imagined):
         config = {**LAYER, **config}
         self.effect = config["effect"] if config["effect"] in EFFECTS else "static"
         colors = [c for c in config.get("colors") or [] if isinstance(c, str)] or EFFECTS[self.effect][3]
@@ -292,7 +296,7 @@ class Painter:
             i for i, s in enumerate(spots)
             if chosen is None or (s.device in chosen and (chosen[s.device] is None or s.led in chosen[s.device]))]
         self.inside = inside = [spots[i] for i in self.spots]
-        self.boards, self.taps, self.sound = boards, taps, sound  # Geräte mit Buchstabentasten, die letzten Tastendrücke und die Musik
+        self.boards, self.taps, self.sound, self.load = boards, taps, sound, load  # Geräte mit Buchstabentasten, Tastendrücke, Musik, Auslastung
         self.text, self.picture = config["text"], config["picture"]
         self.cx = sum(s.x for s in inside) / len(inside) if inside else 0
         self.cy = sum(s.y for s in inside) / len(inside) if inside else 0
@@ -311,6 +315,8 @@ class Painter:
     def moving(self) -> bool:
         if self.effect in TYPED:  # steht still, bis jemand tippt
             return self.taps is strokes.typing or any(age < self.at.life for _, age, _ in self.taps(time.monotonic()))
+        if self.effect in MEASURED and self.load is not measure.imagined:  # ändert sich nur zweimal je Sekunde
+            return self.effect == "volume" and self.load(time.monotonic()).turned < VOLUME_SHOWN
         if self.effect == "picture":
             return bool(self.picture) and len(self.picture["frames"]) > 1
         if self.effect == "shield":
@@ -384,7 +390,7 @@ class Scene:
     def __init__(self, layers: list[dict], devices: dict[str, list[Led]], places: dict[str, list[float]], batteries: dict[str, int],
                  sizes: dict[str, list[float]] | None = None, taps: Callable[[float], list] = strokes.typing,
                  sound: Callable[[float], listen.Sound] = listen.dancing, turns: dict[str, float] | None = None,
-                 desk: dict[str, float] | None = None):
+                 desk: dict[str, float] | None = None, load: Callable[[float], measure.Load] = measure.imagined):
         self.places = arrange(devices, places, sizes, desk)
         raw = [(device, led, x + self.places[device][0], y + self.places[device][1])
                for device, leds in devices.items()
@@ -394,7 +400,7 @@ class Scene:
         self.spots = [Spot(d, led, x, y, (x - left) / width, (y - top) / height) for d, led, x, y in raw]
         self.order = {device: [led[0] for led in leds] for device, leds in devices.items()}
         boards = frozenset(device for device, leds in self.order.items() if LETTERS <= set(leds))
-        self.painters = [Painter(config, self.spots, batteries, boards, taps, sound) for config in layers if config.get("on", True)]
+        self.painters = [Painter(config, self.spots, batteries, boards, taps, sound, load) for config in layers if config.get("on", True)]
 
     @property
     def moving(self) -> bool:
@@ -409,6 +415,11 @@ class Scene:
     def heard(self) -> bool:
         """Braucht die Szene Musik?"""
         return any(p.effect in HEARD for p in self.painters)
+
+    @property
+    def measured(self) -> bool:
+        """Braucht die Szene Auslastung oder Lautstärke?"""
+        return any(p.effect in MEASURED for p in self.painters)
 
     def frame(self, t: float) -> dict[str, dict[int, tuple[int, int, int]]]:
         spots = self.spots
@@ -503,6 +514,7 @@ class Studio(threading.Thread):
         self._shown: dict[str, tuple[float, dict]] = {}
         self.strokes = strokes.Strokes(manager.readable_nodes, self.wake) if manager.use_system else None
         self.listener = listen.Listener() if manager.use_system else None
+        self.watcher = measure.Watcher(self.wake) if manager.use_system else None
 
     # Oberfläche
 
@@ -531,7 +543,7 @@ class Studio(threading.Thread):
             if signature != self._signature:
                 devices = {s["id"]: [tuple(led) for led in s["caps"]["leds"]["list"]] for s in lit}
                 self._scene = Scene(self.config["scenes"][self.config["current"]]["layers"], devices, self.config["places"], batteries,
-                                    {s["id"]: s["caps"]["leds"]["size"] for s in lit}, self._taps, self._sound, self.config["turns"], self.config["desk"])
+                                    {s["id"]: s["caps"]["leds"]["size"] for s in lit}, self._taps, self._sound, self.config["turns"], self.config["desk"], self._load)
                 self._signature = signature
             return self._scene
 
@@ -541,12 +553,17 @@ class Studio(threading.Thread):
     def _sound(self, t: float) -> listen.Sound:
         return self.listener.now if self.listener else listen.dancing(t)
 
+    def _load(self, t: float) -> measure.Load:
+        return self.watcher.now if self.watcher else measure.imagined(t)
+
     def _attend(self, scene: Scene) -> None:
         """Tasten, Klicks und Musik nur so lange verfolgen, wie die Szene sie braucht"""
         if scene.typed and self.strokes:
             self.strokes.use()
         if scene.heard and self.listener:
             self.listener.use()
+        if scene.measured and self.watcher:
+            self.watcher.use()
 
     def wake(self) -> None:
         self._wake.set()
@@ -568,6 +585,8 @@ class Studio(threading.Thread):
             self.strokes.stop()
         if self.listener:
             self.listener.stop()
+        if self.watcher:
+            self.watcher.stop()
         if self.is_alive():
             self.join(timeout=2)
 

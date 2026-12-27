@@ -1,13 +1,13 @@
 # Gedächtnis: Royal Kludge RK-M75
 
-Übergabe für die nächste Sitzung, Stand 27.12.2026, Version 1.13.0. Byte für Byte steht das Protokoll in [PROTOKOLLE.md](PROTOKOLLE.md#royal-kludge-rk-m75), die Bedienung im [Handbuch](HANDBUCH.md#royal-kludge-rk-m75). Hier steht, was davon sicher ist, was fehlt und warum etwas so gebaut ist.
+Übergabe für die nächste Sitzung, Stand 27.12.2026, Version 1.14.0. Byte für Byte steht das Protokoll in [PROTOKOLLE.md](PROTOKOLLE.md#royal-kludge-rk-m75), die Bedienung im [Handbuch](HANDBUCH.md#royal-kludge-rk-m75). Hier steht, was davon sicher ist, was fehlt und warum etwas so gebaut ist.
 
 ## Gerät
 
 - RK-M75 mit ISO-Tasten, USB `258A:01AC`, meldet sich als „SINO WEALTH Gaming KB“. RK nennt diese Fassung „RK-M75N ISO Return Keyboard“, 82 Tasten.
 - Zwei HID-Interfaces: 0 ist die normale Tastatur, 1 hat Medientasten und Feature-Report `09` mit 520 Byte.
 - Keine Seriennummer. Nach dem Umstecken wechselt der hidraw-Pfad, deshalb immer neu suchen.
-- `bcdDevice` 50.00 ist nicht die Firmware-Version. Die App liest sie mit Befehl `82`.
+- Die echte Tastatur meldet Firmware `50 00` (Befehl `82`), gezeigt als V5000. `bcdDevice` ist hier gleich. RK bietet V5006 an.
 - Die M75 mit ANSI-Tasten ist `258A:0163` und hat eine andere Kennung. DesktopManager stellt dort nichts ein.
 
 ## Was sicher ist und was nicht
@@ -22,13 +22,15 @@
 | Zählung der unteren Buchstabenreihe | offen, siehe unten |
 | Akku am Funk-Empfänger | nur nachgebaut, Kennung des echten Empfängers unbekannt |
 | Akku über Bluetooth | erscheint nur, wenn die Tastatur ihn dem System meldet, ungeprüft |
-| Akku am USB-Kabel | kein Befehl bekannt |
+| Akku am USB-Kabel | Lesebefehle `80` bis `92` an der echten Tastatur probiert, keiner nennt ihn |
+| Tastenprüfung, Licht an/aus | nur nachgebaut |
 
 ## Versionen
 
 - **1.11.0:** Licht je Taste, Effekte, Lautstärke auf dem Display
 - **1.12.0:** Akku am Funk-Empfänger `258A:0148` und `258A:0150`
 - **1.13.0:** eigene Zeichnung `m75` mit Drehknopf, Display, Fn-Taste und tiefer gesetzten Pfeiltasten
+- **1.14.0:** geführte Tastenprüfung, Licht an/aus, Balken für CPU, Speicher und Lautstärke, neue Bilder für RK-M75, Basilisk und Cobra
 
 ## Wo was liegt
 
@@ -39,7 +41,9 @@
 | `desktopmanager/core/keys.py` | Form `m75` (`_m75`, `M75_PARTS`) |
 | `desktopmanager/assets/keyboard/m75.png` | Bild, gerechnet mit `python tools/tastaturen3d.py m75` (Python 3.13, `bpy`) |
 | `desktopmanager/core/demo.py` | nachgebaute Geräte `KludgeSim` und `KludgeRadioSim` |
-| `tests/test_kludge.py` | Tests dazu |
+| `desktopmanager/keycheck.py`, `KeyCheckCard.qml` | geführte Tastenprüfung |
+| `desktopmanager/core/load.py` | CPU, Speicher und Lautstärke messen |
+| `tests/test_kludge.py`, `tests/test_ui_tastenpruefung.py`, `tests/test_load.py` | Tests dazu |
 
 ## Entscheidungen und Gründe
 
@@ -54,16 +58,15 @@
 
 - **Eigene Bilder auf dem Display:** Die Gerätedatei von RK sieht für `01AC` keine vor. An einer echten `0163` blieben die Befehle `0C` und `0D` ohne Wirkung.
 - **Befehle aus der Firmware lesen:** Die `.upf` ist nach 128 Byte Kopf in Blöcken zu 8 Byte verschlüsselt. Der Updater schickt sie unverändert weiter, ein Schlüssel war darin nicht zu finden. Vermutlich steckt er im Bootloader der Tastatur.
+- **Akku am Kabel über weitere Lesebefehle:** Ab `93` meldet die Tastatur USB-Fehler. Unbekannte Befehle liefern nur Speicherreste.
 - **Firmware schreiben:** nicht gebaut und nie ausgeführt. Ein Weg zur Rettung nach einem Fehlschlag ist nicht bekannt.
 
 ## Offen
 
-1. **Untere Buchstabenreihe:** Im Lichtstudio **Y** anmalen. Leuchtet die Taste daneben, gilt `SHIFTED` („Versetzt“). Dann diese Zählung zum Standard machen und den Regler entfernen, sonst `SHIFTED` und den Regler entfernen.
+1. **Tastenplan:** Die Prüfung an der echten Tastatur durchgehen („Funktionen“, „Tasten prüfen“) und „Ergebnis kopieren“. Den Plan daraus zu `KEYS` machen, dann `SHIFTED` und den Regler „Untere Buchstabenreihe“ entfernen.
 2. **Akku am Empfänger:** Empfänger einstecken, Tastatur auf 2.4G stellen, eine Taste drücken. Erscheint nichts, die Kennung mit `lsusb | grep -i 258a` nachsehen und in `RADIO_PIDS` und `brands.py` ergänzen.
 3. **Restliche Regler** an der echten Tastatur durchgehen, auch ob das gespeicherte Bild das Umstecken übersteht.
-4. **README:** Der Absatz zu echter Hardware nennt die RK-M75 noch nicht.
-5. **Nicht gebaut:** Tastenbelegung (Befehl `03`), Licht über Funk.
-6. **Razer Basilisk und Cobra:** Gewünscht war eine Optik näher am Original. Die Mausformen sind unverändert. Vorgeschlagen ist eine Funktion „Eigenes Bild“ mit einem selbst gemachten Foto, entschieden ist sie noch nicht.
+4. **Nicht gebaut:** Tastenbelegung (Befehl `03`), Licht über Funk.
 
 ## Arbeitsweise
 

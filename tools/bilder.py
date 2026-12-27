@@ -26,6 +26,7 @@ from desktopmanager.qt import QtCore, QtGui, QtQml, QtQuick, QtWidgets
 MOUSE, KEYBOARD, MASTER = "rapoo-vt0-pro-4k-b", "logitech-g915", "logitech-b034"
 HEADSET, RAZER = "logitech-0ab5", "razer-basilisk-v3-pro"
 APEX = "steelseries-apex-pro"
+KLUDGE = "royalkludge-rk-m75"
 SAIGGI, STEELSERIES = "saiggi-tm-025", "steelseries-aerox-3-wireless"
 PAGES = {
     "uebersicht": ("Overview", ""), "leistung": ("MousePower", MOUSE), "tasten": ("MouseButtons", MOUSE), "seitenrad": ("MouseButtons", MOUSE),
@@ -38,7 +39,9 @@ PAGES = {
     "asus": ("Controls", "asus-rog-keris-wireless-aimpoint"), "mmx": ("Controls", "audio-beyerdynamic-mmx-150-wireless"),
     "equalizer": ("Tone", "audio-beyerdynamic-mmx-150-wireless"),
     "saiggi": ("Controls", SAIGGI), "steelseries": ("Controls", STEELSERIES), "razerlicht": ("KeyLight", RAZER), "updates": ("Updates", ""), "einstellungen": ("Settings", ""), "info": ("About", ""), "spiele": ("Games", ""),
-    "sammlung": ("Updates", ""), "lichtvorlagen": ("KeyLight", RAZER), "rettung": ("Updates", ""),
+    "sammlung": ("Updates", ""), "lichtvorlagen": ("KeyLight", RAZER),
+    "tastenpruefung": ("Controls", KLUDGE),  # die Tastatur steckt nur für dieses Bild
+    "rettung": ("Updates", ""),
     "notebook": ("Controls", "notebook-keyboard"), "touchpad": ("Controls", "notebook-touchpad"),
     "trackpoint": ("Controls", "notebook-trackpoint"), "wacom": ("Controls", "notebook-tablet-056a-0374"),
     "designn8": ("Overview", ""),  # zuletzt, denn danach bleibt das andere Design eingestellt
@@ -73,6 +76,7 @@ STEPS = {
     "sammlung": ([], {"contentY": 1810}),
     "rettung": ([("rescue.demo", True)], {"contentY": 300}),
     "studiovorschau": ([("set", {"current": 0})], {"chosen": 1, "contentY": 560}),
+    "tastenpruefung": ([("studio.set", '{"on": false}'), ("keycheck.start", KLUDGE), *(("keycheck.press", zone) for zone in (38, *range(55, 67), 73, 50, 27, 28, 29, 30))], {}),
     "designn8": ([("rescue.demo", False), ("backend.setApp", "theme", '"n8"')], {}),
     "display": ([("set", {"on": True}), ("choose", 1)], {}),
     "displaytext": ([("set", {"pages": [{"type": "clock"}, {"type": "text", "text": "Bin gleich zurück"}]}), ("choose", 1)], {}),
@@ -82,6 +86,7 @@ HIGHEST = 2050
 PLAIN = ("uebersicht", "licht", "tasten")  # für das README auch ohne Nummern
 # Nummern im Bild: Text auf der Seite (mit * am Ende für einen Anfang), wo die Nummer steht und der wievielte Treffer von oben
 MARKS: dict[str, list[tuple]] = {
+    "tastenpruefung": [("* von *", "right"), ("Nichts leuchtet", "below"), ("Zurück", "below"), ("Bis hier speichern", "below")],
     "notebook": [("Tastaturlicht",), ("In Pausen ausschalten",), ("Pause bis zur Wiederholung",), ("Sondertasten",)],
     "touchpad": [("Touchpad", "right", 2), ("Geschwindigkeit",), ("Beim Tippen sperren",), ("Inhalt folgt den Fingern",), ("Antippen klickt",), ("Rechtsklick durch",)],
     "trackpoint": [("Empfindlichkeit",), ("Geschwindigkeit",), ("Scrollen mit der mittleren Taste",), ("Antippen des Trackpoints klickt",)],
@@ -187,6 +192,7 @@ def main() -> None:
         environ[name] = tempfile.mkdtemp()
 
     from desktopmanager.app import main as start
+    from desktopmanager.core import demo
 
     failed: list[BaseException] = []
 
@@ -200,12 +206,20 @@ def main() -> None:
             QtCore.QTimer.singleShot(ms, loop.quit)
             loop.exec()
 
+        def manager():
+            return QtQml.qmlContext(window).contextProperty("backend").manager
+
         def shoot(name: str) -> None:
             page, device = PAGES[name]
             window.setHeight(height)
             if window.property("page") == page:  # sonst bliebe die Seite vom vorigen Bild mit ihrer Rollhöhe stehen
                 QtCore.QMetaObject.invokeMethod(window, "open", QtCore.Q_ARG("QVariant", "About"), QtCore.Q_ARG("QVariant", ""))
                 wait(300)
+            nodes, plugged = manager().scan_nodes(), demo.kludge_nodes(demo.KludgeSim()) if device == KLUDGE else []
+            if plugged:
+                nodes.extend(plugged)
+                manager().rescan()
+                wait(3000)
             QtCore.QMetaObject.invokeMethod(window, "open", QtCore.Q_ARG("QVariant", page), QtCore.Q_ARG("QVariant", device))
             wait(1500)
             view = next(i for i in items(window.contentItem()) if i.isVisible() and i.property("title") and i.property("contentY") is not None)
@@ -238,6 +252,9 @@ def main() -> None:
                 image.save(str(OUT / f"start-{name}.webp"), "WEBP", 88)
             number(image, [spot(window, name, *mark) for mark in MARKS.get(name, [])])
             image.save(str(OUT / f"{name}.webp"), "WEBP", 88)
+            if plugged:
+                del nodes[-len(plugged):]
+                manager().rescan()
 
         def work() -> None:
             try:

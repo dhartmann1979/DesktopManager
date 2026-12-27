@@ -54,6 +54,10 @@ KEYS = {
 # RK nennt für die Reihe über der Leertaste eine zweite Zählung: „<“ steht vorn, alles andere rückt eine Spalte weiter
 SHIFTED = {**KEYS, 0x64: 10, **{u: 16 + 6 * i for i, u in enumerate((0x1D, 0x1B, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38))}, 0xE5: 76, 0x52: 82}
 
+CHECK_FIRST = sorted({*KEYS.values(), *SHIFTED.values()}, key=lambda led: (led % 6, led // 6))  # Reihe für Reihe von links
+CHECK_REST = [led for led in range(126) if led not in CHECK_FIRST]  # falls danach noch Tasten fehlen
+LAMP = b"\xff\xff\xff"
+
 KEEP = 0.25  # nach etwa einer Sekunde ohne neues Bild zeigt die Tastatur wieder ihr eigenes Licht
 STATUS_EVERY = 2.0  # so oft wie das Programm von RK
 LOOK_EVERY = 5.0
@@ -90,6 +94,8 @@ class RkM75(Panel):
         self.version = ""
         self.colors: dict[int, bytes] = {}  # je Zone
         self.frame: bytes | None = None  # läuft gerade
+        self.lamp: bytes | None = None  # die eine Leuchte der Tastenprüfung, geht vor
+        self.hidden = {"lamp": self._set_lamp, "keymap": self._set_keymap, "dark": self._set_dark}
         self.frame_at = self.status_at = self.look_at = -math.inf
 
     # ---- Lesen und schreiben ----
@@ -138,7 +144,7 @@ class RkM75(Panel):
         info = self._read(INFO, 10, part=1)
         if info[:6] != IDENTITY:
             raise PanelError("Diese Tastatur meldet sich nicht als RK-M75 mit ISO-Tasten. DesktopManager stellt hier nichts ein.")
-        self.version = f"{info[8]:02x}.{info[9]:02x}"
+        self.version = f"V{info[8]:02x}{info[9]:02x}"  # so schreibt RK sie auch an seine Updates
         self._load()
         self.controls = self._controls()
 
@@ -149,6 +155,20 @@ class RkM75(Panel):
 
     def _effect(self) -> int:
         return PICTURE if self.profile[OWN] == 1 else self.profile[EFFECT]
+
+    def dark(self) -> bool:
+        return self.profile[OWN] == 0 and self.profile[EFFECT] == 0 and self.frame is None
+
+    def _set_dark(self, value: dict) -> None:
+        """Licht aus und wieder so an, wie es war. ``studio``: Gerade malte das Lichtstudio, der Manager holt es danach zurück."""
+        if value["off"]:
+            self._load()
+            before = {str(place): self.profile[place] for place in (OWN, EFFECT, OWN_GROUP)}
+            self.memory["before_off"] = {"profile": before, "studio": bool(value.get("studio"))}
+            self._change(lambda: {OWN: 0, EFFECT: 0})
+            return
+        before = self.memory.pop("before_off", {}).get("profile") or {}
+        self._change(lambda: {int(place): byte for place, byte in before.items()} or {OWN: 0, EFFECT: 1})
 
     def _slot(self) -> int:
         return PER_EFFECT + 2 * self.profile[EFFECT]
@@ -219,10 +239,44 @@ class RkM75(Panel):
         places = {zone: (x, y) for zone, x, y in key_leds("m75")}
         return [[zone_of(usage), *places[zone_of(usage)]] for usage in KEYS]
 
+    def key_check(self) -> dict:
+        """Für die geführte Prüfung: in welcher Reihenfolge die Leuchten angehen und was die App bisher annimmt"""
+        found = self.memory.get("keymap") or {}
+        base = {zone_of(usage): led for usage, led in KEYS.items()}
+        moved = sum(1 for led, zone in found.items() if zone and base.get(zone) != int(led))
+        return {"board": "m75", "first": CHECK_FIRST, "rest": CHECK_REST, "base": {str(led): zone for zone, led in base.items()},
+                "checked": len(found), "moved": moved}
+
+    def _set_lamp(self, led: int | None) -> None:
+        if led is None:
+            self.lamp = None  # danach kommt das Lichtstudio oder nach einer Sekunde das eigene Licht der Tastatur zurück
+        else:
+            data = bytearray(3 * LEDS)
+            data[3 * SPARE] = 1
+            data[3 * int(led) : 3 * int(led) + 3] = LAMP
+            self.lamp = packet(FRAME, bytes(data))
+        if self.lamp or self.frame:
+            self._show()
+
+    def _set_keymap(self, found: dict) -> None:
+        """Ergebnis der Prüfung: Leuchte -> Taste, 0 für eine Leuchte, die es nicht gibt. Leer heißt zurück zum Plan von RK."""
+        known = {zone_of(usage) for usage in KEYS}
+        clean = {str(int(led)): int(zone) for led, zone in found.items() if 0 <= int(led) < LEDS and (not zone or int(zone) in known)}
+        self.memory["keymap"] = clean
+        if not clean:
+            del self.memory["keymap"]
+
+    def _lamps(self) -> dict[int, int]:
+        """Leuchte -> Taste. Geprüftes geht vor dem Plan von RK."""
+        plan = {led: zone_of(usage) for usage, led in (SHIFTED if self.memory.get("row") else KEYS).items()}
+        found = {int(led): zone for led, zone in (self.memory.get("keymap") or {}).items()}
+        seen = set(found.values())
+        return {led: zone for led, zone in ({led: zone for led, zone in plan.items() if zone not in seen} | found).items() if zone}
+
     def _picture(self) -> bytes:
         data = bytearray(3 * LEDS)
-        for usage, led in (SHIFTED if self.memory.get("row") else KEYS).items():
-            data[3 * led : 3 * led + 3] = self.colors.get(zone_of(usage), b"\0\0\0")
+        for led, zone in self._lamps().items():
+            data[3 * led : 3 * led + 3] = self.colors.get(zone, b"\0\0\0")
         return bytes(data)
 
     def draw(self, colors: dict | None) -> None:
@@ -234,17 +288,18 @@ class RkM75(Panel):
         data = bytearray(self._picture())
         data[3 * SPARE] = 1  # ein ganz schwarzes Bild hält ein Schwestermodell nicht, es flackert
         self.frame = packet(FRAME, bytes(data))
-        self._show()
+        if not self.lamp:
+            self._show()
 
     def _show(self) -> None:
         self.frame_at = time.monotonic()  # auch nach einem Fehler, sonst versucht es die Schleife ohne Pause
-        self._call(self.port.set_feature, self.frame)
+        self._call(self.port.set_feature, self.lamp or self.frame)
 
     # ---- Von selbst ----
 
     def due(self) -> float:
         times = [math.inf]
-        if self.frame:
+        if self.lamp or self.frame:
             times.append(self.frame_at + KEEP)
         if self.memory.get("status"):
             times.append(self.status_at + STATUS_EVERY)
@@ -256,7 +311,7 @@ class RkM75(Panel):
         super().poll(timeout)
         if not self.controls:
             return {}
-        if self.frame and time.monotonic() >= self.frame_at + KEEP:
+        if (self.lamp or self.frame) and time.monotonic() >= self.frame_at + KEEP:
             self._show()
         if self.memory.get("status") and time.monotonic() >= self.status_at + STATUS_EVERY:
             self.status_at = time.monotonic()

@@ -108,6 +108,8 @@ PageArea {
         extra: Pill { text: "Freigeben"; primary: true; onClicked: backend.unlockNotebook() }
     }
 
+    KeyCheckCard { visible: !!page.dev.caps.key_check; dev: page.dev }
+
     // Zwei Spalten, damit unter kurzen Karten keine Lücken bleiben
     RowLayout {
         Layout.fillWidth: true

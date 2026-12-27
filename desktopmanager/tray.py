@@ -283,8 +283,8 @@ class Tray(QtCore.QObject):
                 for index, dpi in enumerate(settings["stages"][: settings["stage_count"]]):
                     rows.append(("stage", index, f"{index + 1}:  {dpi} DPI", index == settings["stage"],
                                  lambda i=name, n=index: backend.submit(i, "stage", n)))
-            if "off" in device["caps"].get("effects", ()):
-                off = settings["lighting"]["source"] == "app" and settings["lighting"]["effect"] == "off"
+            if device["caps"].get("switch") or "off" in device["caps"].get("effects", ()):
+                off = settings["dark"] if device["caps"].get("switch") else settings["lighting"]["source"] == "app" and settings["lighting"]["effect"] == "off"
                 rows.append(("light", name, "    Beleuchtung einschalten" if off else "    Beleuchtung ausschalten", False,
                              lambda i=name: backend.toggleLight(i)))
             rows.append(("separator", name, "", False, None))
