@@ -100,6 +100,16 @@ def main():
     p.js(f"{fonts} m.setFonts(own, true); return 0")
     p.wait(lambda: p.run("gsettings", "get", "org.gnome.desktop.interface", "font-name") == "'IBM Plex Sans 12'", "Schrift in der eingestellten Größe")
     p.js(f"{fonts} m.setFonts(own, false); return 0")
+    for font, size in (("Adwaita Sans 11 @wght=400", "11"), ("Cantarell 10.5 @wght=500,opsz=14", "10.5"), ("Cantarell", "11"), ("Cantarell 400", "11")):
+        p.set("org.gnome.desktop.interface", "font-name", f"'{font}'")
+        p.js(f"{fonts} m.setFonts(own, true); return 0")
+        now = p.run("gsettings", "get", "org.gnome.desktop.interface", "font-name")
+        p.js(f"{fonts} m.setFonts(own, false); return 0")
+        after = p.run("gsettings", "get", "org.gnome.desktop.interface", "font-name")
+        p.check(now == f"'IBM Plex Sans {size}'" and after == f"'{font}'", f"Größe aus „{font}“: {now}, danach {after}")
+    p.js(f"{fonts} m.setFonts(own, true); return 0")
+    p.set("org.gnome.desktop.interface", "font-name", "'Cantarell 12'")  # inzwischen von Hand gewählt
+    p.js(f"{fonts} m.setFonts(own, true); m.setFonts(own, false); return 0")
     p.wait(lambda: p.run("gsettings", "get", "org.gnome.desktop.interface", "font-name") == "'Cantarell 12'", "vorige Schrift zurück")
 
     p.js(f"Main.extensionManager.openExtensionPrefs('{UUID}', '', {{}}); return 0")

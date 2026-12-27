@@ -1,6 +1,7 @@
 // Settings of GNOME itself that belong to the look. What was there before is kept in the key 'before' and comes back.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
 
 const INTERFACE = 'org.gnome.desktop.interface';
 const FONT = 'IBM Plex Sans';
@@ -13,7 +14,10 @@ export function replace(own, [schema, key], value) {
     if (system.get_string(key) === value)
         return;
     const before = own.get_value('before').deepUnpack();
-    before[`${schema} ${key}`] ??= system.get_user_value(key)?.print(false) ?? ''; // empty: the default of the system
+    const name = `${schema} ${key}`;
+    // A value from last time is out of date once something else has been chosen by hand
+    if (!(name in before) || !isOurs(system.get_string(key)))
+        before[name] = system.get_user_value(key)?.print(false) ?? ''; // empty: the default of the system
     own.set_value('before', new GLib.Variant('a{ss}', before));
     system.set_string(key, value);
 }
@@ -38,11 +42,18 @@ export function restore(own, [schema, key], ours) {
 const isOurs = value => value.startsWith(FONT);
 export const fontsOn = () => FONTS.every(([schema, key]) => isOurs(new Gio.Settings({schema_id: schema}).get_string(key)));
 
+/** Pango reads the size: behind it there may be more, as in 'Adwaita Sans 11 @wght=400'. Anything odd becomes 11. */
+function sizeOf(font) {
+    const description = Pango.FontDescription.from_string(font);
+    const size = description.get_size() / Pango.SCALE;
+    return !description.get_size_is_absolute() && size >= 6 && size <= 32 ? size : 11;
+}
+
 /** The font of the app for the whole desktop, in the size that is set now. */
 export function setFonts(own, on) {
     for (const place of FONTS) {
         const [schema, key] = place;
-        const size = /[\d.]+$/.exec(new Gio.Settings({schema_id: schema}).get_string(key))?.[0] ?? '11';
+        const size = sizeOf(new Gio.Settings({schema_id: schema}).get_string(key));
         if (on)
             replace(own, place, `${FONT} ${key === 'titlebar-font' ? 'Bold ' : ''}${size}`);
         else

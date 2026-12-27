@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.21.1
+
+- **Schriftart in GNOME:** Der Schalter konnte die Schrift riesig machen, wenn deine bisherige Schrift eine eigene Strichstärke hatte. Jetzt bleibt deine Größe erhalten, und es wird nie eine Größe außerhalb von 6 bis 32 gesetzt
+- Wählst du zwischendurch selbst eine andere Schrift, kommt beim Ausschalten diese zurück
+
 ## 1.21.0
 
 - **Symbole in der Leiste:** Du wählst, welche Geräte ein Symbol haben, wie viele es höchstens sind und in welcher Reihenfolge sie stehen, einfach durch Ziehen. Das gilt für Tray, GNOME und KDE Plasma
