@@ -592,7 +592,7 @@ def handbrake() -> None:
     for x in (-3.1, 3.1):
         for y in (-6.6, 6.6):
             s.lathe("Schraube", s.rounded([(0, 0.85), (0.55, 0.85), (0.55, 1.15), (0, 1.2)], 0.05), trim, place=lambda a, b, h, x=x, y=y: (x + a, y + b, h), turns=40)
-    scene(20, 0.7, 1.2, 112, (0, 0, 7.6))
+    scene(21.5, 0.7, 1.2, 112, (0, 0, 6.4))
 
 
 def arcade() -> None:
