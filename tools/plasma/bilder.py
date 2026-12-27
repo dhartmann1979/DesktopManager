@@ -3,7 +3,7 @@
 import sys
 
 sys.path.insert(0, "/repo/tools/plasma")
-from probe import Probe, time  # noqa: E402
+from probe import Probe, time
 
 probe = Probe()
 probe.app()

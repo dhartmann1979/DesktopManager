@@ -63,7 +63,7 @@ class VirtualKeyboard:
 
 
 if sys.platform == "win32":
-    VirtualKeyboard = winsys.VirtualKeyboard  # noqa: F811
+    VirtualKeyboard = winsys.VirtualKeyboard
 
 
 def key_codes(modifiers: int, usage: int) -> list[int]:

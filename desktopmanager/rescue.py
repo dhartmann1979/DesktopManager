@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .core import razer, rescue
 from .core.config import _dir
-from .core.hid import WINDOWS, VID_RAZER, HidError, NoAccess
+from .core.hid import VID_RAZER, WINDOWS, HidError, NoAccess
 from .qt import Property, QtCore, QtWidgets, Signal, Slot
 
 log = logging.getLogger(__name__)
