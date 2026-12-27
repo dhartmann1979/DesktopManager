@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.20.0
+
+- **Firmware schreiben liegt jetzt hinter einem Service-Menü.** Es öffnet sich nur nach einer großen Warnung und deiner Zustimmung und schließt sich, sobald du die Seite verlässt. Vor jedem Schreiben fragt die App noch einmal groß nach
+- Neue Firmware meldet die App nicht mehr von selbst. Hängt ein Gerät im Bootloader, findest du „Gerät zurückholen“ weiter direkt unter „Updates“
+- **RK-M75: Jede Taste leuchtet ab Werk richtig.** Der Plan wurde an einer echten Tastatur Taste für Taste geprüft und ist jetzt fest eingebaut. Die Prüfung musst du nicht mehr selbst machen, sie bleibt für Tastaturen, die abweichen
+- Der Regler „Untere Buchstabenreihe“ ist damit überflüssig und entfällt
+
 ## 1.19.0
 
 - **Lichtstudio: Farbkraft je Gerät.** Manche Tastaturen geben Farben blass wieder, weil sie schwache Farbanteile zu hell zeigen. Der neue Regler neben der Helligkeit gleicht das aus

@@ -16,7 +16,7 @@ QtCore, QtGui, QtQml, QtWidgets = qt.QtCore, qt.QtGui, qt.QtQml, qt.QtWidgets
 MOUSE, KEYBOARD = "rapoo-vt0-pro-4k-b", "logitech-g915"
 APEX = "steelseries-apex-pro"
 OFFICE, HEADSET, RAZER = "logitech-b034", "logitech-0ab5", "razer-basilisk-v3-pro"
-PAGES = [("Studio", ""), ("Templates", ""), ("Screen", APEX), ("KeyLight", APEX), ("Overview", ""), ("Settings", ""), ("About", ""), ("Updates", ""), ("MousePower", MOUSE), ("MouseButtons", MOUSE),
+PAGES = [("Studio", ""), ("Templates", ""), ("Screen", APEX), ("KeyLight", APEX), ("Overview", ""), ("Settings", ""), ("About", ""), ("Updates", ""), ("Service", ""), ("MousePower", MOUSE), ("MouseButtons", MOUSE),
          ("MouseSensor", MOUSE), ("MousePresets", MOUSE), ("KeyLight", KEYBOARD), ("KeyMacros", KEYBOARD),
          ("KeyGame", KEYBOARD), ("Profiles", KEYBOARD), ("KeyLink", KEYBOARD),
          ("Controls", OFFICE), ("KeyLink", OFFICE), ("Controls", HEADSET), ("Tone", HEADSET), ("KeyLight", HEADSET), ("KeyLink", HEADSET),
@@ -197,6 +197,11 @@ def test_firmware_update(ui):
     updates.installFirmware("f" * 40)
     assert not state()["flashing"]  # nur, was fwupd selbst gemeldet hat
     updates.installFirmware(row["fwupd"])
+    updates.reinstallFirmware(row["fwupd"])
+    assert not state()["flashing"]  # nie ohne geöffnetes Service-Menü
+    updates.openService()
+    updates.installFirmware(row["fwupd"])
+    updates.closeService()  # die Seite zu verlassen, bricht nichts ab
     assert state()["flashing"] == row["fwupd"]
     spin(lambda: not any(d["vendor"] == "logitech" for d in backend.devices))  # niemand funkt dazwischen
     spin(lambda: not state()["flashing"] and not state()["searching"], 12)

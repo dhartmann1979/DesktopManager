@@ -49,6 +49,9 @@ def test_tastatur_aktualisieren(oberflaeche, tmp_path, monkeypatch):
         oberflaeche.backend.depot._ready()
         assert "Geschrieben ist noch nichts" in told[-1][0]
         bridge.write(target["key"])
+        assert not oberflaeche.backend.updates.flashing  # erst das Service-Menü
+        oberflaeche.backend.updates.openService()
+        bridge.write(target["key"])
         assert oberflaeche.backend.updates.flashing == "rescue"
         spin(lambda: not oberflaeche.backend.updates.flashing, 40)
         result = json.loads(bridge.json)["result"]
@@ -60,6 +63,7 @@ def test_tastatur_aktualisieren(oberflaeche, tmp_path, monkeypatch):
         assert spin(row)["backup"] == "V5000"
         bridge.pick_backup("V5000")
         assert spin(lambda: (r := row()) and r["image"] and r)["image"] == "V5000"
+        oberflaeche.backend.updates.closeService()  # zurückholen geht ohne
         usb.device.switch()  # hängt nur im Bootloader, ohne angefangenes Update
         bridge.package = None
         manager.rescan()
@@ -70,5 +74,6 @@ def test_tastatur_aktualisieren(oberflaeche, tmp_path, monkeypatch):
         assert "Neu gestartet" in json.loads(bridge.json)["result"]["text"] and not usb.caught
         assert [m for m in messages if "qml" in m.lower() and "propagateSizeHints" not in m] == []
     finally:
+        oberflaeche.backend.updates.closeService()
         bridge.package, manager.scan_nodes = None, scan
         manager.rescan()

@@ -6,10 +6,7 @@ Rectangle {
     id: root
     property var row: ({})
     property var info: ({})
-    property bool armed: false
-    readonly property string who: row.key || ""
-    readonly property color tone: armed || row.stuck ? Theme.orange : Theme.accent
-    onWhoChanged: armed = false
+    readonly property color tone: row.stuck ? Theme.orange : Theme.accent
     Layout.fillWidth: true
     implicitHeight: body.implicitHeight + 28
     radius: Theme.round(16)
@@ -29,10 +26,9 @@ Rectangle {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 font.pixelSize: 12
-                color: root.armed ? Theme.orange : Theme.dim
-                text: root.armed ? "Die Firmware wird gelöscht und neu geschrieben. Lass das Gerät stecken, bis alles fertig ist."
-                    : (root.row.stuck ? "Hängt im Bootloader. " : root.row.version ? "Läuft mit Firmware " + root.row.version + ". " : "Läuft. ")
-                      + (root.row.problem ? root.row.problem : root.row.image ? "In der Datei steht " + root.row.image + "." : root.row.stuck ? root.row.restart ? "Gelöscht ist nichts. „Normal starten“ holt sie zurück und schreibt nichts." : root.row.kind === "keyboard" ? "Wähle den Updater aus der Firmware-Sammlung." : "Wähle oben den Updater von Razer." : "")
+                color: Theme.dim
+                text: (root.row.stuck ? "Hängt im Bootloader. " : root.row.version ? "Läuft mit Firmware " + root.row.version + ". " : "Läuft. ")
+                      + (root.row.problem ? root.row.problem : root.row.image ? "In der Datei steht " + root.row.image + "." : root.row.stuck ? root.row.restart ? "Gelöscht ist nichts. „Normal starten“ holt sie zurück und schreibt nichts." : root.row.kind === "keyboard" ? "Wähle oben deine Sicherung." : "Wähle oben den Updater von Razer." : "")
             }
         }
         Pill {
@@ -57,14 +53,9 @@ Rectangle {
         Pill {
             visible: !!root.row.image
             enabled: !root.info.blocked
-            primary: !root.armed && !!root.row.stuck
-            danger: root.armed
-            text: root.info.busy ? "Läuft …" : root.armed ? "Jetzt schreiben" : root.row.stuck ? "Retten" : "Neu schreiben"
-            onClicked: {
-                if (root.armed) rescue.write(root.row.key)
-                root.armed = !root.armed
-            }
-            Timer { running: root.armed; interval: 8000; onTriggered: root.armed = false }
+            danger: true
+            text: root.info.busy ? "Läuft …" : root.row.stuck ? "Retten" : "Neu schreiben"
+            onClicked: app.askFlash(root.row.name, "Die jetzige Firmware wird gelöscht und durch " + root.row.image + " aus " + root.info.file.name + " ersetzt.", "rescue", root.row.key)
         }
     }
 }

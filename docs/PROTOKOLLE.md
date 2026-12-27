@@ -318,7 +318,8 @@ Kabellose Mäuse und Tastaturen am Slipstream-Empfänger oder am Kabel, Interfac
   - RKs Updater schreibt danach noch acht Byte ab `FF80` neu, darunter die Kennung. DesktopManager lässt das weg, weil es den Bereich des Bootloaders berührt und die Kennung gleich bleibt. Das Werkzeug oben kommt auch ohne aus.
 - **Fassungen der M75** laut Web-Treiber von RK (`drive.rkgaming.com`): `0163` US, `01AC` UK, `02C0` ES, `02C3` PT, `02E5` FR, `02E6` DE. Die Tastenbelegung ab Werk ist in den Firmwares für UK und DE Byte für Byte gleich, nur auf der Fn-Ebene unterscheidet sich die rechte Umschalttaste.
 - **Tastenprüfung:** Die App zeigt mit `08` je eine weiße Leuchte. Das Ergebnis steht in den eigenen Einstellungen der App (`keymap`), nicht in der Tastatur.
-- Offen: die Zählung der unteren Reihe, die gespeicherten Farben und das Profil an einer echten `01AC`, die Akkufrage an einem echten Empfänger, ein Akkustand am Kabel, die Tastenbelegung (Befehl `03`), Licht über Funk.
+- **Tastenplan:** An einer echten `01AC` mit der geführten Prüfung bestätigt (27.12.2026). Alle 82 Tasten haben eine Leuchte, Leuchte 88 gibt es nicht. In der Reihe über der Leertaste stimmt die Zählung mit „<“ auf 10 und Minus auf 70.
+- Offen: die gespeicherten Farben und das Profil an einer echten `01AC`, die Akkufrage an einem echten Empfänger, ein Akkustand am Kabel, die Tastenbelegung (Befehl `03`), Licht über Funk.
 
 ## Razer Nari
 

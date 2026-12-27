@@ -190,6 +190,8 @@ class Rescue(QtCore.QObject):
         target = next((t for t in self._targets() if t["key"] == key and t["image"]), None)
         if not target or self.updates.flashing or self.updates.searching:
             return
+        if not target["stuck"] and not self.updates.service:  # ein hängendes Gerät lässt sich immer retten
+            return
         if WINDOWS:  # dort nie an einem echten Gerät erprobt
             self.updates.toast.emit("Firmware schreibt DesktopManager nur unter Linux. Nimm unter Windows das Programm des Herstellers.", True)
             return
