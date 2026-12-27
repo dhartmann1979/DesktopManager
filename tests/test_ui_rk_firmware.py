@@ -14,7 +14,7 @@ LOADER = sinowealth.Loader
 
 def test_tastatur_aktualisieren(oberflaeche, tmp_path, monkeypatch):
     bridge, manager, messages = oberflaeche.backend.rescue, oberflaeche.backend.manager, oberflaeche.messages
-    monkeypatch.setattr(sinowealth, "Loader", lambda port, sleep: LOADER(port, lambda _: None))
+    monkeypatch.setattr(sinowealth, "Loader", lambda port, sleep, journal: LOADER(port, lambda _: None, journal))
     monkeypatch.setattr(sinowealth, "reachable", lambda: access[0])
     access, usb, scan = [False], demo.KludgeUsb(), manager.scan_nodes
 

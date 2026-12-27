@@ -33,6 +33,7 @@ MARK, TALL = b"\x5a\xa5SINO", b"\x5a\xa5BLESINO"
 RULES = tuple(Path(folder) for folder in ("/etc/udev/rules.d", "/run/udev/rules.d", "/usr/local/lib/udev/rules.d", "/usr/lib/udev/rules.d", "/lib/udev/rules.d"))
 RULE = 'ATTR{idVendor}=="0603", ATTR{idProduct}=="1020"'  # Linux legt für diesen Bootloader keinen hidraw-Knoten an, siehe usbraw.py
 NOTHING = "Es wurde nichts gelöscht und nichts geschrieben"
+DIRECT = "Steck die Tastatur direkt an den Rechner, ohne USB-Hub dazwischen"
 AGAIN = "Die Tastatur wartet im Bootloader. Lass das Kabel stecken und versuche es noch einmal"
 
 
@@ -100,13 +101,31 @@ def load(path: Path) -> Package:
 
 
 class Loader:
-    """``port`` ist ein geöffneter hidraw-Knoten."""
+    """``port`` ist ein geöffneter hidraw-Knoten, ``journal`` eine Datei für den Ablauf."""
 
-    def __init__(self, port, sleep: Callable[[float], None] = time.sleep):
-        self.port, self.sleep = port, sleep
+    def __init__(self, port, sleep: Callable[[float], None] = time.sleep, journal: Path | None = None):
+        self.port, self.sleep, self.journal = port, sleep, journal
+
+    def note(self, text: str) -> None:
+        """Hält fest, was wann geschah. Das Protokoll darf nie ein Update stören."""
+        if self.journal:
+            try:
+                self.journal.parent.mkdir(parents=True, exist_ok=True)
+                with open(self.journal, "a", encoding="utf-8") as file:
+                    file.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}.{time.time_ns() // 1_000_000 % 1000:03d} {text}\n")
+            except OSError:
+                pass
+
+    def _try(self, what: str, call: Callable[[], bytes | None]) -> bytes | None:
+        try:
+            return call()
+        except HidError as error:
+            self.note(f"{what}: Fehler {error.errno} {error.strerror}")
+            raise
 
     def command(self, code: int, args: bytes = bytes(4)) -> None:
-        self.port.set_feature(bytes((COMMAND, code)) + args)
+        self.note(f"Befehl {code:02X}")
+        self._try(f"Befehl {code:02X}", lambda: self.port.set_feature(bytes((COMMAND, code)) + args))
 
     def enable(self) -> None:
         self.command(ENABLE, bytes((ENABLE,)) * 4)
@@ -122,18 +141,30 @@ class Loader:
             pass  # sie startet sofort neu und bestätigt den Befehl nicht mehr
 
     def read(self, say: Callable[[int], None]) -> bytes:
+        """Reißt die Übertragung ab, beginnt das Lesen von vorn, höchstens dreimal. RKs Updater macht es ebenso."""
+        for left in (2, 1, 0):
+            try:
+                return self._read(say)
+            except HidError:
+                if not left:
+                    raise
+                self.sleep(0.2)
+        raise AssertionError
+
+    def _read(self, say: Callable[[int], None]) -> bytes:
         data = b""
         self.command(READ, b"\0\0" + SIZE.to_bytes(2, "little"))
         for at in range(0, SIZE, PAGE):
             say(at * 100 // SIZE)
-            answer = self.port.get_feature(TRANSFER, PAGE + 2)
+            answer = self._try(f"Lesen ab {at:04X}", lambda: self.port.get_feature(TRANSFER, PAGE + 2))
             if len(answer) != PAGE + 2 or answer[1] != READ_PAGE:
                 raise RescueError("Der Bootloader hat nicht wie erwartet geantwortet")
             data += answer[2:]
+        self.note("Ganz gelesen")
         return data
 
     def _page(self, data: bytes) -> None:
-        self.port.set_feature(bytes((TRANSFER, WRITE_PAGE)) + data)
+        self._try("Schreiben einer Seite", lambda: self.port.set_feature(bytes((TRANSFER, WRITE_PAGE)) + data))
 
     def write(self, data: bytes, say: Callable[[int], None]) -> None:
         """Wie RK: Das erste Byte bleibt bis zuletzt leer, danach folgt die erste Seite noch einmal ganz."""
@@ -173,9 +204,13 @@ def flash(loader: Loader, image: Image, say: Callable[[str, int], None]) -> None
 
 
 def save(loader: Loader, folder: Path, pid: int, say: Callable[[str, int], None]) -> Path:
-    """Liest das laufende Programm aus. Nur dafür darf ``ENABLE`` vorher hinaus, denn es startet ohnehin schon."""
+    """Liest das laufende Programm zweimal aus. Nur dafür darf ``ENABLE`` vorher hinaus, denn es startet ohnehin schon.
+
+    Gelöscht wird erst danach: Klappt das Lesen hier nicht sicher, ließe sich auch das Geschriebene nicht vergleichen."""
     loader.enable()
     data = loader.read(lambda percent: say("Sichern", percent))
+    if loader.read(lambda percent: say("Sicherung prüfen", percent)) != data:
+        raise RescueError(f"Zweimal Auslesen ergab nicht dasselbe. {DIRECT}")
     old = program(data[:-TAIL] + bytes(TAIL))
     if old.pid != pid:
         raise RescueError(_foreign(old.pid))
@@ -285,12 +320,15 @@ def restart(key: str, nodes: Callable[[], list[HidNode]], folder: Path, say: Cal
     with awake():
         port = _open(node)
         try:
-            loader = Loader(port, sleep)
+            loader = Loader(port, sleep, folder / "rk-protokoll.txt")
             try:
                 loader.enable()
                 data = loader.read(lambda percent: say("Prüfen", percent))
             except HidError as error:
-                raise RescueError(f"Die Tastatur hat nicht geantwortet ({error.strerror}). {NOTHING}. Lass sie stecken") from error
+                loader.reboot()  # ihr Programm ist nie gelöscht worden
+                if wait_for(lambda: next((n for n in nodes() if n.vid == VID and n.pid in PIDS and not n.bluetooth), None), back):
+                    raise RescueError(f"Die Tastatur läuft wieder. Das Auslesen ist aber abgerissen ({error.strerror}), eine Sicherung gibt es deshalb nicht. {NOTHING}") from error
+                raise RescueError(f"Die Übertragung ist abgerissen ({error.strerror}). {NOTHING}. {DIRECT} und versuche es noch einmal") from error
             try:
                 image = program(data[:-TAIL] + bytes(TAIL))
             except RescueError as error:  # dann lieber nichts starten und den Inhalt zum Nachsehen aufheben
@@ -324,14 +362,14 @@ def write(key: str, package: Package, nodes: Callable[[], list[HidNode]], folder
     with awake():
         port = _open(node)
         try:
-            loader = Loader(port, sleep)
+            loader = Loader(port, sleep, folder / "rk-protokoll.txt")
             if healthy:
                 try:
                     save(loader, folder, image.pid, say)
                     _store(note(folder), f"{image.pid:04x}".encode())
                 except (RescueError, HidError, OSError) as error:
                     loader.reboot()
-                    reason = str(error) if isinstance(error, RescueError) else f"Das Auslesen ist gescheitert ({error.strerror})"
+                    reason = str(error) if isinstance(error, RescueError) else f"Das Auslesen ist abgerissen ({error.strerror}). {DIRECT}"
                     raise RescueError(f"{reason}. {NOTHING}. Reagiert die Tastatur nicht, zieh das Kabel ab und steck es wieder an") from error
             flash(loader, image, say)
         finally:

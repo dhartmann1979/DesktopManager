@@ -56,7 +56,7 @@ def test_alles_geht_gut(tmp_path):
     image, returned = write(usb, tmp_path, steps=steps)
     assert returned and image.version == "V5008" and not usb.caught
     assert usb.loader.entry == NEW[:3] and usb.loader.flash[3:] == NEW[3:]
-    assert list(dict.fromkeys(steps)) == ["Umschalten", "Sichern", "Löschen", "Schreiben", "Vergleichen", "Neustart"]
+    assert list(dict.fromkeys(steps)) == ["Umschalten", "Sichern", "Sicherung prüfen", "Löschen", "Schreiben", "Vergleichen", "Neustart"]
     backup, = tmp_path.glob("01ac-V5000-*.bin")
     assert backup.read_bytes() == OLD and not sw.begun(tmp_path)
     # Die Sicherung lässt sich ohne Umweg zurückschreiben
@@ -97,7 +97,7 @@ def test_abbruch_und_zweiter_versuch(tmp_path, code):
 
 
 def test_ohne_sicherung_wird_nichts_geloescht(tmp_path):
-    for break_it in (lambda u: u.loader.fail.update({sw.READ_PAGE: 1}), lambda u: u.loader.flash.__setitem__(slice(0, 40), bytes(40)),
+    for break_it in (lambda u: u.loader.fail.update({sw.READ_PAGE: 3}), lambda u: u.loader.flash.__setitem__(slice(0, 40), bytes(40)),
                      lambda u: setattr(u.loader, "flash", bytearray(OLD.replace(b"\xac\x01", b"\xe6\x02", 1)))):
         usb = demo.KludgeUsb(OLD)
         break_it(usb)
@@ -110,6 +110,36 @@ def test_ohne_sicherung_wird_nichts_geloescht(tmp_path):
     with pytest.raises(RescueError, match="nicht speichern"):
         write(usb, file)
     assert sw.ERASE not in usb.loader.log and not usb.caught
+
+
+def test_zweimal_gleich_ausgelesen_oder_gar_nicht(tmp_path):
+    usb = demo.KludgeUsb(OLD)
+    usb.loader.fail = {sw.READ_PAGE: 2}  # zwei Abrisse, der dritte Anlauf gelingt
+    assert write(usb, tmp_path)[1] and usb.loader.log.count(sw.ERASE) == 1
+    usb = demo.KludgeUsb(OLD)
+    init, reads = usb.loader.set_feature, []
+
+    def shaky(report):
+        if report[1] == sw.READ:
+            reads.append(1)
+            usb.loader.flash[7000] ^= len(reads) - 1
+        init(report)
+
+    usb.loader.set_feature = shaky
+    with pytest.raises(RescueError, match="nicht dasselbe.*nichts gelöscht"):
+        write(usb, tmp_path / "neu")
+    assert sw.ERASE not in usb.loader.log and not usb.caught and not list((tmp_path / "neu").glob("*.bin"))
+
+
+def test_neustart_obwohl_das_lesen_abreisst(tmp_path):
+    """So war es an der echten M75: Lesen abgerissen, danach lief sie wieder."""
+    usb = demo.KludgeUsb(OLD)
+    usb.device.switch()
+    usb.loader.fail = {sw.READ_PAGE: 3}
+    with pytest.raises(RescueError, match="läuft wieder.*Sicherung gibt es deshalb nicht"):
+        restart(usb, tmp_path)
+    assert not usb.caught and sw.ERASE not in usb.loader.log and not list(tmp_path.glob("*.bin"))
+    assert "Lesen ab 0000: Fehler 32" in (tmp_path / "rk-protokoll.txt").read_text()
 
 
 def test_fremder_bootloader_bleibt_unberuehrt(tmp_path):
@@ -155,7 +185,7 @@ def test_neustart_nur_mit_heiler_firmware(tmp_path):
         restart(usb, tmp_path)
     assert usb.caught and sw.REBOOT not in usb.loader.log and len(list(tmp_path.glob("unklar-*.bin"))) == 1
     usb.loader.fail = {sw.ENABLE: 1}
-    with pytest.raises(RescueError, match="nicht geantwortet"):
+    with pytest.raises(RescueError, match="abgerissen"):
         restart(usb, tmp_path)
     sw.note(tmp_path).write_text("01ac")  # mitten im Schreiben abgebrochen: dann nur „Retten“
     with pytest.raises(RescueError, match="passt gerade nicht"):

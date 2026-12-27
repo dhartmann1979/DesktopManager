@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.17.3
+
+- **Firmware der RK-M75:** Vor dem Löschen liest die App die alte Firmware zweimal vollständig aus und macht nur bei gleichem Ergebnis weiter. Reißt das Lesen ab, beginnt sie es neu, höchstens dreimal
+- „Normal starten“ sagt jetzt auch dann, dass die Tastatur wieder läuft, wenn dabei das Auslesen abgerissen ist
+- Der Ablauf steht danach mit Zeit und Fehlernummer in `~/.local/state/desktopmanager/rettung/rk-protokoll.txt`
+
 ## 1.17.2
 
 - **RK-M75 hing nach „Jetzt schreiben“ im Update-Modus:** Linux legt für den Bootloader dieser Tastatur keinen hidraw-Knoten an. Die App spricht ihn jetzt direkt über USB an

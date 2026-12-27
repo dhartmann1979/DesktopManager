@@ -791,7 +791,7 @@ Geht nur mit der RK-M75 mit ISO-Tasten (`258A:01AC`) am USB-Kabel und nur unter 
 
 Die App liest zuerst die jetzige Firmware aus und speichert sie. Klappt das nicht, löscht sie nichts. Danach löscht und schreibt sie, vergleicht jedes Byte und gibt die neue Firmware erst dann frei.
 
-- **Tastatur hängt, gelöscht ist nichts:** Dann steht dort „Normal starten“. Die App liest die Firmware aus, sichert sie und startet die Tastatur neu. Umstecken allein hilft nicht. Steht dort „Zugriff einrichten“, klicke zuerst darauf.
+- **Tastatur hängt, gelöscht ist nichts:** Dann steht dort „Normal starten“. Die App liest die Firmware aus, sichert sie und startet die Tastatur neu. Umstecken allein hilft nicht. Reißt das Auslesen ab, stecke sie direkt an den Rechner, ohne USB-Hub. Steht dort „Zugriff einrichten“, klicke zuerst darauf.
 - **Bricht das Schreiben ab:** Die Tastatur sollte im Bootloader bleiben. Lass sie stecken und klicke auf „Retten“. An einer echten M75 ist das noch nicht bestätigt. Hilft es nicht, bleibt RKs Updater unter Windows.
 - **Zurück zur alten Fassung:** mit „Andere Datei“ die Sicherung wählen. Sie liegt in `~/.local/state/desktopmanager/rettung` und beginnt mit `01ac-V5000`.
 
